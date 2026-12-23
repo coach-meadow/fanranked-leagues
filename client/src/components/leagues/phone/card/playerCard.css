@@ -1,0 +1,36 @@
+/* The player card (spec-screens/card.html), the spec block's <style> ported under .smp .pcard.
+   The spec draws the card inline over a dimmed page (.dim .ghost); on a phone it is fixed to the screen over a scrim.
+   Values are the spec's.
+   */
+
+.smp .pcard.dim{position:relative;background:var(--page)}
+.smp .pcard .ghost{filter:brightness(.55);pointer-events:none;position:relative}
+.smp .pcard .ghost::after{content:"";position:absolute;inset:0;background:rgba(13,29,54,.35)}
+.smp .pcard .psheet{position:relative;margin:-96px 6px 0;border-radius:28px 28px 22px 22px;background:var(--bg);box-shadow:0 -14px 44px rgba(5,12,24,.35);padding-bottom:12px;z-index:3}
+.smp .pcard .ph-h{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:8px;padding:4px 12px 6px 14px;align-items:start}
+.smp .pcard .ph-h .h1{color:var(--greenTx)}
+.smp .pcard .xb{width:32px;height:32px;border-radius:50%;background:var(--bg3);display:flex;align-items:center;justify-content:center;color:var(--tx2);position:relative}
+.smp .pcard .xb::after{content:"";position:absolute;inset:-6px}
+.smp .pcard .ptabs button{font-size:17px}
+.smp .pcard .ev{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 12px}
+.smp .pcard .ev div{background:var(--bg2);border-radius:10px;padding:8px 10px}
+.smp .pcard .ev b{display:block;font:400 26px/1 var(--disp);color:var(--navyTx)}
+.smp .pcard .ev span{font-size:11px;color:var(--tx2)}
+.smp .pcard .sr{margin:0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.smp .pcard .sr .th{padding:6px 8px}
+.smp .pcard .th>*{text-align:center!important}.smp .pcard .th>:first-child{text-align:left!important}
+.smp .pcard .srr{display:grid;grid-template-columns:62px 30px 68px repeat(5,minmax(0,1fr));align-items:center;min-height:40px;padding:0 8px;border-top:1px solid var(--line2);font-size:12px}
+.smp .pcard .srr span{text-align:center;white-space:nowrap}.smp .pcard .srr span:first-child{text-align:left;font-size:11.5px}
+.smp .pcard .srr.g2{background:var(--greenTint)}
+.smp .pcard .sfoot{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 12px 4px}
+.smp .pcard .sfoot.one{grid-template-columns:1fr}
+.smp .pcard .nws{margin:0 12px;display:grid;gap:8px}
+.smp .pcard .nws div{padding:10px 12px;border-radius:10px;background:var(--bg2);font-size:12.5px;color:var(--tx)}
+.smp .pcard .nws em{display:block;font-style:normal;font-size:11px;color:var(--tx2);margin-bottom:2px}
+
+/* On a phone: the card rises over a scrim, fixed to the screen, its body scrolling under the grab handle. */
+.smp .pcard.over .psheet{position:fixed;left:6px;right:6px;bottom:6px;margin:0;z-index:51;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;transform:translateY(104%);transition:transform .5s var(--pop),visibility 0s .5s;visibility:hidden}
+.smp .pcard.over .psheet::-webkit-scrollbar{display:none}
+.smp .pcard.over.on .psheet{transform:none;visibility:visible;transition:transform .5s var(--pop),visibility 0s}
+.smp .pcard.over .scrim{position:fixed;inset:0;z-index:50;background:rgba(13,29,54,.45);opacity:0;pointer-events:none;transition:opacity .3s}
+.smp .pcard.over.on .scrim{opacity:1;pointer-events:auto}

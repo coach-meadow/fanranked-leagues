@@ -1,0 +1,106 @@
+# A whole league site on one computer or server: the site, its database and its sign-in.
+#
+#   docker compose up -d          start, or update after a pull
+#   docker compose logs site      the link that sets the site up
+#   docker compose down           stop, and keep everything
+#
+# There is nothing to fill in. To put the site on the web, see .env.example.
+
+name: league-site
+
+services:
+  site:
+    image: ghcr.io/coach-meadow/fanranked-leagues:${SITE_VERSION:-latest}
+    # With the code beside this file and no image to download, the image is built from it.
+    build: { context: ., dockerfile: league-site/Dockerfile }
+    command: ["node", "--env-file=/keys/site.env", "index.cjs"]
+    environment:
+      PUBLIC_SITE_URL: ${SITE_DOMAIN:+https://}${SITE_DOMAIN:-http://localhost:${SITE_PORT:-8080}}
+      AUTH_URL: http://auth:9999
+      ENABLE_SCHEDULERS: "true"
+    ports: ["${SITE_LISTEN:-0.0.0.0}:${SITE_PORT:-8080}:5000"]
+    volumes: ["keys:/keys:ro"]
+    depends_on:
+      keys: { condition: service_completed_successfully }
+      db: { condition: service_healthy }
+      auth: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Makes the site's passwords and keys the first time, then stops.
+  keys:
+    image: ghcr.io/coach-meadow/fanranked-leagues:${SITE_VERSION:-latest}
+    build: { context: ., dockerfile: league-site/Dockerfile }
+    command: ["node", "keys.mjs", "/keys"]
+    network_mode: none
+    healthcheck: { disable: true }
+    volumes: ["keys:/keys"]
+    restart: "no"
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD_FILE: /keys/db_password
+    configs:
+      - source: sign_in_schema
+        target: /docker-entrypoint-initdb.d/sign_in.sql
+    volumes: ["db:/var/lib/postgresql/data", "keys:/keys:ro"]
+    depends_on:
+      keys: { condition: service_completed_successfully }
+    healthcheck:
+      # Over the network, which opens only once a new database is ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+  # Supabase's sign-in server. Only the site can reach it.
+  auth:
+    image: supabase/gotrue:v2.200.0
+    command: ["sh", "-c", "set -a && . /keys/auth.env && exec auth"]
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://localhost
+      GOTRUE_SITE_URL: http://localhost
+      GOTRUE_DB_DRIVER: postgres
+      DB_NAMESPACE: auth
+      GOTRUE_DB_MAX_POOL_SIZE: 5
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
+      # The site makes every account itself, after it has checked the invite.
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_RATE_LIMIT_HEADER: X-Client-Ip
+    volumes: ["keys:/keys:ro"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9999/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+  # Answers at your own domain, with a certificate it gets and renews by itself. Off until .env turns it on.
+  https:
+    image: caddy:2
+    profiles: [https]
+    command: ["caddy", "reverse-proxy", "--from", "${SITE_DOMAIN:-localhost}", "--to", "site:5000"]
+    ports: ["80:80", "443:443"]
+    volumes: ["certificates:/data"]
+    depends_on: [site]
+    restart: unless-stopped
+
+configs:
+  sign_in_schema:
+    content: CREATE SCHEMA IF NOT EXISTS auth;
+
+volumes:
+  db:
+  keys:
+  certificates:

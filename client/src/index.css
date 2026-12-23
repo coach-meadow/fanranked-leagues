@@ -1,0 +1,970 @@
+/* Self-hosted webfonts (were Google Fonts <link>): html-to-image can't read
+   cross-origin stylesheets, so share-card PNG exports lost Bebas Neue/Inter
+   and the FanRanked wordmark degraded to a system font. Same-origin
+   @font-face rules embed correctly (and drop a third-party request). */
+@font-face {
+  font-family: "Bebas Neue";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/bebas-neue-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bebas Neue";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/bebas-neue-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* LIGHT MODE */
+:root {
+  --button-outline: rgba(0,0,0, .10);
+  --badge-outline: rgba(0,0,0, .05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(0,0,0, .03);
+  --elevate-2: rgba(0,0,0, .08);
+  /* Motion tokens: strong curves for UI (built-in CSS easings are too weak for deliberate motion) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --background: 0 0% 100%;
+  --foreground: 215 50% 15%;
+  --border: 210 15% 90%;
+  --card: 210 20% 98%;
+  --card-foreground: 215 50% 15%;
+  --card-border: 210 15% 92%;
+  --sidebar: 210 18% 96%;
+  --sidebar-foreground: 215 50% 18%;
+  --sidebar-border: 210 15% 90%;
+  --sidebar-primary: 100 55% 35%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 210 15% 91%;
+  --sidebar-accent-foreground: 215 50% 18%;
+  --sidebar-ring: 100 55% 35%;
+  --popover: 210 18% 96%;
+  --popover-foreground: 215 50% 15%;
+  --popover-border: 210 15% 88%;
+  --primary: 100 55% 35%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 215 50% 22%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 210 18% 93%;
+  --muted-foreground: 215 20% 45%;
+  --accent: 210 20% 92%;
+  --accent-foreground: 215 50% 18%;
+  --destructive: 0 84% 45%;
+  --destructive-foreground: 0 0% 100%;
+  /* Semantic status tokens: the app-wide "good/caution" pair that raw emerald-600/amber-600
+     classes have been standing in for. Values match text-emerald-600 / text-amber-600 so
+     converting call sites is visually a no-op. */
+  --success: 161 94% 30%;
+  --success-foreground: 0 0% 100%;
+  --warning: 32 95% 44%;
+  --warning-foreground: 0 0% 100%;
+  --input: 210 15% 75%;
+  --ring: 100 55% 35%;
+  --chart-1: 100 55% 35%;
+  --chart-2: 215 50% 35%;
+  --chart-3: 45 93% 47%;
+  --chart-4: 25 95% 53%;
+  --chart-5: 340 82% 52%;
+  /* Article-view source series (admin Content charts). Full colors, not
+     H S L triples: consumed directly as var(--view-src-*). CVD separation
+     and 3:1 surface contrast validated per mode in stack order reddit, x,
+     search, ext, internal; untracked is a deliberately recessive gray for
+     pre-capture history. */
+  --view-src-reddit: #e06210;
+  --view-src-x: #2f6bbf;
+  --view-src-search: #3f7d23;
+  --view-src-ext: #8b5cf6;
+  --view-src-internal: #c81e78;
+  --view-src-untracked: #a6adba;
+  /* Keeper Outlook and Keeper Value charts (Keeper Values Plan, Nov 3 2026): Keeper Cost and Next Season $.
+     Full colors; the pair passed the dataviz validator on light (CVD, lightness band, 3:1 on the surface). */
+  --keeper-cost: #2B6CB0;
+  --keeper-value: #5A9E2F;
+  /* Phase 3 (Keeper Market, trade cap bars): the bars behind the one the chart is about. */
+  --keeper-muted: #AEB8C4;
+  /* Admin dashboard palette (client/src/pages/admin/adminTheme.ts). Values are
+     the Tailwind 500 hues the admin charts and mix bars have always used;
+     .dark lifts the four semantic status hues one step for contrast. */
+  --admin-slate: 215 16% 47%;
+  --admin-slate-light: 215 20% 65%;
+  --admin-slate-faint: 213 27% 84%;
+  --admin-emerald: 160 84% 39%;
+  --admin-sky: 199 89% 48%;
+  --admin-violet: 258 90% 66%;
+  --admin-violet-light: 255 92% 76%;
+  --admin-amber: 38 92% 50%;
+  --admin-amber-light: 43 96% 56%;
+  --admin-amber-faint: 48 97% 77%;
+  --admin-indigo: 239 84% 67%;
+  --admin-teal: 173 80% 40%;
+  --admin-pink: 330 81% 60%;
+  --admin-lime: 84 81% 44%;
+  --admin-orange: 25 95% 53%;
+  --font-sans: Inter, sans-serif;
+  --font-mono: Inter, sans-serif; /* Numbers are Inter with tabular figures, never a monospace face (slashed zeros) */
+  --font-display: 'Bebas Neue', sans-serif;
+  --radius: .5rem;
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+
+/* Fallback for older browsers */
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+.dark {
+  --button-outline: rgba(255,255,255, .10);
+  --badge-outline: rgba(255,255,255, .05);
+  --opaque-button-border-intensity: 9;
+  --elevate-1: rgba(255,255,255, .04);
+  --elevate-2: rgba(255,255,255, .09);
+  --background: 215 30% 8%;
+  --foreground: 210 15% 95%;
+  --border: 215 20% 18%;
+  --card: 215 25% 11%;
+  --card-foreground: 210 15% 95%;
+  --card-border: 215 20% 15%;
+  --sidebar: 215 25% 12%;
+  --sidebar-foreground: 210 15% 92%;
+  --sidebar-border: 215 20% 16%;
+  --sidebar-primary: 100 55% 42%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 215 20% 18%;
+  --sidebar-accent-foreground: 210 15% 92%;
+  --sidebar-ring: 100 55% 42%;
+  --popover: 215 25% 14%;
+  --popover-foreground: 210 15% 95%;
+  --popover-border: 215 20% 18%;
+  --primary: 100 55% 42%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 215 35% 35%;
+  --secondary-foreground: 210 15% 95%;
+  --muted: 215 20% 16%;
+  --muted-foreground: 210 12% 65%;
+  --accent: 215 20% 16%;
+  --accent-foreground: 210 15% 92%;
+  --destructive: 0 84% 50%;
+  --destructive-foreground: 0 0% 100%;
+  /* Dark-mode success/warning match text-emerald-400 / text-amber-400. */
+  --success: 158 64% 52%;
+  --success-foreground: 215 30% 8%;
+  --warning: 43 96% 56%;
+  --warning-foreground: 215 30% 8%;
+  --input: 215 20% 28%;
+  --ring: 100 55% 42%;
+  --chart-1: 100 55% 50%;
+  --chart-2: 215 50% 55%;
+  --chart-3: 45 93% 55%;
+  --chart-4: 25 95% 60%;
+  --chart-5: 340 82% 60%;
+  /* Article-view source series, lighter steps for dark surfaces. */
+  --view-src-reddit: #e8681c;
+  --view-src-x: #5b8fd9;
+  --view-src-search: #5ea23c;
+  --view-src-ext: #977af5;
+  --view-src-internal: #e2489a;
+  --view-src-untracked: #7b8496;
+  /* Keeper chart pair for dark surfaces (validated with --mode dark). */
+  --keeper-cost: #4A8AD4;
+  --keeper-value: #66A83A;
+  --keeper-muted: #5B6675;
+  /* Admin status hues, one Tailwind step lighter (400) on dark backgrounds. */
+  --admin-emerald: 158 64% 52%;
+  --admin-sky: 198 93% 60%;
+  --admin-amber: 43 96% 56%;
+  --admin-amber-light: 46 97% 65%;
+  --admin-indigo: 234 89% 74%;
+
+/* Fallback for older browsers */
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  /* Cap the page at the viewport width so a transient wide element — most often
+   * a responsive/auto ad that briefly lays out wider than a phone screen before
+   * it resizes — can't stretch the document and make it "snap" back to the right
+   * width a second later. `clip` (not `hidden`) is deliberate: it doesn't create
+   * a scroll container, so the sticky staff rail and vertical scrolling keep
+   * working (verified). It must be on BOTH html and body — either one alone does
+   * not actually disable horizontal panning. Nested scrollers (the board table's
+   * own overflow-x-auto) are unaffected. */
+  html {
+    overflow-x: clip;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    overflow-x: clip;
+  }
+}
+
+/**
+ * Using the elevate system.
+ * Automatic contrast adjustment.
+ *
+ * <element className="hover-elevate" />
+ * <element className="active-elevate-2" />
+ *
+ * // Using the tailwind utility when a data attribute is "on"
+ * <element className="toggle-elevate data-[state=on]:toggle-elevated" />
+ * // Or manually controlling the toggle state
+ * <element className="toggle-elevate toggle-elevated" />
+ *
+ * Elevation systems have to handle many states.
+ * - not-hovered, vs. hovered vs. active  (three mutually exclusive states)
+ * - toggled or not
+ * - focused or not (this is not handled with these utilities)
+ *
+ * Even without handling focused or not, this is six possible combinations that
+ * need to be distinguished from eachother visually.
+ */
+@layer utilities {
+
+  /* Hide scrollbar but keep scroll functionality */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Hide ugly search cancel button in Chrome until we can style it properly */
+  input[type="search"]::-webkit-search-cancel-button {
+    @apply hidden;
+  }
+
+  /* Placeholder styling for contentEditable div */
+  [contenteditable][data-placeholder]:empty::before {
+    content: attr(data-placeholder);
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+  }
+
+  /* .no-default-hover-elevate/no-default-active-elevate is an escape hatch so consumers of
+   * buttons/badges can remove the automatic brightness adjustment on interactions
+   * and program their own. */
+  .no-default-hover-elevate {}
+
+  .no-default-active-elevate {}
+
+
+  /**
+   * Toggleable backgrounds go behind the content. Hoverable/active goes on top.
+   * This way they can stack/compound. Both will overlap the parent's borders!
+   * So borders will be automatically adjusted both on toggle, and hover/active,
+   * and they will be compounded.
+   */
+  .toggle-elevate::before,
+  .toggle-elevate-2::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    /*border-radius: inherit;   match rounded corners */
+    border-radius: inherit;
+    z-index: -1;
+    /* sits behind content but above backdrop */
+  }
+
+  .toggle-elevate.toggle-elevated::before {
+    background-color: var(--elevate-2);
+  }
+
+  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
+  .border.toggle-elevate::before {
+    inset: -1px;
+  }
+
+  /* Does not work on elements with overflow:hidden! */
+  .hover-elevate:not(.no-default-hover-elevate),
+  .active-elevate:not(.no-default-active-elevate),
+  .hover-elevate-2:not(.no-default-hover-elevate),
+  .active-elevate-2:not(.no-default-active-elevate) {
+    position: relative;
+    z-index: 0;
+  }
+
+  .hover-elevate:not(.no-default-hover-elevate)::after,
+  .active-elevate:not(.no-default-active-elevate)::after,
+  .hover-elevate-2:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:not(.no-default-active-elevate)::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    /*border-radius: inherit;   match rounded corners */
+    border-radius: inherit;
+    z-index: 999;
+    /* sits in front of content */
+    transition: background-color 160ms ease;
+  }
+
+  /* Hover tints only on devices that actually hover; touch taps otherwise leave a stuck hover state. */
+  @media (hover: hover) and (pointer: fine) {
+    .hover-elevate:hover:not(.no-default-hover-elevate)::after {
+      background-color: var(--elevate-1);
+    }
+    .hover-elevate-2:hover:not(.no-default-hover-elevate)::after {
+      background-color: var(--elevate-2);
+    }
+  }
+
+  .active-elevate:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-1);
+  }
+
+  .active-elevate-2:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-2);
+  }
+
+  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
+    inset: -1px;
+  }
+
+  /* Scroll-triggered fade-in animation */
+  .animate-on-scroll {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+  }
+
+  .animate-on-scroll.in-view {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Faster fade-in for elements already in view */
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Slide in from left */
+  .animate-slide-left {
+    opacity: 0;
+    transform: translateX(-30px);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+  }
+
+  .animate-slide-left.in-view {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  /* Slide in from right */
+  .animate-slide-right {
+    opacity: 0;
+    transform: translateX(30px);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+  }
+
+  .animate-slide-right.in-view {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  /* Scale in animation */
+  .animate-scale-in {
+    opacity: 0;
+    transform: scale(0.9);
+    transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+  }
+
+  .animate-scale-in.in-view {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Pulse animation for live badges */
+  .animate-pulse-subtle {
+    animation: pulseSoft 2s ease-in-out infinite;
+  }
+
+  @keyframes pulseSoft {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.6;
+    }
+  }
+
+  /* Bounce subtle animation */
+  .animate-bounce-subtle {
+    animation: bounceSoft 2s ease-in-out infinite;
+  }
+
+  @keyframes bounceSoft {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes slideUp {
+    from {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.3s ease-out forwards;
+  }
+
+  /* Float animation for decorative elements */
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    25% {
+      transform: translateY(-8px) rotate(2deg);
+    }
+    50% {
+      transform: translateY(-4px) rotate(-1deg);
+    }
+    75% {
+      transform: translateY(-10px) rotate(1deg);
+    }
+  }
+
+  /* Glow animation for highlighted elements */
+  .animate-glow {
+    animation: glow 3s ease-in-out infinite;
+  }
+
+  @keyframes glow {
+    0%, 100% {
+      box-shadow: 0 0 8px hsl(var(--primary) / 0.2);
+    }
+    50% {
+      box-shadow: 0 0 20px hsl(var(--primary) / 0.4);
+    }
+  }
+
+  /* Staggered animation delays for list items */
+  .stagger-1 { transition-delay: 50ms; }
+  .stagger-2 { transition-delay: 100ms; }
+  .stagger-3 { transition-delay: 150ms; }
+  .stagger-4 { transition-delay: 200ms; }
+  .stagger-5 { transition-delay: 250ms; }
+  .stagger-6 { transition-delay: 300ms; }
+  .stagger-7 { transition-delay: 350ms; }
+  .stagger-8 { transition-delay: 400ms; }
+  .stagger-9 { transition-delay: 450ms; }
+  .stagger-10 { transition-delay: 500ms; }
+
+  /* Shine effect for CTA buttons */
+  .shine-effect {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .shine-effect::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.2),
+      transparent
+    );
+    animation: shine 4s ease-in-out infinite;
+  }
+
+  @keyframes shine {
+    0% {
+      left: -100%;
+    }
+    15% {
+      left: 100%;
+    }
+    100% {
+      left: 100%;
+    }
+  }
+
+  /* Live indicator dot */
+  .live-dot {
+    position: relative;
+  }
+
+  .live-dot::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -12px;
+    transform: translateY(-50%);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: hsl(var(--primary));
+    animation: livePulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes livePulse {
+    0%, 100% {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+    50% {
+      opacity: 0.5;
+      transform: translateY(-50%) scale(1.3);
+    }
+  }
+
+  /* Row highlight for rankings - no layout changes on hover */
+  .ranking-row {
+    transition: background-color 0.2s ease;
+  }
+
+  /* Card entrance animation */
+  .card-animate {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+  }
+
+  .card-animate.in-view {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Gradient text effect */
+  .gradient-text {
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--secondary)));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* FRV badge color classes */
+  .frv-elite {
+    background: linear-gradient(135deg, hsl(var(--primary) / 0.15), hsl(var(--primary) / 0.25));
+    color: hsl(var(--primary));
+    border-color: hsl(var(--primary) / 0.3);
+  }
+
+  .frv-good {
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+  }
+
+  .frv-average {
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+  }
+
+  .frv-below {
+    background: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+  }
+
+  /* Live FRV ticker marquee — duplicated track translates 0 → -50% for a
+     seamless loop. Pauses on hover; honors reduced-motion. No permanent
+     will-change: the running animation is composited anyway, and the hint
+     kept two wide layers alive on every page.
+     */
+  .fr-marquee {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    animation: fr-marquee 44s linear infinite;
+  }
+  .fr-marquee-track:hover .fr-marquee {
+    animation-play-state: paused;
+  }
+  /* Route loading fallback (components/layout/RouteFallback.tsx): the grey
+     bars stay invisible for 150ms, so a route whose code is already cached
+     never flashes them. */
+  .fr-route-skeleton {
+    animation: fr-route-skeleton-in 1ms linear 150ms both;
+  }
+  @keyframes fr-route-skeleton-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  /* TickerMarquee adds .fr-ticker-paused while the tab is hidden or the
+     ticker is off screen: the marquee and the live dot stop. */
+  .fr-ticker-paused .fr-marquee,
+  .fr-ticker-paused .animate-ping {
+    animation-play-state: paused;
+  }
+  @keyframes fr-marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  /* Reduced motion: drop movement from tailwindcss-animate entrances/exits, keep fades */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-in,
+    .animate-out {
+      --tw-enter-translate-x: 0;
+      --tw-enter-translate-y: 0;
+      --tw-enter-scale: 1;
+      --tw-enter-rotate: 0;
+      --tw-exit-translate-x: 0;
+      --tw-exit-translate-y: 0;
+      --tw-exit-scale: 1;
+      --tw-exit-rotate: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fr-marquee,
+    .fr-ticker .animate-ping {
+      animation: none;
+    }
+  }
+
+  /* Mock Draft Machine paced reveal: a revealed pick's board/ticker cell flips
+     in and a room toast slides in. Both stop under reduced motion. */
+  .fr-pick-flip {
+    animation: fr-pick-flip 320ms ease-out both;
+    transform-origin: 50% 0;
+  }
+  @keyframes fr-pick-flip {
+    from { transform: rotateX(90deg); opacity: 0.2; }
+    to { transform: rotateX(0); opacity: 1; }
+  }
+  .fr-toast-in {
+    animation: fr-toast-in 200ms ease-out both;
+  }
+  @keyframes fr-toast-in {
+    from { transform: translateY(-6px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fr-pick-flip,
+    .fr-toast-in {
+      animation: none;
+    }
+  }
+
+  /* Gentle bounce for the VS divider / pulse for live dots. */
+  @keyframes fr-bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  .fr-bounce {
+    animation: fr-bounce 1.8s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fr-bounce { animation: none; }
+  }
+
+  /* Touch-friendly tap targets for mobile - min 44px for interactive elements */
+  @media (max-width: 639px) {
+    .touch-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    
+    /* Ensure all buttons and interactive elements have 44px minimum touch target height */
+    button:not([data-no-touch-target]),
+    [role="button"]:not([data-no-touch-target]),
+    a[class*="button"]:not([data-no-touch-target]) {
+      min-height: 44px;
+    }
+    
+    /* Ensure icon buttons have 44x44 minimum touch area */
+    button[class*="size-icon"]:not([data-no-touch-target]),
+    button[class*="h-9"][class*="w-9"]:not([data-no-touch-target]),
+    button[class*="h-10"][class*="w-10"]:not([data-no-touch-target]) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    
+    /* Clickable list items / rows should have adequate height */
+    .ranking-row,
+    [data-clickable-row] {
+      min-height: 48px;
+    }
+  }
+
+  /* Smooth scrolling on mobile */
+  .scroll-smooth-mobile {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+
+  /* Prevent text selection on interactive elements for mobile */
+  .no-select {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Safe area insets for notched devices */
+  .safe-area-inset-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  .safe-area-inset-top {
+    padding-top: env(safe-area-inset-top, 0);
+  }
+
+  /* Optimize tap highlight for mobile */
+  @media (hover: none) {
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+  }
+
+  /* Improve text readability on mobile */
+  @media (max-width: 639px) {
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+  }
+}
+
+/* StreamMachine header link: green base with a dark-orange sheen that sweeps
+   through the text (background-clip gradient; sits on an inner span so the
+   nav pill's hover background doesn't get clipped to the glyphs). */
+@keyframes sm-sheen {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.stream-machine-nav {
+  background-image: linear-gradient(
+    100deg,
+    hsl(var(--primary)) 0%,
+    hsl(var(--primary)) 40%,
+    #c2410c 50%,
+    hsl(var(--primary)) 60%,
+    hsl(var(--primary)) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sm-sheen 3.5s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-machine-nav { animation: none; }
+}
+
+/* Football sport theme (FanRanked Football). Burnt orange replaces the
+   baseball green wherever components read --primary; the navy accent and
+   background system is shared between sports. Wrap every /football route in
+   .sport-football — nothing outside the wrapper changes. */
+.sport-football {
+  --primary: 24 88% 38%;
+  --ring: 24 88% 38%;
+  --chart-1: 24 88% 38%;
+}
+.dark .sport-football {
+  --primary: 25 90% 46%;
+  --ring: 25 90% 46%;
+  --chart-1: 25 90% 52%;
+}
+
+/* Root-level football mode: set by useFootballTheme() on <html> for
+   /football/* routes and football war rooms. Radix dialogs, dropdowns, and
+   toasts render in portals OUTSIDE the .sport-football wrapper — without
+   this, every dialog on a football page came out baseball-green. */
+html.sport-football-mode {
+  --primary: 24 88% 38%;
+  --ring: 24 88% 38%;
+  --chart-1: 24 88% 38%;
+}
+html.dark.sport-football-mode {
+  --primary: 25 90% 46%;
+  --ring: 25 90% 46%;
+  --chart-1: 25 90% 52%;
+}
+
+/* Every font-mono cell keeps its column alignment through tabular figures now that the face is Inter. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The box starts at the slot's own
+   reserved height (--fr-ad-min), and RaptiveAdSlot shrinks it to the ad once
+   one renders.
+   */
+
+.fr-raptive-slot:not(.raptive-placeholder-sticky-sidebar) > .adthrive-ad {
+  min-height: var(--fr-ad-min, 250px) !important;
+  background: transparent !important;
+  /* The slot's own wrapper spaces it from the cards around it. */
+  margin-block: 0 !important;
+}
+
+/* On pages with the league bottom tab bar
+   (BottomBar sets the body class) lift it clear of the bar too. Verified live: video
+   580-680, bar 682-744, footer ad 744-844 on a 390x844 screen.
+   */
+body.fr-has-bottom-bar .adthrive-sticky-outstream-mobile {
+  margin-bottom: 64px !important;
+}
+
+
+body.adthrive-device-phone footer[role="contentinfo"] {
+  padding-bottom: 180px;
+}
+
+/* Baseball player page: Cards and KPI cells are white with a crisp 1px border
+; Scoped to the page's root
+   (.pp-scope) and to light mode only, so dark mode and every other page keep
+   the site's card tokens.
+   */
+:root:not(.dark) .pp-scope {
+  --card: 0 0% 100%;
+  --card-border: 210 15% 90%;
+}
+:root:not(.dark) .pp-scope .pp-tint {
+  background-color: hsl(210 20% 98%);
+}
+
+/* Player page stats table: league percentile bands on each season's stat
+   cells. Top 20 / 10 / 5 % green, bottom 20 / 10 / 5 % red;
+   the band itself comes from shared percentileBand. Light mode is a solid
+   tint under dark text; dark mode a translucent green-500 / red-500 so the
+   light text stays readable.
+   */
+.pct-band { color: hsl(var(--foreground)); }
+.pct-g1 { background-color: #E6F2DD; }
+.pct-g2 { background-color: #C9E3B5; }
+.pct-g3 { background-color: #A3CF86; }
+.pct-r1 { background-color: #FBE4E4; }
+.pct-r2 { background-color: #F5C4C4; }
+.pct-r3 { background-color: #EC9C9C; }
+.dark .pct-g1 { background-color: rgb(34 197 94 / 0.12); }
+.dark .pct-g2 { background-color: rgb(34 197 94 / 0.22); }
+.dark .pct-g3 { background-color: rgb(34 197 94 / 0.34); }
+.dark .pct-r1 { background-color: rgb(239 68 68 / 0.12); }
+.dark .pct-r2 { background-color: rgb(239 68 68 / 0.22); }
+.dark .pct-r3 { background-color: rgb(239 68 68 / 0.34); }
+
+/* 2027 Projections page (/projections) and the 2027 ADP page (/adp): the compare
+   series colors only. Everything else on the pages uses the site tokens. Fixed slot order from the dataviz reference
+   palette (validated for color vision deficiency, light and dark steps). */
+.pj27 { --pj-s1: #2a78d6; --pj-s2: #eb6834; --pj-s3: #1baf7a; --pj-s4: #eda100; --pj-s5: #e87ba4; }
+.dark .pj27 { --pj-s1: #3987e5; --pj-s2: #d95926; --pj-s3: #199e70; --pj-s4: #c98500; --pj-s5: #d55181; }

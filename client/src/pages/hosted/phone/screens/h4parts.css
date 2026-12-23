@@ -1,0 +1,8 @@
+/* Slice H4's shared parts (h4parts.tsx). */
+/* A card's footer row ("Load More", "All 10 Managers"): centered, over the kit's left-aligned button rows. */
+.hsp button.td.h4-more{grid-template-columns:1fr;justify-content:center;text-align:center;width:100%}
+.hsp .h4-more>*{text-align:center}
+/* The switch (.tog) as a button with a 44px tap target around it. */
+.hsp .h4-tog{border:0;padding:0;cursor:pointer;position:relative}
+.hsp .h4-tog::before{content:"";position:absolute;inset:-9px -4px}
+.hsp .h4-tog:disabled{opacity:.55;cursor:default}

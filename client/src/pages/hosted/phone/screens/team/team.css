@@ -1,0 +1,106 @@
+/* Hosted phone Team screen (slice H1): what a live roster needs beyond the spec's drawn rows, in the spec's values.
+   Scoped under .hsp, as hostedPhone.css is. */
+
+/* The slot tile is the move button (today's slot chip): it fills the spec's 38px tile, white as the spec draws every
+   tile (today's dark green "go" fill is not in the spec); green when it is where a player on the move can land. */
+.hsp .pr-s .hp-slot{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:inherit;font:inherit;color:inherit;letter-spacing:inherit}
+.hsp .pr-s:has(.hp-slot.tgt){background:var(--greenTint);color:var(--greenTx);box-shadow:inset 0 0 0 1.5px var(--green)}
+.hsp .pr-s .hp-slot.tgt{font:600 11px/1 var(--body)}
+.hsp .pr.hp-tgt{background:var(--greenTint)}
+.hsp .pr.hp-dim{opacity:.45}
+.hsp .hp-rowwrap[role="button"]{cursor:pointer}
+
+/* Line 2's marks: the minors M (today's purple), a pending move, the IL flag. */
+.hsp .ptg.hp-m{background:#7C3AED}
+.hsp .hp-pend{color:#C2410C;font-weight:600}
+.hsp .hp-il{color:var(--bad);font-weight:700}
+.hsp .gmr .hp-when{margin-left:4px;font-weight:500;color:var(--tx2)}
+.hsp .hp-open{color:var(--tx2);font-weight:500}
+.hsp .hp-cols{padding:0 10px 6px;background:var(--bg);border-bottom:1px solid var(--line2);font-size:11px;color:var(--tx2)}
+
+/* The date row: the Stat Range is a native picker behind the spec's "Today ▾" (16px so iOS does not zoom); off today
+   the row gains a Today button. */
+.hsp .dayrow.hp-off{grid-template-columns:44px minmax(0,1fr) 44px auto auto}
+.hsp .dayrow .hp-today{min-height:44px}
+.hsp .sel.hp-range{position:relative;white-space:nowrap}
+.hsp .sel.hp-range select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+.hsp .hp-live{color:var(--greenTx)}
+
+/* The team switcher behind the team name (a native picker over "Northside Nine ▾"). */
+.hsp .tmb-n.hp-sw{position:relative}
+.hsp .tmb-n.hp-sw select{position:absolute;inset:-6px 0;width:100%;opacity:0;font-size:16px;cursor:pointer}
+.hsp .tmblk .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+
+/* A closed section's chevron turns when it opens (Keeper Value, Outlook). */
+.hsp .lrow .chv .ic{transition:transform .2s}
+.hsp .lrow[aria-expanded="true"] .chv .ic{transform:rotate(90deg)}
+
+/* The legality notice: red once a reserve lapse past its grace stops moves (today's red banner), amber before. */
+.hsp .alertrow.hp-block{background:var(--badTint)}
+/* The Propose Trade row on another manager's team. */
+.hsp .onl.hp-visit{padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line2)}
+
+/* 44px taps without moving anything (each hit area grows past its drawn box): the slot tile (its own hit area in
+   place of the tile's, which would catch the tap above the button), each name, Franchise History. Optimize and
+   Start Active already reach 46px through the kit's .btn.sm::after; the switcher's picker already overhangs 6px. */
+.hsp .pr-s:has(.hp-slot)::after{content:none}
+.hsp .pr-s .hp-slot{position:relative}
+.hsp .pr-s .hp-slot::after{content:"";position:absolute;inset:-3px}
+.hsp .hp-rowwrap .pr-n[role="button"]{padding:14px 0;margin:-14px 0}
+.hsp .tmb-r .link{position:relative}
+.hsp .tmb-r .link::after{content:"";position:absolute;inset:-6px 0}
+
+/* The team's own color on the summary (today's TeamBlock through teamColorStyle): the block, its badge, the record
+   and the link take the team's tint. */
+.hsp .tmblk.hp-tc{border-bottom-color:var(--tb-btn-line,var(--line2))}
+.hsp .tmblk.hp-tc .av{background:var(--tb-ava-bg)}
+.hsp .tmblk.hp-tc .tmb-n,.hsp .tmblk.hp-tc .tmb-n .ic{color:inherit}
+.hsp .tmblk.hp-tc .tmb-r{color:var(--tb-sub)}
+.hsp .tmblk.hp-tc .tmb-r b,.hsp .tmblk.hp-tc .tmb-r .link{color:var(--tb-accent)}
+
+/* Today's What Total Counts beside the word Total, in the kit's look (fun/TotalInfo.tsx draws it inside the shell). */
+.hsp .totrow .hp-info{position:relative;display:inline-grid;place-items:center;width:15px;height:15px;margin:-3px 1px -3px 4px;vertical-align:-3px;border-radius:50%;background:var(--navy);color:#fff}
+.hsp .totrow .hp-info::after{content:"";position:absolute;inset:-13px}
+
+/* Team Settings direction A, "One Control Bar". */
+/* The bar: the day stepper, the range as a short dropdown, the navy gear. Offseason: "Show 2026 Season" and the gear. */
+.hsp .cbar{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;gap:8px;align-items:center;padding:10px 10px 0}
+.hsp .cbar.off{grid-template-columns:minmax(0,1fr) 44px}
+.hsp .cb-day{display:grid;grid-template-columns:44px auto 44px;align-items:center;height:44px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);background:var(--bg)}
+.hsp .cb-day .ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--tx)}
+.hsp .cb-day .d{font:400 20px/1 var(--disp);color:var(--navyTx);white-space:nowrap;padding-top:2px;text-align:center}
+.hsp .cbar .cb-r{width:100%;min-height:44px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);text-align:left}
+.hsp .cbar .cb-r .sl-l{color:var(--tx2);font-weight:500;font-size:12.5px}
+.hsp .cbar .cb-r b{font-weight:600}
+.hsp .cbar .cb-g{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--navy);color:#fff}
+.hsp .cb-sub{display:flex;gap:10px;justify-content:space-between;align-items:center;min-height:24px;padding:4px 12px 0;font-size:11.5px;color:var(--tx2)}
+.hsp .cb-sub .link{min-height:24px;font-size:11.5px}
+/* The cap line, offseason only. */
+.hsp .capl{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:0 12px;margin-top:8px;font-size:12px;color:var(--tx2);background:var(--bg);border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+.hsp .capl b{font-weight:600;font-size:13px;color:var(--tx)}
+/* The Keepers line, offseason only: "Keepers" and "3 of 10" in one font, the deadline, Declare. */
+.hsp .kline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:56px;padding:6px 12px;background:var(--bg);border-bottom:1px solid var(--line2)}
+.hsp .kl-t{display:flex;align-items:center;gap:8px}
+.hsp .kl-t b{font-weight:600;font-size:14px;line-height:1}
+.hsp .kl-t .fig{font:700 14px/1 Inter,sans-serif;color:var(--navyTx)}
+.hsp .kl-m{font-size:12px;color:var(--tx2)}
+.hsp .kline .btn.sm{min-height:40px}
+/* One-line alerts: the head, the (i), and on the offseason line the X. */
+.hsp .alertrow.hp-gray{background:var(--bg2)}
+.hsp .alertrow.hp-x{grid-template-columns:minmax(0,1fr) auto auto}
+.hsp .alertrow .al-x{width:44px;height:44px;margin:-10px -10px -10px 0;display:flex;align-items:center;justify-content:center;color:var(--tx2);background:transparent}
+/* A keeper's K after his name (the salary chip, .sbadge, is in hostedShell.css: the Players rows wear it too). */
+.hsp .kbadge{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:6px;border-radius:4px;background:#111;color:#fff;font:700 10px/1 Inter,sans-serif;font-style:normal;vertical-align:2px;letter-spacing:0}
+/* Team Settings and Stat Range: the range list in two columns (the groups and choices, .tsg and .opt2, are in hostedShell.css). */
+.hsp .tsg .btn.full{min-height:44px}
+.hsp .tsg-pad{padding:4px 0 12px}
+.hsp .rl{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 14px 12px}
+.hsp .rl-c{min-width:0}
+.hsp .rl-h{display:block;font-size:11.5px;font-weight:600;color:var(--tx2);margin:2px 0 4px 10px}
+
+.hsp [data-testid="hosted-team-settings"] .sh-h .h3,.hsp [data-testid="hosted-stat-range"] .sh-h .h3{font-size:24px}
+/* Offseason Mode's $ beside the name: whole dollars in the Players tab's B1b value face and size
+   (players.css .b1v: 400 18px var(--disp), navyTx), on a 16px line so line 1 keeps its 20px and the row its height. The
+   rank leads the stat line as one more cell, drawn like its neighbors (the kit's .pr-c.cc span), so it needs no rule.
+   */
+.hsp .pr .pf>.usd{font:400 18px/16px var(--disp);color:var(--navyTx);font-variant-numeric:tabular-nums}

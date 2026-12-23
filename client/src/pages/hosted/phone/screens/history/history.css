@@ -1,0 +1,8 @@
+/* Hosted Leagues on Phones, spec block `history`: the season row's Bebas year (tools/s4.mjs draws it inline), a record's
+   mark, and the Record Book dimmed while a new season loads. Scoped under .hsp. */
+.hsp .hhi-row{width:100%;text-align:left}
+.hsp .hhi-year{font:400 24px/1 var(--disp);color:var(--navyTx)}
+.hsp .hhi-mark{font-size:19px;white-space:normal;text-align:right;max-width:130px}
+.hsp .hhi-busy{opacity:.55}
+.hsp .tn.me b{color:var(--greenTx)}
+.hsp .tn .hhi-spread{display:block;font-size:11px;color:var(--tx3);margin-top:1px}

@@ -1,0 +1,11 @@
+/* Hosted Leagues on Phones, spec block `rules`: the key date row (tools/s4.mjs row2, drawn there inline), a rule's
+   quiet words, and the way back from the Constitution. Scoped under .hsp. */
+.hsp .hru-date{grid-template-columns:minmax(0,1fr) auto;min-height:56px;gap:8px;background:var(--bg)}
+.hsp .hru-date>span:first-child{white-space:normal}
+.hsp .hru-date .xs{display:block;margin-top:2px}
+.hsp .hru-date.past{color:var(--tx2)}
+.hsp .hru-date.past b{font-weight:400}
+.hsp .hru-tail{color:var(--tx2)}
+.hsp .hru-cats{font-weight:600;line-height:1.45}
+.hsp .hru-note{padding:8px 12px 10px;background:var(--bg)}
+.hsp .hru-back{display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:14px}

@@ -1,0 +1,48 @@
+/**
+ * A league site's settings from its host (Render), read before anything else starts. The wizard's free path asks for
+ * three: DATABASE_URL and two Supabase keys. The rest is worked out here from those and from what Render says itself.
+ * This file must not import the site's code: server/config.ts reads the settings once, as it loads.
+ */
+import { createHmac } from "crypto";
+
+export interface MissingSetting { name: string; why: string }
+
+/** The Supabase project a connection string belongs to: db.<ref>.supabase.co, or the pooler's user postgres.<ref>. */
+export function supabaseRef(databaseUrl: string | undefined): string | null {
+  let url: URL;
+  try { url = new URL(databaseUrl ?? ""); } catch { return null; }
+  return /^db\.([a-z0-9]{20})\.supabase\.co$/.exec(url.hostname)?.[1] ?? /^postgres\.([a-z0-9]{20})$/.exec(decodeURIComponent(url.username))?.[1] ?? null;
+}
+
+const isUrl = (s: string | undefined) => { try { return Boolean(new URL(s ?? "")); } catch { return false; } };
+
+/** Fills in what can be worked out and answers what the host still has to add. */
+export function fillSettings(env: NodeJS.ProcessEnv): MissingSetting[] {
+  const trimmed = (name: string) => { const v = env[name]?.trim(); if (v) env[name] = v; else delete env[name]; return v || undefined; };
+  for (const name of ["DATABASE_URL", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY", "TOKEN_ENCRYPTION_KEY", "PUBLIC_SITE_URL", "AUTH_URL"]) trimmed(name);
+
+  // process.env turns undefined into the word "undefined", which would read as a setting that is there.
+  const orElse = (name: string, value: string | undefined) => { if (!env[name] && value) env[name] = value; };
+  // Supabase's newer names for the same two keys.
+  orElse("SUPABASE_SERVICE_ROLE_KEY", env.SUPABASE_SECRET_KEY);
+  orElse("SUPABASE_ANON_KEY", env.SUPABASE_PUBLISHABLE_KEY);
+  // Sign-in beside the site is asked through the site itself (accounts/signInServer.ts).
+  if (env.AUTH_URL) env.SUPABASE_URL = `http://127.0.0.1:${env.PORT || 5000}`;
+  const ref = supabaseRef(env.DATABASE_URL);
+  if (!env.SUPABASE_URL && ref) env.SUPABASE_URL = `https://${ref}.supabase.co`;
+  orElse("PUBLIC_SITE_URL", env.RENDER_EXTERNAL_URL);
+  if (env.PUBLIC_SITE_URL) env.PUBLIC_SITE_URL = env.PUBLIC_SITE_URL.replace(/\/+$/, "");
+  if (env.TOKEN_ENCRYPTION_KEY) env.WAKE_SECRET ||= createHmac("sha256", env.TOKEN_ENCRYPTION_KEY).update("wake").digest("hex");
+
+  const missing: MissingSetting[] = [];
+  const need = (name: string, ok: boolean, why: string) => { if (!ok) missing.push({ name, why }); };
+  need("DATABASE_URL", isUrl(env.DATABASE_URL), env.DATABASE_URL
+    ? "This is not a web address the site can read. If your database password has symbols in it, reset it in Supabase to letters and numbers only."
+    : "In Supabase, press Connect, choose Session pooler and copy the connection string. Put your database password in it.");
+  need("SUPABASE_SECRET_KEY", Boolean(env.SUPABASE_SERVICE_ROLE_KEY), "In Supabase, open Project Settings, then API Keys, and copy the secret key.");
+  need("SUPABASE_PUBLISHABLE_KEY", Boolean(env.SUPABASE_ANON_KEY), "On the same Supabase page, copy the publishable key.");
+  if (env.DATABASE_URL && isUrl(env.DATABASE_URL)) need("SUPABASE_URL", isUrl(env.SUPABASE_URL), "Your Supabase project's address, such as https://abc.supabase.co.");
+  need("TOKEN_ENCRYPTION_KEY", Boolean(env.TOKEN_ENCRYPTION_KEY), "Render makes this one for you. Anywhere else, make it with: openssl rand -hex 32");
+  need("PUBLIC_SITE_URL", isUrl(env.PUBLIC_SITE_URL), "This site's own address. Render fills it in by itself.");
+  return missing;
+}

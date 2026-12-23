@@ -1,0 +1,96 @@
+/* The Waiver section's four screens (spec-screens/waiver.html, fits.html, board.html,
+   prospects.html). Each spec block's <style> ported verbatim under .smp .wv (the screen's root) with the screen's own
+   class (.fits, .board, .pros) for the rules one screen changes. Values are the spec's.
+   */
+
+.smp .wv .wsrch{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:10px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--tx3);font-size:14px}
+.smp .wv .wsrch input{all:unset;flex:1 1 auto;min-width:0;font-size:14px;color:var(--tx)}
+.smp .wv .wsrch input::placeholder{color:var(--tx3);opacity:1}
+.smp .wv .nb{margin-top:10px}
+.smp .wv .nb button.on{position:relative}
+.smp .wv .nb button.on::before{content:"";position:absolute;left:24%;right:24%;bottom:0;height:3px;background:var(--lime)}
+.smp .wv .lst{background:var(--bg)}
+.smp .wv .wr{display:grid;grid-template-columns:30px minmax(0,1fr) auto 40px;column-gap:9px;align-items:center;padding:9px 10px 8px;border-bottom:1px solid var(--line2);cursor:pointer}
+.smp .wv .wr.noadd{grid-template-columns:30px minmax(0,1fr) auto}
+.smp .wv .wr:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.smp .wv .wr .rkn{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:700 12px/1 var(--body);color:var(--navyTx);background:var(--bg2)}
+.smp .wv .wr .nm{display:flex;align-items:center;gap:5px;min-width:0}
+.smp .wv .wr .nm b{font:600 14px/1.15 var(--body);color:var(--greenTx);white-space:nowrap}
+.smp .wv .wr .wsub{font-size:11px;color:var(--tx2);margin-top:2px;white-space:nowrap}
+.smp .wv .wr .val{text-align:right}
+.smp .wv .wr .val b{display:block;font:400 21px/1 var(--disp);color:var(--navyTx)}
+.smp .wv .wr .val span{display:block;font-size:10.5px;color:var(--tx2);margin-top:1px;white-space:nowrap}
+.smp .wv .add{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--greenTx);box-shadow:inset 0 0 0 1.5px var(--greenLine);position:relative}
+.smp .wv .add::after{content:"";position:absolute;inset:-4px}
+.smp .wv .add.no{color:var(--tx3);box-shadow:inset 0 0 0 1px var(--line);font:600 9.5px/1.1 var(--body);text-align:center}
+.smp .wv .ln{grid-column:1/-1;display:grid;margin-top:7px;font-size:12.5px;font-weight:500;color:var(--tx)}
+.smp .wv .ln>span{text-align:center}
+.smp .wv .ln .z{color:var(--tx3);font-weight:400}
+.smp .wv .th{padding:6px 10px 5px}
+.smp .wv .th>*{text-align:center!important}
+.smp .wv .foot{padding:10px 12px 12px;font-size:11.5px;color:var(--tx2);display:flex;justify-content:space-between;gap:12px;background:var(--bg)}
+.smp .wv .foot .links{display:flex;gap:14px}
+
+/* Best: the value strip. */
+.smp .wv .vs-h{display:flex;align-items:baseline;justify-content:space-between;padding:12px 12px 4px}
+.smp .wv .vs-b{position:relative;height:46px;margin:0 16px;border-bottom:2px solid var(--line)}
+.smp .wv .vs-b i{position:absolute;bottom:0;width:12px;height:12px;margin-left:-6px;margin-bottom:-7px;border-radius:50%;background:var(--navy);opacity:.55;box-shadow:0 0 0 2px var(--bg)}
+.smp .wv .vs-b b{position:absolute;bottom:14px;transform:translateX(-90%);font:600 11px/1 var(--body);color:var(--greenTx);white-space:nowrap}
+.smp .wv .vs-ax{display:flex;justify-content:space-between;margin:9px 12px 0;font-size:10.5px;color:var(--tx3)}
+/* The list's top in full, your weakest starter as a hollow ring on the same track (the desktop's .wv-pena). */
+.smp .wv .vs-b i.ld{opacity:1}
+.smp .wv .vs-b i.seat{opacity:1;background:var(--bg);box-shadow:inset 0 0 0 2px var(--tx3),0 0 0 2px var(--bg)}
+.smp .wv .vs-b b.seat{transform:translateX(-10%);color:var(--tx2)}
+/* The rows under the strip and in More Lists: a label, its figure, a chevron where it opens a page. */
+.smp .wv .vs-k{padding:2px 12px 4px}
+.smp .wv .vs-k .kv:last-child{border-bottom:0}
+.smp .wv .vs-k .kv b{display:flex;align-items:center;gap:4px;font-weight:600;color:var(--tx);white-space:nowrap}
+.smp .wv button.kv{width:100%;background:none;text-align:left;cursor:pointer;gap:10px}
+
+/* For You. */
+.smp .wv .spots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:10px 10px 10px;text-align:center}
+.smp .wv .spots div{display:grid;gap:4px}
+.smp .wv .spots em{font-style:normal;font-size:9.5px;color:var(--greenTx);font-weight:600;white-space:nowrap}
+.smp .wv .fg-h{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px 6px;background:var(--greenTint);font-size:12px;color:var(--tx2);border-bottom:1px solid var(--greenLine)}
+.smp .wv .fg-h b{color:var(--greenTx);font-weight:700}
+.smp .wv.fits .wr.gn{grid-template-columns:44px minmax(0,1fr) 56px 40px}
+.smp .wv.fits .wr.gn.noadd{grid-template-columns:44px minmax(0,1fr) 56px}
+/* The Board's second line wraps rather than run into the meter's label (a player with three or four positions). */
+.smp .wv.board .wr .wsub{white-space:normal}
+.smp .wv .gain{display:flex;align-items:center;justify-content:center;height:30px;border-radius:8px;background:var(--greenTint)}
+.smp .wv .gain b{font:400 19px/1 var(--disp);color:var(--greenTx)}
+.smp .wv .gb{height:8px;border-radius:4px;background:var(--bg3);overflow:hidden}
+.smp .wv .gb i{display:block;height:100%;background:var(--green);border-radius:4px}
+
+/* Board. */
+.smp .wv .own{display:block!important;height:4px;border-radius:2px;background:var(--bg3);margin:4px 0 2px auto;width:46px;overflow:hidden}
+.smp .wv .own i{display:block;height:100%;background:var(--navy)}
+.smp .wv.board .rkn{font-size:11px!important}
+.smp .wv .sheetdemo{margin:14px 8px 0;border-radius:24px;background:var(--bg);box-shadow:0 -10px 34px rgba(5,12,24,.22),0 0 0 1px var(--line);padding-bottom:14px}
+.smp .fs{padding:0 14px}
+.smp .fs .xs.b{margin-bottom:6px;color:var(--tx)}
+/* A chip grid whose words may run to two lines (the Fantasy Team names): never clipped. */
+.smp .fs .chipgrid.chipwrap .chip{display:flex;align-items:center;justify-content:center;line-height:1.2;padding:8px 6px}
+/* All Players' Rostered tab: your players green-tinted, the fantasy team over its manager on the right (wrapping, never
+   clipped) with the Trade link under it, the group head over the line. */
+.smp .wv .wr.me{background:var(--greenTint)}
+.smp .wv .rteam{display:grid;justify-items:end;gap:3px;max-width:128px;text-align:right}
+.smp .wv .rteam .tn b,.smp .wv .rteam .tn span{white-space:normal;overflow:visible}
+.smp .wv .th.rgrp{padding-bottom:0;border-bottom:0;font-weight:600;color:var(--tx3)}
+
+/* Prospects. */
+.smp .wv.pros .wr{grid-template-columns:30px minmax(0,1fr) 86px 44px}
+.smp .wv.pros .wr.noadd{grid-template-columns:30px minmax(0,1fr) 86px}
+.smp .wv.pros .wr .wsub{white-space:normal}
+.smp .wv .lad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;align-items:center}
+.smp .wv .lad i{height:6px;border-radius:2px;background:var(--bg3);font:700 9px/16px var(--body);font-style:normal;color:#fff;text-align:center;white-space:nowrap}
+.smp .wv .lad i.on{height:16px;background:var(--navy);min-width:22px;justify-self:center;padding:0 2px}
+/* The steps he has passed, shaded (the desktop's .pr-lad i.f); in dark a step above the track. */
+.smp .wv .lad i.f{background:#9AA8BA}
+.dark .smp .wv .lad i.f{background:var(--tx3)}
+/* The Stats view's three ranks on their own line under positions and age. */
+.smp .wv .wsub .prk{display:block;margin-top:1px}
+.smp .wv .wsub .prk .nw{white-space:nowrap}
+.smp .wv .lad span{grid-column:1/-1;font-size:10px;color:var(--tx2);text-align:center;margin-top:2px}
+.smp .wv.pros .add.no{width:44px;height:36px}
+.smp .wv .nog{display:block!important;text-align:left;color:var(--tx3);font-weight:400;font-size:12px}

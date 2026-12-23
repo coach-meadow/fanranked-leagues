@@ -1,0 +1,60 @@
+/* Scoped under .hsp so nothing leaks into other screens.
+   */
+
+/* A contract's year boxes, right under the $ on the row's second line */
+.hsp .ybx{display:inline-flex;align-items:center;gap:2px;flex-shrink:0}
+.hsp .ybx i{display:block;width:10px;height:10px;border-radius:2px;background:#D9DFE7}
+.hsp .ybx i.f{background:var(--navy)}
+.hsp .ybx i.flt{background:var(--green)}
+.dark .hsp .ybx i{background:var(--line)}
+.dark .hsp .ybx i.f{background:var(--navyTx)}
+.dark .hsp .ybx i.flt{background:var(--green)}
+/* The legend in the (i) */
+.hsp .ilg{display:grid;gap:7px;margin-top:10px}
+.hsp .ylg{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;color:#DCE4EF}
+.hsp .ylg .ybx{justify-content:center;background:#fff;padding:3px 4px;border-radius:4px}
+.hsp .ylg .ybx i{background:#D9DFE7}.hsp .ylg .ybx i.f{background:var(--navy)}.hsp .ylg .ybx i.flt{background:var(--green)}
+
+/* My Team | League */
+.hsp .lvseg .seg{margin:10px 10px 0}
+.hsp .lvseg .seg-b{height:40px;line-height:40px}
+
+/* The League board: the name pinned left, every column in one shared sideways scroll */
+.hsp .lgh{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:8px 14px 4px;font-size:12px;color:var(--tx2)}
+.hsp .lght{display:inline-flex;align-items:center;gap:2px}
+.hsp .lgh .b1sw{display:inline-flex;align-items:center;gap:1px;font-weight:600;color:var(--greenTx);white-space:nowrap}
+.hsp .lgh .b1sw .ic{width:13px;height:13px}
+.hsp .lgh .b1all{display:none;font-weight:600;white-space:nowrap}
+.hsp .lgh.fits .b1all{display:inline}.hsp .lgh.fits .b1sw{display:none}
+.hsp .lgcard{position:relative;padding:0;overflow:hidden}
+.hsp .lgcard::after{content:"";position:absolute;top:0;bottom:0;right:0;width:18px;background:linear-gradient(270deg,var(--bg),rgba(255,255,255,0));pointer-events:none;opacity:0;transition:opacity .15s}
+.hsp .lgcard:has(.lgt:not(.s1))::after{opacity:1}
+.hsp .lgt{--lgn:128px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;container-type:inline-size}
+.hsp .lgt::-webkit-scrollbar{display:none}
+.hsp .lgr{display:grid;width:max-content;min-width:100%;align-items:center;column-gap:0;padding:0;margin:0;border:0;border-bottom:1px solid var(--line2);background:var(--bg);text-align:left;font:inherit;color:inherit;box-sizing:border-box}
+.hsp .lgB{min-height:52px;cursor:pointer}
+.hsp .lgH{background:var(--bg2)}
+.hsp .lgH button{min-height:40px;display:flex;align-items:center;justify-content:center;font:700 10.5px/1.1 var(--body);color:var(--tx2);background:none;border:0;padding:0;cursor:pointer}
+.hsp .lgH button.on{color:var(--navyTx)}
+.hsp .lgl{position:relative;display:inline-block}
+.hsp .lga{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:2px;font-style:normal;font-size:7px}
+.hsp .lgL{position:sticky;left:0;z-index:2;align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 6px 6px 12px;background:inherit;min-width:0}
+.hsp .lgL::after{content:"";position:absolute;top:0;bottom:0;left:100%;width:16px;opacity:0;transition:opacity .15s;pointer-events:none;background:linear-gradient(90deg,var(--bg),rgba(255,255,255,0))}
+.hsp .lgH .lgL{font:700 10.5px/1 var(--body);color:var(--tx2)}
+.hsp .lgH .lgL::after{background:linear-gradient(90deg,var(--bg2),rgba(244,246,249,0))}
+.hsp .lgt:not(.s0) .lgL::after{opacity:1}
+.hsp .lgn{font:600 13px/1.2 var(--body);color:var(--tx);min-width:0}
+.hsp .lgB.me{background:var(--greenTint)}
+.hsp .lgB.me .lgn{color:var(--greenTx)}
+.hsp .lgB.me .lgL::after{background:linear-gradient(90deg,var(--greenTint),rgba(234,244,228,0))}
+.hsp .lgch{width:14px;height:14px;flex-shrink:0;color:var(--tx3);transition:transform .15s}
+.hsp .lgB.open .lgch{transform:rotate(180deg)}
+.hsp .lgv{text-align:center;font:400 18px/1 var(--disp);color:var(--navyTx);white-space:nowrap}
+.hsp .lgv.dn{color:var(--bad)}
+.hsp .lgv.wd{font:600 12.5px/1.2 var(--body)}
+.hsp .lgv.up{color:var(--greenTx)}
+.hsp .lgx{position:sticky;left:0;z-index:4;width:100cqw;box-sizing:border-box;background:var(--bg);border-bottom:1px solid var(--line)}
+.hsp .lgxh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 0 12px;font:600 12px/1.2 var(--body);color:var(--tx2)}
+.hsp .lgxh .link{min-height:40px;padding:0 10px;display:inline-flex;align-items:center;font:600 13px/1 var(--body);color:var(--greenTx)}
+.hsp .lgx .ph-help{padding:6px 12px 12px}
+.hsp .lgx .pr:last-child{border-bottom:0}

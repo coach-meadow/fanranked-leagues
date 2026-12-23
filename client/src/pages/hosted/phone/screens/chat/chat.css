@@ -1,0 +1,3 @@
+/* Hosted Leagues on Phones, spec block `chat`: a private channel's tag beside its name. Scoped under .hsp. */
+.hsp .hch-priv{margin-left:6px;vertical-align:1px}
+.hsp .chan .hch-prev{overflow-wrap:anywhere}

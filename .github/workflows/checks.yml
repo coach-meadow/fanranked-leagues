@@ -1,0 +1,41 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: site, POSTGRES_PASSWORD: site, POSTGRES_DB: site }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      # The whole setup, from an empty database to a league, on the built site.
+      - run: npx tsx script/league-site/agentCheck.ts
+        env: { DATABASE_URL: "postgres://site:site@127.0.0.1:5432/site" }
+  # What a host does: one command, and the site prints its setup link.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build site
+      - run: docker compose up -d --wait
+      - run: |
+          curl -fsS http://localhost:8080/healthz
+          docker compose logs site | grep "Set up your site: http://localhost:8080/setup#code="
+      - if: failure()
+        run: docker compose logs

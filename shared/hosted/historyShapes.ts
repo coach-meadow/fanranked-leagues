@@ -1,0 +1,33 @@
+/**
+ * A past season as the league keeps it (hosted_season_history.data, migration 0087): its standings, matchups, draft,
+ * moves and closing rosters, one shape per kind. An import from another host writes these rows; the record book, the
+ * season pages and every other history read take them from here and never need to know which host they came from.
+ */
+import type { HostedFormat } from "./scoringFormats";
+
+export const HISTORY_KINDS = ["standings", "matchups", "draft", "transactions", "rosters"] as const;
+export type HistoryKind = (typeof HISTORY_KINDS)[number];
+export const hiddenValue = (v: unknown) => /^-+hidden-+$/i.test(String(v ?? "").trim());
+export const cleanNick = (v: unknown): string | null => { const n = String(v ?? "").trim(); return n && !hiddenValue(n) && n.toLowerCase() !== "unknown" ? n : null; };
+export const cleanGuid = (v: unknown): string | null => { const g = String(v ?? "").trim(); return g && !hiddenValue(g) ? g : null; };
+
+export interface HistoryTeamRef { teamKey: string; name: string; franchiseId: string | null; manager?: string | null }
+export interface HistoryStandingRow extends HistoryTeamRef { rank: number; managerId?: string | null; wins: number; losses: number; ties: number; pct: string | null; pointsFor: number | null; gamesBack: string | null; playoffSeed: number | null; division?: string | null; stats: Record<string, number>; /** A row built from the season archive (shared/hosted/archivedSeason): the archive's own text when it reads as neither a record nor points, shown in place of the record. */ line?: string | null }
+export interface HistoryStandings { format: HostedFormat; categories: string[]; rows: HistoryStandingRow[]; champion: string | null; runnerUp: string | null; playoffs: boolean; leagueName: string | null; teams: number; /** The playoffs ran but their result did not come over (Fantrax's scores read failed): no champion is named, and these two played the final when the public schedule shows them. */ winnerUnknown?: { finalists: [string, string] | null }; /** Standings built from the season archive: the team keys in the championship bracket, whose seeds the archive does not keep (buildBracket starts them alive, with no seed numbers). */ playoffField?: string[] | null }
+
+export interface HistoryCategoryLine { cat: string; a: number | null; b: number | null; winner: "a" | "b" | "tie" | null }
+export interface HistoryGame { a: HistoryTeamRef & { points: number | null; stats: Record<string, number> }; b: (HistoryTeamRef & { points: number | null; stats: Record<string, number> }) | null; /** Yahoo's flags on the matchup itself (imports since Sep 23 2026; older rows carry only the week's). */ playoff?: boolean; consolation?: boolean; result: { kind: "h2h_categories"; wins: number; losses: number; ties: number; perCategory: HistoryCategoryLine[]; /** A hosted week the league left out of the record (Count 0-0 Results). */ notCounted?: boolean; /** A hosted tied matchup a tie-breaker settled: the rule, and the side it picked. */ tiebreak?: string; winner?: "a" | "b" | "tie" } | { kind: "h2h_points"; a: number; b: number; winner: "a" | "b" | "tie"; notCounted?: boolean; tiebreak?: string } | { kind: "bye" } }
+export interface HistoryWeek { week: number; start: string | null; end: string | null; playoff: boolean; consolation: boolean; round: number | null; games: HistoryGame[] }
+export interface HistoryMatchups { format: HostedFormat; categories: string[]; weeks: HistoryWeek[]; startWeek: number | null; endWeek: number | null; playoffStartWeek: number | null }
+
+export interface HistoryDraftPick { pick: number; round: number; teamKey: string; teamName: string; franchiseId: string | null; yahooPlayerId: string | null; /** The provider's own player id (Fantrax imports, Sep 24 2026). */ providerPlayerId?: string | null; playerId: string | null; name: string; position: string | null; team: string | null; cost: number | null; /** A keeper pick (Fantrax imports since Dec 5 2026: made before the draft started); absent when unknown. */ keeper?: boolean }
+export interface HistoryDraft { type: string | null; auction: boolean; rounds: number; /** When Yahoo held the draft (imports since Sep 23 2026); trades after it move the NEXT season's picks. */ draftAt?: string | null; picks: HistoryDraftPick[] }
+
+export interface HistoryMovePlayer { name: string; playerId: string | null; yahooPlayerId: string | null; providerPlayerId?: string | null; position: string | null; team: string | null; move: "add" | "drop" | "trade"; from: { type: string | null; teamKey: string | null; name: string | null }; to: { type: string | null; teamKey: string | null; name: string | null } }
+export interface HistoryMove { key: string; type: "add" | "drop" | "add_drop" | "trade" | "commish" | "other"; status: string; at: string | null; teamKey: string | null; teamName: string | null; franchiseId: string | null; bid: number | null; players: HistoryMovePlayer[]; trade: { traderTeamKey: string | null; traderName: string | null; traderFranchiseId: string | null; tradeeTeamKey: string | null; tradeeName: string | null; tradeeFranchiseId: string | null; picks: { round: number; originalTeamName: string | null; /** Imports since Sep 23 2026. */ originalTeamKey?: string | null; fromTeamKey: string | null; toTeamKey: string | null; /** The draft year Fantrax names on a traded pick (Yahoo picks carry none). */ year?: number | null }[]; /** Claim budget or cap space traded (Fantrax imports since Dec 15 2026). */ money?: HistoryTradeMoney[] } | null }
+/** Money one side of an imported trade sent: a claim budget (FAAB) or cap space, with the season Fantrax names on it. */
+export interface HistoryTradeMoney { kind: "faab" | "cap_space"; amount: number | null; year: number | null; fromTeamKey: string | null; toTeamKey: string | null }
+export interface HistoryTransactions { count: number; byType: Record<string, number>; items: HistoryMove[]; /** Fantrax imports since Dec 5 2026: every add and drop of the season was read (the Helper read every page and each row was a move FanRanked could read). Absent: not known, so a missing add proves nothing. */ movesComplete?: boolean }
+
+export interface HistoryRosterPlayer { name: string; playerId: string | null; yahooPlayerId: string | null; providerPlayerId?: string | null; position: string | null; team: string | null; slot: string | null; status: string | null; keeper: { kept: boolean; cost: number | null } | null; /** A Fantrax salary league's salary and contract name that season (imports since Nov 16 2026). */ salary?: number; contract?: string }
+export interface HistoryRosters { at: { week: number | null; date: string | null }; teams: (HistoryTeamRef & { players: HistoryRosterPlayer[] })[] }

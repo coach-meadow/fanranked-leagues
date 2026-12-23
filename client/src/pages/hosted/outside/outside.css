@@ -1,0 +1,110 @@
+/* Hosted Leagues on Phones, slice H6 "Outside the League": the start-a-league wizard (/leagues/new), the invite page
+   (/leagues/join/:token) and the leagues hub (/leagues, /leagues/sample). The root is H0's HostedRoot (.smp.hsp) with
+   .hpo: the kit (phoneKit.css) carries the tokens and the shared parts (.sh, .stack, .card, .td, .btn, .sel, .kpis,
+   .ptabs, .onl, .tag, sheets) and H0's port of spec/hosted.css (phone/hostedPhone.css, generated) the hosted parts
+   these screens draw (.hb-bar, .lrow, .fl, .fin, .rr, .pips, .opt, .stickybar). This file adds only what a real page
+   needs that a drawn phone does not (a pinned bar, links and buttons as rows, real inputs, safe areas, a step count
+   other than eleven), scoped under .hpo so nothing here reaches another screen. Loaded after both (outsideStyles.ts),
+   so a rule here wins a tie. */
+
+/* The page: */
+.smp.hpo{min-height:100dvh;display:flex;flex-direction:column;background:var(--page)}
+.hpo .hpo-body{flex:1 1 auto;min-width:0}
+/* The shell's sheets stop over its bottom bar (hostedShell.css .hsp .scrim.smp-fixed); these pages have none, so a
+   sheet's scrim covers the whole screen again, as the kit draws it (phoneShell.css). */
+.hpo .scrim.smp-fixed{z-index:50;bottom:0}
+
+/* The title bar pinned to the top as the page scrolls. */
+.hpo .hb-bar{position:sticky;top:0;z-index:30}
+.hpo .hb-bar .ib{position:relative}
+.hpo .hb-bar .ib:active{background:rgba(255,255,255,.12)}
+.hpo .hb-bar .t span:empty{display:none}
+/* The bar's right slot, where a screen portals its own menu button (the wizard's Start Over menu). */
+.hpo .hb-bar .hb-r{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.hpo .hb-bar .hb-r:empty{display:block}
+/* The leagues hub's tabs pin under the bar. */
+.hpo .ptabs.hpo-tabs{position:sticky;top:56px;z-index:29}
+.hpo .ptabs.hpo-tabs a{height:44px;font:400 18px/44px var(--disp);text-align:center;color:var(--tx2);position:relative;white-space:nowrap;text-decoration:none;display:block}
+.hpo .ptabs.hpo-tabs a.on{color:var(--greenTx)}
+.hpo .ptabs.hpo-tabs a.on::after{content:"";position:absolute;left:18%;right:18%;bottom:-1px;height:3px;background:var(--green);border-radius:2px 2px 0 0}
+
+/* Rows that are links or buttons (a door, a sample, an option, a rule): the full width, the text color, no underline. */
+.hpo .lrow,.hpo .rr,.hpo .opt{width:100%;text-align:left;color:var(--tx);text-decoration:none}
+.hpo .lrow b{font-weight:600}
+.hpo .lrow:active,.hpo button.rr:active{background:var(--bg2)}
+.hpo button.rr{align-items:center}
+.hpo .card>:last-child.lrow,.hpo .card>:last-child.fl,.hpo .card>:last-child.rr,.hpo .card>:last-child.opt,.hpo .card>:last-child.td{border-bottom:0}
+/* A setting changed from FanRanked Standard: its answer in the text color, bold. */
+.hpo .fl .d.chg{font-weight:600;color:var(--tx)}
+
+/* A real input in the field (.fin): the field draws the box; 16px type so iOS does not zoom on focus. */
+.hpo .fin{gap:8px}
+.hpo .fin em{flex:none}
+.hpo .fin input{flex:1 1 auto;min-width:0;height:100%;border:0;outline:0;background:transparent;padding:0;font:400 16px/1 var(--body);color:var(--tx)}
+.hpo .fin input::placeholder{color:var(--tx3);opacity:1}
+.hpo .fin:focus-within{box-shadow:inset 0 0 0 2px var(--green)}
+.hpo .fin.bad{box-shadow:inset 0 0 0 2px var(--bad)}
+
+/* The wizard's pips: one per step (the spec draws eleven); a step with a problem hollow and red, not only red (W131). */
+.hpo .pips{grid-template-columns:repeat(var(--n,11),1fr)}
+.hpo .pips i.bad{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--bad)}
+.hpo .opt .tag{margin-left:6px;vertical-align:2px}
+.hpo .opt:disabled{cursor:not-allowed}.hpo .opt:disabled b,.hpo .opt:disabled .rd{opacity:.45}
+/* On a real page the sticky footer sits on the screen's bottom edge, over the phone's home bar. */
+.hpo .stickybar.hpo-foot{display:block;position:sticky;bottom:0;z-index:20;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.hpo .stickybar .row2,.hpo .stickybar .foot2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.hpo .btn:disabled{opacity:.5;cursor:not-allowed}
+.hpo .btn.out{color:var(--tx)!important}
+
+/* Dark mode: the Bebas option titles in the text color. */
+.dark .hpo .opt b{color:var(--tx)}
+
+/* A spec .td used as a full-width text button at the foot of a card (All 11 Samples, Best Ball and Contract). */
+.hpo button.td.link,.hpo a.td.link{grid-template-columns:1fr;text-align:center;justify-items:center;text-decoration:none}
+.hpo .td.link>*{text-align:center}
+/* 44px tap areas around the spec's text links (app.css .link::after). */
+.hpo .link{position:relative}
+.hpo .link::after{content:"";position:absolute;inset:-13px -6px}
+.hpo .td.link::after,.hpo .lrow .link::after{content:none}
+.hpo a.link{text-decoration:none}
+
+/* A row that opened in place (a wizard setting): its control under the row, on the card's white. */
+.hpo .flo{background:var(--bg);border-bottom:1px solid var(--line2)}
+.hpo .flo>.fl{border-bottom:0}
+.hpo .flo.ring{box-shadow:inset 0 0 0 2px var(--green)}
+.hpo .flb{padding:0}
+
+/* Wizard menu and sheet rows. */
+.hpo-sheet .lrow,.smp .hpo-sheet .lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border-bottom:1px solid var(--line2);font-size:14px;width:100%;text-align:left;color:var(--tx);text-decoration:none}
+.smp .hpo-sheet .lrow .d{display:block;font-size:11.5px;color:var(--tx2);margin-top:2px}
+.smp .hpo-sheet .lrow b{font-weight:600}
+.smp .hpo-sheet .cb{padding:12px 14px}
+
+/* The hub's bar and tabs alone over today's My Leagues: pinned to the top as one block. */
+.smp.hpo.hpo-head{min-height:0;position:sticky;top:0;z-index:30}
+.smp.hpo.hpo-head .hb-bar,.smp.hpo.hpo-head .ptabs.hpo-tabs{position:relative;top:0}
+/* The More sheet's own scope when it sits outside the bar's (My Leagues). */
+.smp.hpo-layer{position:static;background:none;isolation:auto}
+
+/* Today's components drawn inside a phone page (an open setting's control, a problem line, the seat picker, the
+   invalid-link form), each in a wrapper with this class, as the kit's parts are named in the markup (.card, .fl): the
+   kit's element resets undone, so each draws exactly as on today's page. The kit
+   (phoneKit.css) resets every button under .smp (:where(.smp) :where(button): no border style, left-aligned) and sets
+   html .smp button{min-height:0} (0,1,2), which beats the site's 44px phone tap rule (index.css, 0,1,1) and Tailwind's
+   min-h classes; .smp *{min-width:0} lets today's flex items shrink below their content. Each undo below is as weak
+   as the reset it undoes (zero specificity for the element reset, so every Tailwind class still wins), except the tap
+   rule, which restores the site's rule as it stands. A part that draws its own fixed layer (the League Sheet, the Ask
+   panel) goes to document.body instead. */
+.smp .hpo-today{font-family:var(--font-sans);font-size:1rem;line-height:1.5;color:hsl(var(--foreground));font-variant-numeric:normal;font-feature-settings:normal;text-align:left}
+:where(.smp .hpo-today) :where(button){border:0 solid hsl(var(--border));text-align:center}
+.smp .hpo-today,.hpo-today :where(*):not([class*="min-w-"],.touch-target){min-width:auto}
+@media (max-width:639px){
+  html .smp .hpo-today button:not([data-no-touch-target]),html .smp .hpo-today [role="button"]:not([data-no-touch-target]),html .smp .hpo-today a[class*="button"]:not([data-no-touch-target]){min-height:44px}
+  html .smp .hpo-today button[class*="size-icon"]:not([data-no-touch-target]),html .smp .hpo-today button[class*="h-9"][class*="w-9"]:not([data-no-touch-target]),html .smp .hpo-today button[class*="h-10"][class*="w-10"]:not([data-no-touch-target]){min-height:44px;min-width:44px}
+}
+
+/* Today's page content under the phone bar (My Leagues): Outside .smp, so the kit's
+   --page token is not in reach: these are its values (phoneKit.css .smp and .dark .smp).
+   */
+.hpo-canvas{background:#EEF1F5}
+.dark .hpo-canvas{background:#0A1322}

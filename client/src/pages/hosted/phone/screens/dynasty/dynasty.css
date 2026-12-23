@@ -1,0 +1,86 @@
+/*
+   Scoped to the screen's root (.hsp.dlg) and to its sheets' bodies (.hsp .dlg).
+   */
+
+:is(.hsp.dlg,.hsp .dlg) .seg{margin:10px 10px 0}
+:is(.hsp.dlg,.hsp .dlg) .seg-b{height:40px;line-height:40px}
+:is(.hsp.dlg,.hsp .dlg) .card .pr:last-child{border-bottom:0}
+:is(.hsp.dlg,.hsp .dlg) .btn.pa{font-size:12.5px}
+:is(.hsp.dlg,.hsp .dlg) .btn.done{background:var(--greenTint);color:var(--greenTx)!important;box-shadow:inset 0 0 0 1px var(--greenLine)}
+:is(.hsp.dlg,.hsp .dlg) .btn.pa.sel2{background:var(--navy);color:#fff!important}
+:is(.hsp.dlg,.hsp .dlg) .shi{display:inline-flex;align-items:center;gap:2px}
+
+/* The team's head: the switcher, whose ledger and the stage, money by season */
+.hsp.dlg .ledh{background:var(--bg);border-bottom:1px solid var(--line2);padding:8px 10px 10px}
+.hsp.dlg .tsw{display:flex;align-items:center;gap:6px;min-height:44px;font:400 24px/1 var(--disp);color:var(--navyTx);text-align:left}
+.hsp.dlg .tsw .ic{width:18px;height:18px;color:var(--tx2)}
+.hsp.dlg .ledl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--tx2);margin:-2px 0 8px}
+.hsp.dlg .ledl b{color:var(--tx);font-weight:600}
+.hsp.dlg .ledl .link{min-height:32px;display:inline-flex;align-items:center}
+.hsp.dlg .sstrip{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:6px}
+.hsp.dlg .sst{background:var(--bg2);border-radius:10px;padding:8px 4px 7px;text-align:center}
+.hsp.dlg .sst.on{background:var(--greenTint);box-shadow:inset 0 0 0 1px var(--greenLine)}
+.hsp.dlg .sst em{display:block;font-style:normal;font-size:10.5px;color:var(--tx2)}
+.hsp.dlg .sst b{display:block;font:400 21px/1 var(--disp);color:var(--navyTx);margin-top:3px}
+.hsp.dlg .sst b.dn{color:var(--bad)}.hsp.dlg .sst b.up{color:var(--greenTx)}
+.hsp.dlg .sst i{display:block;font-style:normal;font-size:10.5px;color:var(--tx2);margin-top:2px}
+
+/* The stage line */
+.hsp.dlg .stln{overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;padding:4px 4px 4px 12px;background:var(--warnTint);font-size:12.5px;color:var(--tx);border-bottom:1px solid var(--line)}
+.hsp.dlg .stln.calm{background:var(--bg2)}
+.hsp.dlg .stln.room{background:var(--bg2);padding:6px 8px 6px 12px}
+.hsp.dlg .stln.room .btn{width:auto;min-width:0;min-height:40px;padding:0 14px;white-space:nowrap}
+.hsp.dlg .stln b{font-weight:600}
+.hsp.dlg .stln .link{min-height:40px;display:inline-flex;align-items:center;padding:0 10px}
+/* The link is 40px tall already: keep its touch area inside the line so the phone never scrolls sideways */
+.hsp.dlg .stln .link::after{inset:0}
+
+/* Contract groups, seasons table, help, rows */
+:is(.hsp.dlg,.hsp .dlg) .grh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:9px 12px 7px;background:var(--bg2);border-bottom:1px solid var(--line2);font:600 12.5px/1.2 var(--body);color:var(--tx)}
+:is(.hsp.dlg,.hsp .dlg) .grh span{font-weight:500;font-size:11.5px;color:var(--tx2);text-align:right}
+:is(.hsp.dlg,.hsp .dlg) .grp:last-child .pr:last-child{border-bottom:0}
+.hsp.dlg .yrtab{display:grid;align-items:center;column-gap:4px;padding:8px 12px;border-bottom:1px solid var(--line2);background:var(--bg);font-size:12.5px}
+.hsp.dlg .yrtab>span{text-align:center;font-variant-numeric:tabular-nums}
+.hsp.dlg .yrtab>span:first-child{text-align:left;font-weight:600}
+.hsp.dlg .yrtab.h{min-height:30px;background:var(--bg2);font-size:11px;font-weight:600;color:var(--tx2)}
+.hsp.dlg .yrtab:last-child{border-bottom:0}
+:is(.hsp.dlg,.hsp .dlg) .ph-help{padding:12px 14px;font-size:13.5px;color:var(--tx);line-height:1.45}
+:is(.hsp.dlg,.hsp .dlg) .ph-help .k{display:block;font:600 12px/1.2 var(--body);color:var(--greenTx);margin-bottom:6px}
+:is(.hsp.dlg,.hsp .dlg) .rr2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;padding:8px 14px;border-bottom:1px solid var(--line2);font-size:13.5px}
+:is(.hsp.dlg,.hsp .dlg) .rr2 span:first-child{color:var(--tx2)}
+:is(.hsp.dlg,.hsp .dlg) .rr2 b{font-weight:600;text-align:right}
+:is(.hsp.dlg,.hsp .dlg) .rr2:last-child{border-bottom:0}
+.hsp.dlg .bfoot{padding:8px 14px 0;font-size:11.5px;color:var(--tx2)}
+.hsp.dlg .onl{padding:6px 14px 0;font-size:11.5px;color:var(--tx2)}
+:is(.hsp.dlg,.hsp .dlg) .lrow:last-child{border-bottom:0}
+:is(.hsp.dlg,.hsp .dlg) .lrow>span:first-child{min-width:0}
+:is(.hsp.dlg,.hsp .dlg) .lrow .meT{color:var(--greenTx);font-weight:600}
+.hsp.dlg .pkr b{font:400 20px/1 var(--disp);color:var(--navyTx)}
+
+/* Years picker on a row (Set Contract Years) */
+:is(.hsp.dlg,.hsp .dlg) .yrs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+:is(.hsp.dlg,.hsp .dlg) .yrs button{min-height:40px;border-radius:8px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font:600 13px/1 var(--body);color:var(--tx);text-align:center}
+:is(.hsp.dlg,.hsp .dlg) .yrs button.on{background:var(--navy);color:#fff;box-shadow:none}
+:is(.hsp.dlg,.hsp .dlg) .yrs button:disabled{color:var(--tx3);background:var(--bg2);cursor:default}
+
+/* Dollar stepper (Arbitration, bids) */
+:is(.hsp.dlg,.hsp .dlg) .stp{display:inline-grid;grid-template-columns:44px 52px 44px;align-items:center;height:44px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);background:var(--bg)}
+:is(.hsp.dlg,.hsp .dlg) .stp button{height:44px;font:600 20px/1 var(--body);text-align:center;color:var(--greenTx)}
+:is(.hsp.dlg,.hsp .dlg) .stp button:disabled{color:var(--tx3);cursor:default}
+:is(.hsp.dlg,.hsp .dlg) .stp b{font:400 22px/1 var(--disp);color:var(--navyTx);text-align:center}
+.hsp.dlg .arbt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line2);background:var(--bg)}
+.hsp.dlg .arbt:last-child{border-bottom:0}
+.hsp.dlg .arbt .tnm{font:600 14px/1.2 var(--body);color:var(--tx)}
+.hsp.dlg .arbt .tsb{display:block;font-size:11.5px;color:var(--tx2);margin-top:2px}
+:is(.hsp.dlg,.hsp .dlg) .bidrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line2)}
+:is(.hsp.dlg,.hsp .dlg) .bidrow>span:first-child{font-size:13.5px;color:var(--tx)}
+
+/* The calm call-out (Arbitration Is on Their Ledgers) */
+.hsp.dlg .move{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;width:calc(100% - 20px);margin:10px 10px 0;padding:12px 12px 12px 14px;border-radius:14px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);color:var(--tx);text-align:left}
+.hsp.dlg .move b{display:block;font:400 22px/1.05 var(--disp);color:var(--navyTx)}
+.hsp.dlg .move span{display:block;font-size:12px;color:var(--tx2);margin-top:3px;line-height:1.3}
+.hsp.dlg .move em{font-style:normal;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:8px;background:var(--bg2);font:600 13px/1 var(--body);color:var(--greenTx);white-space:nowrap}
+
+/* Sheet bodies: cards sit flush */
+.hsp .dlg .stack{padding:0}
+.hsp .dlg .card{box-shadow:none;border-radius:0}

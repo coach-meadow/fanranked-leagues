@@ -1,0 +1,231 @@
+/* The shell's own styles. The spec's per-screen rules for #s-shell and #s-drawer
+   (spec-screens/shell.html, drawer.html), ported under .smp, plus what a real screen needs that a drawn phone does not
+   (the menu as an overlay, sheets fixed to the screen, the sync dot's three colors, a tappable team switcher).
+   Values are the spec's; add a rule here, never edit phoneKit.css (generated).
+   */
+
+/* #s-shell */
+.smp .lbl{padding:14px 12px 6px;font:600 11.5px/1.2 var(--body);color:var(--tx2)}
+.smp .sm-bar .back{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#fff}
+.smp .ann{margin:8px 10px 0;padding:10px 12px;border-radius:10px;background:var(--bg);box-shadow:var(--sh1);font-size:12.5px;color:var(--tx2)}
+.smp .ann b{color:var(--tx);font-weight:600}
+.smp .ptabs.stuck{box-shadow:0 8px 16px -10px rgba(13,29,54,.5)}
+
+/* The bar's second line as the team switcher (My Team): the whole title block is one button. */
+.smp .sm-bar button.t{width:100%;display:block}
+
+/* The sync dot: lime when synced in the last day (sm.css), amber when older, red when the host sign-in expired. */
+.smp .sync-dot.old{background:var(--syncOld)}
+.smp .sync-dot.bad{background:var(--syncBad)}
+
+/* #s-drawer */
+.smp .lgc{margin:8px 10px 4px;border-radius:12px;background:var(--navy);color:#fff;padding:12px}
+.smp .lgc b{display:block;font:400 21px/1 var(--disp)}
+.smp .lgc span{display:block;font-size:11.5px;color:var(--ntx2);margin-top:3px}
+.smp .lgc .lsw{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+.smp .lgc .lsw button{height:32px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.12);font:600 12px/32px var(--body);color:#fff}
+.smp .lgs{display:grid;gap:2px;margin:6px 10px 0}
+.smp .lgs>*{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:36px;padding:0 6px;font-size:13px;color:var(--tx2);width:100%}
+.smp .drawer .ft{margin:10px 10px 0;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+.smp .drawer .ft .row2 .btn{min-height:40px;font-size:13px}
+.smp .drawer .dim{background:linear-gradient(rgba(13,29,54,.55),rgba(13,29,54,.55)),var(--page)}
+.smp .drawer .ft .tap{position:relative}
+.smp .drawer .ft .tap::after{content:"";position:absolute;inset:-14px -6px}
+.smp .drawer .dr{width:auto}
+
+/* The menu as an overlay over the screen: the panel slides in from the left, the dim fades in beside it and shows the
+   screen under it. The inline drawer (the harness, the spec's drawn phone) keeps the spec's own .dim. */
+.smp .drawer.over{position:fixed;inset:0;z-index:40;min-height:0;grid-template-columns:322px 1fr;background:transparent;pointer-events:none}
+.smp .drawer.over .dp{overflow-y:auto;overscroll-behavior:contain;height:100dvh;transform:translateX(-102%);transition:transform .42s var(--drawer);pointer-events:auto}
+.smp .drawer.over .dim{background:rgba(13,29,54,.55);opacity:0;transition:opacity .3s}
+.smp .drawer.over.on{pointer-events:auto}
+.smp .drawer.over.on .dp{transform:none}
+.smp .drawer.over.on .dim{opacity:1}
+.smp .drawer.over:not(.on) .dp{visibility:hidden;transition:transform .42s var(--drawer),visibility 0s .42s}
+
+/* Sheets fixed to the screen, not to a drawn phone. */
+.smp .scrim.smp-fixed{position:fixed;z-index:50}
+.smp .sheet.smp-fixed{position:fixed;z-index:51;max-height:calc(100dvh - 24px)}
+
+/* A sheet's rows: the spec's More-sheet row (.mrw), as a link or a button, with an optional check. */
+.smp .mrw{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.smp .mrw em{font-style:normal;font-size:12px;color:var(--tx2);font-weight:400}
+
+/* "Phone version coming": the admin's one-line note above today's section, while a screen is not built yet. */
+.smp .coming{margin:0;padding:8px 12px;background:var(--warnTint);color:var(--warn);font-size:12px;font-weight:600}
+
+/* The shell's head (bar and tabs) pins to the top of the page as one block, so the tabs stay under the bar however
+   far the screen scrolls; the screen body below it is its own .smp root, and today's section (while a screen is not
+   built) sits outside .smp entirely, so neither stylesheet reaches the other. */
+.smp.smp-head{position:sticky;top:0;z-index:30}
+.smp.smp-head .sm-bar,.smp.smp-head .ptabs{position:relative;top:0}
+.smp.smp-body{min-height:calc(100dvh - 100px)}
+.smp.smp-layer{z-index:60}
+
+/* The sync dot's amber and red as tokens (the bar's dot and the menu's), with a dark-mode equivalent. */
+.smp{--syncOld:#F5A63D;--syncBad:#FF5A52}
+.dark .smp{--syncOld:#F7B65A;--syncBad:#FF7A73}
+
+/* The minors' purple M, drawn like the kit's other tags (.tag.r is the IL's red): the tint behind, the
+   purple letter on it, as tokens with a dark-mode equivalent (light 6.1:1, dark 7.9:1 on their tints).
+   */
+.smp{--minors:#6D28D9;--minorsTint:#F1EAFE}
+.dark .smp{--minors:#C4B5FD;--minorsTint:#2C2347}
+.smp .tag.p{background:var(--minorsTint);color:var(--minors)}
+
+/* 44px tap areas where the spec draws a smaller part: an invisible hit area, the look unchanged (as app.css does for
+   .td>button). */
+.smp .lgc .lsw button,.smp .lgs>*,.smp .drawer .ft .row2 .btn,.smp .sm-bar button.t{position:relative}
+.smp .lgc .lsw button::after{content:"";position:absolute;inset:-6px -4px}
+.smp .lgs>*::after{content:"";position:absolute;inset:-4px 0}
+.smp .drawer .ft .row2 .btn::after{content:"";position:absolute;inset:-2px 0}
+.smp .sm-bar button.t::after{content:"";position:absolute;inset:-4px 0}
+.smp :focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.smp .drawer .dp:focus,.smp .sheet:focus{outline:none}
+
+/* "Link Copied" after Share where the phone has no share sheet: the spec's toast, fixed to the screen. */
+.smp .toast.smp-fixed{position:fixed;z-index:55;bottom:24px}
+
+/* Z sweep: one rule on every screen for a player's name (kit PlayerName). The whole name on one line, never an
+   ellipsis; below 380px, where the whole name would not fit its row, the short form ("F. Arias") stands in, and a
+   screen reader still reads the whole name. If a row at 390 cannot hold the name, the chip or tag after it wraps. */
+.smp .pnm{flex:none;overflow:visible;text-overflow:clip;white-space:nowrap}
+.smp .pnm .s{display:none}
+.smp .pnm.short .s{display:inline}
+.smp .pnm.short .f{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.smp .row:has(> .pnm),.smp .nm:has(> .pnm){flex-wrap:wrap;row-gap:2px}
+
+/* Z sweep: a team's name and the line under it wrap on every screen, never an ellipsis (AGENTS.md: UI text never clips). */
+.smp .tn b,.smp .tn span{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* Z sweep: the same invisible 44px hit area on every screen for the spec's 32px segments, its 36px Filters and sort
+   buttons, and its text links (the kit's ring left them at 43px). The look is unchanged. */
+.smp .seg-b::after{content:"";position:absolute;inset:-6px 0}
+.smp .fbtn{position:relative}
+.smp .fbtn::after{content:"";position:absolute;inset:-4px 0}
+.smp .link::after{inset:-14px -6px}
+
+/* Z sweep: a native picker over the spec's 40px .sel button (DraftMachine, Trade Activity, Record Book, Keepers & Cap),
+   one rule: the select covers the button and reaches 44px; 16px type so iOS does not zoom. */
+.smp .chooser{position:relative;min-width:0}
+.smp .chooser select{position:absolute;left:0;right:0;top:-2px;bottom:-2px;width:100%;opacity:0;font-size:16px}
+
+/* A navy band tab's count (kit NavyBand `count`, the desktop band's): small, after the label (Record Book's Hitting 9). */
+.smp .nb em{margin-left:5px;font:600 11px/1 var(--body);font-style:normal;color:var(--ntx2)}
+
+/* The page's 300x250 (kit PageAd, SyncLeagueAds PhonePageAd): 12px above it, or only the stack's gap inside a stack.
+   No ad, no element, so no gap for a Pro viewer. */
+.smp .smp-page-ad{margin-top:12px}
+.smp .stack>.smp-page-ad{margin-top:0}
+
+/* ---------- Pro ---------- */
+/* The Pro lock (kit ProLock, Option A "Frosted Glass", the desktop's in the phone's type): the locked region's made-up
+   placeholder blurred 5px under a frost of the card's own color, a solid card on top. Sizes: full (over 360px), compact
+   (160 to 360), pill (under 160). The region clips without becoming a scroll box (overflow: clip), so a full card can
+   stick mid-screen, clear of the bar above and the dock below, as the page scrolls. The amber is the desktop's Go Pro. */
+.smp{--proBg:#FFF0D2;--proTx:#7A4A00;--proLine:#F2D59A;--lockTx:#A86A00;--frost:rgba(255,255,255,.58)}
+.dark .smp{--proBg:#3A2A0E;--proTx:#F5C26B;--proLine:#5A4314;--lockTx:#F5C26B;--frost:rgba(18,29,48,.62)}
+.smp .prolock{position:relative;overflow:clip}
+.smp .prolock.compact{min-height:180px}
+.smp .prolock.pill{min-height:60px}
+.smp .prolock-under{filter:blur(5px);pointer-events:none;user-select:none;-webkit-user-select:none}
+.smp .prolock-frost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px 12px;background:var(--frost)}
+.smp .prolock.pill .prolock-frost{padding:8px 10px}
+.smp .prolock-card{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:340px;padding:20px 18px 18px;border-radius:14px;
+  background:var(--bg);box-shadow:0 0 0 1px var(--line),var(--sh2);text-align:center}
+.smp .prolock.full .prolock-card{position:sticky;top:max(112px,calc(50vh - 130px));bottom:max(92px,calc(50vh - 130px))}
+.smp .prolock.compact .prolock-card{padding:14px 16px;gap:6px}
+.smp .prolock-badge{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;flex:none;background:var(--proBg);color:var(--lockTx);box-shadow:inset 0 0 0 1px var(--proLine)}
+.smp .prolock.compact .prolock-badge{width:32px;height:32px}
+.smp .prolock-g{width:18px;height:18px;flex:none}
+.smp .prolock.compact .prolock-g,.smp .prolock-pill .prolock-g{width:15px;height:15px}
+.smp .prolock-g rect{fill:currentColor}
+.smp .prolock-g path{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.smp .prolock-k{font:700 12px/1.3 var(--body);color:var(--proTx)}
+.smp .prolock-t{font:400 26px/1 var(--disp);color:var(--navyTx)}
+.smp .prolock.compact .prolock-t{font-size:21px}
+.smp .prolock-l{font-size:13px;line-height:1.45;color:var(--tx2)}
+.smp .prolock.compact .prolock-l{font-size:12.5px;line-height:1.4}
+.smp .prolock-card .btn{margin-top:4px;position:relative}
+.smp .prolock.full .prolock-card .btn{min-width:160px}
+.smp .prolock-free{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2)}
+.smp .prolock-free svg{width:14px;height:14px;flex:none;fill:none;stroke:var(--greenTx);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.smp .prolock-pill{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:4px 4px 4px 12px;border-radius:999px;background:var(--proBg);color:var(--proTx);
+  box-shadow:inset 0 0 0 1px var(--proLine),var(--sh2)}
+.smp .prolock-pill b{font:700 12.5px/1.25 var(--body);text-align:left}
+.smp .prolock-pill .btn{border-radius:999px;flex:none;position:relative}
+/* A card holding a full lock clips instead of hiding its overflow, so the lock's card can stick. */
+.smp .card:has(.prolock.full){overflow:clip}
+/* ---------- The menu: the desktop sidebar's rows (Proposal B, Grouped by Job; syncMap.ts) ---------- */
+/* The league switcher's card (the desktop's .lsw-b in the phone's type): the host chip, the league on up to two lines,
+   its line, the up and down arrows; it opens Your Leagues. */
+.smp .dsw{display:grid;grid-template-columns:34px minmax(0,1fr) 16px;gap:10px;align-items:center;width:calc(100% - 20px);margin:8px 10px 4px;padding:12px 10px;border-radius:12px;background:var(--navy);color:#fff;text-align:left}
+.smp .dsw-c{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:800 12px/1 var(--body);color:#fff;flex:none}
+.smp .dsw-c.sm{width:28px;height:28px;border-radius:8px;font-size:11px}
+.smp .dsw-n{min-width:0}
+.smp .dsw-n b{display:block;font:400 21px/1.02 var(--disp);padding-top:2px;white-space:normal;overflow-wrap:anywhere}
+.smp .dsw-n span{display:block;font-size:11.5px;color:var(--ntx2);margin-top:3px;line-height:1.3;white-space:normal}
+.smp .dsw .dsw-ud{width:16px;height:16px;color:var(--ntx2)}
+.smp .dtools{display:flex;justify-content:flex-end;margin:2px 10px 0}
+.smp .dall{position:relative;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:6px;font:600 12px/1 var(--body);color:var(--tx3)}
+.smp .dall::after{content:"";position:absolute;inset:-8px 0}
+/* A group's head: the duotone icon, the name in Bebas, a folded group's page count, the chevron. */
+.smp .dgh{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;width:calc(100% - 16px);min-height:44px;margin:2px 8px 0;padding:0 10px;border-radius:10px;text-align:left;color:var(--navyTx)}
+.smp .dgh b{font:400 18px/1 var(--disp);padding-top:2px}
+.smp .dgh .ic{width:22px;height:22px;color:var(--navyTx)}
+.smp .dgh .n{font-size:11.5px;font-weight:600;color:var(--tx3)}
+.smp .dgh .dchev{color:var(--tx3);transition:transform .15s}
+.smp .dgh[aria-expanded="true"] .dchev{transform:rotate(90deg)}
+/* A row: no icon of its own (the group carries it), indented under the group's name, its marks at the end. */
+.smp .dr.dpr{grid-template-columns:minmax(0,1fr) auto;padding-left:42px}
+.smp .dr.dpr>span:first-child{padding:6px 0}
+.smp .dend{display:inline-flex;align-items:center;gap:6px}
+.smp .dal{min-width:20px;height:20px;border-radius:10px;background:var(--bad);color:#fff;font-size:11.5px;font-weight:700;line-height:20px;text-align:center;padding:0 6px}
+.smp .dlive{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--greenTx);background:var(--greenTint);border-radius:5px;padding:0 6px;line-height:20px;white-space:nowrap}
+.smp .dlive i{width:6px;height:6px;border-radius:50%;background:var(--green);animation:smp-dlive 1.6s ease-in-out infinite}
+@keyframes smp-dlive{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.smp .dlive i{animation:none}}
+.smp .dlk{width:14px;height:14px;fill:var(--lockTx);stroke:var(--lockTx);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.smp .ptabs .dlk{display:inline-block;width:12px;height:12px;margin:0 0 3px 4px;vertical-align:middle}
+.smp .dext{color:var(--tx3)}
+/* The footer's Your Team line and Go Pro row (the sidebar's). */
+.smp .dteam{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;color:var(--tx2)}
+.smp .dteam b{font-weight:600;color:var(--tx);white-space:normal}
+.smp .dteam .tap{font-size:12px;font-weight:600;color:var(--greenTx)}
+.smp .dseasons{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;align-items:start;width:100%;padding:10px 12px;border-radius:10px;text-align:left;
+  background:var(--greenTint);box-shadow:inset 0 0 0 1px var(--greenLine);font-size:12.5px;line-height:1.35;color:var(--tx2)}
+.smp .dseasons .ic{color:var(--greenTx);margin-top:1px}
+.smp .dseasons b{display:block;font:400 18px/1.1 var(--disp);color:var(--greenTx);margin-bottom:2px}
+.smp .dseasons>span{white-space:normal}
+.smp .dgopro{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--proBg);color:var(--proTx);box-shadow:inset 0 0 0 1px var(--proLine);font:400 18px/1 var(--disp)}
+.smp .dgopro span{font:500 12px/1.3 var(--body);text-align:right}
+.smp .dattr{font-size:11px;color:var(--tx3);padding-bottom:4px}
+/* Your Leagues (the desktop switcher's list): one group per sport and season, each league its chip, name and line. */
+.smp .lsrch{display:flex;align-items:center;gap:8px;margin:4px 12px 8px;padding:0 12px;height:44px;border-radius:10px;background:var(--bg2);color:var(--tx3)}
+.smp .lsrch input{flex:1;min-width:0;border:0;background:none;font-size:16px;color:var(--tx);outline:none}
+.smp .lsg{padding:12px 14px 4px;font:400 16px/1 var(--disp);color:var(--tx2)}
+.smp .mrw.lsr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding-top:8px;padding-bottom:8px}
+.smp .lsn b{display:block;font-weight:600;white-space:normal}
+.smp .lsn span{display:block;font-size:12px;color:var(--tx3);margin-top:2px;white-space:normal}
+
+/* ---------- The tour (PhoneTour.tsx, the desktop tour's steps in the phone's frame) ---------- */
+.smp .tour-w{display:grid;gap:10px;padding:4px 14px 12px}
+.smp .tour-h{display:block;font:400 22px/1.05 var(--disp);color:var(--navyTx)}
+.smp .tour-r{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:var(--bg2)}
+.smp .tour-r>b{font-weight:700}
+.smp .tour-r dl{display:grid;gap:3px;margin:4px 0}
+.smp .tour-r dl div{display:flex;justify-content:space-between;font-size:13px;color:var(--tx2)}
+.smp .tour-r dd{margin:0;font-weight:700;color:var(--tx)}
+.smp .tour-toc{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.smp .tour-toc li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:13px}
+.smp .tour-toc .n{font-weight:700;color:var(--greenTx)}
+.smp .tour-toc .w{font-size:11.5px;color:var(--tx3)}
+.smp .tour-card{position:fixed;left:10px;right:10px;bottom:14px;z-index:46;display:grid;gap:6px;padding:14px;border-radius:16px;background:var(--bg);box-shadow:0 10px 40px rgba(13,29,54,.28),inset 0 0 0 1px var(--line)}
+.smp .tour-k{display:flex;justify-content:space-between;gap:8px;color:var(--greenTx);font-weight:700}
+.smp .tour-card p{margin:0;line-height:1.4}
+.smp .tour-hint{color:var(--tx3)}
+.smp .tour-pro{color:var(--proTx)}
+.smp .tour-f{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.smp .tour-f>span{display:flex;gap:8px}
+.smp .tour-f .tap{font-size:12px;color:var(--tx3)}
+.smp .tour-done .tap{margin-left:6px;font-weight:700;color:var(--lime)}

@@ -1,0 +1,190 @@
+/**
+ * Lazy league panels (speed pass, Sep 26 2026). The league page used to ship
+ * every tab, every format and every settings screen in one 233 KB (gzip)
+ * chunk before it could draw the home tab. Each export here is the same
+ * component under the same name, loaded on first render from its own chunk
+ * inside its own Suspense boundary, so a shell swaps
+ * `import { X } from "./X"` for `import { X } from "./lazyParts"` and
+ * nothing else changes.
+ *
+ * Fallbacks hold the space the panel will take so nothing jumps: "page" for
+ * a whole league format, "tab" for a tab body, "panel" for a card, "none" for
+ * sheets and cards that often render nothing (a skeleton that then vanished
+ * would be the jump). useIdlePrefetch warms the chunks after the first paint
+ * and on the first tap, so switching tabs stays instant.
+ */
+import { useEffect } from "react";
+import { loadContestCard } from "@/lib/siteContest";
+import { loadFantraxLiveDraftCard, loadImportReview } from "@/lib/siteImportParts";
+import { preloadPlayerProfile } from "./PlayerCard";
+import { lazyPart, type Preloadable } from "./lazyPart";
+
+export { PartSkeleton } from "./lazyPart";
+
+// ── The season shell (a side game brings its own pages, client/src/games) ─────
+const dynasty = () => import("./DynastyLeague");
+export const DynastyPhone = lazyPart(dynasty, "DynastyPhone", "page");
+export const DynastyDesktop = lazyPart(dynasty, "DynastyDesktop", "page");
+
+// ── Tab bodies ───────────────────────────────────────────────────────────────
+export const PlayoffAvailable = lazyPart(() => import("./AvailablePlayers"), "PlayoffAvailable", "tab");
+export const LongBallAvailable = lazyPart(() => import("./AvailablePlayers"), "LongBallAvailable", "tab");
+export const DynastyTab = lazyPart(() => import("./DynastyTab"), "DynastyTab", "tab");
+export const RulesTab = lazyPart(() => import("./RulesTab"), "RulesTab", "tab");
+export const ChatTab = lazyPart(() => import("./ChatTab"), "ChatTab", "tab");
+export const DynastySettings = lazyPart(() => import("./DynastySettings"), "DynastySettings", "tab");
+/** Connect a Discord Server: the commissioner's five steps, opened from League Settings. */
+export const DiscordSetup = lazyPart(() => import("./DiscordSetup"), "DiscordSetup", "tab");
+/** The Front Office: a contract league's books, contracts and cap for the seasons ahead, in its own chunk. */
+export const FrontOffice = lazyPart(() => import("./frontOffice/FrontOffice"), "FrontOffice", "tab");
+/** A keeper league's and a dynasty league's Front Office, each in its own chunk: a league loads only its own. */
+export const KeeperFrontOffice = lazyPart(() => import("./frontOffice/keeper/KeeperFrontOffice"), "KeeperFrontOffice", "tab");
+export const DynastyFrontOffice = lazyPart(() => import("./frontOffice/dynasty/DynastyFrontOffice"), "DynastyFrontOffice", "tab");
+
+// ── League tab and League screens ────────────────────────────────────────────
+const leagueHome = () => import("./LeagueHome");
+export const KeyDatesLine = lazyPart(leagueHome, "KeyDatesLine", "none");
+export const HomeMatchups = lazyPart(leagueHome, "HomeMatchups", "panel");
+export const ScheduleWeeks = lazyPart(leagueHome, "ScheduleWeeks", "panel");
+export const CommissionerCard = lazyPart(leagueHome, "CommissionerCard", "none");
+export const RecentMoves = lazyPart(leagueHome, "RecentMoves", "panel");
+export const MyTeamSnapshot = lazyPart(leagueHome, "MyTeamSnapshot", "panel");
+export const BestAvailable = lazyPart(leagueHome, "BestAvailable", "panel");
+export const ChatPreview = lazyPart(leagueHome, "ChatPreview", "panel");
+export const TonightInMlb = lazyPart(leagueHome, "TonightInMlb", "panel");
+const pastSeason = () => import("./PastSeasonHome");
+export const SeasonPicker = lazyPart(pastSeason, "SeasonPicker", "none");
+export const PastPodium = lazyPart(pastSeason, "PastPodium", "none");
+export const PastStandings = lazyPart(pastSeason, "PastStandings", "none");
+export const LedgerMovesPage = lazyPart(() => import("./TransactionLedger"), "LedgerMovesPage", "tab");
+export const TransactionLedger = lazyPart(() => import("./TransactionLedger"), "TransactionLedger", "panel");
+export const TradesPanel = lazyPart(() => import("./TradesPanel"), "TradesPanel", "panel");
+export const WaiversPanel = lazyPart(() => import("./WaiversPanel"), "WaiversPanel", "panel");
+export const TradeBlockPanel = lazyPart(() => import("./TradeBlockPanel"), "TradeBlockPanel", "panel");
+export const CapSheet = lazyPart(() => import("./CapSheet"), "CapSheet", "panel");
+export const DraftHub = lazyPart(() => import("./DraftHub"), "DraftHub", "panel");
+export const DraftSetupPage = lazyPart(() => import("./DraftSetupPage"), "DraftSetupPage", "tab");
+export const SetupChecklist = lazyPart(() => import("./SetupChecklist"), "SetupChecklist", "none");
+export const RoomHouseVote = lazyPart(() => import("./RoomHouseVote"), "RoomHouseVote", "none");
+export const WhatsNewCard = lazyPart(() => import("./WhatsNewCard"), "WhatsNewCard", "none");
+export const ImportReview = lazyPart(loadImportReview, "ImportReview", "none");
+export const FantraxLiveDraftCard = lazyPart(loadFantraxLiveDraftCard, "FantraxLiveDraftCard", "none");
+export const NewsFeed = lazyPart(() => import("./NewsFeed"), "NewsFeed", "panel");
+export const IntlBoard = lazyPart(() => import("./IntlBoard"), "IntlBoard", "none");
+export const BracketPanel = lazyPart(() => import("./PlayoffBracket"), "BracketPanel", "none");
+export const RecordBook = lazyPart(() => import("./RecordBook"), "RecordBook", "panel");
+export const AwardsPanel = lazyPart(() => import("./RecordBook"), "AwardsPanel", "panel");
+// The Season Viewer's Final tab (League History PR 7c): both often render nothing (a season with no awards or marks).
+export const SeasonAwardsStrip = lazyPart(() => import("./RecordBook"), "SeasonAwardsStrip", "none");
+export const SeasonMarks = lazyPart(() => import("./RecordBook"), "SeasonMarks", "none");
+export const DuesPanel = lazyPart(() => import("./DuesPanel"), "DuesPanel", "panel");
+export const PicksBoard = lazyPart(() => import("./PicksBoard"), "PicksBoard", "panel");
+export const PowerTable = lazyPart(() => import("./PowerPanel"), "PowerTable", "panel");
+export const WindowCard = lazyPart(() => import("./PowerPanel"), "WindowCard", "panel");
+export const TargetsPanel = lazyPart(() => import("./TargetsPanel"), "TargetsPanel", "panel");
+// Lineup Grade: both hide themselves where the league has no grade.
+export const LineupGradeCard = lazyPart(() => import("./LineupGrade"), "LineupGradeCard", "none");
+export const LineupGradesTable = lazyPart(() => import("./LineupGrade"), "LineupGradesTable", "none");
+export const WinLinesPanel = lazyPart(() => import("./WinLines"), "WinLinesPanel", "none");
+// The Grand Prize card: it draws nothing until the server says what to show, so no placeholder.
+export const GrandPrizeLeagueCard = lazyPart(loadContestCard, "GrandPrizeLeagueCard", "none");
+export const HotPanel = lazyPart(() => import("./HotPanel"), "HotPanel", "panel");
+export const CategoryStandings = lazyPart(() => import("./CategoryStandings"), "CategoryStandings", "panel");
+export const SeasonSchedule = lazyPart(() => import("./SeasonSchedule"), "SeasonSchedule", "panel");
+// Customize Your League Page: modules a member can add to the desktop League tab.
+export const ProspectsPanel = lazyPart(() => import("./ProspectsPanel"), "ProspectsPanel", "panel");
+export const KeyDatesList = lazyPart(() => import("./KeyDates"), "KeyDatesList", "panel");
+// My Team rail: the desktop side rail; its cards hide themselves when empty, so no placeholder.
+export const TeamRail = lazyPart(() => import("./TeamRail"), "TeamRail", "none");
+export const MySeason = lazyPart(() => import("./MySeason"), "MySeason", "panel");
+export const MatchupDetail = lazyPart(() => import("./MatchupDetail"), "MatchupDetail", "tab");
+export const ConstitutionPanel = lazyPart(() => import("./ConstitutionPanel"), "ConstitutionPanel", "none");
+export const DraftActions = lazyPart(() => import("./ScheduleDraft"), "DraftActions", "panel");
+export const RescheduleForm = lazyPart(() => import("./ScheduleDraft"), "RescheduleForm", "panel");
+// Trade history: the per-trade report at ?report=<trade id>.
+export const TradeReport = lazyPart(() => import("./TradeReport"), "TradeReport", "tab");
+export const LeagueHistoryTab = lazyPart(() => import("./LeagueHistoryTab"), "LeagueHistoryTab", "tab");
+// The hub's Drafts view, apart from the hub because it brings the draft room's board with it.
+export const DraftsView = lazyPart(() => import("./DraftsView"), "DraftsView", "panel");
+// The League History hub: Seasons, Drafts, Records, Teams and Trades under the League History tab.
+export const LeagueHistoryHub = lazyPart(() => import("./LeagueHistoryHub"), "LeagueHistoryHub", "tab");
+// The hub's Teams view (League History PR 9c): All-Time Standings and the Franchise Card.
+export const AllTimeStandings = lazyPart(() => import("./TeamsHistory"), "AllTimeStandings", "panel");
+export const FranchiseCard = lazyPart(() => import("./TeamsHistory"), "FranchiseCard", "panel");
+// The desktop League tab's League History card, where the Record Book, Awards and Season History were.
+export const LeagueHistoryCard = lazyPart(() => import("./LeagueHistoryCard"), "LeagueHistoryCard", "panel");
+// Keeper and Dynasty Values, Phase 3: the League tab's Keeper Market, in leagues that keep players.
+export const KeeperMarketCard = lazyPart(() => import("./KeeperMarket"), "KeeperMarketCard", "none");
+// Phase 4 (surface 11): Dynasty Power, each team's Frank value over its roster for the next three seasons.
+export const DynastyPowerCard = lazyPart(() => import("./DynastyPower"), "DynastyPowerCard", "none");
+
+// ── Parts of a tab that most visits never draw ───────────────────────────────
+/** What a commissioner does with the seats, and the plain list everyone else gets. */
+const members = () => import("./MembersPanel");
+export const MembersPanel = lazyPart(members, "MembersPanel", "panel");
+export const MembersList = lazyPart(members, "MembersList", "panel");
+export const MembersTable = lazyPart(() => import("./MembersTable"), "MembersTable", "panel");
+export const BuildScheduleButton = lazyPart(() => import("./SchedulePanel"), "BuildScheduleButton", "none");
+export const ScheduleComparePanel = lazyPart(() => import("./ScheduleCompare"), "ScheduleComparePanel", "panel");
+export const ChoppingBlock = lazyPart(() => import("./ChoppingBlock"), "ChoppingBlock", "panel");
+export const PlayoffOddsPanel = lazyPart(() => import("./PlayoffOddsPanel"), "PlayoffOddsPanel", "panel");
+export const PreDraftRankings = lazyPart(() => import("./PreDraftRankings"), "PreDraftRankings", "panel");
+export const RulesBody = lazyPart(() => import("./rules"), "RulesBody", "panel");
+/** What a player would be worth kept: a team view, a section and two rail cards, only in leagues whose keepers cost something. */
+const keeperValue = () => import("./KeeperValue");
+export const KeeperValueView = lazyPart(keeperValue, "KeeperValueView", "panel");
+export const KeeperValueSection = lazyPart(keeperValue, "KeeperValueSection", "none");
+export const SalaryCommittedCard = lazyPart(keeperValue, "SalaryCommittedCard", "none");
+export const BestKeepsCard = lazyPart(keeperValue, "BestKeepsCard", "none");
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+export const TeamSettings = lazyPart(() => import("./TeamSettings"), "TeamSettings", "panel");
+export const LeaveLeague = lazyPart(() => import("./LeaveLeague"), "LeaveLeague", "none");
+export const ExportsPanel = lazyPart(() => import("./ExportsPanel"), "ExportsPanel", "panel");
+
+// ── Sheets and rails that open on a tap ──────────────────────────────────────
+export const TradeTable = lazyPart(() => import("./TradeTable"), "TradeTable", "none");
+export const OptimizeLineupSheet = lazyPart(() => import("./OptimizeLineupSheet"), "OptimizeLineupSheet", "none");
+export const ConfirmMoveSheet = lazyPart(() => import("./ConfirmSheet"), "ConfirmMoveSheet", "none");
+export const MatchupSheet = lazyPart(() => import("./MatchupSheet"), "MatchupSheet", "none");
+export const WelcomeSheet = lazyPart(() => import("./WelcomeSheet"), "WelcomeSheet", "none");
+export const InboxSheet = lazyPart(() => import("./Inbox"), "InboxSheet", "none");
+export const InboxBell = lazyPart(() => import("./Inbox"), "InboxBell", "none");
+
+/** The dynasty shell's other tabs, most likely first: the player profile and the bottom bar, then the More sheet (the
+ *  League History hub with its trade history and reports among them). LeagueHistoryCard is the desktop League tab's
+ *  history module; the hub's Records view draws the Record Book. */
+export const DYNASTY_TAB_PARTS: Preloadable[][] = [
+  [{ preload: preloadPlayerProfile }, PlayoffAvailable, MatchupDetail, SeasonSchedule, MySeason, BracketPanel, MatchupSheet],
+  [HomeMatchups, KeyDatesLine, SeasonPicker, TradesPanel, TradeBlockPanel, RecentMoves, DraftHub, HotPanel, PowerTable, LeagueHistoryCard],
+  [DynastyTab, RulesTab, ChatTab, TeamSettings, DynastySettings, WaiversPanel, NewsFeed, DuesPanel, PicksBoard, CapSheet, CategoryStandings, LedgerMovesPage, LeagueHistoryHub, LeagueHistoryTab, TradeReport, RecordBook, AllTimeStandings],
+];
+
+/** A contract league's shell warms the Front Office last; no other league downloads it. */
+export const CONTRACT_TAB_PARTS: Preloadable[][] = [...DYNASTY_TAB_PARTS, [FrontOffice]];
+
+const idle = (fn: () => void): (() => void) => {
+  const w = window as any;
+  if (typeof w.requestIdleCallback === "function") { const h = w.requestIdleCallback(fn, { timeout: 4000 }); return () => w.cancelIdleCallback?.(h); }
+  const h = window.setTimeout(fn, 1200);
+  return () => window.clearTimeout(h);
+};
+
+const warm = (group: Preloadable[]) => { for (const p of group) p.preload().catch(() => { /* retried on render */ }); };
+
+/**
+ * After the first paint, fetch the other tabs' chunks one group per idle
+ * slot; the first tap anywhere on the page fetches the rest at once, so the
+ * chunk for the tab being opened is already on its way.
+ */
+export function useIdlePrefetch(groups: Preloadable[][]) {
+  useEffect(() => {
+    let i = 0;
+    let cancel = () => {};
+    const next = () => { if (i >= groups.length) return; warm(groups[i++]); cancel = idle(next); };
+    cancel = idle(next);
+    const onTap = () => { while (i < groups.length) warm(groups[i++]); };
+    window.addEventListener("pointerdown", onTap, { capture: true, once: true });
+    return () => { cancel(); window.removeEventListener("pointerdown", onTap, { capture: true }); };
+  }, [groups]);
+}

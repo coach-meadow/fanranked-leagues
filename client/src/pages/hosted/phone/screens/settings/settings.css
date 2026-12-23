@@ -1,0 +1,30 @@
+/* Spec block `settings` (slice H4): the parts spec/hosted.css draws as plain markup, made into real controls. */
+
+/* A name field with its limit inside it (.fin): the input fills the box, no border of its own, 16px so iOS does not zoom. */
+.hsp .hse-fin input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;color:var(--tx);outline:none;padding:0}
+.hsp .hse-fin:focus-within{box-shadow:inset 0 0 0 2px var(--green)}
+
+/* The swatches (.swat i in the spec) as buttons. */
+.hsp .swat .hse-sw{aspect-ratio:1;border-radius:9px;min-height:30px;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(15,30,60,.16)}
+.hsp .swat .hse-sw.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--green)}
+.hsp .hse-any{display:flex;align-items:center;gap:10px;font-weight:600}
+.hsp .hse-any input{width:44px;height:30px;border:0;border-radius:8px;padding:0;background:transparent;cursor:pointer}
+
+/* Team Image row. */
+.hsp .hse-img{display:flex;align-items:center;gap:10px;min-width:0}
+.hsp .hse-av{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--bg3);font:700 14px/1 var(--body);color:var(--tx2)}
+.hsp .hse-av img{width:100%;height:100%;object-fit:cover}
+.hsp .hse-img-acts{display:flex;align-items:center;gap:12px}
+.hsp .hse-quiet{color:var(--tx2)}
+
+/* Quiet hours: two time fields side by side. */
+.hsp .hse-quiet-hours{grid-template-columns:1fr 1fr}
+.hsp .hse-quiet-hours label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hsp .hse-time{width:100%;font-size:16px;margin-top:6px;border:0}
+
+/* The commissioner's editor: the league's bottom bar hides while it shows, so the step footer and the League Sheet
+   bar are not stacked on top of it (spec `settings`, changes). Scoped to the editor's own class. */
+body:has(.h4-editor) .hsp.hp-dock-root{display:none}
+:root:has(.h4-editor){--fr-bottom-bar-h:0px !important}
+/* A member's export row: the file type on the right, where a row's chevron sits. */
+.hsp .lrow .hse-csv{font-size:12px;font-weight:600;color:var(--tx3)}

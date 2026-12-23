@@ -1,0 +1,11 @@
+/* Hosted phone contract panels (slice H1): what the live panels need beyond the spec's drawn rows. Scoped under .hsp. */
+
+/* A phase already over, in the full list of dates. */
+.hsp .td.hp-past>*{color:var(--tx3)}
+/* A team's name in Who Still Owes wraps, never cut. */
+.hsp .td>.hp-wrap{white-space:normal;overflow-wrap:anywhere}
+/* The kept model's extra choices (Re-Sign 2, Re-Sign 3, Lock 2...) under a row, as the Tag and Let Go pair is. */
+.hsp .pacts.hp-moreacts{margin:0;padding:0 10px 10px;background:var(--bg);border-bottom:1px solid var(--line2)}
+.hsp .hp-dealwrap>.pr{border-bottom:0}
+/* The shared sentences under the deals (Tag, Let Go, the deal slots, the help). */
+.hsp .onl.hp-notes{display:grid;gap:4px;padding-top:8px;padding-bottom:2px}

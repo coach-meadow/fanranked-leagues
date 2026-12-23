@@ -1,0 +1,24 @@
+/* Hosted Leagues on Phones, spec block `activity` (Moves): the move's head line (tools/s4.mjs mv(), drawn there with
+   inline styles), the date band's size, and the feed's one-line rows. Scoped under .hsp. */
+.hsp .hmv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 2px;background:var(--bg);font-size:12.5px;color:var(--tx2)}
+.hsp .hmv-head b{color:var(--tx);font-weight:600}
+.hsp .hmv-head .xs{white-space:nowrap}
+.hsp .hmv-band{font-size:11px;padding:7px 12px}
+.hsp .hmv-band.first{margin-top:8px}
+.hsp .hmv-foot{padding:0 12px 8px;background:var(--bg);font-size:11.5px;color:var(--tx2);border-bottom:1px solid var(--line2)}
+.hsp .hmv-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;padding:6px 12px;border-bottom:1px solid var(--line2);background:var(--bg);font-size:13px}
+.hsp .hmv-line b{font-weight:600}
+.hsp .hmv-line .xs{color:var(--tx2);font-size:11.5px;white-space:nowrap}
+.hsp .hmv-line .num{font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hsp .hmv-strong{font-weight:600}
+.hsp .hmv-was{color:var(--tx3)}
+.hsp .hmv-ok{color:var(--ok);font-weight:600}
+.hsp .hmv-bad{color:var(--bad);font-weight:600}
+.hsp .hmv-delta{font-size:11.5px;font-weight:700;color:var(--tx3)}
+.hsp .hmv-delta.up{color:var(--greenTx)}
+.hsp .hmv-delta.dn{color:var(--bad)}
+.hsp .pr.h4-plain .pr-n{color:var(--tx)}
+/* Today's move buttons (Analyze, vote, veto) between the kit roots: a 44px tap area around each (outside .hsp, so
+   scoped to this strip's own class). */
+.h4-acts button{position:relative}
+.h4-acts button::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}

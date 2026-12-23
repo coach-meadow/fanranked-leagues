@@ -1,0 +1,20 @@
+# What `docker build -f league-site/Dockerfile` leaves behind (Docker reads this file in place of the repo's
+# .dockerignore, which leaves out migrations/ since FanRanked's own image never builds a database).
+node_modules
+dist
+.git
+.github
+.claude
+.agents
+.local
+.env
+.env.*
+attached_assets
+content
+docs
+mockups
+plans
+research
+*.xlsx
+*.log
+*.md

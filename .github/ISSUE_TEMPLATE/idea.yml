@@ -1,0 +1,8 @@
+name: Idea
+description: Something the site should do
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What Your League Needs }
+    validations: { required: true }

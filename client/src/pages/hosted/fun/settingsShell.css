@@ -1,0 +1,262 @@
+/* The Settings shell, fixed: one frame for
+ * My Team and every League Settings step, the same widths, heights and places. Dark mode reads the site's tokens so it has
+ * an equivalent.
+ */
+.shf {
+  --shf-fg: #132339; --shf-line: #E2E6E9; --shf-line7: rgba(226, 230, 233, .7); --shf-card: #F9FAFB; --shf-muted: #5C6F8A;
+  --shf-green: #498A28; --shf-green-ink: #3E7A21; --shf-navy: #1C3354; --shf-bg: #fff; --shf-rail: #33465F; --shf-ring: #B6BFC9;
+  --shf-on: rgba(73, 138, 40, .1); --shf-val: #33465F; --shf-tag: rgba(28, 51, 84, .1); --shf-amber: rgba(219, 119, 6, .15); --shf-amber-ink: #A65A04;
+  --shf-strip: #EEF5EA; --shf-dot: #D5DBE2; --shf-danger: #D31212;
+  font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4; color: var(--shf-fg); -webkit-font-smoothing: antialiased;
+}
+.dark .shf {
+  --shf-fg: hsl(var(--foreground)); --shf-line: hsl(var(--border)); --shf-line7: hsl(var(--border) / .7); --shf-card: hsl(var(--card));
+  --shf-muted: hsl(var(--muted-foreground)); --shf-green: hsl(var(--primary)); --shf-green-ink: hsl(var(--primary)); --shf-navy: hsl(var(--secondary));
+  --shf-bg: hsl(var(--background)); --shf-rail: hsl(var(--foreground) / .85); --shf-ring: hsl(var(--border)); --shf-on: hsl(var(--primary) / .14);
+  --shf-val: hsl(var(--foreground) / .85); --shf-tag: hsl(var(--secondary) / .35); --shf-amber: rgba(245, 158, 11, .16); --shf-amber-ink: #FCD34D;
+  --shf-strip: hsl(var(--card)); --shf-dot: hsl(var(--border)); --shf-danger: #F97066;
+}
+.shf *, .shf *::before, .shf *::after { box-sizing: border-box; }
+.shf .shf-d { font-family: 'Bebas Neue', var(--font-display), sans-serif; font-weight: 400; line-height: 1; }
+
+/* The panel: the league header's container on every view, at least one window tall under the site header. */
+.shf { background: var(--shf-bg); border: 1px solid var(--shf-line); border-radius: 9px; min-height: calc(100dvh - 65px); display: flex; flex-direction: column; margin-bottom: 16px; }
+/* The bar: the toggle on the left, one 420px slot on the right (the Ask box, or a line). It sticks under the site header. */
+.shf .shf-bar { z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; padding: 0 20px; background: var(--shf-bg); border-bottom: 1px solid var(--shf-line); border-radius: 9px 9px 0 0; }
+@media (min-width: 1024px) { .shf:not(.phone) .shf-bar { position: sticky; top: 65px; } }
+.shf .shf-seg { display: flex; width: 320px; padding: 3px; border: 1px solid var(--shf-line); border-radius: 6px; background: var(--shf-bg); flex-shrink: 0; }
+.shf .shf-seg button { flex: 1; display: flex; align-items: center; justify-content: center; height: 32px; border-radius: 4px; font-size: 13px; font-weight: 600; color: var(--shf-muted); background: none; border: 0; cursor: pointer; }
+.shf .shf-seg button.on { background: var(--shf-navy); color: #fff; }
+.dark .shf .shf-seg button.on { color: hsl(var(--secondary-foreground)); }
+.shf .shf-slot { width: 420px; min-height: 36px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.shf .shf-slot > * { min-width: 0; }
+.shf .shf-slot > .relative { width: 100%; }
+.shf .shf-saves { color: var(--shf-muted); font-size: 12px; }
+/* The Ask box in the slot: */
+.shf .shf-slot label:has(> input[type="search"]), .shf .shf-slot label:has(> input) { height: 36px; border-radius: 6px; padding-left: 12px; font-size: 13px; }
+.shf .shf-slot label.border-input { border-color: var(--shf-ring); }
+.shf .shf-slot label input { font-size: 13px; }
+
+/* The body: rail 200, content fills, sheet 300, the same on every view. */
+.shf .shf-body { flex: 1; display: grid; grid-template-columns: 200px minmax(0, 1fr) 300px; gap: 24px; padding: 20px 20px 0; }
+.shf .shf-body.nosheet { grid-template-columns: 200px minmax(0, 1fr); }
+.shf .shf-body.wide { grid-template-columns: minmax(0, 1fr); }
+
+/* Rail: 200px, 32px rows, a hairline between its runs. */
+.shf .shf-rail { position: sticky; top: 149px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+.shf .shf-rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.shf .shf-rail .it { display: flex; width: 100%; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 6px; color: var(--shf-rail); font-weight: 500; font-size: 13px; background: none; border: 0; cursor: pointer; text-align: left; }
+.shf .shf-rail .it:hover { background: var(--shf-card); }
+.shf .shf-rail .it i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--shf-ring); font-style: normal; font-size: 10.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; color: var(--shf-muted); flex-shrink: 0; }
+.shf .shf-rail .it.on { background: var(--shf-on); color: var(--shf-green-ink); font-weight: 700; }
+.shf .shf-rail .it.on i { border-color: var(--shf-green); background: var(--shf-green); color: #fff; }
+.shf .shf-rail hr, .shf .shf-rail .rule { border: 0; border-top: 1px solid var(--shf-line); margin: 8px 0; width: 100%; height: 0; }
+.shf .shf-rail .meta { font-size: 11.5px; color: var(--shf-muted); padding: 2px 10px 0; }
+.shf .shf-help { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; color: var(--shf-green); font-weight: 600; font-size: 13px; background: none; border: 0; cursor: pointer; }
+.shf .shf-help svg { width: 14px; height: 14px; }
+
+/* Content column: the title block, the step, the pinned footer. */
+.shf .shf-col { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.shf .shf-head { min-height: 56px; }
+.shf .shf-h1 { font-family: 'Bebas Neue', var(--font-display), sans-serif; font-weight: 400; font-size: 30px; line-height: 1; margin: 0; }
+.shf .shf-sub { margin: 6px 0 0; color: var(--shf-muted); font-size: 13px; }
+.shf .shf-foot { position: sticky; bottom: 0; z-index: 5; margin-top: auto; display: flex; align-items: center; gap: 8px; height: 64px; background: var(--shf-bg); border-top: 1px solid var(--shf-line); }
+.shf .shf-foot .msg { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--shf-muted); font-size: 12px; }
+.shf .shf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border: 1px solid var(--shf-green); border-radius: 6px; background: var(--shf-green); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.shf .shf-btn.out { background: var(--shf-bg); color: var(--shf-green); }
+.shf .shf-btn.ghost { background: var(--shf-bg); border-color: var(--shf-line); color: var(--shf-fg); }
+.shf .shf-btn:disabled { opacity: .5; cursor: default; }
+.shf .shf-btn svg { width: 14px; height: 14px; }
+
+/* The brand Table A on every step: 36px head, 11px bold muted on the card color, rows at least 44px, name 600, value,
+ * then Change or Open in green (RowShell.tsx's rt-* hooks; the setup wizard keeps its own look). */
+.shf .rt-box { border-radius: 9px; overflow: hidden; border-color: var(--shf-line); }
+.shf .rt-head { grid-template-columns: minmax(0, 1fr) 200px 72px; column-gap: 12px; align-items: center; min-height: 36px; padding: 0 16px; background: var(--shf-card); font-size: 11px; font-weight: 700; color: var(--shf-muted); border-radius: 0; }
+.shf .rt-row { border-top-color: var(--shf-line7); }
+.shf .rt-btn { grid-template-columns: minmax(0, 1fr) 200px 72px; column-gap: 12px; align-items: center; min-height: 44px; padding: 6px 16px; font-size: 13px; line-height: 1.4; }
+.shf .rt-btn .rt-name { font-weight: 600; }
+.shf .rt-btn .rt-val { color: var(--shf-val); }
+.shf .rt-btn .rt-act { align-self: center; justify-self: end; font-size: 12.5px; font-weight: 700; color: var(--shf-green); }
+.shf .acts-tag { display: inline-flex; align-items: center; height: 16px; padding: 0 4px; border: 0; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; white-space: nowrap; background: var(--shf-amber); color: var(--shf-amber-ink); }
+.shf .shf-tag { display: inline-flex; align-items: center; height: 16px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1; white-space: nowrap; background: var(--shf-tag); color: var(--shf-navy); }
+.dark .shf .shf-tag { color: hsl(var(--secondary-foreground)); }
+
+/* League Sheet and Team Sheet: 300px, sticky beside the rail, scrolls inside itself. */
+.shf .shf-sheet { position: sticky; top: 149px; align-self: start; min-width: 0; margin-bottom: 20px; }
+.shf .tsheet { border: 1px solid var(--shf-line); border-radius: 9px; font-size: 12px; overflow: auto; max-height: calc(100dvh - 165px); background: var(--shf-bg); }
+.shf .tsheet .hd { padding: 12px 14px; border-bottom: 1px solid var(--shf-line); }
+.shf .tsheet .hd .shf-d { font-size: 20px; overflow-wrap: anywhere; }
+.shf .tsheet .sub { color: var(--shf-muted); font-size: 11.5px; margin-top: 4px; }
+.shf .tsheet .grp { padding: 10px 14px; border-bottom: 1px solid var(--shf-line7); }
+.shf .tsheet .grp:last-child { border-bottom: 0; }
+.shf .tsheet .gh { font-family: 'Bebas Neue', var(--font-display), sans-serif; font-size: 18px; line-height: 1; margin-bottom: 6px; }
+.shf .tsheet .kv { display: flex; justify-content: space-between; gap: 12px; color: var(--shf-muted); padding: 2px 0; }
+.shf .tsheet .kv b { font-weight: 500; color: var(--shf-fg); text-align: right; }
+
+/* My Team inside the shell: myTeamA.css draws everything else.
+ */
+.shf .mta { font-size: 13px; }
+.shf .mta .groups { padding: 0; gap: 16px; }
+.shf .mta .groups > section { scroll-margin-top: 149px; display: flex; flex-direction: column; gap: 16px; }
+.shf .mta .ghead { margin: 0 0 -6px; gap: 10px; }
+.shf .mta .ghead .h { font-size: 22px; }
+.shf .mta .cardhead { min-height: 44px; padding: 0 16px; }
+.shf .mta .cardhead .h { font-size: 20px; }
+.shf .mta .row { padding: 0 16px; min-height: 40px; }
+.shf .mta .row .l b { font-size: 13px; }
+.shf .mta .id { grid-template-columns: minmax(0, 1fr); }
+.shf .mta .id > div { padding: 16px; }
+.shf .mta .id > div + div { border-left: 0; border-top: 1px solid var(--shf-line); }
+.shf .mta .av { width: 64px; height: 64px; font-size: 13px; }
+.shf .mta .names { grid-template-columns: minmax(0, 1fr) 110px; margin-top: 14px; }
+.shf .mta .field > span:first-child { font-size: 11px; font-weight: 700; color: var(--shf-muted); }
+.shf .mta .field > .in { font-weight: 400; color: var(--shf-fg); }
+.shf .mta .in { height: 36px; border-radius: 6px; padding: 0 10px; border-color: var(--shf-ring); }
+.shf .mta .btn { min-height: 36px; border-radius: 6px; padding: 0 16px; }
+.shf .mta .swat { grid-template-columns: repeat(9, 32px); gap: 6px; max-width: none; }
+.shf .mta .swat button { min-height: 0; border-radius: 6px; }
+.shf .mta .n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.shf .mta .n3 > .card { height: auto; }
+.shf .mta .all { margin-bottom: 0; }
+.shf .mta .allrow { min-height: 52px; padding: 0 16px; }
+.shf .mta .allrow .h { font-size: 20px; }
+.shf .mta .foot { margin-top: 0; }
+.shf .mta .foot > * { flex: 1 1 100%; }
+.shf .mta .mem { grid-template-columns: minmax(0, 1fr); }
+.shf .mta .inbox a, .shf .mta .inbox > div { padding: 10px 16px; }
+
+/* Phone: one column, the same order on every view (toggle, one slot, the content, the pinned footer and its strip). */
+.shf.phone { border: 0; border-radius: 0; min-height: 0; margin-bottom: 0; }
+.shf.phone .shf-bar { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; height: auto; padding: 10px 16px; border-radius: 0; }
+.shf.phone .shf-seg { width: 100%; }
+.shf.phone .shf-seg button { height: 34px; }
+.shf.phone .shf-slot { width: 100%; flex-direction: column; align-items: stretch; gap: 6px; }
+.shf.phone .shf-slot label { height: 36px; border-radius: 6px; font-size: 13px; }
+.shf.phone .shf-slot > button { height: 36px; border-radius: 6px; font-size: 13px; border-color: var(--shf-ring); }
+.shf .shf-pline { display: flex; align-items: center; justify-content: space-between; min-height: 18px; font-size: 12px; color: var(--shf-muted); gap: 8px; }
+.shf .shf-pline b { color: var(--shf-green-ink); font-weight: 600; }
+.shf .shf-dots { display: flex; gap: 3px; flex-shrink: 0; }
+.shf .shf-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--shf-dot); }
+.shf .shf-dots i.on { background: var(--shf-green); }
+.shf .shf-chips { display: flex; gap: 6px; height: 36px; }
+.shf .shf-chips button { flex: 1; display: flex; align-items: center; justify-content: center; border: 1px solid var(--shf-line); border-radius: 6px; font-weight: 600; font-size: 12px; color: var(--shf-rail); background: var(--shf-bg); cursor: pointer; }
+.shf.phone .shf-body { display: block; padding: 14px 16px 0; }
+.shf.phone .shf-col { gap: 14px; min-height: 0; }
+.shf.phone .shf-h1 { font-size: 28px; }
+.shf.phone .shf-foot { height: auto; flex-wrap: wrap; margin: 0 -16px; padding: 8px 16px 10px; row-gap: 6px; }
+.shf.phone .shf-foot .msg { flex-basis: 100%; order: -1; }
+.shf.phone .shf-foot .shf-btn { flex: 1; height: 40px; }
+.shf.phone .shf-foot .shf-btn.wide { flex: 2; }
+.shf.phone .rt-head, .shf.phone .rt-btn { grid-template-columns: minmax(0, 1fr) auto; padding-left: 12px; padding-right: 12px; }
+.shf.phone .rt-btn .rt-val { color: var(--shf-muted); font-size: 12px; }
+.shf.phone .rt-btn .rt-act { grid-column-start: 2; }
+.shf.phone .mta .names { grid-template-columns: minmax(0, 1fr); }
+.shf.phone .mta .swat { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+.shf.phone .mta .n3 { grid-template-columns: minmax(0, 1fr); }
+.shf.phone .mta .groups > section { scroll-margin-top: 12px; }
+/* The strip: the sheet's bar over the site's tab bar, 40px, the name and its state on one line. */
+.shf-strip { position: fixed; left: 0; right: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 16px; background: #EEF5EA; border-top: 1px solid #E2E6E9; font-family: Inter, system-ui, sans-serif; text-align: left; width: 100%; cursor: pointer; }
+.shf-strip .shf-d { font-family: 'Bebas Neue', var(--font-display), sans-serif; font-weight: 400; line-height: 1; font-size: 16px; color: #132339; min-width: 0; overflow-wrap: anywhere; }
+.shf-strip span:last-child { font-size: 11.5px; color: #5C6F8A; white-space: nowrap; }
+.shf-strip span.fresh { font-weight: 600; color: #132339; }
+.dark .shf-strip { background: hsl(var(--card)); border-top-color: hsl(var(--border)); }
+.dark .shf-strip .shf-d, .dark .shf-strip span.fresh { color: hsl(var(--foreground)); }
+.dark .shf-strip span:last-child { color: hsl(var(--muted-foreground)); }
+.shf .shf-full .tsheet { flex: 1; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.shf .shf-under { display: flex; flex-direction: column; }
+.shf .shf-under > div { font-size: 11.5px; color: var(--shf-muted); padding: 2px 10px 0; }
+/* The switch 34, the slot's Ask box and chips
+ * 36, the footer's buttons 40 and the strip 40, each a full-width target.
+ */
+.shf .shf-seg button, .shf .shf-chips button, .shf .shf-foot .shf-btn, .shf .shf-strip { min-height: 0; }
+.shf.phone .shf-slot > button { min-height: 0; height: 36px; }
+/* My Team's group heads read in the muted ink, as drawn; the phone's groups sit on the column's own edge. */
+.shf .mta .ghead .h { color: var(--shf-muted); }
+.shf .mta .ghead .q { font-size: 12px; }
+.shf .mta .in input { font-size: 13px; }
+.shf .mta.phone .groups { padding: 0; gap: 16px; }
+.shf .mta.phone .ghead { flex-wrap: nowrap; }
+
+/* Commissioner Tools: a card per group, 48px heads in Bebas 22 with the count, 52px rows of a name,
+ * a navy tag and one line, the row's action on the right; Danger in red. Round 2: an
+ * Inline row says Open in green with a down arrow and its tool opens under it on the card's grey; a Go To row says Go To
+ * in navy with an arrow.
+ */
+.shf .shf-hcard { border: 1px solid var(--shf-line); border-radius: 9px; overflow: hidden; background: var(--shf-bg); }
+.shf .shf-hcard .hd { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--shf-line); }
+.shf .shf-hcard .hd h3 { font-size: 22px; margin: 0; color: var(--shf-muted); }
+.shf .shf-hcard .hd h3.danger { color: #D31212; }
+.dark .shf .shf-hcard .hd h3.danger { color: hsl(var(--destructive)); }
+.shf .shf-hcard .hd span { font-size: 11.5px; color: var(--shf-muted); }
+.shf .shf-hcard .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border-bottom: 1px solid var(--shf-line7); }
+.shf .shf-hcard .row:last-child { border-bottom: 0; }
+/* You Were Here: the row the commissioner came back to, for three seconds. */
+.shf .shf-hcard .row.here { background: rgba(255, 214, 102, .28); }
+.shf .shf-here { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; background: #FFE08A; color: #5B4300; }
+.shf .shf-hcard .n { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; color: var(--shf-fg); }
+.shf .shf-hcard .w { color: var(--shf-muted); font-size: 12px; margin-top: 2px; }
+.shf .shf-hcard .act { justify-self: end; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; height: 32px; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 700; font-size: 12.5px; color: var(--shf-green); white-space: nowrap; }
+.shf .shf-hcard .act svg { width: 14px; height: 14px; flex-shrink: 0; }
+.shf .shf-hcard .act.go { color: var(--shf-navy); }
+.dark .shf .shf-hcard .act.go { color: hsl(var(--foreground)); }
+.shf .shf-hcard .danger, .shf .shf-hcard .act.danger { color: #D31212; }
+.dark .shf .shf-hcard .danger, .dark .shf .shf-hcard .act.danger { color: hsl(var(--destructive)); }
+.shf .shf-hcard .openrow { border-bottom: 1px solid var(--shf-line7); }
+.shf .shf-hcard .openrow:last-child { border-bottom: 0; }
+.shf .shf-hcard .openrow > .row { border-bottom: 0; }
+
+/* The tool under its row: the card's grey under a hairline, white fields, 16px in (12px on a phone). Today's panels pad
+ * themselves for a step's 24px column; here they take the list's 16px. */
+.shf .shf-itool { background: var(--shf-card); border-top: 1px solid var(--shf-line7); padding: 2px 0 4px; font-size: 13px; }
+.shf .shf-itool .px-6 { padding-left: 16px; padding-right: 16px; }
+.shf .shf-itool .tool-pad { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 12px; }
+.shf .shf-itool .tool-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 16px 0; }
+.shf .shf-itool .tool-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.shf .shf-itool .tool-now { font-size: 12.5px; color: var(--shf-fg); }
+.shf .shf-itool .tool-list { border: 1px solid var(--shf-line); border-radius: 6px; background: var(--shf-bg); overflow: hidden; }
+.shf .shf-itool .tool-seg { width: 276px; }
+.shf .shf-itool .tool-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.shf .shf-itool .tool-acts .grow { flex: 1; color: var(--shf-muted); font-size: 11.5px; }
+.shf .shf-itool .tool-foot { padding: 4px 16px 12px; }
+.shf .shf-itool input.h-10, .shf .shf-itool select.h-10 { height: 36px; background: var(--shf-bg); }
+/* Team Locks' on/off rows as drawn: one list of switches, the full width, each saved as it is flipped. */
+.shf .shf-itool .tool-switches { max-width: none; gap: 0; border: 1px solid var(--shf-line); border-radius: 6px; background: var(--shf-bg); overflow: hidden; }
+.shf .shf-itool .tool-switches > * { border: 0; border-radius: 0; border-bottom: 1px solid var(--shf-line7); padding: 8px 12px; margin: 0; }
+.shf .shf-itool .tool-switches > *:last-child { border-bottom: 0; }
+.shf .shf-itool .tool-switches > * > span > span:first-child { font-weight: 600; font-size: 13px; }
+.shf .shf-itool .tool-switches input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 20px; border-radius: 999px; background: #C9CED6; cursor: pointer; transition: background .15s; }
+.shf .shf-itool .tool-switches input[type="checkbox"]::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.shf .shf-itool .tool-switches input[type="checkbox"]:checked { background: var(--shf-green); }
+.shf .shf-itool .tool-switches input[type="checkbox"]:checked::before { transform: translateX(16px); }
+.shf .shf-itool .tool-switches input[type="checkbox"]:focus-visible { outline: 2px solid var(--shf-ring); outline-offset: 2px; }
+/* Saved and Not Saved, in place of a toast: green with a check, red with a mark; Undo at the end of a Saved line. */
+.shf .tool-ok, .shf .tool-bad { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 6px; font-size: 12.5px; line-height: 1.4; }
+.shf .tool-ok { background: rgba(73, 138, 40, .12); color: #2F6417; }
+.shf .tool-bad { background: rgba(211, 18, 18, .08); color: #A10D0D; }
+.dark .shf .tool-ok { background: hsl(var(--primary) / .16); color: hsl(var(--foreground)); }
+.dark .shf .tool-bad { background: hsl(var(--destructive) / .16); color: hsl(var(--foreground)); }
+.shf .tool-ok svg, .shf .tool-bad svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 1px; }
+.shf .tool-ok b, .shf .tool-bad b { font-weight: 700; }
+.shf .tool-ok .grow, .shf .tool-bad .grow { flex: 1; min-width: 0; }
+.shf .tool-ok .u { font-weight: 700; color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit; }
+.shf .shf-hoff { color: var(--shf-muted); font-size: 12px; margin: 0; }
+.shf .shf-rail .it i svg { display: block; }
+.shf.phone .shf-hcard .row { padding: 8px 12px; }
+/* On a phone Open is a 44px target, the site's tap minimum; the margins keep the row its 52px look. */
+.shf.phone .shf-hcard .act { min-height: 44px; height: 44px; min-width: 44px; justify-content: flex-end; margin: -6px 0; }
+.shf.phone .shf-itool .px-4, .shf.phone .shf-itool .px-6 { padding-left: 12px; padding-right: 12px; }
+.shf.phone .shf-itool .tool-pad { padding: 12px; }
+.shf.phone .shf-itool .tool-fields { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 0; }
+.shf.phone .shf-itool .tool-grid2 { grid-template-columns: minmax(0, 1fr); }
+.shf.phone .shf-itool .tool-foot { padding: 4px 12px 12px; }
+.shf.phone .shf-itool .shf-btn { height: 44px; }
+.shf.phone .tool-ok .u { min-height: 44px; margin: -12px 0; }
+
+/* A settings section a Commissioner Tools row opened (Round 2, Dec 13 2026): the commissioner bar is held under the
+   site header (CommishBar's sticky, 52px), so the frame's own sticky parts sit below it. */
+@media (min-width: 1024px) {
+  body:has([data-commish-bar-sticky]) .shf:not(.phone) .shf-bar { top: 117px; }
+  body:has([data-commish-bar-sticky]) .shf:not(.phone) .shf-rail,
+  body:has([data-commish-bar-sticky]) .shf:not(.phone) .shf-sheet { top: 201px; }
+  body:has([data-commish-bar-sticky]) .shf:not(.phone) .mta .groups > section { scroll-margin-top: 201px; }
+}

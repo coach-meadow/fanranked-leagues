@@ -1,0 +1,25 @@
+/* Hosted phone Front Office, Cap Sheet, Free-Agent Auction and Arbitration (slice H5): what the live screens need beyond
+   the spec's drawn markup. Scoped under .hsp. */
+
+/* A figure that is over the line (room under zero, a refusal) reads red; the time left on a lot amber, as the spec draws it. */
+.hsp .hp5-bad{color:var(--bad)}
+.hsp .hp5-warn{color:var(--warn);font-weight:600}
+
+/* The menu field with the phone's own list laid over it (the team picker), and the section head that names a team. */
+.hsp .hp5-pick,.hsp .hp5-shpick{position:relative}
+.hsp .hp5-pick>select{position:absolute;top:0;bottom:0;left:10px;right:10px;width:calc(100% - 20px);opacity:0;font-size:16px;cursor:pointer}
+.hsp .hp5-shpick>select{position:absolute;inset:0;width:100%;opacity:0;font-size:16px;cursor:pointer}
+.hsp .hp5-caret{font-size:.7em;color:var(--tx3)}
+
+/* A bid's fields in its sheet: the small labels over the stepper and the years. */
+.hsp .hp5-bid{padding-bottom:4px}
+.hsp .hp5-lab{padding:10px 12px 0;color:var(--tx2)}
+.hsp .hp5-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.hsp .hp5-search input{flex:1;min-width:0;border:0;background:transparent;font:400 16px/1.2 var(--body);color:var(--tx);outline:none}
+.hsp .hp5-rules p{margin:0 0 6px}
+
+/* The team row whose players show below it (a tap on Dynasty, League Books or the Cap Sheet): a green edge on the left. */
+.hsp .trow.hp5-on{box-shadow:inset 3px 0 0 var(--green)}
+
+/* The typed amount in the arbitration sheet's stepper: 16px so the phone does not zoom, centered like the stepper's label. */
+.hsp .hp5-amt{width:96px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font:600 16px/1 var(--body);color:var(--tx)}

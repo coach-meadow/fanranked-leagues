@@ -1,0 +1,18 @@
+name: Something Is Broken
+description: The site does something wrong, or setup does not finish
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What Happened, description: What you did, what you expected and what you saw. Leave out passwords and keys. }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes: { label: Where It Runs, options: [Docker on my computer, Docker on a server, Render, Railway, Somewhere else] }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version, description: On your site, under Site Health }
+  - type: textarea
+    id: log
+    attributes: { label: Log, description: "With Docker: docker compose logs --tail 50 site", render: text }

@@ -1,0 +1,27 @@
+/* Hosted phone player card (slice H1): the spec's glass sheet with the dock hidden under it (the spec draws no bottom bar
+   under the card), what a live card needs beyond the drawn one. Scoped under .hsp. */
+.hsp .scrim.hp-card-scrim{position:fixed;inset:0;z-index:60;background:rgba(13,29,54,.5)}
+.hsp .sheet.hp-card{position:fixed;z-index:61;left:max(8px,calc(50% - 216px));right:max(8px,calc(50% - 216px));bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;max-height:calc(100dvh - 70px)}
+.hsp .sheet.hp-card .sh-h>span{min-width:0}
+.hsp .sheet.hp-card .sh-h .xs{flex-wrap:wrap}
+.hsp .hp-hurt{color:var(--bad)}
+.hsp .hp-card-f{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hsp .hp-card-f .btn{width:100%}
+.hsp .hp-card-f .hp-drop{background:var(--bad)}
+.hsp .hp-card-f .hp-closed{grid-column:1/-1}
+.hsp .hp-news{padding:8px 12px;border-bottom:1px solid var(--line2)}
+.hsp .hp-news p{margin:2px 0 0;font-size:13.5px;line-height:1.45}
+.hsp .hp-pad{padding:10px 12px}
+.hsp .sheet.hp-card .hp-override{display:block;margin-top:3px;color:var(--tx);font-weight:600}
+.hsp .sheet.hp-card .ptabs{position:relative;top:0;flex:none}
+
+/* Today's tab bodies inside the card (Stats, Game Log, Splits, Value Trend, Schedule, Moves, Notes, Keeper Outlook, Contract) sit inside
+   the kit's root, whose resets (phoneKit.css) take every button's border style and centering, the site's 44px phone
+   taps and today's flex sizing. .hp-todaybody undoes them, each undo as weak as its reset so every Tailwind class still
+   wins; the same scope as slice H6's .hpo-today (outside.css), to merge into one rule once both are on main. */
+.smp .hp-todaybody{font-family:var(--font-sans);font-size:1rem;line-height:1.5;color:hsl(var(--foreground));font-variant-numeric:normal;font-feature-settings:normal;text-align:left}
+:where(.smp .hp-todaybody) :where(button){border:0 solid hsl(var(--border));text-align:center}
+.smp .hp-todaybody,.hp-todaybody :where(*):not([class*="min-w-"],.touch-target){min-width:auto}
+@media (max-width:639px){
+  html .smp .hp-todaybody button:not([data-no-touch-target]),html .smp .hp-todaybody [role="button"]:not([data-no-touch-target]),html .smp .hp-todaybody a[class*="button"]:not([data-no-touch-target]){min-height:44px}
+}

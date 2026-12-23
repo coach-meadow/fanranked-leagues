@@ -1,0 +1,10 @@
+/* Slice H3, hand rules over the generated hostedPhone.css (scoped under .hsp, loaded with the league screens only). */
+
+/* Dark mode: the spec draws the bars navy, which disappears on a dark card (H3 spec review, should fix 11). Your own
+   bar and the green ones keep their color. */
+.dark .hsp .bar2 i:not(.g){background:var(--tx3)}
+.dark .hsp .me .bar2 i{background:var(--green)}
+
+/* A section head's link (Full Standings ›) keeps its look with a 44px tap. */
+.hsp .h3-more{position:relative;font:inherit;color:inherit;background:none;border:0;padding:0;min-height:0;cursor:pointer}
+.hsp .h3-more::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:44px;transform:translateY(-50%)}

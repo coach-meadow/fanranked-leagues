@@ -1,0 +1,112 @@
+/* The
+   shared settings groups, choices and the salary chip are in hostedShell.css. Scoped under .hsp.
+   */
+
+/* The tabs stay at the top while the list scrolls. The z counts only inside this screen's root. */
+.hsp .plb>.btabs-w{position:sticky;top:0;z-index:3}
+.hsp .btabs-w .ptabs button{height:46px;padding:0 4px;line-height:46px}
+.hsp .plb .seg-b{height:40px;line-height:40px}
+.hsp .plb .srch{height:44px}
+
+/* The positions in one row of buttons */
+.hsp .posr{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;padding:8px 10px 0}
+.hsp .posr button{display:flex;align-items:center;justify-content:center;height:44px;border-radius:10px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font:600 12.5px/1 var(--body);color:var(--tx);padding:0}
+.hsp .posr button.on{background:var(--navy);color:#fff;box-shadow:none}
+
+/* The count line, the settings line, the note line */
+.hsp .plcnt2{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px 4px;font-size:12px;color:var(--tx2)}
+.hsp .plcnt2>span:first-child{display:inline-flex;align-items:center}
+.hsp .plcnt2 b{font-weight:600;color:var(--tx)}
+.hsp .lim{display:inline-flex;align-items:center;margin-left:auto;font-size:11.5px;color:var(--tx2);text-align:right}
+.hsp .lim.bad{color:var(--bad);font-weight:600}
+.hsp .bset{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px;width:calc(100% - 20px);margin:0 10px 8px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--greenTint);font-size:12.5px;font-weight:600;color:var(--tx);text-align:left}
+.hsp .bset i{font-style:normal;color:var(--greenTx)}
+.hsp .nline{display:flex;align-items:center;gap:2px;min-height:30px;padding:0 12px 6px;font-size:11.5px;color:var(--tx2)}
+
+/* B1b: the hint over the head */
+.hsp .b1hint{display:flex;align-items:center;justify-content:space-between;min-height:28px;padding:0 12px;font-size:11px;color:var(--tx2)}
+.hsp .b2hn{display:inline-flex;align-items:center}
+.hsp .b1sw{display:inline-flex;align-items:center;gap:1px;font-weight:600;color:var(--greenTx)}
+.hsp .b1sw .ic{width:13px;height:13px}
+.hsp .b1all{display:none;font-weight:600;color:var(--tx2)}
+.hsp .b1hint.fits .b1all{display:inline}
+.hsp .b1hint.fits .b1sw{display:none}
+
+/* B1b: one sideways scroller for the head and every row's line 2; line 1 stays still (sticky, one scroller wide) */
+.hsp .b1t{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;container-type:inline-size}
+.hsp .b1t::-webkit-scrollbar{display:none}
+.hsp .b1row{display:grid;column-gap:0;padding:0;width:max-content;min-width:100%}
+.hsp .b1row>.dcl,.hsp .b1row>button{align-self:center;width:0;min-width:100%}
+.hsp .b1L{position:sticky;left:0;z-index:2;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.hsp .b1R{position:sticky;right:0;z-index:2;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.hsp .dgh .b1L,.hsp .dgh .b1R{background:var(--bg2)}
+.hsp .b1L::after,.hsp .b1R::before{content:"";position:absolute;top:0;bottom:0;width:18px;opacity:0;transition:opacity .15s;pointer-events:none}
+.hsp .b1L::after{left:100%;background:linear-gradient(90deg,rgba(255,255,255,1),rgba(255,255,255,0))}
+.hsp .b1R::before{right:100%;background:linear-gradient(270deg,rgba(255,255,255,1),rgba(255,255,255,0))}
+.hsp .dgh .b1L::after{background:linear-gradient(90deg,rgba(244,246,249,1),rgba(244,246,249,0))}
+.hsp .dgh .b1R::before{background:linear-gradient(270deg,rgba(244,246,249,1),rgba(244,246,249,0))}
+.hsp .b1t:not(.s0) .b1L::after,.hsp .b1t:not(.s1) .b1R::before{opacity:1}
+.hsp .b1k{width:40px;display:flex;align-items:center;justify-content:center;font:600 12.5px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--navyTx)}
+.hsp .b1v{width:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 18px/1 var(--disp);color:var(--navyTx);white-space:nowrap}
+.hsp .b1pk{font:700 9.5px/1 var(--body);font-style:normal;white-space:nowrap}
+
+/* The head row: every head sorts; a needed category is green with a green underline */
+.hsp .dgh{align-items:center;background:var(--bg2);border-top:1px solid var(--line2);border-bottom:1px solid var(--line)}
+.hsp .dgh button{position:relative;height:36px;padding:0;font:700 10px/1 var(--body);color:var(--tx2);display:flex;align-items:center;justify-content:center;gap:1px;white-space:nowrap}
+.hsp .dgh .b1k,.hsp .dgh .b1v{font:700 10px/1 var(--body);color:var(--tx2)}
+.hsp .dgh button.need{color:var(--greenTx);box-shadow:inset 0 -2px 0 var(--green)}
+.hsp .dgh .ar{font-style:normal;font-size:8px;color:var(--navyTx)}
+
+/* A row: line 1 the player, line 2 the stats */
+.hsp .b2r{display:block;padding:0;width:max-content;min-width:100%;border-bottom:1px solid var(--line2);background:var(--bg)}
+.hsp .b2r.out{opacity:.5}
+.hsp .b2l1{position:sticky;left:0;width:100cqw;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;padding:6px 6px 0 12px;background:var(--bg)}
+.hsp .b2l1.noadd{grid-template-columns:minmax(0,1fr) 44px}
+.hsp .b2l2{min-height:30px;padding:0 0 6px;align-items:center}
+.hsp .dcl{text-align:center;font:500 12.5px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--tx);white-space:nowrap}
+.hsp .dcl.z{color:var(--tx3)}
+.hsp .fmain{min-width:0;display:block}
+.hsp .fn{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px;min-width:0}
+.hsp .pn{position:relative;font:600 14px/1.2 var(--body);color:var(--greenTx);text-align:left;padding:0;white-space:nowrap}
+.hsp .pn::after{content:"";position:absolute;inset:-12px -4px}
+.hsp .tg{display:inline-block;padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line);font:700 10px/1.3 Inter,sans-serif;font-style:normal;color:var(--tx2)}
+.hsp .fm{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;margin-top:3px;font-size:11px;color:var(--tx2);min-width:0}
+.hsp .fm .fmb{display:inline-flex;align-items:center;gap:5px}
+.hsp .fm .sep{color:var(--tx3)}
+.hsp .fm .gmv{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.hsp .fm .own{font-weight:600;color:var(--tx)}
+.hsp .fm .sbadge{margin-left:0}
+.hsp .mk{display:inline-flex;align-items:center;justify-content:center;height:15px;min-width:15px;padding:0 3px;border-radius:4px;color:#fff;font:700 10px/1 Inter,sans-serif;font-style:normal}
+.hsp .mk.il{background:var(--bad)}
+.hsp .mk.p{background:#E7731C}
+.hsp .mk.m{background:#7C3AED}
+
+/* The star and the +: one 20px glyph in a 44 by 44 tap box, one stroke weight, one vertical center; the + over the $ */
+.hsp .fw,.hsp .fa{width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;line-height:0;align-self:center}
+.hsp .fw .ic,.hsp .fa .ic{width:20px;height:20px;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+.hsp .fw .ic{stroke:var(--tx3)}
+.hsp .fw.on .ic{stroke:#D99A0B;fill:#F2B526}
+.hsp .fa{color:var(--greenTx)}
+.hsp .fa .ic{stroke:currentColor}
+.hsp .fa.claim{color:var(--warn)}
+.hsp .fa.off{color:var(--tx3);opacity:.6;cursor:default}
+.hsp .fa.lk{color:var(--tx3)}
+.hsp .fa.lk svg{width:16px;height:16px}
+.hsp span.fa{cursor:default}
+
+/* The pager under the list: fifty a page */
+.hsp .pgr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;font-size:11.5px;color:var(--tx2);background:var(--bg);border-bottom:1px solid var(--line2)}
+.hsp .pgb{display:flex;align-items:center;gap:2px}
+.hsp .pgb i{font-style:normal;padding:0 2px}
+.hsp .pgb button{min-width:36px;height:44px;border-radius:10px;font:600 13px/1 var(--body);color:var(--tx);display:flex;align-items:center;justify-content:center}
+.hsp .pgb button.on{background:var(--navy);color:#fff}
+
+/* Players Settings: choices in two columns; a choice that cannot be picked says why */
+.hsp .plset .ol{display:grid;gap:2px}
+.hsp .plset .ol.two{grid-template-columns:1fr 1fr;gap:2px 8px}
+.hsp .plset .opt2:disabled{opacity:.55;cursor:default}
+.hsp .plset .opt2 .on2{font-style:normal;font-size:11px;color:var(--tx2);font-weight:500}
+.hsp .plset .seg-b{height:40px;line-height:40px}
+.hsp .plset .sel{min-height:44px}
+.hsp .plset .link.sm2{margin-left:auto;min-height:32px;font-size:12.5px;padding:0 4px;color:var(--greenTx);font-weight:600}
+.hsp .plset .sel b{font-weight:600}

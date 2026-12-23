@@ -1,0 +1,27 @@
+# Puts a league site on Render's free plan from a click (render.com/docs/blueprint-spec).
+#
+# Render's deploy button reads this file only as render.yaml in the TOP folder of a repository.
+services:
+  - type: web
+    name: fantasy-baseball-league
+    runtime: docker
+    plan: free
+    dockerfilePath: ./league-site/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    # A new version goes out when the host presses Deploy, never in the middle of their draft.
+    autoDeployTrigger: "off"
+    envVars:
+      # Render asks for these three. Each comes from the host's own Supabase project (README.md).
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # Render makes these two, 256 random bits each, and keeps them. The first encrypts what the site saves: losing it
+      # loses the saved Discord and email keys.
+      - key: TOKEN_ENCRYPTION_KEY
+        generateValue: true
+      - key: SETUP_CODE
+        generateValue: true

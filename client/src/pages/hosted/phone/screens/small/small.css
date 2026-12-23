@@ -1,0 +1,11 @@
+/* Hosted Leagues on Phones, spec block `smallscreens`: what the spec's rows do not draw (the commissioner's 44px row
+   actions on Members, a menu row in red, pending pick conditions and their buttons). Scoped under .hsp. */
+.hsp .hsm-act{min-height:44px;padding:0 12px}
+.hsp .hsm-danger span:first-child{color:var(--bad)}
+.hsp .hsm-cond{display:grid;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line2);background:var(--bg);font-size:13px}
+.hsp .hsm-cond b{font-weight:600}
+.hsp .hsm-cond-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.hsp .hsm-cond-acts .btn.sm{min-height:44px}
+.hsp .hsm-right{display:inline-flex;align-items:center;gap:8px}
+/* A pick's value on the right of its row: the display face, one decimal. */
+.hsp .hsm-pv{font:400 20px/1 var(--disp);color:var(--tx);font-variant-numeric:tabular-nums}

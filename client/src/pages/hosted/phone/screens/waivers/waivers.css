@@ -1,0 +1,18 @@
+/* Hosted Leagues on Phones, spec block `waivers`: what today's claims list has that the spec phone's empty card does not
+   draw (order arrows, Edit and Cancel, claim groups, the commissioner's buttons). Scoped under .hsp. */
+.hsp .hwv-claim{border-bottom:1px solid var(--line2)}
+.hsp .hwv-claim:last-child{border-bottom:0}
+.hsp .hwv-claim .pr{border-bottom:0}
+.hsp .hwv-claim.hwv-opt{opacity:.5}
+.hsp .hwv-claim.hwv-in{box-shadow:inset 3px 0 0 var(--green)}
+.hsp .hwv-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 10px 10px}
+.hsp .hwv-acts.ord{grid-template-columns:44px 44px 1fr 1fr}
+.hsp .hwv-acts .btn.sm{min-height:44px;padding:0 8px}
+.hsp .hwv-pick{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 4px;font-size:12px;color:var(--tx2)}
+.hsp .hwv-pick input{width:18px;height:18px;accent-color:var(--green)}
+.hsp .hwv-group{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px 0;font-size:13px}
+.hsp .hwv-group select,.hsp .hwv-mk select{height:36px;border-radius:8px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--bg2);padding:0 8px;font-size:16px;color:var(--tx)}
+.hsp .hwv-mk{display:grid;gap:8px;padding:10px 12px 12px;border-top:1px solid var(--line2)}
+.hsp .hwv-commish{padding-top:8px}
+.hsp .hwv-commish .btn{min-height:44px}
+.hsp .hwv-commish .btn:disabled,.hsp .hwv-acts .btn:disabled{opacity:.5}
