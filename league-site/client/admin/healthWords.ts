@@ -19,7 +19,7 @@ export function whenText(iso: string | null, never: string, now = new Date()): s
   return `Today, ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
 }
 
-export interface StatusRow { label: string; value: string; /** What went wrong, or what to do about it. */ note?: string | null; link?: { label: string; url: string } }
+export interface StatusRow { label: string; value: string; /** What went wrong, or what to do about it. */ note?: string | null }
 
 /** `values`: the source of player values and why it last failed (GET /api/admin/values). */
 export function statusRows(h: SiteHealth, values: { problem: string | null } | undefined, now = new Date()): StatusRow[] {
@@ -31,6 +31,5 @@ export function statusRows(h: SiteHealth, values: { problem: string | null } | u
     { label: "Backups", value: h.backup.lastAt ? `Last file ${whenText(h.backup.lastAt, "", now).replace("Today", "today")}` : "None yet", note: h.backup.due && h.backup.lastAt ? "Over a week old." : null },
     { label: "Players Last Updated", value: whenText(h.players.loadedAt, "Not yet", now) },
     { label: "Wake-Up Calls", value: h.wakeUp.on ? "Working" : "Off", note: h.wakeUp.reason },
-    { label: "Version", value: h.version.number, ...(h.version.newer && { link: { label: `Version ${h.version.newer.number} is out`, url: h.version.newer.url } }) },
   ];
 }

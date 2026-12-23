@@ -152,3 +152,11 @@ export function proSqlWhere(alias: string = "u"): string {
 export function proSql(alias: string = "u") {
   return sql.raw(proSqlWhere(alias));
 }
+
+/**
+ * SQL: the `users` row `alias` has ever had a Pro subscription of its own, ended or not. For counting purchases, never
+ * a gate: a canceled member counts here and has no Pro. `users` holds no start date, so someone who subscribed before
+ * the event being measured counts too; Welcome Week leaves those members out when it enrolls (`emailProMembers` off).
+ */
+export const boughtProSql = (alias: string = "u") =>
+  sql.raw(`coalesce(${alias}.subscription_status, '') in ('active', 'trialing', 'past_due', 'canceled')`);

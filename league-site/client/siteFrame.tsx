@@ -7,10 +7,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { SITE_NAME } from "@/lib/siteName";
 import { FUN_KINDS } from "@shared/hosted/funRules";
 import { MY_LEAGUES_PATH } from "@shared/hosted/leagueLinks";
-import { SOURCE_URL } from "@shared/hosted/siteSource";
 import { Home, PlusCircle, ScrollText, Users } from "lucide-react";
 import { useState } from "react";
 import { ChangePassword } from "./accounts/ChangePassword";
+import { UpdateNotice } from "./admin/UpdateNotice";
+import { useCanStart } from "./hosts/canStart";
 import { SITE } from "./siteFacts";
 import { ADMIN_PAGES, useSiteAdmin } from "./admin/siteAdmin";
 
@@ -55,17 +56,21 @@ function Account() {
 }
 
 export function Header() {
+  const { may } = useCanStart();
   return (
+    <>
+    <UpdateNotice />
     <header className="border-b border-border bg-background">
       <div className="container mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3">
         <Link href="/" className="flex w-full items-center gap-3 font-display text-2xl leading-none text-foreground sm:mr-auto sm:w-auto">
           {SITE.logo && <img src={SITE.logo} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />}{SITE_NAME}
         </Link>
         <Link href={MY_LEAGUES_PATH} className={navLink}>My Leagues</Link>
-        <Link href="/leagues/new" className={navLink}>Host a League</Link>
+        {may && <Link href="/leagues/new" className={navLink}>Host a League</Link>}
         <div className="ml-auto sm:ml-0"><Account /></div>
       </div>
     </header>
+    </>
   );
 }
 
@@ -75,8 +80,8 @@ export function Footer() {
       <div className="container mx-auto flex max-w-[1200px] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-sm text-muted-foreground">
         <span className="w-full sm:mr-auto sm:w-auto">{SITE_NAME}</span>
         <Link href="/leagues/market" className="hover:text-foreground">Join a League</Link>
-        {/* The license asks a site to offer its visitors the code. A host who changes it links their own copy. */}
-        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Source Code</a>
+        {/* The license asks a site to offer its visitors the code. A host who changes it links their own copy in Site Health. */}
+        <a href={SITE.source} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Source Code</a>
         {HAS_RULES_PAGE && <Link href="/leagues/rules" className="hover:text-foreground">Side Game Rules</Link>}
       </div>
     </footer>

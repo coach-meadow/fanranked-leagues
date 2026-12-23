@@ -24,7 +24,7 @@ test("the status rows say what is wrong and never call an unread feed working", 
   const h = {
     database: { up: true, size: { used: 1, limit: null } }, memory: { used: 1, limit: null }, traffic: { used: 1, limit: null, month: "2026-12" },
     stats: { lastGoodAt: null, problem: null }, players: { loadedAt: null, count: 0 }, wakeUp: { on: false, reason: "No scheduler.", calls: null },
-    backup: { lastAt: null, due: true }, version: { number: "1.0.0", commit: null, newer: null }, failedJobs: [],
+    backup: { lastAt: null, due: true }, version: { number: "1.0.0", commit: null, newer: null, updateEmail: null, sourceUrl: null }, failedJobs: [],
   } satisfies SiteHealth;
   const read = (x: SiteHealth, problem: string | null = null) => Object.fromEntries(statusRows(x, { problem }).map((r) => [r.label, [r.value, r.note ?? null]]));
   assert.deepEqual(read(h).Stats, ["Not Read Yet", null]);

@@ -23,7 +23,7 @@ import { inviteStands } from "./invites";
 import { endSessions, listMembers, makeResetLink, mustBeResettable, resetLinkOwner, resetUrl, spendResetLink } from "./members";
 
 const router = Router();
-const answer = (work: (req: Request) => Promise<unknown>) => async (req: Request, res: Response, next: NextFunction) => {
+export const answer = (work: (req: Request) => Promise<unknown>) => async (req: Request, res: Response, next: NextFunction) => {
   try { res.set("Cache-Control", "no-store").json(await work(req)); }
   catch (e) { if (e instanceof AccountError) res.status(e.status).json({ error: e.message }); else next(e); }
 };

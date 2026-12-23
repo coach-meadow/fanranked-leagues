@@ -15,6 +15,7 @@ Free, with no ads and nothing locked.
 - **Season:** daily or weekly lineups, bidding or priority waivers, trade review, playoffs, and box scores as games are played
 - **Players:** every major and minor leaguer, updated daily from MLB's public feed
 - **Members:** an invite link and a password. Alerts by browser, Discord or email
+- **Many leagues:** as many as you like on one site, each with its own commissioner
 - **Yours:** your name, color, logo and domain, and a backup you can download at any time
 
 | My Team | Setup |
@@ -125,10 +126,23 @@ The image is `ghcr.io/coach-meadow/fanranked-leagues`. Bring a database from Sup
 
 </details>
 
+## Run Many Leagues
+
+One site holds as many leagues as you like, each with its own commissioner, rules and members. A person has one account for
+all of them. A company, a podcast or a group of friends can run one site for everybody.
+
+Open **All Leagues** in your account menu:
+
+- **Invite Someone to Run a League** makes a link. Whoever you send it to makes an account and starts their own league.
+- **Who Can Start a League** is any member, or only the people you invite.
+- The list has every league on the site. Opening one shows it as its commissioner sees it, so you can help.
+
+For more than a league or two, use [your own server](#on-your-own-server) or a paid plan.
+
 ## Update
 
-**Site Health** on your site says when a newer version is out. What changed is in the [change log](CHANGELOG.md). Download a
-backup first.
+Your site tells you when a newer version is out: a line over every page, for you alone, and an email if the site sends email.
+What changed is in the [change log](CHANGELOG.md). Download a backup from **Site Health** first.
 
 | Where It Runs | How to Update |
 |---|---|
@@ -136,6 +150,9 @@ backup first.
 | Render | Press **Manual Deploy** |
 
 The site updates its own database as it starts. Pick a day with no draft.
+
+**Did you change the code?** You can still take every new version. [UPDATING.md](UPDATING.md) says how, and an AI agent can
+follow it for you.
 
 ## Back Up and Move
 

@@ -3,7 +3,7 @@ import { mock, test } from "node:test";
 
 mock.module("../../league-site/server/settings.ts", { namedExports: { siteFacts: () => facts } });
 const { manifestFor } = await import("../../league-site/server/phone");
-const facts = { name: "Elm Street", color: "#0b5d3b", logo: null as string | null, supabaseUrl: null, supabaseKey: "", email: false, ai: false, setup: false };
+const facts = { name: "Elm Street", color: "#0b5d3b", logo: null as string | null, supabaseUrl: null, supabaseKey: "", email: false, ai: false, setup: false, anyoneStarts: true, source: "https://example.com/code" };
 
 test("a phone keeps the site's own name, color and logo", () => {
   const plain = manifestFor(facts);

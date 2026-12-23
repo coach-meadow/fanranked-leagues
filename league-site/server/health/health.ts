@@ -5,7 +5,7 @@ import { BACKUP_DUE_AFTER_DAYS, type SiteHealth } from "../../../shared/hosted/s
 import { db } from "../../../server/db";
 import { workerStatuses } from "../../../server/hosted/workerStatus";
 import { readPlayerLoad } from "../../../server/players/loadProgress";
-import { siteSettings } from "../settings";
+import { sendsEmail, siteSettings } from "../settings";
 import { wakeStatus } from "../sleep/wakeInstall";
 import { FREE_LIMITS } from "./limits";
 import { trafficThisMonth } from "./traffic";
@@ -56,7 +56,7 @@ export async function siteHealth(nowMs = Date.now()): Promise<SiteHealth> {
   ]);
   // The five-minute read of the box scores; its in-game twin runs the same one.
   const stats = workerStatuses(nowMs).find((w) => /^statSync:(?!.*(?:statcast|:inGame))/i.test(w.name));
-  const { backedUpAt } = siteSettings().choices;
+  const { backedUpAt, noUpdateEmail, sourceUrl } = siteSettings().choices;
   const wake = wakeStatus();
   return {
     database: { up: true, size: { used: Number(size.n), limit: process.env.SUPABASE_URL?.includes(".supabase.co") ? FREE_LIMITS.supabaseDatabase : null } },
@@ -66,7 +66,7 @@ export async function siteHealth(nowMs = Date.now()): Promise<SiteHealth> {
     players: { loadedAt: load.finishedAt, count: Number(listed.n) },
     wakeUp: { on: wake.state === "on", reason: wake.reason, calls },
     backup: { lastAt: backedUpAt ?? null, due: backupDue(backedUpAt, nowMs) },
-    version: { ...SITE_VERSION, newer },
+    version: { ...SITE_VERSION, newer, updateEmail: sendsEmail() ? !noUpdateEmail : null, sourceUrl: sourceUrl ?? null },
     failedJobs: failed.map((r) => ({ job: r.job, at: iso(r.at)!, error: r.error })),
   };
 }

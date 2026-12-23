@@ -1,4 +1,4 @@
-/** Whether an invite still opens a place in a league. Each kind of link is checked by the code that honours it. */
+/** Whether an invite still opens a place in a league, or lets someone start one. Each kind of link is checked by the code that honours it. */
 import { eq } from "drizzle-orm";
 import { hostedFranchises } from "../../../shared/models/hostedLeagues";
 import { inviteOf } from "../../../shared/hosted/siteInvites";
@@ -7,12 +7,14 @@ import type { HostedDb } from "../../../server/hosted/core/db";
 import { coManagerInvitePreview } from "../../../server/hosted/coManagers";
 import { claimTarget, inviteRefusal, leagueForInvite } from "../../../server/hosted/joinLeague";
 import { handoffTarget } from "../../../server/hosted/leagueHandoff";
+import { startLinkStands } from "../hosts/hosts";
 
 /** `path`: the invite's page, as the visitor opened it. */
 export async function inviteStands(db: HostedDb, path: unknown): Promise<boolean> {
   const invite = inviteOf(path);
   if (!invite) return false;
   switch (invite.kind) {
+    case "start": return startLinkStands(invite.token);
     case "join": {
       const league = await leagueForInvite(db, invite.token);
       if (!league) return false;

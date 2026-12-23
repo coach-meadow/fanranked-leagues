@@ -40,6 +40,9 @@ import emailLinks from "./emailLinks";
 import accountRoutes from "./accounts/routes";
 import backupRoutes from "./backup/routes";
 import healthRoutes from "./health/routes";
+import hostRoutes from "./hosts/routes";
+import { whyMayNotStart } from "./hosts/hosts";
+import { setHostingRule } from "../../server/hosted/hostingGate";
 import { sendsEmail } from "./settings";
 import statsRoutes from "./stats.routes";
 import valuesRoutes from "./values/routes";
@@ -54,6 +57,7 @@ export async function registerLeagueRoutes(app: Express, setup: Router): Promise
   setProHeldElsewhere(async () => true);
   setSignInLine("Make an account with your email and a password.");
   setSendsEmail(sendsEmail);
+  setHostingRule(whyMayNotStart);
   // Where player values come from, the most trusted first. Last season's stats need nothing connected.
   setValueSources([PICKED_SOURCE, LAST_SEASON_SOURCE]);
   setFallbackSource(LAST_SEASON_SOURCE);
@@ -65,6 +69,7 @@ export async function registerLeagueRoutes(app: Express, setup: Router): Promise
   app.use("/api/admin", (req, res, next) => (req.path === "/check" ? next() : requireAdmin(req, res, next)));
 
   app.use(accountRoutes);
+  app.use(hostRoutes);
   app.use(clientErrorsRoutes);
 
   // Public, keyed by the link, so it sits outside the /api/hosted middleware.

@@ -24,8 +24,11 @@ export interface SiteHealth {
    */
   wakeUp: { on: boolean; reason: string | null; calls: { calledAt: string | null; toldAt: string | null; nextAt: string; nextFor: string | null } | null };
   backup: { lastAt: string | null; /** None yet, or the last is over a week old. */ due: boolean };
-  /** `newer`: a later version that is out, with the page that says what changed. */
-  version: { number: string; commit: string | null; newer: SiteUpdate | null };
+  /**
+   * `newer`: a later version that is out, with the page that says what changed. `updateEmail`: whether the owner is
+   * emailed about one, null on a site that cannot send email. `sourceUrl`: the site's own changed code, null for none.
+   */
+  version: { number: string; commit: string | null; newer: SiteUpdate | null; updateEmail: boolean | null; sourceUrl: string | null };
   /** Jobs whose latest run failed, in the last week, newest first. */
   failedJobs: { job: string; at: string; error: string | null }[];
 }

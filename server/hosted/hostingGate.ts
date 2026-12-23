@@ -16,20 +16,26 @@ import { notDemo } from "./demoLeagues";
 
 export { FULL_SEASON_HOSTING_OPEN, HOSTING_CLOSED_MESSAGE, CREATE_CAP_PER_DAY, CREATE_CAP_MESSAGE };
 
-type UserLike = { email?: string | null } | null | undefined;
+type UserLike = { id?: string; email?: string | null } | null | undefined;
+
+/** A league site's own rule on who may start a league: why this person may not, or null. FanRanked has none. */
+let siteRule: (userId: string | undefined) => string | null = () => null;
+export const setHostingRule = (rule: typeof siteRule): void => { siteRule = rule; };
 
 export const isAdminUser = (user: UserLike): boolean =>
   !!user?.email && getAdminEmails().includes(user.email.toLowerCase());
 
 /** May this user create a league of this kind right now? */
 export function hostingOpenFor(kind: string, user: UserLike): { open: boolean; reason?: string } {
-  return hostingOpenForKind(kind, isAdminUser(user));
+  const admin = isAdminUser(user);
+  const refused = admin ? null : siteRule(user?.id);
+  return refused ? { open: false, reason: refused } : hostingOpenForKind(kind, admin);
 }
 
 /** What GET /api/hosted/hosting returns: the same rule, read by the client gate. */
 export function hostingStatusFor(user: UserLike) {
   const admin = isAdminUser(user);
-  return { openKinds: openHostedKinds(admin), fullSeasonOpen: FULL_SEASON_HOSTING_OPEN, admin };
+  return { openKinds: openHostedKinds(admin).filter((k) => hostingOpenFor(k, user).open), fullSeasonOpen: FULL_SEASON_HOSTING_OPEN, admin };
 }
 
 /** True when the user has already created CREATE_CAP_PER_DAY leagues in the last 24 hours. Admins are never capped. */

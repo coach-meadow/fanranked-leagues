@@ -7,6 +7,7 @@ import { siteName } from "../../../../../league-site/identity";
  * filters, and one card per league in a section per kind. The H1 and the SEO copy are shared with the crawler
  * document in server/index.ts.
  */
+import { useCanHost } from "@/hooks/use-can-host";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -45,6 +46,7 @@ function useClock() {
 }
 
 export default function Marketplace() {
+  const canHost = useCanHost();
   const { data, isLoading } = useQuery<MarketRow[]>({ queryKey: ["/api/hosted/market"], refetchInterval: 120_000 });
   const now = useClock();
   const search = useSearch();
@@ -145,12 +147,12 @@ export default function Marketplace() {
 
         {shownRows.some((r) => r.sitePool || r.promo) && <p className="mt-8 max-w-3xl text-[11px] leading-relaxed text-muted-foreground">{LEGAL}</p>}
 
-        <section className="mt-10">
+        {canHost("dynasty") && <section className="mt-10">
           <div className="flex flex-col gap-3 rounded-[9px] border border-border bg-card p-5 md:flex-row md:items-center md:justify-between">
             <div><div className="font-display text-[22px] leading-none">Host a League on {SITE_NAME}</div><div className="mt-1 text-[13px] text-muted-foreground">Every format is open today, free to host and free to play. Set it up in a few minutes and your friends join with one link.</div></div>
             <Link href="/leagues/new" onClick={() => trackHostCta("market-start-a-league")} className="inline-flex h-11 shrink-0 items-center rounded-md bg-primary px-5 text-[14px] font-bold text-primary-foreground hover:bg-primary/90" data-testid="market-host">Start a League</Link>
           </div>
-        </section>
+        </section>}
       </main>
       <Footer />
     </div>

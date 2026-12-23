@@ -68,6 +68,10 @@ export interface SiteFacts {
   ai: boolean;
   /** Setup is not done: the site's own pages send its owner there. */
   setup: boolean;
+  /** Any member may start a league, or only those the owner invited to. */
+  anyoneStarts: boolean;
+  /** Where this site's code is, for the footer: the project's own, or the owner's changed copy. */
+  source: string;
 }
 
 export const SITE_NAME_MAX = 60;

@@ -7,6 +7,7 @@ import { siteName } from "../../../../../league-site/identity";
  * tabs, action row, one full-width table with grouped headers.
  * Rules: Inter text, Bebas headers, no pills, team badges only.
  */
+import { useCanHost } from "@/hooks/use-can-host";
 import { usePress, PRESS_CLS } from "./usePress";
 import { CHAMPION_RING_COLOR, useReigningChampion } from "./reigningChampion";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -87,6 +88,7 @@ export function FantasyNav<T extends string>({ leagueName, sub, code: _code, tab
 /** The member's leagues, one tap away from any league page. Loads when opened; closes on a click outside or Escape. */
 function LeaguesMenu({ currentId }: { currentId?: string }) {
   const [open, setOpen] = useState(false);
+  const canHost = useCanHost();
   const q = useQuery<any>({ queryKey: ["/api/hosted/leagues"], enabled: open });
   const leagues: any[] = [...(q.data?.leagues ?? [])].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const line = (l: any) => `${l.kind && (KIND_NAME as any)[l.kind] ? (KIND_NAME as any)[l.kind] : "Dynasty"}${l.mode === "postseason" ? " · October" : ""}${l.seasonYear ? ` ${l.seasonYear}` : ""}${l.id === currentId ? " · you are here" : ""}`;
@@ -98,7 +100,7 @@ function LeaguesMenu({ currentId }: { currentId?: string }) {
       items={leagues.map((l) => ({ id: l.id, href: `/leagues/fun/${l.number ?? l.id}`, name: l.name, line: line(l), current: l.id === currentId }))}
       footer={(close) => (<>
         <Link href={MY_LEAGUES_HREF} role="menuitem" onClick={close} className="font-semibold text-primary">All leagues</Link>
-        <Link href="/leagues/new" role="menuitem" onClick={close} className="font-semibold text-primary">Start a league</Link>
+        {canHost("dynasty") && <Link href="/leagues/new" role="menuitem" onClick={close} className="font-semibold text-primary">Start a league</Link>}
       </>)}
     />
   );

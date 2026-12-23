@@ -11,7 +11,7 @@ import { queryClient } from "@/lib/queryClient";
 import { SIGNIN_PATH, SIGNUP_PATH } from "@/lib/signupFlow";
 import { LEAGUES_LANDING_PATH, MY_LEAGUES_PATH } from "@shared/hosted/leagueLinks";
 import { ResetPassword, SignIn } from "./accounts/pages";
-import { HEALTH_PATH, MEMBERS_PATH } from "./admin/siteAdmin";
+import { HEALTH_PATH, LEAGUES_PATH, MEMBERS_PATH } from "./admin/siteAdmin";
 import { Landing, NotFound } from "./pages";
 import type { SetupView } from "@shared/hosted/siteSetup";
 import { useAuth } from "@/hooks/use-auth";
@@ -23,8 +23,10 @@ import { ValuesCredit } from "./ValuesCredit";
 const Setup = lazy(() => import("./setup/Setup"));
 const SiteHealthPage = lazy(() => import("./admin/pages").then((m) => ({ default: m.SiteHealthPage })));
 const MembersPage = lazy(() => import("./admin/pages").then((m) => ({ default: m.MembersPage })));
+const AllLeaguesPage = lazy(() => import("./admin/pages").then((m) => ({ default: m.AllLeaguesPage })));
 const LeaguesIndex = lazy(() => import("@/pages/hosted/LeaguesIndex"));
-const CreateLeague = lazy(() => import("@/pages/hosted/fun/FunCreate"));
+const StartLeaguePage = lazy(() => import("./hosts/StartPages").then((m) => ({ default: m.StartLeaguePage })));
+const StartInvite = lazy(() => import("./hosts/StartPages").then((m) => ({ default: m.StartInvite })));
 const Marketplace = lazy(() => import("@/pages/hosted/fun/Marketplace"));
 const PublicLeague = lazy(() => import("@/pages/hosted/fun/PublicLeague"));
 const Rules = lazy(() => import("@/pages/hosted/fun/rules"));
@@ -69,7 +71,8 @@ function Pages() {
           <Route path="/setup" component={Setup} />
           <Route path={MY_LEAGUES_PATH} component={LeaguesIndex} />
           <Route path={LEAGUES_LANDING_PATH} component={Landing} />
-          <Route path="/leagues/new" component={CreateLeague} />
+          <Route path="/leagues/new" component={StartLeaguePage} />
+          <Route path="/leagues/start/:token" component={StartInvite} />
           <Route path="/leagues/market" component={Marketplace} />
           <Route path="/leagues/public/:id" component={PublicLeague} />
           {HAS_RULES_PAGE && <Route path="/leagues/rules/:kind?" component={Rules} />}
@@ -84,6 +87,7 @@ function Pages() {
           <Route path={SIGNIN_PATH} component={SignIn} />
           <Route path={SIGNUP_PATH} component={SignIn} />
           <Route path={HEALTH_PATH} component={SiteHealthPage} />
+          <Route path={LEAGUES_PATH} component={AllLeaguesPage} />
           <Route path={MEMBERS_PATH} component={MembersPage} />
           <Route path="/reset/:token" component={ResetPassword} />
           <Route component={NotFound} />

@@ -2,6 +2,7 @@
  * One player's seven projected seasons, as GET /api/players/:id/seven-year returns them: the shape every screen that draws
  * his window reads. What the player page's Projections tab works out from it is ./sevenYear.ts.
  */
+import { TWO_WAY_NAME_MARKERS } from "./twoWayPlayers";
 
 export type SevenYearType = "hitter" | "pitcher";
 export type SevenYearSource = "mlb" | "prospect" | "rank" | "comps" | "pedigree";
@@ -119,8 +120,10 @@ export type PlayerSevenYear =
       comps?: SevenYearComp[];
     };
 
-/** "Kurtz" from "Nick Kurtz", "Tatis" from "Fernando Tatis Jr." (the verdict lines under Running Total). */
+/** "Kurtz" from "Nick Kurtz", "Tatis" from "Fernando Tatis Jr.", "Ohtani" from "Shohei Ohtani DH": a two-way record's
+ *  side marker is not a surname. */
 export function shortNameOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter((p) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(p));
+  if (parts.length > 2 && TWO_WAY_NAME_MARKERS.has(parts[parts.length - 1])) parts.pop();
   return parts[parts.length - 1] ?? name;
 }

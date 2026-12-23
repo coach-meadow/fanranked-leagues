@@ -7,6 +7,8 @@
  */
 import { sql } from "drizzle-orm";
 import type { SiteFacts } from "../../shared/hosted/siteSetup";
+import type { WhoStarts } from "../../shared/hosted/siteLeagues";
+import { SOURCE_URL } from "../../shared/hosted/siteSource";
 import { env } from "../../server/config";
 import { decryptToken, encryptToken } from "../../server/crypto";
 import { db } from "../../server/db";
@@ -32,6 +34,16 @@ export interface SiteChoices {
   agent?: { key: string; until: string; /** It made the owner's account, so it may hand out the first password link. */ madeOwner?: true } | null;
   /** When the owner last downloaded a backup. */
   backedUpAt?: string;
+  /** Who may start a league (hosts/hosts.ts): every member unless the owner says otherwise. */
+  whoStarts?: WhoStarts;
+  /** The link that invites someone to start leagues, and the ids of those who came by it. */
+  startLink?: string | null;
+  starters?: string[];
+  /** A changed copy's own code, for the footer. News of versions still comes from the project itself. */
+  sourceUrl?: string | null;
+  /** The owner wants no email about new versions, and the last version they were emailed about. */
+  noUpdateEmail?: boolean;
+  updateTold?: string;
 }
 
 export interface SiteSettings { name: string | null; color: string | null; logo: string | null; adminEmails: string[]; choices: SiteChoices }
@@ -75,14 +87,15 @@ export async function loadSiteSettings(): Promise<SiteSettings> {
   return current;
 }
 
-/** Changes what is given and leaves the rest. A null secret forgets it. */
-export async function saveSiteSettings(change: { name?: string; color?: string | null; logo?: string | null; adminEmails?: string[]; choices?: SiteChoices; secrets?: Partial<Record<SecretName, string | null>> }): Promise<SiteSettings> {
+/** Changes what is given and leaves the rest. A null secret forgets it. `choices` may be worked out from the saved ones, which nobody else changes meanwhile. */
+export async function saveSiteSettings(change: { name?: string; color?: string | null; logo?: string | null; adminEmails?: string[]; choices?: SiteChoices | ((saved: SiteChoices) => SiteChoices); secrets?: Partial<Record<SecretName, string | null>> }): Promise<SiteSettings> {
   await db.transaction(async (tx) => {
     await tx.execute(sql`insert into league_site_settings (id) values ('site') on conflict do nothing`);
     const { rows } = await tx.execute<Row & Record<string, unknown>>(sql`select name, color, logo, admin_emails, choices, secrets from league_site_settings for update`);
     const row = rows[0];
     const secrets = Object.fromEntries(Object.entries({ ...secretsOf(row), ...change.secrets }).filter(([, v]) => v));
-    const choices: SiteChoices = { ...row.choices, ...change.choices, steps: { ...row.choices.steps, ...change.choices?.steps } };
+    const chosen = typeof change.choices === "function" ? change.choices(row.choices) : change.choices;
+    const choices: SiteChoices = { ...row.choices, ...chosen, steps: { ...row.choices.steps, ...chosen?.steps } };
     await tx.execute(sql`update league_site_settings set
       name = ${change.name ?? row.name},
       color = ${change.color === undefined ? row.color : change.color},
@@ -104,6 +117,7 @@ export function siteFacts(): SiteFacts {
   return {
     name: siteName(), color: s.color, logo: s.logo ? `/site/logo?v=${logoVersion(s.logo)}` : null,
     supabaseUrl: runsSignIn() ? null : process.env.SUPABASE_URL!, supabaseKey: process.env.SUPABASE_ANON_KEY!, email: sendsEmail(), ai: Boolean(process.env.ANTHROPIC_API_KEY), setup: !s.choices.finished,
+    anyoneStarts: s.choices.whoStarts !== "invited", source: s.choices.sourceUrl || SOURCE_URL,
   };
 }
 

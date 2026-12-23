@@ -5,6 +5,7 @@
  * share from keeperSalaryCap; this module only lays the numbers out as rows, a meter, the math for one row and the
  * warnings. React renders the model and computes nothing.
  */
+import { shortNameOf } from "../baseball/sevenYearSeasons";
 import { resolveKeeperSettings, projectKeeperPrices, lastPriceFor, finishTierRaise, costLabel, type KeeperSettings, type KeeperFacts, type PlayerFinish, type ProjectedSeason } from "./keeperCost";
 import { resolveSalaryCap, roundSalaryFor, pickupSalaryFor, keptSalaryCounts, overCapMessage, keeperDraftProblem, keeperNextDraftNote, contractModeOn } from "./keeperSalaryCap";
 import { rolloverRosterRule } from "./keeperRules";
@@ -87,8 +88,6 @@ export function samplePlayers(draft: DraftKind | null): PreviewPlayer[] {
   }));
 }
 
-/** The legend's short name: the last word, skipping a suffix ("Bobby Witt Jr." reads Witt). */
-const lastName = (n: string) => { const w = n.split(" ").filter((x) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(x)); return w[w.length - 1] ?? n; };
 const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
 /** His salary this season: the saved one, else from how he joined (the cap league's salary sources, or the last price paid without a cap). */
@@ -292,7 +291,7 @@ export function buildKeeperPreview(settings: any, players: PreviewPlayer[], opts
     meter = {
       kind: "salary", label: `Kept Salary in ${next}`, value: money(total), of: money(budget), over: left < 0,
       bar: parts.map((y) => ({ playerId: y.x.p.playerId, mlb: y.x.p.mlb, pct: Math.min(100, (y.counts / Math.max(1, budget)) * 100) })),
-      legend: parts.map((y) => ({ playerId: y.x.p.playerId, mlb: y.x.p.mlb, label: `${lastName(y.x.p.name)} ${money(y.counts)}${y.counts !== y.full ? ` (of ${money(y.full)})` : ""}` })),
+      legend: parts.map((y) => ({ playerId: y.x.p.playerId, mlb: y.x.p.mlb, label: `${shortNameOf(y.x.p.name)} ${money(y.counts)}${y.counts !== y.full ? ` (of ${money(y.full)})` : ""}` })),
       room: left < 0 ? null : { label: capOn ? "Room for the Auction and Pickups" : "Left for the Auction", value: money(left) },
     };
     if (left < 0) warnings.push(overCapMessage(-left, name));

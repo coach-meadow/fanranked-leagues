@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { ANYONE_STARTS_LEAGUES } from "@/lib/siteName";
 import { hostingOpenForKind } from "@shared/hosted/hosting";
 
 /**
@@ -15,7 +16,7 @@ export type HostingStatus = { openKinds: string[]; fullSeasonOpen: boolean; admi
  */
 export function useCanHost(): (kind: string) => boolean {
   const status = useHostingStatus();
-  return (kind) => (status ? status.openKinds.includes(kind) : hostingOpenForKind(kind, false).open);
+  return (kind) => (status ? status.openKinds.includes(kind) : ANYONE_STARTS_LEAGUES && hostingOpenForKind(kind, false).open);
 }
 
 /**

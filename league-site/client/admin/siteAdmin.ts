@@ -4,8 +4,10 @@ import { ask } from "../ask";
 import { useAuth } from "@/hooks/use-auth";
 
 export const HEALTH_PATH = "/site";
+export const LEAGUES_PATH = "/site/leagues";
 export const MEMBERS_PATH = "/site/members";
 export const ADMIN_PAGES = [
+  { path: LEAGUES_PATH, title: "All Leagues" },
   { path: HEALTH_PATH, title: "Site Health" },
   { path: MEMBERS_PATH, title: "Members" },
   { path: "/setup", title: "Setup" },
@@ -14,6 +16,6 @@ export const ADMIN_PAGES = [
 export function useSiteAdmin(): { isAdmin: boolean; isLoading: boolean } {
   const { user } = useAuth();
   // Keyed by person: the same browser can sign in as someone else.
-  const q = useQuery<{ isAdmin: boolean }>({ queryKey: ["/api/admin/check", user?.id], queryFn: () => ask("GET", "/api/admin/check"), enabled: Boolean(user) });
+  const q = useQuery<{ isAdmin: boolean }>({ queryKey: ["/api/admin/check", user?.id], queryFn: () => ask("GET", "/api/admin/check"), enabled: Boolean(user), staleTime: Infinity });
   return { isAdmin: q.data?.isAdmin === true, isLoading: Boolean(user) && q.isLoading };
 }

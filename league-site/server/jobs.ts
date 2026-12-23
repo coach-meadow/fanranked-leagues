@@ -3,6 +3,7 @@ import { LEAGUE_JOB_MODULES } from "../../server/jobs/leagueJobs";
 import { registerJob, type JobModule } from "../../server/jobs/registry";
 import { refreshPlayers } from "../../server/players/leaguePlayers";
 import { refreshValues } from "./values/current";
+import { emailUpdateNews } from "./health/updateNews";
 import { registerValueJobs } from "./values/values.jobs";
 
 function registerPlayerLoad(): void {
@@ -24,4 +25,6 @@ function registerPlayerLoad(): void {
   });
 }
 
-export const SITE_JOB_MODULES: readonly JobModule[] = [...LEAGUE_JOB_MODULES, ["load players", async () => registerPlayerLoad()], ["player values", async () => registerValueJobs()]];
+const registerUpdateNews = () => registerJob({ name: "new-version", cron: "0 16 * * *", bootDelayMs: 60_000, run: async () => { await emailUpdateNews(); } });
+
+export const SITE_JOB_MODULES: readonly JobModule[] = [...LEAGUE_JOB_MODULES, ["load players", async () => registerPlayerLoad()], ["player values", async () => registerValueJobs()], ["new version", async () => registerUpdateNews()]];

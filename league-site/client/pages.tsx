@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SITE_NAME } from "@/lib/siteName";
 import { MY_LEAGUES_PATH } from "@shared/hosted/leagueLinks";
+import { useCanStart } from "./hosts/canStart";
 import { Page } from "./Page";
 
 const DOORS = [
@@ -12,10 +13,11 @@ const DOORS = [
 ];
 
 export function Landing() {
+  const { may } = useCanStart();
   return (
     <Page title={SITE_NAME}>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {DOORS.map((d) => (
+        {DOORS.filter((d) => may || d.href !== "/leagues/new").map((d) => (
           <Card key={d.href}>
             <CardContent className="flex h-full flex-col items-start gap-3 pt-6">
               <h2 className="font-display text-2xl">{d.title}</h2>

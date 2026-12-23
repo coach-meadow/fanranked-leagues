@@ -10,6 +10,7 @@ import type { SiteBackupLink, SiteHealth as Health, SiteUsage } from "@shared/ho
 import { SETUP_STEPS, type SetupView } from "@shared/hosted/siteSetup";
 import { ask } from "../ask";
 import { canOpen } from "../setup/rules";
+import { VersionRows } from "./VersionRows";
 import { statusRows, usageText, whenText } from "./healthWords";
 
 const Section = ({ title, wide, children }: { title: string; wide?: boolean; children: React.ReactNode }) => (
@@ -60,7 +61,6 @@ export function SiteHealth() {
         <dl className={rows}>{statusRows(h, values.data).map((r) => (
           <div key={r.label} className="py-3">
             <div className="flex justify-between gap-4"><dt className="font-semibold">{r.label}</dt><dd className="text-right">{r.value}</dd></div>
-            {r.link && <dd className="mt-1 text-right"><a href={r.link.url} target="_blank" rel="noopener" className="font-semibold text-primary hover:underline">{r.link.label}</a></dd>}
             {r.note && <dd className="mt-1 break-words text-sm text-muted-foreground">{r.note}</dd>}
           </div>
         ))}</dl>
@@ -72,6 +72,8 @@ export function SiteHealth() {
           <Limit label="Server Memory" usage={h.memory} />
           <Limit label="Traffic This Month" usage={h.traffic} />
         </ul>
+        <h2 className="mb-3 mt-9 font-display text-2xl text-foreground">Version</h2>
+        <VersionRows version={h.version} className={rows} />
       </Section>
       {h.failedJobs.length > 0 && (
         <Section title="Failed Jobs" wide>

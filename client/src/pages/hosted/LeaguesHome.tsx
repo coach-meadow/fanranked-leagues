@@ -30,6 +30,7 @@ import { siteName } from "../../../../league-site/identity";
  * from their own list; the league itself is untouched. A member with synced leagues and no hosted team
  * gets one line pointing there.
  */
+import { useCanHost } from "@/hooks/use-can-host";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -343,6 +344,7 @@ function PlayerNewsPanel() {
 
 /** Join With Code and Host a League: one row of buttons (header on desktop, under the cards on a phone). */
 function JoinCreateButtons({ navigate }: { navigate: (to: string) => void }) {
+  const canHost = useCanHost();
   const btn = "inline-flex h-10 min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap md:gap-2 rounded-md border border-border bg-background px-3.5 text-[13.5px] font-semibold text-foreground hover:bg-card";
   return (
     // Join a League is the Leagues menu's tab now; these two are the page's own actions.
@@ -350,7 +352,7 @@ function JoinCreateButtons({ navigate }: { navigate: (to: string) => void }) {
       <JoinCodePopover testId="private-join">
         <button type="button" className={btn} data-testid="button-join-code"><KeyRound className="h-4 w-4 shrink-0" /><span className="md:hidden">Join Code</span><span className="hidden md:inline">Join With Code</span></button>
       </JoinCodePopover>
-      <button type="button" className={btn} onClick={() => navigate("/leagues/new")} data-testid="button-start-fun-league"><Plus className="h-4 w-4 shrink-0" />Host a League</button>
+      {canHost("dynasty") && <button type="button" className={btn} onClick={() => navigate("/leagues/new")} data-testid="button-start-fun-league"><Plus className="h-4 w-4 shrink-0" />Host a League</button>}
     </div>
   );
 }

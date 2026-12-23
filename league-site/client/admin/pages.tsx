@@ -6,9 +6,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { SIGNIN_PATH } from "@/lib/signupFlow";
 import { Page } from "../Page";
 import { NotFound } from "../pages";
+import { Leagues } from "./Leagues";
 import { Members } from "./Members";
 import { SiteHealth } from "./SiteHealth";
-import { HEALTH_PATH, MEMBERS_PATH, useSiteAdmin } from "./siteAdmin";
+import { HEALTH_PATH, LEAGUES_PATH, MEMBERS_PATH, useSiteAdmin } from "./siteAdmin";
 
 function AdminPage({ title, path, children }: { title: string; path: string; children: ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -19,4 +20,5 @@ function AdminPage({ title, path, children }: { title: string; path: string; chi
 }
 
 export const SiteHealthPage = () => <AdminPage title="Site Health" path={HEALTH_PATH}><SiteHealth /></AdminPage>;
+export const AllLeaguesPage = () => <AdminPage title="All Leagues" path={LEAGUES_PATH}><div className="mt-6"><Leagues /></div></AdminPage>;
 export const MembersPage = () => <AdminPage title="Members" path={MEMBERS_PATH}><div className="mt-6"><Members /></div></AdminPage>;
