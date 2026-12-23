@@ -50,7 +50,7 @@ export function setupRoutes(hooks: SetupHooks): Router {
     const you = visitorOf(req);
     return {
       you, owned: siteOwned(), steps: you === "stranger" ? [] : await setupSteps(hooks.isBuilt()), finished: Boolean(siteSettings().choices.finished),
-      agent: you === "admin" ? agentUntil() : null,
+      agent: you === "admin" ? agentUntil() : null, dailyCount: you === "admin" ? !siteSettings().choices.noDailyCount : null,
     };
   };
   router.get("/api/setup", answer(view));

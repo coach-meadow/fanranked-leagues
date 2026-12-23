@@ -11,6 +11,7 @@ import { SETUP_STEPS, type SetupStep, type SetupStepId, type SetupView } from "@
 import { SignInForm } from "../accounts/SignInForm";
 import { Page } from "../Page";
 import { Agent } from "./Agent";
+import { DailyCount } from "./DailyCount";
 import { finishSetup, readSetup } from "./api";
 import { NameSite } from "./NameSite";
 import { Notices } from "./Notices";
@@ -120,6 +121,7 @@ function Checklist({ view, prompt, onPrompt, refresh }: { view: SetupView; promp
       </ol>
       {view.you === "admin" && !view.finished && !watching && (
         <div className="mt-6">
+          {view.dailyCount !== null && <DailyCount on={view.dailyCount} className="mb-6 rounded-xl border border-border px-3.5 py-3.5 sm:px-5" />}
           <Button type="button" size="lg" className="min-h-11" variant={done === all ? "default" : "outline"} disabled={close.busy} onClick={() => void leave()}>{done === all ? "Go to your leagues" : "Finish later"}</Button>
           {close.error && <Problem>{close.error}</Problem>}
         </div>

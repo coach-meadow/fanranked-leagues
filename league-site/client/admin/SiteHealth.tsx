@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { SiteBackupLink, SiteHealth as Health, SiteUsage } from "@shared/hosted/siteHealth";
 import { SETUP_STEPS, type SetupView } from "@shared/hosted/siteSetup";
 import { ask } from "../ask";
+import { DailyCount } from "../setup/DailyCount";
 import { canOpen } from "../setup/rules";
 import { VersionRows } from "./VersionRows";
 import { statusRows, usageText, whenText } from "./healthWords";
@@ -74,6 +75,7 @@ export function SiteHealth() {
         </ul>
         <h2 className="mb-3 mt-9 font-display text-2xl text-foreground">Version</h2>
         <VersionRows version={h.version} className={rows} />
+        <DailyCount on={h.dailyCount} className="border-b border-border py-3 text-[15px]" />
       </Section>
       {h.failedJobs.length > 0 && (
         <Section title="Failed Jobs" wide>

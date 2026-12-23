@@ -16,6 +16,7 @@ import type { SetupHooks } from "../setup/routes";
 import { setupSteps } from "../setup/steps";
 import { changeValues, loadSheet, ValuesError } from "../values/change";
 import { SITE_VERSION } from "../health/version";
+import { siteSettings } from "../settings";
 import { LEAGUE_ANSWERS, planLeague, startLeague } from "./league";
 import { ownerByAgent, ownerStillWaits, siteOwner } from "./owner";
 
@@ -122,7 +123,8 @@ export function agentServer(hooks: SetupHooks, key: string): McpServer {
   tool("finish_setup", { description: "Closes the setup and ends your access. Call it last, once the person has chosen their password.", needs: "owner" }, async () => {
     if (await ownerStillWaits()) throw new AccountError("The person has not chosen their password yet. Ask them to open their link first, or call create_owner for a new one.", 409);
     await finishSetup();
-    return `The setup is closed. The site is at ${siteUrl()}`;
+    const closed = `The setup is closed. The site is at ${siteUrl()}`;
+    return siteSettings().choices.noDailyCount ? closed : `${closed}\nTell the person: once a day the site sends FanRanked its version and its number of leagues and teams, with no names or emails. The switch is in Site Health.`;
   });
 
   return server;

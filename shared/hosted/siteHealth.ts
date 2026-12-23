@@ -29,6 +29,8 @@ export interface SiteHealth {
    * emailed about one, null on a site that cannot send email. `sourceUrl`: the site's own changed code, null for none.
    */
   version: { number: string; commit: string | null; newer: SiteUpdate | null; updateEmail: boolean | null; sourceUrl: string | null };
+  /** The site sends its daily count (siteCount.ts). */
+  dailyCount: boolean;
   /** Jobs whose latest run failed, in the last week, newest first. */
   failedJobs: { job: string; at: string; error: string | null }[];
 }

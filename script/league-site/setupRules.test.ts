@@ -5,7 +5,7 @@ import { canOpen, isNewServer, nextStep } from "../../league-site/client/setup/r
 
 const steps = (...done: SetupStepId[]) => SETUP_STEPS.map(({ id }) => ({ id, done: done.includes(id), result: null }));
 const open = (you: SetupVisitor, ...done: SetupStepId[]) => {
-  const view: SetupView = { you, owned: you === "admin", steps: steps(...done), finished: false, agent: null };
+  const view: SetupView = { you, owned: you === "admin", steps: steps(...done), finished: false, agent: null, dailyCount: null };
   return SETUP_STEPS.map((s) => s.id).filter((id) => canOpen(id, view));
 };
 

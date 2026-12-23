@@ -44,6 +44,10 @@ export interface SiteChoices {
   /** The owner wants no email about new versions, and the last version they were emailed about. */
   noUpdateEmail?: boolean;
   updateTold?: string;
+  /** The daily count (health/dailyCount.ts): turned off, the random id it goes under, and the day of the last one (UTC). */
+  noDailyCount?: boolean;
+  siteId?: string;
+  countedOn?: string;
 }
 
 export interface SiteSettings { name: string | null; color: string | null; logo: string | null; adminEmails: string[]; choices: SiteChoices }

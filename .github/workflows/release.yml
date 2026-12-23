@@ -2,7 +2,10 @@ name: Release
 # A new version at the top of CHANGELOG.md becomes a release: an image to download for Intel, AMD and ARM computers, and
 # a page that says what changed. A private copy of the repo makes none.
 on:
-  push:
+  # Only once the checks of a push to main have passed.
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 permissions:
@@ -11,7 +14,11 @@ permissions:
 concurrency: release
 jobs:
   release:
-    if: github.event.repository.private == false
+    # A fork's own main branch asks for checks too: its code must never run here.
+    if: >-
+      github.event.repository.private == false && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -19,6 +26,7 @@ jobs:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       - id: version
         run: |
           version=$(node -p "require('./package.json').version")
@@ -46,4 +54,4 @@ jobs:
         if: steps.version.outputs.new == 'yes'
         run: |
           awk -v v="## ${{ steps.version.outputs.version }}" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
-          gh release create "v${{ steps.version.outputs.version }}" --title "${{ steps.version.outputs.version }}" --notes-file notes.md compose.yaml
+          gh release create "v${{ steps.version.outputs.version }}" --title "${{ steps.version.outputs.version }}" --target "$(git rev-parse HEAD)" --notes-file notes.md compose.yaml

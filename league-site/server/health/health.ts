@@ -56,7 +56,7 @@ export async function siteHealth(nowMs = Date.now()): Promise<SiteHealth> {
   ]);
   // The five-minute read of the box scores; its in-game twin runs the same one.
   const stats = workerStatuses(nowMs).find((w) => /^statSync:(?!.*(?:statcast|:inGame))/i.test(w.name));
-  const { backedUpAt, noUpdateEmail, sourceUrl } = siteSettings().choices;
+  const { backedUpAt, noUpdateEmail, sourceUrl, noDailyCount } = siteSettings().choices;
   const wake = wakeStatus();
   return {
     database: { up: true, size: { used: Number(size.n), limit: process.env.SUPABASE_URL?.includes(".supabase.co") ? FREE_LIMITS.supabaseDatabase : null } },
@@ -67,6 +67,7 @@ export async function siteHealth(nowMs = Date.now()): Promise<SiteHealth> {
     wakeUp: { on: wake.state === "on", reason: wake.reason, calls },
     backup: { lastAt: backedUpAt ?? null, due: backupDue(backedUpAt, nowMs) },
     version: { ...SITE_VERSION, newer, updateEmail: sendsEmail() ? !noUpdateEmail : null, sourceUrl: sourceUrl ?? null },
+    dailyCount: !noDailyCount,
     failedJobs: failed.map((r) => ({ job: r.job, at: iso(r.at)!, error: r.error })),
   };
 }

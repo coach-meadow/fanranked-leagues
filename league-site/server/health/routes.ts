@@ -2,6 +2,7 @@
  *   GET /api/admin/check         whether the visitor is one of the site's admins, for the menu that links here
  *   GET /api/admin/site-health   how the site is doing (SiteHealth in shared/hosted/siteHealth.ts), for its admins
  *   GET /api/admin/update        a newer version that is out (SiteUpdate), or null
+ *   PUT /api/admin/daily-count   { on } whether the site sends its daily count
  *   PUT /api/admin/version       { sourceUrl } the site's own changed code, { updateEmail } whether new versions are emailed
  */
 import { Router } from "express";
@@ -9,6 +10,7 @@ import { isAdminEmail, requireAdmin } from "../../../server/routes/middleware";
 import { answer } from "../accounts/routes";
 import { siteHealth } from "./health";
 import { saveVersionChoices } from "./updateNews";
+import { saveSiteSettings } from "../settings";
 import { newerVersion } from "./updates";
 import { SITE_VERSION } from "./version";
 
@@ -22,5 +24,7 @@ router.get("/api/admin/site-health", requireAdmin, async (_req, res, next) => {
 
 router.get("/api/admin/update", requireAdmin, answer(() => newerVersion(SITE_VERSION.number)));
 router.put("/api/admin/version", requireAdmin, answer((req) => saveVersionChoices(req.body ?? {})));
+
+router.put("/api/admin/daily-count", requireAdmin, answer(async (req) => { await saveSiteSettings({ choices: { noDailyCount: req.body?.on !== true } }); return { ok: true }; }));
 
 export default router;

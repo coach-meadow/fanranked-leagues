@@ -38,6 +38,8 @@ export interface SetupView {
   finished: boolean;
   /** An AI agent may finish the setup until then (league-site/server/agent), or null. Only an admin is told. */
   agent: { until: string } | null;
+  /** The site sends its daily count (siteCount.ts). Null for anyone but an admin. */
+  dailyCount: boolean | null;
 }
 
 /** GET /api/setup/players: how far the first load has got. */

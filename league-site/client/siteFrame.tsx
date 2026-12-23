@@ -13,6 +13,7 @@ import { ChangePassword } from "./accounts/ChangePassword";
 import { UpdateNotice } from "./admin/UpdateNotice";
 import { useCanStart } from "./hosts/canStart";
 import { SITE } from "./siteFacts";
+import { VALUES_CREDIT } from "@shared/hosted/valuesApi";
 import { ADMIN_PAGES, useSiteAdmin } from "./admin/siteAdmin";
 
 /** The site's own pages, for its admins. Asked when the menu first opens. */
@@ -74,6 +75,9 @@ export function Header() {
   );
 }
 
+/** The mark tells FanRanked how many visits come from league sites. */
+const POWERED_BY = `${VALUES_CREDIT.url}/?utm_source=league-site&utm_medium=powered-by`;
+
 export function Footer() {
   return (
     <footer className="mt-10 border-t border-border">
@@ -82,6 +86,7 @@ export function Footer() {
         <Link href="/leagues/market" className="hover:text-foreground">Join a League</Link>
         {/* The license asks a site to offer its visitors the code. A host who changes it links their own copy in Site Health. */}
         <a href={SITE.source} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Source Code</a>
+        <a href={POWERED_BY} target="_blank" rel="noopener" className="hover:text-foreground">Powered by FanRanked</a>
         {HAS_RULES_PAGE && <Link href="/leagues/rules" className="hover:text-foreground">Side Game Rules</Link>}
       </div>
     </footer>

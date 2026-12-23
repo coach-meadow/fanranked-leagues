@@ -154,6 +154,14 @@ The site updates its own database as it starts. Pick a day with no draft.
 **Did you change the code?** You can still take every new version. [UPDATING.md](UPDATING.md) says how, and an AI agent can
 follow it for you.
 
+## What the Site Sends to FanRanked
+
+Once a day the site tells FanRanked its version and how many leagues and teams it has, under a random id. It sends no names,
+emails or web address. The switch is at the end of setup and in **Site Health**. The code is
+[dailyCount.ts](league-site/server/health/dailyCount.ts).
+
+Each page also links to FanRanked at the bottom.
+
 ## Back Up and Move
 
 Open **Site Health** and press **Download backup**. The file holds everything but passwords.

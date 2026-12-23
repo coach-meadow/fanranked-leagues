@@ -1,8 +1,10 @@
 /** The league site's jobs: the ones every hosted league needs, the daily read of MLB's public feed, and the player values. FanRanked fills its players its own way. */
+import { randomInt } from "crypto";
 import { LEAGUE_JOB_MODULES } from "../../server/jobs/leagueJobs";
 import { registerJob, type JobModule } from "../../server/jobs/registry";
 import { refreshPlayers } from "../../server/players/leaguePlayers";
 import { refreshValues } from "./values/current";
+import { sendDailyCount } from "./health/dailyCount";
 import { emailUpdateNews } from "./health/updateNews";
 import { registerValueJobs } from "./values/values.jobs";
 
@@ -27,4 +29,7 @@ function registerPlayerLoad(): void {
 
 const registerUpdateNews = () => registerJob({ name: "new-version", cron: "0 16 * * *", bootDelayMs: 60_000, run: async () => { await emailUpdateNews(); } });
 
-export const SITE_JOB_MODULES: readonly JobModule[] = [...LEAGUE_JOB_MODULES, ["load players", async () => registerPlayerLoad()], ["player values", async () => registerValueJobs()], ["new version", async () => registerUpdateNews()]];
+// A minute of its own, so every site does not call at once. A site that slept through it sends the count when it wakes.
+const registerDailyCount = () => registerJob({ name: "daily-count", cron: `${randomInt(60)} ${randomInt(24)} * * *`, bootDelayMs: 120_000, run: async () => { await sendDailyCount(); } });
+
+export const SITE_JOB_MODULES: readonly JobModule[] = [...LEAGUE_JOB_MODULES, ["load players", async () => registerPlayerLoad()], ["player values", async () => registerValueJobs()], ["new version", async () => registerUpdateNews()], ["daily count", async () => registerDailyCount()]];
