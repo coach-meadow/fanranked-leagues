@@ -11,6 +11,18 @@ import { PHASE_LABELS, calendarOptsOf, daysAwayText, keyDates, phaseOn, resolveC
 
 const todayIso = () => etToday();
 
+/** A key date's name, with what it means in a tooltip on hover or focus. */
+export function KeyDateName({ k }: { k: { label: string; help: string } }) {
+  return (
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>
+        <button type="button" data-no-touch-target="" className={`cursor-help rounded-sm text-left leading-tight [overflow-wrap:anywhere] text-[13px] font-semibold decoration-dotted underline-offset-2 hover:underline focus-visible:underline ${FOCUS}`}>{k.label}</button>
+      </TooltipTrigger>
+      <TooltipContent side="left" align="start" className="max-w-[240px] text-[12px] leading-snug">{k.help}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** Managers' view: every key date the league uses (`uses`, from keyDateUses) with days away, the current phase on top. */
 export function KeyDatesList({ calendar, seasonYear, mode, compact = false, uses, limit, head = true, helpOnHover = false }: { calendar: LeagueCalendar | null | undefined; seasonYear: number; mode: "season" | "postseason"; compact?: boolean; uses?: KeyDateUses; /** My Team rail: the next few dates, with a button for the rest. */ limit?: number; /** False when the card above carries the title and the phase. */ head?: boolean; /** The team page's Next Up: each date's title only, what it means in a tooltip on hover or focus. */ helpOnHover?: boolean }) {
   const [showPast, setShowPast] = useState(false);
@@ -35,12 +47,7 @@ export function KeyDatesList({ calendar, seasonYear, mode, compact = false, uses
           <div key={k.key} className={`grid items-center gap-3 py-2 ${k.past ? "opacity-50" : ""}`} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
             <div className="min-w-0">
               {helpOnHover ? (
-                <Tooltip delayDuration={150}>
-                  <TooltipTrigger asChild>
-                    <button type="button" data-no-touch-target="" className={`cursor-help rounded-sm text-left leading-tight [overflow-wrap:anywhere] text-[13px] font-semibold decoration-dotted underline-offset-2 hover:underline focus-visible:underline ${FOCUS}`}>{k.label}</button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" align="start" className="max-w-[240px] text-[12px] leading-snug">{k.help}</TooltipContent>
-                </Tooltip>
+                <KeyDateName k={k} />
               ) : (
                 <>
                   <div className="leading-tight [overflow-wrap:anywhere] text-[13px] font-semibold">{k.label}</div>

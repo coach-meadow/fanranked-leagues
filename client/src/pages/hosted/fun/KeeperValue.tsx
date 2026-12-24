@@ -7,7 +7,7 @@
  *  - KeeperValueSection: the phone's collapsible list of the same rows.
  * Every number and word comes from GET /keeper-outlook?team= (shared/hosted/keeperOutlook.ts); this file lays it out.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { TeamBadge } from "@/components/ui/team-badge";
@@ -15,23 +15,28 @@ import type { KeeperOutlookPayload, TeamOutlookPayload, CommittedChart } from "@
 import { Card, CardHead } from "./DesktopShell";
 import { Loading, LoadError, HIT_ROW } from "./AppShell";
 import { PlayerName } from "./PlayerCard";
+import { useLeagueFrame } from "./leagueFrame";
+import { KeeperValueTable } from "./KeeperValueTable";
 import { toneBold } from "./keeperTone";
+import { RailPlayer, RailFact } from "./railRows";
 
 const keeperValueKey = (leagueId: string, franchiseId: string | null | undefined) => `/api/hosted/leagues/${leagueId}/keeper-outlook${franchiseId ? `?team=${encodeURIComponent(franchiseId)}` : ""}`;
 
-/** One read per team, shared by the view, the rail cards and the phone section. */
-function useKeeperValue(leagueId: string, franchiseId: string | null | undefined) {
+/** One read per team, shared by the view, the rail cards, Pick My Keepers and the phone section. */
+export function useKeeperValue(leagueId: string, franchiseId: string | null | undefined) {
   const q = useQuery<KeeperOutlookPayload>({ queryKey: [keeperValueKey(leagueId, franchiseId)], staleTime: 5 * 60_000 });
   const team = q.data && q.data.available && "team" in q.data ? (q.data as TeamOutlookPayload) : null;
   return { q, team };
 }
 
 /** The Team tab's Keeper Value view (desktop): the roster as the board lays it out, most surplus first. */
-export function KeeperValueView({ leagueId, franchiseId }: { leagueId: string; franchiseId: string | null | undefined }) {
+export function KeeperValueView({ leagueId, franchiseId, trade, aside }: { leagueId: string; franchiseId: string | null | undefined; /** Propose Trade, in the framed head. */ trade?: ReactNode; /** The views list, which the framed head runs over. */ aside?: ReactNode }) {
+  const framed = useLeagueFrame() != null;
   const { q, team: d } = useKeeperValue(leagueId, franchiseId);
-  if (q.isLoading) return <Loading pad="px-6" />;
-  if (q.error) return <LoadError pad="px-6" error={q.error} retry={() => q.refetch()} />;
-  if (!d) return <div className="px-6 py-4 text-[13px] text-muted-foreground">This league keeps nobody, so there are no keeper values to show.</div>;
+  if (d && framed) return <KeeperValueTable team={d.team} trade={trade} aside={aside} />;
+  const wait = q.isLoading ? <Loading pad="px-6" /> : q.error ? <LoadError pad="px-6" error={q.error} retry={() => q.refetch()} />
+    : <div className="px-6 py-4 text-[13px] text-muted-foreground">This league keeps nobody, so there are no keeper values to show.</div>;
+  if (!d) return framed ? <><CardHead title="Keeper Value" right={trade} /><div className="flex">{aside}<div className="min-w-0 flex-1 py-3">{wait}</div></div></> : wait;
   const t = d.team;
   const h = t.heads;
   const th = "whitespace-nowrap px-2.5 py-2 text-right font-semibold";
@@ -102,38 +107,39 @@ function axisSteps(top: number): number[] {
 
 /** Kept salary per season as bars against the team's cap line (the board's SVG, drawn from the server's bars). */
 function CommittedBars({ c }: { c: CommittedChart }) {
-  const W = 288, H = 220, left = 40, right = 6, top = 16, base = 192;
+  const W = 320, H = 178, left = 36, base = 154;
   const caps = c.bars.map((b) => b.cap ?? 0);
-  const steps = axisSteps(Math.max(...c.bars.map((b) => b.amount), ...caps) * 1.08);
-  const max = steps[steps.length - 1] || 1;
-  const y = (v: number) => base - (v / max) * (base - top);
-  const slot = (W - left - right) / c.bars.length;
-  const bw = Math.min(40, slot * 0.62);
+  const top = Math.max(...c.bars.map((b) => b.amount), ...caps, 1);
   const flatCap = caps.every((x) => x === caps[0]) && c.bars[0]?.cap != null;
+  // The tallest mark sits 130 over the base, which leaves its label a line of its own.
+  const y = (v: number) => base - (v / top) * 130;
+  const steps = axisSteps(top).filter((s) => s <= top && (!flatCap || Math.abs(y(s) - y(caps[0])) > 12));
+  const slot = (W - left) / c.bars.length;
+  const bw = Math.min(44, slot * 0.63);
+  const ink = "hsl(var(--foreground))", mut = "hsl(var(--muted-foreground))";
+  const capLine = "stroke-[#1C3155] dark:stroke-foreground";
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={c.summary} className="mt-2 block max-w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={c.summary} className="block max-w-full">
       {steps.map((s) => (
         <g key={s}>
-          <line x1={left} x2={W - right} y1={y(s)} y2={y(s)} stroke="hsl(var(--border))" strokeWidth={1} />
-          <text x={left - 6} y={y(s) + 4} textAnchor="end" fontSize={11} fill="hsl(var(--muted-foreground))">{`$${s}`}</text>
+          <line x1={left} x2={W} y1={y(s)} y2={y(s)} stroke="hsl(var(--border))" strokeWidth={1} />
+          <text x={left - 6} y={y(s) + 4} textAnchor="end" fontSize={11} fill={mut}>{`$${s}`}</text>
         </g>
       ))}
       {c.bars.map((b, i) => {
         const cx = left + slot * i + slot / 2;
-        const h = Math.max(0, base - y(b.amount));
-        const x = cx - bw / 2, r = Math.min(4, h);
         return (
           <g key={b.season} tabIndex={0} aria-label={`${b.season}: ${b.label}${b.over != null ? `, $${b.over} over the cap` : ""}`} className="outline-none focus-visible:opacity-80">
             <title>{`${b.season}: ${b.label}${b.capLabel ? ` of ${b.capLabel}` : ""}`}</title>
-            <path d={`M${x} ${base} V${base - h + r} a${r} ${r} 0 0 1 ${r} ${-r} H${x + bw - r} a${r} ${r} 0 0 1 ${r} ${r} V${base} Z`} fill="var(--keeper-cost)" />
-            <text x={cx} y={base - h - 5} textAnchor="middle" fontSize={11.5} fontWeight={700} fill="hsl(var(--foreground))">{b.label}</text>
-            <text x={cx} y={base + 18} textAnchor="middle" fontSize={11} fill="hsl(var(--muted-foreground))">{b.season}</text>
-            {!flatCap && b.cap != null && <line x1={cx - slot / 2 + 4} x2={cx + slot / 2 - 4} y1={y(b.cap)} y2={y(b.cap)} stroke="hsl(var(--foreground))" strokeWidth={1.5} />}
+            <rect x={cx - bw / 2} y={y(b.amount)} width={bw} height={Math.max(0, base - y(b.amount))} rx={3} fill="#3F7F22" />
+            <text x={cx} y={y(b.amount) - 6} textAnchor="middle" fontSize={12} fontWeight={700} fill={ink}>{b.label}</text>
+            <text x={cx} y={172} textAnchor="middle" fontSize={11} fill={mut}>{b.season}</text>
+            {!flatCap && b.cap != null && <line x1={cx - slot / 2 + 4} x2={cx + slot / 2 - 4} y1={y(b.cap)} y2={y(b.cap)} className={capLine} strokeWidth={2} />}
           </g>
         );
       })}
-      {flatCap && <line x1={left} x2={W - right} y1={y(caps[0])} y2={y(caps[0])} stroke="hsl(var(--foreground))" strokeWidth={1.5} />}
-      {c.bars[0]?.capLabel && <text x={left + 4} y={y(caps[0]) - 5} fontSize={11} fontWeight={600} fill="hsl(var(--foreground))">{`Cap ${c.bars[0].capLabel}`}</text>}
+      {flatCap && <line x1={left} x2={W} y1={y(caps[0])} y2={y(caps[0])} className={capLine} strokeWidth={2} />}
+      {c.bars[0]?.capLabel && <text x={W - 2} y={y(caps[0]) - 8} textAnchor="end" fontSize={12} fontWeight={700} fill={ink}>{`Cap ${c.bars[0].capLabel}`}</text>}
     </svg>
   );
 }
@@ -145,12 +151,8 @@ export function SalaryCommittedCard({ leagueId, franchiseId }: { leagueId: strin
   if (!c) return null;
   return (
     <Card>
-      <CardHead title="Salary Committed by Season" pad="px-4" />
-      <div className="px-4 pb-3 pt-2">
-        <div className="text-[12px] text-muted-foreground">{c.caption}</div>
-        <CommittedBars c={c} />
-        <div className="mt-1.5 text-[12.5px] leading-snug text-foreground/80">{c.line}</div>
-      </div>
+      <CardHead title="Salary Committed by Season" info={<><span>{c.caption}.</span><span>{c.line}</span></>} />
+      <div className="pb-1 pt-2"><CommittedBars c={c} /></div>
     </Card>
   );
 }
@@ -160,16 +162,15 @@ export function BestKeepsCard({ leagueId, franchiseId, onDesk }: { leagueId: str
   const { team: d } = useKeeperValue(leagueId, franchiseId);
   if (!d || d.kind === "values") return null;
   const best = d.team.bestKeeps;
+  const h = d.team.heads;
+  const who = new Map(d.team.rows.map((r) => [r.playerId, r] as const));
   return (
     <Card>
-      <CardHead title="Best Keeps" pad="px-4" right={<span className="text-[11px] text-muted-foreground">{d.seasons[0]} Keeper Surplus</span>} />
-      <div className="px-4 pb-3 pt-2">
-        {best.length === 0 ? <div className="text-[13px] text-muted-foreground">Nobody on this roster is worth more than his keeper cost next season.</div> : (
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-[13px]">
-            {best.map((b) => <div key={b.playerId} className="contents"><PlayerName id={b.playerId} name={b.name} noTouchTarget className="whitespace-nowrap text-left hover:underline" /><b className="text-right tabular-nums text-primary">{b.surplus}</b></div>)}
-          </div>
-        )}
-        {onDesk && <button type="button" onClick={onDesk} className="mt-2.5 text-[13px] font-bold text-primary hover:underline">Open the Keepers Desk</button>}
+      <CardHead title="Best Keeps" info={<span>{d.seasons[0]} Keeper Surplus: {h.value} less {h.cost ?? "Keeper Cost"}.</span>}
+        right={onDesk && <button type="button" onClick={onDesk} className="text-[12px] font-semibold text-primary hover:underline">Keepers Desk <span aria-hidden>›</span></button>} />
+      <div className="py-1">
+        {best.length === 0 ? <div className="py-1.5 text-[13px] text-muted-foreground">Nobody on this roster is worth more than his keeper cost next season.</div>
+          : best.map((b) => { const r = who.get(b.playerId); return <RailFact key={b.playerId} label={<RailPlayer line id={b.playerId} name={b.name} positions={r?.pos} team={r?.mlb} />} value={<span className="text-primary">{b.surplus}</span>} />; })}
       </div>
     </Card>
   );

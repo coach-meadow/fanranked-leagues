@@ -275,3 +275,11 @@ export function byLineupDays<T extends { inLineup: number; name: string }>(a: T,
 export function byBenchGames<T extends { inLineup: number; onTeam: number; name: string }>(a: T, b: T): number {
   return benchGames(b) - benchGames(a) || a.name.localeCompare(b.name);
 }
+
+/** Who Did It: every player's part of the team's total in one counting stat, most first. `share` is his percent of the
+ *  total (null with none); `bar` his amount against the leader's, 0 to 1. */
+export function logShares(rows: readonly LineupLogRow[], total: number, amount: (r: LineupLogRow) => number): { row: LineupLogRow; value: number; share: number | null; bar: number }[] {
+  const list = rows.map((row) => ({ row, value: amount(row) })).sort((a, b) => b.value - a.value || a.row.name.localeCompare(b.row.name));
+  const top = Math.max(0, ...list.map((x) => x.value));
+  return list.map((x) => ({ ...x, share: total > 0 ? Math.round((x.value / total) * 100) : null, bar: top > 0 ? Math.max(0, x.value) / top : 0 }));
+}

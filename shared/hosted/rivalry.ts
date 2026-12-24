@@ -44,3 +44,26 @@ export function rivalryCard(data: RivalryData | null | undefined, name: string, 
   if (t) rows.push({ key: "trades", label: "Trades Together", value: t.count ? `${t.count}${t.lastAt ? ` · last ${fmtDay(t.lastAt)}` : ""}` : "None yet" });
   return { span, record: r ? fmtRecord(r.all) : null, recordNote: r ? `Your all-time record against ${name}` : null, rows };
 }
+
+/** One finished meeting of this season from the viewer's side: "Week 6", 12 to 4, 2 tied. `kind` says what the numbers count. */
+export interface SeasonMeeting { id: string; label: string; kind: "h2h_points" | "h2h_categories"; mine: number; theirs: number; tied: number }
+
+interface MeetingRow { id: string; week: number; franchiseA: string; franchiseB: string | null; status: string; playoffRound?: number | null; result?: { kind?: string; wins?: number; losses?: number; ties?: number; a?: number; b?: number } | null }
+
+/** The finished matchups between two teams this season, oldest first, read from `mine`'s side (a result is stored from team A's). */
+export function seasonMeetings(matchups: readonly MeetingRow[], mine: string, theirs: string): SeasonMeeting[] {
+  return matchups
+    .filter((m) => m.status === "final" && ((m.franchiseA === mine && m.franchiseB === theirs) || (m.franchiseA === theirs && m.franchiseB === mine)))
+    .sort((a, b) => a.week - b.week)
+    .flatMap((m): SeasonMeeting[] => {
+      const r = m.result;
+      const cats = r?.kind === "h2h_categories";
+      const a = Number(cats ? r?.wins : r?.a), b = Number(cats ? r?.losses : r?.b);
+      if (!r || (!cats && r.kind !== "h2h_points") || !Number.isFinite(a) || !Number.isFinite(b)) return [];
+      const swap = m.franchiseA !== mine;
+      return [{ id: m.id, label: m.playoffRound ? `Week ${m.week}, Playoffs` : `Week ${m.week}`, kind: cats ? "h2h_categories" : "h2h_points", mine: swap ? b : a, theirs: swap ? a : b, tied: cats ? Number(r.ties ?? 0) || 0 : 0 }];
+    });
+}
+
+/** A meeting's score as the card prints it: "12", or a points league's "412.5". */
+export const meetingScore = (m: Pick<SeasonMeeting, "kind">, n: number): string => (m.kind === "h2h_points" ? fmtTenths(n) : String(n));

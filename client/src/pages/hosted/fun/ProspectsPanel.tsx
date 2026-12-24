@@ -9,6 +9,7 @@ import { FOCUS, posList, Loading, LoadError, EmptyState } from "./AppShell";
 import { PlayerName } from "./PlayerCard";
 import { DeskTable, Card, CardHead, type Col } from "./DesktopShell";
 import { MY_ROW, Segmented, useFramePad, useLeagueFrame } from "./leagueFrame";
+import { RAIL_LINE, RAIL_LINK, RailPlayer } from "./railRows";
 import { RankNum, TeamTag, type TeamLinks } from "./teamRows";
 
 const TOP = { main: 10, rail: 6 };
@@ -62,32 +63,23 @@ export function ProspectsCard({ leagueId, myFranchiseId, logoOf, onTeam, onBoard
  * status. The same /fun/prospects read as the League page module, cut to one owner; the card leaves the rail when
  * the team has none. The rank is the staff prospect board, never shown as dollars.
  */
-export function TeamFarmCard({ leagueId, franchiseId, limit = 6, onBoard }: { leagueId: string; franchiseId: string; limit?: number; onBoard?: () => void }) {
+export function TeamFarmCard({ leagueId, franchiseId, onBoard }: { leagueId: string; franchiseId: string; onBoard?: () => void }) {
   const q = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/prospects`], staleTime: 10 * 60_000 });
   const mine: any[] = ((q.data?.rostered ?? []) as any[]).filter((r) => r.ownerId === franchiseId);
   if (mine.length === 0) return null;
-  const rows = mine.slice(0, limit);
-  const status = (r: any) => [r.eta ? `ETA ${r.eta}` : null, r.onIl ? "IL" : r.on40 ? "40-Man" : null].filter(Boolean).join(" · ");
+  const status = (r: any) => [r.eta ? `ETA ${r.eta}` : null, r.onIl ? "IL" : r.on40 ? "40-Man" : null].filter(Boolean).join(", ");
   return (
     <Card>
-      <CardHead title="Farm System" pad="px-4" right={<span className="text-[11px] text-muted-foreground">{mine.length} Prospect{mine.length === 1 ? "" : "s"}</span>} />
-      {rows.map((r, i) => (
-        <div key={r.id} className={`grid items-center gap-2.5 border-b border-border/70 px-4 py-2 ${i % 2 ? "bg-card" : ""}`} style={{ gridTemplateColumns: "28px minmax(0,1fr) auto" }}>
-          <span className="font-display text-[20px] leading-none tabular-nums">{r.rank ?? "-"}</span>
+      <CardHead title="Farm System" info="Rank is the player's spot on the staff prospect board." right={onBoard ? <button type="button" onClick={onBoard} className={`${RAIL_LINK} ${FOCUS}`}>Prospects Board <span aria-hidden>›</span></button> : <span className="text-[12px] text-muted-foreground">{mine.length} Prospect{mine.length === 1 ? "" : "s"}</span>} />
+      {mine.map((r) => (
+        <div key={r.id} className={`grid items-center gap-2 py-[9px] ${RAIL_LINE}`} style={{ gridTemplateColumns: "30px minmax(0,1fr)" }}>
+          <span className="font-display text-[20px] leading-none tabular-nums text-primary">{r.rank ?? "-"}</span>
           <span className="min-w-0">
-            <span className="block whitespace-nowrap text-[13px] font-semibold text-primary"><PlayerName id={r.id} name={r.name} /></span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">{r.team && <TeamBadge team={r.team} />}<span>{posList(r.positions).join(", ")}</span>{r.age != null && <span>· {Number(r.age).toFixed(1)}</span>}</span>
-          </span>
-          <span className="text-right">
-            {r.level ? <span className={`inline-block min-w-[26px] rounded-full px-1.5 py-0.5 text-center text-[10.5px] font-bold leading-none ${r.level === "MLB" ? "bg-foreground text-background" : "bg-primary/10 text-primary"}`}>{r.level}</span> : <span className="text-muted-foreground">-</span>}
-            {status(r) && <span className="mt-0.5 block whitespace-nowrap text-[10.5px] text-muted-foreground">{status(r)}</span>}
+            <span className="flex items-baseline justify-between gap-2"><RailPlayer id={r.id} name={r.name} positions={r.positions} team={r.team} /><b className="shrink-0 text-[13px] font-semibold leading-tight">{r.level ?? "-"}</b></span>
+            <span className="mt-0.5 flex justify-between gap-2 whitespace-nowrap text-[12px] text-muted-foreground"><span>{r.age != null ? `${Number(r.age).toFixed(1)} years old` : ""}</span><span>{status(r)}</span></span>
           </span>
         </div>
       ))}
-      <div className="px-4 py-2 text-[11px] text-muted-foreground">
-        Rank is the player's spot on the staff prospect board.{mine.length > rows.length && <> Showing {rows.length} of {mine.length}.</>}
-        {onBoard && <> <button type="button" onClick={onBoard} className="font-semibold text-primary hover:underline">Prospects Board <span aria-hidden>›</span></button></>}
-      </div>
     </Card>
   );
 }

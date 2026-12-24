@@ -518,6 +518,8 @@ export interface KeyDate { key: EditorCalendarKey; label: string; help: string; 
 /** How far off a key date is, as Key Dates prints it: "today", "in 1 day", "in 12 days", "3 days ago". */
 export const daysAwayText = (daysAway: number): string =>
   daysAway === 0 ? "today" : daysAway < 0 ? `${-daysAway} day${daysAway === -1 ? "" : "s"} ago` : `in ${daysAway} day${daysAway === 1 ? "" : "s"}`;
+/** The same as a short count for a list of dates ahead: "Today", "1 day", "36 days"; a past date keeps its "ago". */
+export const daysLeftText = (daysAway: number): string => (daysAway === 0 ? "Today" : daysAway < 0 ? daysAwayText(daysAway) : `${daysAway} day${daysAway === 1 ? "" : "s"}`);
 
 /**
  * The parts of the season a league uses (X01). A part set false leaves its date out; unset means used. `contracts` is the

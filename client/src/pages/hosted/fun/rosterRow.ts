@@ -1,4 +1,4 @@
-import { fmtInt, fmtIp, fmtPct, fmtProjStat, fmtPts, fmtStat, ordinal } from "./numbers";
+import { fmtInt, fmtIp, fmtPct, fmtProjStat, fmtProjWhole, fmtPts, fmtStat, ordinal } from "./numbers";
 import { STAT_CATALOG, STAT_BY_KEY } from "@shared/hosted/statCatalog";
 import { isPitcherStat, statShort, type ScoringContext } from "@shared/hosted/scoringFormats";
 import { HIT_ORDER, PIT_ORDER, orderCats, orderAllCats } from "@shared/hosted/categoryOrder";
@@ -67,20 +67,21 @@ type LeadValues = Record<string, number | null | undefined>;
 /**
  * One lead cell, for a row (null until he has a line: "-/-" or "-") or a totals side. An actual line counts whole
  * and innings in thirds; a projected one rounds hits, at-bats and plate appearances to whole numbers and prints starts and innings to the tenth. A count the
- * line does not carry (a reliever's starts) is "-".
+ * line does not carry (a reliever's starts) is "-". `whole`: a full projected season's starts and innings whole too.
  */
-export function leadCell(key: LeadKey, v: LeadValues | null, projected = false): string {
+export function leadCell(key: LeadKey, v: LeadValues | null, projected = false, whole = false): string {
   if (!v) return key === "HAB" ? "-/-" : "-";
   // A season's 1,000 or more at-bats or plate appearances print with the comma ("1,312/5,021").
   if (key === "HAB") return projected ? `${fmtInt(n(v.H))}/${fmtInt(n(v.AB))}` : `${fmtStat("H", n(v.H))}/${fmtStat("AB", n(v.AB))}`;
+  if (projected && whole) return key !== "IP" && v[key] == null ? "-" : fmtProjWhole(key, n(v[key]));
   if (key === "IP") return projected ? fmtProjStat("IP", n(v.IP)) : fmtIp(v.IP);
   if (key === "PA" && projected) return v.PA == null ? "-" : fmtInt(n(v.PA));
   return projected ? fmtProjStat(key, v[key]) : v[key] == null ? "-" : fmtStat(key, n(v[key]));
 }
 
 /** A roster row's lead cell: his box score, plus the projected PA or starts team-day sends on a projected row (`lead`). */
-export function rowLeadCell(key: LeadKey, p: { played?: boolean; box?: Box | null; lead?: Partial<Record<"PA" | "GS", number | null>> | null } | null | undefined, projected = false): string {
-  return leadCell(key, p?.played ? { ...(p.box ?? {}), ...(p.lead ?? {}) } : null, projected);
+export function rowLeadCell(key: LeadKey, p: { played?: boolean; box?: Box | null; lead?: Partial<Record<"PA" | "GS", number | null>> | null } | null | undefined, projected = false, whole = false): string {
+  return leadCell(key, p?.played ? { ...(p.box ?? {}), ...(p.lead ?? {}) } : null, projected, whole);
 }
 
 /** Rate categories need room for ".310" and "3.45"; counting stats do not. */

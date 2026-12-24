@@ -70,17 +70,19 @@ export function LockCountdown({ start }: { start?: string | null }) {
   return <span className="shrink-0 text-[11px] font-semibold text-amber-700">locks in {mins} min</span>;
 }
 
-export function LineupMark({ p }: { p: any }) {
+/** `large`: the 19px mark in My Team's framed table. */
+export function LineupMark({ p, large = false }: { p: any; large?: boolean }) {
+  const size = large ? "h-[19px] min-w-[19px] text-[11px]" : "h-4 min-w-4 text-[10px]";
   const l = p?.lineup;
   if (!l || !p?.game) return null;
   if (!p.pitcher && l.batting != null) {
-    return <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground" title={`Batting ${l.batting}`} aria-label={`Batting ${l.batting}`}>{l.batting}</span>;
+    return <span className={`inline-flex ${size} shrink-0 items-center justify-center rounded-full bg-primary px-1 font-bold leading-none text-primary-foreground`} title={`Batting ${l.batting}`} aria-label={`Batting ${l.batting}`}>{l.batting}</span>;
   }
   // Pitchers: a P in a green circle when they are the announced starter, nothing otherwise.
-  if (p.pitcher) return l.probable === true ? <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground" title="Probable starter" aria-label="Probable starter">P</span> : null;
+  if (p.pitcher) return l.probable === true ? <span className={`inline-flex ${size} shrink-0 items-center justify-center rounded-full bg-primary px-1 font-bold leading-none text-primary-foreground`} title="Probable starter" aria-label="Probable starter">P</span> : null;
   const t = lineupText(p);
   if (!t) return null;
   // A red circle with an X, the same shape as the batting spot and the probable starter marks.
-  if (t === "Not starting") return <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-destructive text-white" title="Not in the posted lineup" aria-label="Not starting"><X className="h-3 w-3" strokeWidth={3} /></span>;
+  if (t === "Not starting") return <span className={`inline-flex ${large ? "h-[19px] w-[19px]" : "h-4 w-4"} shrink-0 items-center justify-center rounded-full bg-destructive text-white`} title="Not in the posted lineup" aria-label="Not starting"><X className="h-3 w-3" strokeWidth={3} /></span>;
   return null; // "Lineup pending" says nothing a blank does not
 }

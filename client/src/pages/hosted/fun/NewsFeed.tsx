@@ -10,7 +10,7 @@ import { fmtIsoMonthDay } from "@shared/hosted/etTime";
 import { useQuery } from "@tanstack/react-query";
 import { Segmented as PhoneSegmented } from "./AppShell";
 import { Card, CardHead } from "./DesktopShell";
-import { Segmented, useFramePad } from "./leagueFrame";
+import { Segmented, useFramePad, useLeagueFrame } from "./leagueFrame";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { PlayerLine, Tag, type TagTone } from "@/components/leagues/look/kit";
 import { rosterSub } from "@/components/leagues/leagueLook/format";
@@ -32,13 +32,43 @@ export function TeamNewsCard({ leagueId, franchiseId, days, limit = 5, onMore }:
 
 /** The card itself from the news items (the hosted read's, or the synced league look's own read, Nov 3 2026). */
 export function TeamNewsCardView({ items, days, limit = 5, onMore }: { items: any[]; days: number; limit?: number; onMore?: () => void }) {
+  const framed = useLeagueFrame() != null;
   if (items.length === 0) return null;
+  if (framed) {
+    const more = items.length - limit;
+    return (
+      <Card>
+        <CardHead title="Players in the News" right={<span className="text-[12px] text-muted-foreground">Last {days} Days</span>} />
+        {items.slice(0, limit).map((n) => <PlainNewsRow key={n.id} n={n} />)}
+        {(more > 0 || onMore) && <div className="py-2 text-[12px] text-muted-foreground">{more > 0 && `${more} more. `}{onMore && <button type="button" onClick={onMore} className="font-semibold text-primary hover:underline">All News <span aria-hidden>›</span></button>}</div>}
+      </Card>
+    );
+  }
   return (
     <Card>
       <CardHead title="Players in the News" pad="px-4" right={<span className="text-[11px] text-muted-foreground">Last {days} Days</span>} />
       {items.slice(0, limit).map((n) => <NewsRow key={n.id} n={n} pad="px-4" franchise={false} />)}
       {(items.length > limit || onMore) && <div className="px-4 py-2 text-[12px]">{items.length > limit && <span className="text-muted-foreground">{items.length - limit} more. </span>}{onMore && <button type="button" onClick={onMore} className="font-semibold text-primary hover:underline">All News <span aria-hidden>›</span></button>}</div>}
     </Card>
+  );
+}
+
+/** The rail's row in the Open Sheet frame: one line for who and when, the tag as plain text, then the news. */
+function PlainNewsRow({ n }: { n: any }) {
+  const name = n.playerName ?? "Player";
+  const club = newsClub(n), pos = newsPositions(n);
+  return (
+    <div className="border-b border-border/70 py-[9px] text-[13px] leading-snug last:border-b-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {n.playerId ? <PlayerName id={n.playerId} name={name} noTouchTarget className="font-semibold text-primary hover:underline" /> : <b className="font-semibold">{name}</b>}
+          {pos && <span className="text-[11.5px] text-muted-foreground">{pos}</span>}
+          {club && <TeamBadge team={club} />}
+        </span>
+        <span className="ml-auto whitespace-nowrap text-[12px] tabular-nums text-muted-foreground"><b className="font-semibold">{NEWS_TAG_LABEL[n.kind] ?? "Move"}</b> {fmtIsoMonthDay(n.date)}</span>
+      </div>
+      <div className="mt-[3px]">{n.text}</div>
+    </div>
   );
 }
 

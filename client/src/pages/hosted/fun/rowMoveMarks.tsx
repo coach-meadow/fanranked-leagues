@@ -9,15 +9,15 @@
  *  - AddPlus: the add on a Players row, desktop and phone: green, orange for a waiver claim, gray when it is off.
  *  - CompactPlus: the add on the phone's compact (38px) Players row, a small outlined plus.
  */
-import { Minus, Plus, ShieldCheck } from "lucide-react";
+import { CircleMinus, Minus, Plus, ShieldCheck } from "lucide-react";
 import { FOCUS, HIT } from "./AppShell";
 
-/** `picked`: the player picked to go for an add, solid red. */
-export function DropDash({ onClick, ariaLabel, title, picked }: { onClick: () => void; ariaLabel: string; title?: string; picked?: boolean }) {
+/** `picked`: the player picked to go for an add, solid red. `quiet`: My Team's framed table, a gray outline at the end of the row that turns red with the pointer on it. */
+export function DropDash({ onClick, ariaLabel, title, picked, quiet = false }: { onClick: () => void; ariaLabel: string; title?: string; picked?: boolean; quiet?: boolean }) {
   return (
     <button type="button" data-no-touch-target="" onClick={(e) => { e.stopPropagation(); onClick(); }} aria-label={ariaLabel} title={title} aria-pressed={picked}
-      className={`${HIT} ${FOCUS} flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${picked ? "bg-destructive text-white" : "text-destructive hover:bg-destructive/10"}`}>
-      <Minus aria-hidden className="h-4 w-4" strokeWidth={3} />
+      className={`${HIT} ${FOCUS} flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${picked ? "bg-destructive text-white" : quiet ? "text-[#B4BECB] hover:bg-destructive/10 focus-visible:text-destructive group-hover/row:text-destructive dark:text-muted-foreground/60" : "text-destructive hover:bg-destructive/10"}`}>
+      {quiet && !picked ? <CircleMinus aria-hidden className="h-[15px] w-[15px]" strokeWidth={1.8} /> : <Minus aria-hidden className="h-4 w-4" strokeWidth={3} />}
     </button>
   );
 }

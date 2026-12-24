@@ -68,3 +68,18 @@ export const LOG_DAY_LEGEND: readonly { mark: LogDayMark; label: string }[] = [
   { mark: LOG_DAY.idle, label: "Didn't Play" },
   { mark: LOG_DAY.off, label: "Not on Team" },
 ];
+
+/** The marks along a strip of `length` days from `from`: each month's first ("Apr"), or on a run too short for that each
+ *  week's ("Jul 4"), each day's on a week. `at` is how far along, 0 to 1. */
+export function logAxis(from: string, length: number): { at: number; label: string }[] {
+  const out: { at: number; label: string }[] = [];
+  const start = Date.parse(`${from}T00:00:00Z`);
+  if (!Number.isFinite(start)) return out;
+  for (let i = 0; i < length; i++) {
+    const d = new Date(start + i * DAY_MS);
+    const month = MONTH[d.getUTCMonth()].slice(0, 3);
+    if (length > 45) { if (d.getUTCDate() === 1) out.push({ at: i / length, label: month }); }
+    else if (length <= 7 || i % 7 === 0) out.push({ at: i / length, label: `${month} ${d.getUTCDate()}` });
+  }
+  return out;
+}

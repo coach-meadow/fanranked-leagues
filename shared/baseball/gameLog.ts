@@ -4,6 +4,7 @@
  * own rates. Pure. Totals sum the counting stats and derive every rate from the sums through the scoring owner
  * (derivedStat over the ledger line), so OBP counts SF and HBP and innings add up in thirds.
  */
+import { fmt } from "../playerStatsCard";
 import { derivedStat } from "../hosted/scoringFormats";
 import { hitterLedgerLine, pitcherLedgerLine } from "../hosted/ledgerLines";
 import { GAME_LOG_RANGES } from "./playerPage";
@@ -115,4 +116,22 @@ export function gameLogMonths<R extends { date: string }>(rows: readonly R[]): G
     month.games.push(r);
   }
   return months;
+}
+
+const plural = (n: number | null | undefined, word: string): string | null => (n ? (n > 1 ? `${n} ${word}` : word) : null);
+
+/** One game in a line: "2-4, R, HR, 2 RBI", or "6.1 IP, W, 7 K, 2 ER, 5 H, 1 BB". */
+export function gameWords(g: GameLogStatsRow, group: GameLogGroup): string {
+  const s = g.stats;
+  const parts = group === "hitting"
+    ? [`${s.hits ?? 0}-${s.ab ?? 0}`, plural(s.runs, "R"), plural(s.doubles, "2B"), plural(s.triples, "3B"), plural(s.hr, "HR"), plural(s.rbi, "RBI"), plural(s.sb, "SB")]
+    : [`${fmt.ip(s.ip ?? 0)} IP`, plural(s.wins, "W"), plural(s.losses, "L"), plural(s.saves, "SV"), plural(s.holds, "HLD"), `${s.so ?? 0} K`, `${s.er ?? 0} ER`, `${s.h ?? 0} H`, `${s.bb ?? 0} BB`];
+  return parts.filter(Boolean).join(", ");
+}
+
+/** A month in two numbers: ".301, 5 HR" for a hitter, "2.70, 31 K" for a pitcher; empty with no games. */
+export function monthWords(rows: readonly GameLogStatsRow[], group: GameLogGroup): string {
+  if (!rows.length) return "";
+  const t = gameLogTotals(rows, group);
+  return group === "hitting" ? `${fmt.a3(t.avg)}, ${t.hr ?? 0} HR` : `${fmt.f2(t.era)}, ${t.so ?? 0} K`;
 }

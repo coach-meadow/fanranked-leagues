@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { keeperRules, keeperCountOf, keeperProblem, minorsSpotWords, MINORS_FREE_OVER_NOTE } from "./keeperRules";
-import { resolveKeeperSettings, keeperSetProblem, keeperSheetCanAdd, keeperSheetCounted, type KeepCandidate } from "./keeperCost";
+import { resolveKeeperSettings, keeperSetProblem, keeperSheetCanAdd, keeperSheetCounted, keeperSpots, type KeepCandidate } from "./keeperCost";
 import { keeperDeskCount, keeperDeskOverLine } from "./keeperOutlook";
 import { prospectMarkFlags } from "./prospectMarks";
 
@@ -80,4 +80,10 @@ test("the orange P and the purple M: the Players lists' rule", () => {
   assert.deepEqual(prospectMarkFlags(false, 1, minorsSet), { prospect: false, inMinors: false });
   assert.deepEqual(prospectMarkFlags(false, null, minorsSet), { prospect: false, inMinors: false });
   assert.deepEqual(prospectMarkFlags(false, 660271, null), { prospect: false, inMinors: false }, "no minors list yet: no M");
+});
+
+test("keeper spots: a free keeper takes none, so the used and open spots add up to the count", () => {
+  const players = [{ playerId: "a", keeper: true }, { playerId: "b", keeper: true, free: true }, { playerId: "c", keeper: true }, { playerId: "d" }];
+  assert.deepEqual(keeperSpots(players, 3), { used: 2, open: 1 });
+  assert.deepEqual(keeperSpots(players, 1), { used: 2, open: 0 });
 });

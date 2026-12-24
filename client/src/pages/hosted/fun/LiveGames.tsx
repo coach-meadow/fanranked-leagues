@@ -18,7 +18,7 @@ import { useFramePad, useLeagueFrame } from "./leagueFrame";
 
 interface Runners { first: boolean; second: boolean; third: boolean }
 interface Score { home: number; away: number; inning: string | null; outs?: number | null; balls?: number | null; strikes?: number | null; runners?: Runners | null }
-interface Game { gamePk: number; home: string; away: string; status: string; start: string | null; live: boolean; final: boolean; score: Score | null; round?: string | null; probable?: { home: string | null; away: string | null } | null }
+export interface Game { gamePk: number; home: string; away: string; status: string; start: string | null; live: boolean; final: boolean; score: Score | null; round?: string | null; probable?: { home: string | null; away: string | null } | null }
 
 /** "Bot 7th" -> { half: "bot", num: "7" }; "Mid 9th" / "End 9th" keep their word. */
 export function inningParts(inning: string | null | undefined): { half: "top" | "bot" | "mid" | "end" | null; num: string } {
@@ -69,7 +69,7 @@ function gameState(g: Game): string {
   return /^(Scheduled|Pre-Game|Warmup)/i.test(g.status) && g.start ? fmtTime(g.start) : g.status;
 }
 
-function Strip({ g, wide = false }: { g: Game; wide?: boolean }) {
+export function Strip({ g, wide = false }: { g: Game; wide?: boolean }) {
   const sc = (g.live || g.final) && g.score ? g.score : null;
   const runs = (n: number | null | undefined, dim: boolean) => <span className={`flex h-full items-center justify-center font-display text-[24px] leading-none tabular-nums ${dim ? "text-muted-foreground" : wide && g.final ? "text-foreground" : ""}`}>{n ?? ""}</span>;
   const grid = wide ? WIDE_GRID : GRID;

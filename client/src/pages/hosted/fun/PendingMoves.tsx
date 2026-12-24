@@ -11,6 +11,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { DROP_NOTE, INSTANT_NOTE, WON_NOTE, bidLeftShort, claimHasBid, claimPoolLabel, type BidLimit } from "@shared/hosted/waivers";
 import { MAX_ALT_DROPS } from "@shared/hosted/claimGroups";
 import { PlayerName } from "./PlayerCard";
+import { Card, CardHead } from "./DesktopShell";
+import { useFramePad, useLeagueFrame } from "./leagueFrame";
 import { invalidateLeague } from "./leagueKeys";
 import { openLeagueView } from "./tabParam";
 import { Section, SmallButton, BigButton, SheetActions, fmtMoney, fmtWhenEt } from "./AppShell";
@@ -44,15 +46,17 @@ export function pendingMoveParts(data: any, c: any): PendingPart[] {
 export function PendingMoves({ leagueId, franchiseId, compact = false }: { leagueId: string; franchiseId: string; compact?: boolean }) {
   const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/waivers`], staleTime: 30_000 });
   const [editing, setEditing] = useState<any | null>(null);
+  // On the desktop Team tab it is a card of its own over the roster's.
+  const framed = useLeagueFrame() !== null && !compact;
+  const pad = useFramePad(compact ? "px-4" : "px-6");
   const pending: any[] = (data?.claims ?? []).filter((c: any) => c.status === "pending" && c.franchiseId === franchiseId && !c.optimistic);
   if (!pending.length) return null;
   const faabOn = (c: any): boolean => claimBidOn(data, c);
   const name = (id: string | null | undefined) => claimPlayerName(data, id);
-  const pad = compact ? "px-4" : "px-6";
   const line = (c: any): PendingPart[] => pendingMoveParts(data, c);
-  return (
+  const body = (
     <div>
-      {compact ? <Section label="Pending Moves" /> : <div className={`${pad} pb-1 pt-3 font-display text-[20px] leading-none text-secondary`}>Pending Moves</div>}
+      {framed ? null : compact ? <Section label="Pending Moves" /> : <div className={`${pad} pb-1 pt-3 font-display text-[20px] leading-none text-secondary`}>Pending Moves</div>}
       {pending.map((c, i) => (
         <div key={c.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/70 ${pad} py-2 ${i % 2 === 1 ? "bg-card" : ""}`}>
           <div className="min-w-0 flex-1">
@@ -70,6 +74,7 @@ export function PendingMoves({ leagueId, franchiseId, compact = false }: { leagu
       {editing && <EditClaimSheet leagueId={leagueId} franchiseId={franchiseId} claim={editing} faab={faabOn(editing) && editing.note !== INSTANT_NOTE} minBid={Number(data?.waivers?.settings?.minBid ?? 0)} faabLeft={data?.faabRemaining ?? null} bidLimit={data?.bidLimit} playerName={name(editing.playerId)} alts={data?.waivers?.claimAltDrops?.[editing.id] ?? []} onClose={() => setEditing(null)} />}
     </div>
   );
+  return framed ? <Card><CardHead title="Pending Moves" />{body}</Card> : body;
 }
 
 /** Cancel on one pending claim or queued move, asked once (ClaimRowActions and the hosted phone's Waivers screen). */

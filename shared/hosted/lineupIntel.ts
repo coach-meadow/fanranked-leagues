@@ -55,6 +55,26 @@ export function lineupIssues(players: LineupPlayer[], slots: RosterSlots, minAct
   return issues.sort((a, b) => order[a.kind] - order[b.kind]);
 }
 
+/** The one press that fixes an issue: seat `playerId` at `slot` ("auto" finds him a spot), with `displace` going to the bench. */
+export interface LineupFix { label: string; playerId: string; slot: string; displace: string | null }
+/** An issue as Lineup Check's row prints it: the player or the spot, why in a few words, and its fix. */
+export interface LineupIssueRow { player: { id: string; name: string } | null; title: string; why: string; fix: LineupFix | null }
+
+export function lineupIssueRow(i: LineupIssue): LineupIssueRow {
+  const player = i.playerId ? { id: i.playerId, name: i.name ?? "Player" } : null;
+  const seat = (label: string): LineupFix | null => (i.swap && i.slot ? { label, playerId: i.swap.in, slot: i.slot, displace: i.swap.out || null } : null);
+  switch (i.kind) {
+    case "promoted": return { player, title: i.name ?? "Player", why: `Up with the big club, still in a ${i.slot === "minors" || i.slot === "MiLB" ? "minors" : "reserve"} spot`, fix: i.playerId ? { label: "Activate", playerId: i.playerId, slot: "auto", displace: null } : null };
+    case "il_active": return { player, title: i.name ?? "Player", why: `On the IL in your ${i.slot} spot${i.swap ? `. ${i.swap.inName} plays today` : ""}`, fix: seat("Swap") };
+    case "idle_starter": return { player, title: i.name ?? "Player", why: `No game at ${i.slot}${i.swap ? `. ${i.swap.inName} plays today` : ""}`, fix: seat("Swap") };
+    default: {
+      // "1 open C spot; Will Smith could fill one. The league requires 1 C starter."
+      const [, title, more] = /^([^;.]+)[;.]?\s*(.*)$/.exec(i.line) ?? [null, i.line, ""];
+      return { player: null, title: title ?? i.line, why: (more ?? "").replace(/\.$/, ""), fix: seat("Fill") };
+    }
+  }
+}
+
 // ── Probable Starts (the My Team rail, Oct 14 2026) ────────────────────────────
 
 /** How far ahead Probable Starts reads: a week by default, at most two (teams list probables a few days out). */
@@ -84,3 +104,11 @@ export const probablesListedLabel = (total: number): string => `${total} Listed`
 
 /** The note under the card. */
 export const probablesNote = (to: string): string => `Listed probables through ${weekdayOf(to)}. Teams set them a few days out.`;
+
+export interface ProbableStart { playerId: string; name: string; team: string | null; dates: readonly { date: string; opponent: string | null; home: boolean }[] }
+/** The listed starts a day at a time, each day's pitchers in the read's own order; a two-start pitcher sits under both days. */
+export function probablesByDay(starts: readonly ProbableStart[]): { date: string; starts: { playerId: string; name: string; team: string | null; opponent: string | null; home: boolean }[] }[] {
+  const days = new Map<string, { playerId: string; name: string; team: string | null; opponent: string | null; home: boolean }[]>();
+  for (const s of starts) for (const d of s.dates) days.set(d.date, [...(days.get(d.date) ?? []), { playerId: s.playerId, name: s.name, team: s.team, opponent: d.opponent, home: d.home }]);
+  return [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, list]) => ({ date, starts: list }));
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rivalryCard, type RivalryData } from "./rivalry";
+import { rivalryCard, type RivalryData, seasonMeetings, meetingScore } from "./rivalry";
 
 const day = (iso: string) => iso.slice(0, 10);
 const W = (w: number, l: number, t = 0) => ({ w, l, t });
@@ -32,4 +32,20 @@ test("rivalryCard: nothing with no meeting and no trade; trades alone still draw
   assert.equal(rivalryCard({ record: null, trades: { count: 0, lastAt: null } }, "Beta", day), null);
   const trades = rivalryCard({ record: null, trades: { count: 1, lastAt: null } }, "Beta", day)!;
   assert.deepEqual(trades, { span: null, record: null, recordNote: null, rows: [{ key: "trades", label: "Trades Together", value: "1" }] });
+});
+
+test("seasonMeetings: this season's finished games between the two, oldest first, from the viewer's side", () => {
+  const m = (id: string, week: number, franchiseA: string, franchiseB: string, result: any, extra = {}) => ({ id, week, franchiseA, franchiseB, status: "final", result, ...extra });
+  const list = seasonMeetings([
+    m("w9", 9, "them", "me", { kind: "h2h_categories", wins: 12, losses: 4, ties: 2 }, { playoffRound: 1 }),
+    m("w2", 2, "me", "them", { kind: "h2h_points", a: 412.5, b: 390 }),
+    m("other", 3, "me", "else", { kind: "h2h_points", a: 1, b: 2 }),
+    m("live", 10, "me", "them", { kind: "h2h_points", a: 1, b: 2 }, { status: "live" }),
+    m("none", 4, "me", "them", null),
+  ], "me", "them");
+  assert.deepEqual(list, [
+    { id: "w2", label: "Week 2", kind: "h2h_points", mine: 412.5, theirs: 390, tied: 0 },
+    { id: "w9", label: "Week 9, Playoffs", kind: "h2h_categories", mine: 4, theirs: 12, tied: 2 },
+  ]);
+  assert.deepEqual([meetingScore(list[0], 412.5), meetingScore(list[1], 4)], ["412.5", "4"]);
 });

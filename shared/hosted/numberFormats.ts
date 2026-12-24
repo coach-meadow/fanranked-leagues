@@ -111,3 +111,10 @@ export const fmtProjStat = (c: string, v: number | string | null | undefined) =>
   if (RATE3.has(k) || RATE2.has(k) || PCT.has(k)) return fmtStat(c, n);
   return fmtTenths(n);
 };
+
+/** A full projected season: rates to their places, everything else whole. */
+export const fmtProjWhole = (c: string, v: number | string | null | undefined) => {
+  if (v == null || v === "" || !Number.isFinite(Number(v))) return "-";
+  const k = String(c).toUpperCase();
+  return RATE3.has(k) || RATE2.has(k) || PCT.has(k) ? fmtStat(c, Number(v)) : fmtWhole(Number(v));
+};

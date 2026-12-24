@@ -63,3 +63,14 @@ export function SeasonValuePicker({ view, onChange, className }: { view: ValueVi
     </DropdownMenu>
   );
 }
+
+/** The same choice as a labeled select, in the desktop Team card's head ("Earned" Gross, Rate, Net). It keeps its own light fill, so it reads on a navy head and on a plain one. */
+export function ValueReadSelect({ view, onChange }: { view: ValueView; onChange: (v: ValueView) => void }) {
+  return (
+    <label className="inline-flex items-center gap-2 text-[12px] font-semibold">Earned
+      <select value={view} onChange={(e) => onChange(e.target.value as ValueView)} data-testid="season-value-select" className="h-8 rounded-md border border-border bg-background px-2 text-[12px] font-semibold text-foreground">
+        {VALUE_VIEWS.map((v) => <option key={v} value={v}>{VALUE_VIEW_COPY[v].label}</option>)}
+      </select>
+    </label>
+  );
+}

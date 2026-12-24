@@ -5,6 +5,7 @@ import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Moon, Star, Sun, Table2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FOCUS } from "@/lib/focusRing";
+import { useLeagueFrame } from "./leagueFrame";
 import { viewBarGroups } from "./teamViews";
 import { ViewIcon } from "./viewIcons";
 import { readSidebarPrefs, writeSidebarPrefs, toggleIn, type SidebarPrefs } from "./sidebarPrefs";
@@ -29,6 +30,7 @@ export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: g
   /** Opens folded to the icon rail until the manager opens it. */ collapsedDefault?: boolean;
   /** The width the content beside it needs to show without scrolling sideways; the sidebar folds to icons when the open list would leave less, unless the manager has opened or folded it himself. */ needWidth?: number }) {
   const [prefs, setPrefs] = useState<SidebarPrefs>(readSidebarPrefs);
+  const framed = !!useLeagueFrame();
   const navRef = useRef<HTMLElement>(null);
   const [tight, setTight] = useState(false);
   useLayoutEffect(() => {
@@ -94,7 +96,7 @@ export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: g
 
   if (collapsed) {
     return (
-      <nav ref={navRef} aria-label="Views" data-testid="team-view-sidebar" className={cn("w-14 shrink-0 rounded-bl-[9px] border-r", tone.panel)}>
+      <nav ref={navRef} aria-label="Views" data-testid="team-view-sidebar" className={cn("shrink-0 rounded-bl-[9px] border-r", framed ? "w-[52px]" : "w-14", tone.panel)}>
         {/* z-[5]: a sticky box is its own stacking layer, so without a level of its own its hover labels paint under
             the table beside it wherever that table pins a column (z 1 and 2), cut off at the Player column. */}
         <div className="sticky top-[76px] z-[5] flex flex-col gap-0.5 px-1.5 pb-3.5 pt-2.5">
@@ -114,7 +116,7 @@ export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: g
                       <ViewIcon view={v.icon ?? v.key} fallback={v.fallback ?? Table2} className="h-[18px] w-[18px]" />
                     </button>
                     <span aria-hidden className="pointer-events-none absolute left-[50px] top-1/2 z-10 -translate-y-1/2 whitespace-nowrap rounded-md bg-secondary px-2.5 py-1.5 text-[12px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                      <span className="block text-[10.5px] font-medium text-[#aebcd0]">{g.label}</span>{v.label}
+                      {!framed && <span className="block text-[10.5px] font-medium text-[#aebcd0]">{g.label}</span>}{v.label}
                     </span>
                   </div>
                 );

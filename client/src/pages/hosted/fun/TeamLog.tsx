@@ -166,8 +166,8 @@ const LEAD_W = 80;
 const STAT_MIN_W = { roomy: 44, tight: 40 };
 
 /** "started for you", or on Not in Your Lineup "played out of your lineup". */
-const sideCount = (out: boolean) => (out ? "played out of your lineup" : "started for you");
-const sideEmpty = (out: boolean) => (out ? "Nobody played for you out of your lineup in this period." : "Nobody started for you in this period.");
+export const sideCount = (out: boolean) => (out ? "played out of your lineup" : "started for you");
+export const sideEmpty = (out: boolean) => (out ? "Nobody played for you out of your lineup in this period." : "Nobody started for you in this period.");
 
 /** One desktop side of the Team Log. `stats` is the stat columns both sides share, so the two tables line up. */
 export function TeamLogTable({ title, rows, totals, cats, lead, points, stats, nameColW, from, totalNote, out = false }: {

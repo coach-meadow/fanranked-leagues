@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { offerMatches, type PosGroup } from "@shared/hosted/tradeBlockMatch";
-import { Avatar, SmallButton, Loading, LoadError, BigButton, HIT, posList, ordinal } from "./AppShell";
+import { Avatar, SmallButton, Loading, LoadError, BigButton, FOCUS, HIT, posList, ordinal } from "./AppShell";
 import { Sheet, inputCls } from "./Sheet";
 import { PhonePlayerRow } from "./phoneRow";
 import { PlayerName } from "./PlayerCard";
@@ -19,6 +19,7 @@ import { Card, CardHead, DeskTable, type DeskSort } from "./DesktopShell";
 import { Segmented, useFramePad, useLeagueFrame } from "./leagueFrame";
 import { TeamRow } from "./teamRows";
 import { teamInitials } from "./teamInitials";
+import { RAIL_ROW, RailFact, RailPlayer } from "./railRows";
 import { nextBlockSort, sortBlockRows } from "./tradeBlockSort";
 import { useOptimisticAction } from "./useOptimisticAction";
 import { exactKey, setTradeBlock } from "./optimistic";
@@ -384,12 +385,11 @@ const agoText = (iso: string | null | undefined): string | null => {
 };
 
 /**
- * My Team rail: one team's trade block, the same /trade-block read as the League page card. On a
- * rival's team each player carries his current-season rank and dollars (league dollars only, no verdict) and an
- * Offer button that opens the trade table asking for him; on your own team it lists what you are shopping. The
- * League card's "What I could offer" matching stays there. The card leaves the rail when the block is empty.
+ * My Team rail: one team's trade block, the same /trade-block read as
+ * the League page card. Each player with his league dollars this season; on a rival's team Offer opens the trade table
+ * asking for him. His rank and when the block last changed sit in tips. The card leaves the rail when the block is empty.
  */
-export function TeamBlockCard({ leagueId, franchiseId, mine, onOffer, tradesOpen = true }: { leagueId: string; franchiseId: string; mine: boolean; onOffer?: (partner: string, playerId: string) => void; tradesOpen?: boolean }) {
+export function TeamBlockCard({ leagueId, franchiseId, mine, onOffer, onFull, tradesOpen = true }: { leagueId: string; franchiseId: string; mine: boolean; onOffer?: (partner: string, playerId: string) => void; /** Open every team's block. */ onFull?: () => void; tradesOpen?: boolean }) {
   const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/trade-block`] });
   const block = data?.blocks?.[franchiseId];
   const ids: string[] = block?.players ?? [];
@@ -399,20 +399,20 @@ export function TeamBlockCard({ leagueId, franchiseId, mine, onOffer, tradesOpen
   const ago = agoText(block?.updatedAt);
   return (
     <Card>
-      <CardHead title={mine ? "Your Trade Block" : "Their Trade Block"} pad="px-4" right={ago ? <span className="text-[11px] text-muted-foreground">{ago}</span> : undefined} />
-      {ids.map((id, i) => {
+      <CardHead title={mine ? "Your Trade Block" : "Trade Block"}
+        info={<><span>Dollars are {season ?? "this season's"} earned to date.</span>{ago && <span>{ago}</span>}</>}
+        right={onFull && <button type="button" onClick={onFull} className={`text-[12px] font-semibold text-primary hover:underline ${FOCUS}`}>Full Block <span aria-hidden>›</span></button>} />
+      {ids.map((id) => {
         const p = byId[id];
         return (
-          <div key={id} className={`flex items-center gap-3 border-b border-border/70 px-4 py-2 ${i % 2 ? "bg-card" : ""}`}>
-            <span className="min-w-0 flex-1">
-              <span className="block whitespace-nowrap text-[13px] font-semibold text-primary"><PlayerName id={id} name={p?.name ?? id} /></span>
-              <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">{p?.team && <TeamBadge team={p.team} />}<span>{posList(p?.positions).join(", ")}</span><span className="tabular-nums">· {rankText(p?.rank)} · {money(p?.dollars)}{season ? ` ${season}` : ""}</span></span>
-            </span>
-            {!mine && onOffer && <SmallButton size="xs" variant="navy" disabled={!tradesOpen} onClick={() => onOffer(franchiseId, id)}>Offer</SmallButton>}
+          <div key={id} className={RAIL_ROW}>
+            <span className="min-w-0 flex-1"><RailPlayer id={id} name={p?.name ?? id} positions={posList(p?.positions).join(", ")} team={p?.team} /></span>
+            <b className="tabular-nums" title={rankText(p?.rank)}>{money(p?.dollars)}</b>
+            {!mine && onOffer && <button type="button" disabled={!tradesOpen} onClick={() => onOffer(franchiseId, id)} aria-label={`Make an offer for ${p?.name ?? "this player"}`} className={`font-semibold text-primary hover:underline disabled:opacity-50 disabled:no-underline ${FOCUS}`}>Offer</button>}
           </div>
         );
       })}
-      {(block?.wants || block?.note) && <div className="px-4 py-2 text-[12px]"><span className="font-semibold">{mine ? "You want" : "They want"}:</span> <span className="text-muted-foreground">{block.wants || block.note}</span></div>}
+      {(block?.wants || block?.note) && <RailFact label="Looking For" value={block.wants || block.note} />}
     </Card>
   );
 }

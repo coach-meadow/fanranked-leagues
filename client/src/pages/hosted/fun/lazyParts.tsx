@@ -64,6 +64,7 @@ export const TradeBlockPanel = lazyPart(() => import("./TradeBlockPanel"), "Trad
 export const CapSheet = lazyPart(() => import("./CapSheet"), "CapSheet", "panel");
 export const CapSheetCard = lazyPart(() => import("./CapSheetCard"), "CapSheetCard", "none");
 export const DraftHub = lazyPart(() => import("./DraftHub"), "DraftHub", "panel");
+export const TeamDraftHeadRight = lazyPart(() => import("./DraftHub"), "TeamDraftHeadRight", "none");
 export const DraftSetupPage = lazyPart(() => import("./DraftSetupPage"), "DraftSetupPage", "tab");
 export const SetupChecklist = lazyPart(() => import("./SetupChecklist"), "SetupChecklist", "none");
 export const RoomHouseVote = lazyPart(() => import("./RoomHouseVote"), "RoomHouseVote", "none");
@@ -165,6 +166,7 @@ export const KeeperValueView = lazyPart(keeperValue, "KeeperValueView", "panel")
 export const KeeperValueSection = lazyPart(keeperValue, "KeeperValueSection", "none");
 export const SalaryCommittedCard = lazyPart(keeperValue, "SalaryCommittedCard", "none");
 export const BestKeepsCard = lazyPart(keeperValue, "BestKeepsCard", "none");
+export const PickMyKeepersCard = lazyPart(() => import("./PickMyKeepersCard"), "PickMyKeepersCard", "none");
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 export const TeamSettings = lazyPart(() => import("./TeamSettings"), "TeamSettings", "panel");

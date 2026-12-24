@@ -2,7 +2,7 @@
  * My Team by day: the roster table every league that sets lineups draws (the season leagues' Team tab, the phone's
  * team screen and the Playoff Draft's), with its views, periods, lineup moves and totals.
  */
-import { CircleCheck, GripVertical, Lock } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import { Fragment, useEffect, useState, useRef, type ReactNode } from "react";
 import { SalaryBox } from "@/components/ui/salary-box";
 import { TeamBadge } from "@/components/ui/team-badge";
@@ -11,31 +11,33 @@ import { useToast } from "@/hooks/use-toast";
 import { errMsg, errCode } from "@/lib/errMsg";
 import { apiRequest } from "@/lib/queryClient";
 import { seasonValueRead } from "@shared/baseball/seasonValueRead";
-import { VALUE_VIEW_COPY, type ValueView } from "@shared/baseball/valueViews";
+import type { ValueView } from "@shared/baseball/valueViews";
 import { catsAfterLead } from "@shared/hosted/categoryOrder";
 import { TEAM_LOG_VIEW } from "@shared/hosted/lineupLog";
 import { lineupMoveResult, lineupSavedLine, lineupSavedRowNote, type LineupMoveResult, type Seats } from "@shared/hosted/lineupMoveSaved";
 import { LINEUP_HIDDEN_NOTE } from "@shared/hosted/lineupVisibility";
 import { OFFSEASON_TAG, offseasonPeriodsHidden, teamViewOffseason, type OffseasonLinkTo } from "@shared/hosted/offseasonScreens";
-import { hasSlots, slotCount, slotEligible, ineligibleReason, capacityOf, isReserveSlot, isCustomSlotKey, slotLabel, slotCode, type CustomSlot, type RosterSlots, type SlotKey } from "@shared/hosted/rosterSlots";
+import { hasSlots, slotCount, capacityOf, isReserveSlot, isCustomSlotKey, slotLabel, slotCode, type CustomSlot, type RosterSlots, type SlotKey } from "@shared/hosted/rosterSlots";
 import type { SeasonValuesChoice } from "@shared/hosted/teamDayRange";
+import { heldSplitColumns } from "@shared/hosted/teamViewSplits";
 import type { ViewCells } from "@shared/hosted/teamViewCells";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import type { HostedDayView } from "../phone/screens/team/dayModel";
 import { ConfirmMoveSheet, KeeperValueView, OptimizeLineupSheet } from "./lazyParts";
-import { MoveTray, DropForButton, dropsTomorrow, dropNoteFor, queuedWhen, type AddViaTeam, type DropForControl } from "./AddFromTeam";
-import { posList, etToday, Stepper, SmallButton, fmtTime, fmtPts, fmtStat, fmtDayYear, fmtDay } from "./AppShell";
+import { MoveTray, dropsTomorrow, dropNoteFor, queuedWhen, type AddViaTeam, type DropForControl } from "./AddFromTeam";
+import { posList, etToday, Stepper, SmallButton, fmtPts, fmtStat, fmtDayYear, fmtDay } from "./AppShell";
 import { BestBallCounted } from "./BestBallCounted";
 import { DayTotals, deskStripWidths } from "./DayTotals";
 import { DeskStepper } from "./DesktopShell";
-import { InjuryTagBadge } from "./InjuryTagBadge";
 import { LineupMark, GameLine } from "./LineupMark";
 import { OffseasonStateView, type OffseasonViewFacts } from "./OffseasonState";
 import { PhoneDayTable, usePhoneBox } from "./PhoneRoster";
 import { PlayerName } from "./PlayerCard";
 import { fromRosterRow } from "./PlayerMoveCard";
 import { ColumnValueInput, type ShownColumn } from "./RosterColumnCells";
-import { SeasonValuePicker, useSeasonValueView } from "./SeasonValuePicker";
+import { ValueReadSelect, useSeasonValueView } from "./SeasonValuePicker";
+import { RosterTable, TunedTotals } from "./RosterTable";
+import { TeamLogViews } from "./TeamLogViews";
 import { RosterSkeleton } from "./Skeletons";
 import { LogSideToggle, TeamLogTable, logPeriodPhrase, logSide, LOG_OUT_PENDING, type LogSide } from "./TeamLog";
 import { TeamHead, TeamPeriodRow, isPastSeason, useTeamView } from "./TeamViewBar";
@@ -44,17 +46,20 @@ import { TeamViewSidebar } from "./TeamViewSidebar";
 import { TotalInfo } from "./TotalInfo";
 import type { AutoStartControl } from "./ViewSettings";
 import { invalidateLeague } from "./leagueKeys";
+import { useLeagueFrame } from "./leagueFrame";
 import { useLeagueScoring } from "./leagueScoring";
 import { useNameColW } from "./nameCol";
 import { fmtProjStat, fmtDollarTenths } from "./numbers";
 import { exactKey, moveSeat, dropFromDay } from "./optimistic";
 import { useIntent } from "./prefetch";
-import { catLabel, orderCats, gameLine, rowStat, lineupText, leadCell, rowLeadCell, LEAD_LABEL, PTS_EMPHASIS, type LeadKey } from "./rosterRow";
-import { CantDropShield, DropDash } from "./rowMoveMarks";
+import { catLabel, orderCats, rowStat, lineupText, leadCell, rowLeadCell, LEAD_LABEL, PTS_EMPHASIS, type LeadKey } from "./rosterRow";
+import { seasonValueHeads } from "./seasonValueHeads";
+import { RowDrop, RowGrip, RowPending, RowTags, RowTradeButton, useRowMoves } from "./rosterRowParts";
 import { collapseOpenRows, openLabel, showOpenBench } from "./teamFirst";
-import { cellOwnW, deskGrid, stripColumns, ROSTER_COL_W, RANK_COLS, type DeskGrid } from "./teamGrid";
+import { cellOwnW, deskGrid, FRAME_NAME_TRIM, FRAME_VIEW_W, stripColumns, ROSTER_COL_W, RANK_COLS, type DeskGrid } from "./teamGrid";
 import { phoneRangeGroups, phoneDefaultRange, rangeQuery, rangeCoverParts, valuesQuery } from "./teamRange";
 import { columnKeys, isOneDay, leadColumns, logRangeText, offseasonLinkFacts, periodRangeText, statcastShowsPct, viewColumns, PROJ_UNAVAILABLE, KEEPER_VIEW, type ViewColumn } from "./teamViews";
+import { framedColumns, framedDates, framedNote, framedPeriods, framedRight, framedView } from "./teamViewFrame";
 import { SAVED_NOTE, SAVED_ROW } from "./tones";
 import { useLiveScores, LiveBadge } from "./useLiveScores";
 import { useOptimisticAction } from "./useOptimisticAction";
@@ -127,7 +132,7 @@ function slotRows(players: any[], keys: SlotKey[], slots: RosterSlots | null, re
  */
 export interface TradeRowControl { has: (playerId: string) => boolean; toggle: (p: any) => void; label: string }
 
-export function DayTable({ title, rows, cats, totals, format, compact, canEdit, moving, onPick, onMove, onDrop, saved, dragging, setDragging, headNote, playsWhen = "play today", trade, dropFor, nextDay = false, effectiveOn = null, custom = [], columns = [], leagueId = "", grid, lead, projected = false, period = null, blank = false, cells = null, cellPct = false, cellTotal = null, cellTotalLabel = "Total", headLine = null, seasonValue = null, valueView = "gross", onValueView, offseason = false, totalInfo = null, noTotal = false, noGames = false, before = [] }: {
+export interface DayTableProps {
   title: string; rows: DayRow[]; cats: string[]; totals: any; format: string; compact: boolean; canEdit: boolean; headNote?: string;
   /** The synced league look: no Total row (it has no counted starters' line). Hosted pages leave it off. */
   noTotal?: boolean;
@@ -179,7 +184,9 @@ export function DayTable({ title, rows, cats, totals, format, compact, canEdit, 
   nextDay?: boolean;
   /** Weekly leagues: the day a drop lands while the week is locked ("Mon, Sep 28"); every row reads as locked for the week. */
   effectiveOn?: string | null;
-}) {
+}
+
+export function DayTable({ title, rows, cats, totals, format, compact, canEdit, moving, onPick, onMove, onDrop, saved, dragging, setDragging, headNote, playsWhen = "play today", trade, dropFor, nextDay = false, effectiveOn = null, custom = [], columns = [], leagueId = "", grid, lead, projected = false, period = null, blank = false, cells = null, cellPct = false, cellTotal = null, cellTotalLabel = "Total", headLine = null, seasonValue = null, valueView = "gross", onValueView, offseason = false, totalInfo = null, noTotal = false, noGames = false, before = [] }: DayTableProps) {
   const px = compact ? "px-1.5" : "px-2";
   // Stat cells sit closer together than the name and game cells, so the lead H/AB column fits a nine-category league at 1280 without a sideways scroll; 8px of padding keeps 12.86 and 1.500 inside a 42px column.
   const sx = "px-1";
@@ -187,14 +194,7 @@ export function DayTable({ title, rows, cats, totals, format, compact, canEdit, 
   // A league's own category names itself (R+RBI's "Runs Plus RBI", never the key R_RBI).
   const sctx = useLeagueScoring();
   const th = (label: string, right = true, pad = px, key = label) => <th key={key} className={`whitespace-nowrap ${pad} py-1.5 ${right ? "text-right" : "text-left"}`}>{label}</th>;
-  const active = moving ?? dragging;
-  // A locked player's spot is off limits too: their game has started.
-  const okHere = (r: DayRow) => !!active && !active.locked && active.playerId !== r.player?.playerId && !r.player?.locked && slotEligible(active, r.slot, custom);
-  // Oct 11 2026 (L11): a tap on a spot that does not light up says why instead of doing nothing.
-  const { toast } = useToast();
-  // The server says why a locked player's spot is closed (lockSpotNote, from the lock's owner).
-  const whyNot = (r: DayRow): string => r.player?.locked ? (r.player.lockSpotNote ?? `${r.player.name}'s game has started, so that spot is locked for today.`)
-    : `${ineligibleReason(moving, r.slot, custom) ?? `${moving.name} can't go there`}.`;
+  const { active, okHere, rowHandlers } = useRowMoves({ canEdit, moving, dragging, custom, onPick, setDragging, onMove });
   const nPlayers = rows.filter((r) => r.player).length;
   // Usability plan piece 2: open bench, IR and MiLB spots take one line, not one row each.
   const shown = collapseOpenRows(rows);
@@ -215,23 +215,9 @@ export function DayTable({ title, rows, cats, totals, format, compact, canEdit, 
   const totalAt = shown.findIndex(isBench);
   // Offseason Mode: a Rank and a $ column where Game sits in season, both following the
   // period: the season it shows earned, or Frank's projection of the next one. A Bebas label names it over the pair.
-  const side = pitcher ? "pitchers" : "hitters";
-  const valueYear = seasonValue?.season ?? null;
-  // The period's label over the stats already names the year, so this one says Earned or Projected,
-  // with the Gross, Rate or Net picker beside it on the same line.
-  const valueLabel = !seasonValue ? "" : seasonValue.kind === "projected" ? "Projected" : "Earned";
-  // An earned season reads Gross, Rate or Net as picked; a projected one is Gross only.
-  const read: ValueView = seasonValue?.kind === "earned" ? valueView : "gross";
-  const picker = seasonValue?.kind === "earned" && seasonValue.season != null && onValueView ? <SeasonValuePicker view={read} onChange={onValueView} className="h-[18px] pt-0 leading-[18px]" /> : null;
-  const readWord = read === "gross" ? "" : ` (${VALUE_VIEW_COPY[read].label}: ${VALUE_VIEW_COPY[read].note.toLowerCase()})`;
-  const rankTitle = seasonValue?.kind === "projected" ? `Rank among ${side} by Frank's ${valueYear ?? "next season"} projection, priced in this league's dollars` : `Rank among ${side} by ${valueYear ?? "last season's"} dollars earned in this league${readWord}`;
-  const overallTitle = seasonValue?.kind === "projected" ? `Rank among hitters and pitchers together by Frank's ${valueYear ?? "next season"} projection` : `Rank among hitters and pitchers together by ${valueYear ?? "last season's"} dollars earned${readWord}`;
-  const dollarTitle = seasonValue?.kind === "projected" ? `Frank's ${valueYear ?? "next season"} dollars in this league` : `Dollars earned in this league in ${valueYear ?? "last season"}${readWord}`;
-  const rankHeads = () => [
-    <th key="rank-rank" title={rankTitle} className={`${sx} py-1.5 text-center`}>Rank</th>,
-    <th key="rank-overall" title={overallTitle} className={`${sx} py-1.5 text-center`}>Overall</th>,
-    <th key="rank-dollars" title={dollarTitle} className={`${sx} py-1.5 text-center`}>$</th>,
-  ];
+  const value = seasonValueHeads({ pitcher, seasonValue, valueView, onValueView });
+  const { read, picker, label: valueLabel } = value;
+  const rankHeads = () => value.cols.map((h) => <th key={`rank-${h.label}`} title={h.title} className={`${sx} py-1.5 text-center`}>{h.label}</th>);
   // A cell view's Total row is the server's (Z-Scores adds the starters' z-scores); Per Game and Ranks have none.
   const totalRow = () => noTotal ? null : nPlayers > 0 && !blank && cells ? (cellTotal ? (
               <tr className="border-y-2 border-border bg-card font-bold">
@@ -300,43 +286,25 @@ export function DayTable({ title, rows, cats, totals, format, compact, canEdit, 
               const statFade = projected ? (!isMoving && !!p && (!p.played || reserve) ? "opacity-60" : "") : fade;
               // A hitter left out of the posted lineup while he sits in a starting spot tints the row very gently red; on the bench, nothing.
               const outTint = !!p && !reserve && r.slot !== "BN" && !p.pitcher && lineupText(p) === "Not starting" && !target && !isMoving;
-              const drop = () => { if (target && active) { onMove(active.playerId, r.slot, p?.playerId ?? null); onPick(null); setDragging(null); } };
               const savedNote = p ? saved?.get(p.playerId) ?? null : null;
               return (
-                <Fragment key={r.key}>{i === totalAt && totalRow()}<tr className={`h-[46px] ${rowCls}`} data-player-row={p?.playerId} data-saved={savedNote ? "" : undefined} style={savedNote ? SAVED_ROW : outTint ? { backgroundColor: "hsl(var(--destructive) / 0.06)" } : undefined}
-                  draggable={canEdit && !!p}
-                  onDragStart={(e) => { if (!canEdit || !p) return; setDragging(p); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.playerId); }}
-                  onDragEnd={() => setDragging(null)}
-                  onDragOver={(e) => { if (target) e.preventDefault(); }}
-                  onDrop={(e) => { e.preventDefault(); drop(); }}
-                  onClick={() => { if (moving && target) drop(); else if (moving && !isMoving) toast({ title: "Can't move there", description: whyNot(r) }); }}>
+                <Fragment key={r.key}>{i === totalAt && totalRow()}<tr className={`h-[46px] ${rowCls}`} data-player-row={p?.playerId} data-saved={savedNote ? "" : undefined} style={savedNote ? SAVED_ROW : outTint ? { backgroundColor: "hsl(var(--destructive) / 0.06)" } : undefined} {...rowHandlers(r, target, isMoving)}>
                   {/* The slot reads in Bebas Neue, centered in its column. */}
                   <td className={`${px} py-[5px] text-center font-display text-[17px] font-normal leading-none ${r.slot === "BN" ? "text-muted-foreground" : "text-primary"}`}>
                     {target && moving ? <button type="button" className="rounded bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">{r.slot === "BN" && !p ? "Bench" : "Here"}</button> : isCustomSlotKey(r.slot) ? <span className="block break-words text-[10px] leading-tight" title={slotLabel(r.slot, custom)}>{slotLabel(r.slot, custom)}</span> : slotCode(r.slot)}
                   </td>
                   {p ? (
                     <td className="overflow-hidden whitespace-nowrap pr-1.5 py-[5px]">
-                      {/* Grip nub: drag it, or tap it to start a move and
-                          tap again to cancel. The Drop button drops. Lock glyph when the
-                          player's game has started.
-                          */}
                       {/* Grip and minus sit outside the two-line name block so they
                           center on the whole row, not the first line. */}
                       <div className="flex items-center gap-1.5">
-                        {canEdit && (p.locked
-                          ? <span className="flex h-6 w-4 shrink-0 items-center justify-center" title={p.lockNote ?? (effectiveOn ? "Locked for the week" : "Locked: game started")}><Lock className="h-3.5 w-3.5 text-muted-foreground/70" aria-label={p.lockNote ?? (effectiveOn ? "Locked for the week" : "Locked: game started")} /></span>
-                          : <button type="button" onClick={(e) => { e.stopPropagation(); onPick(isMoving ? null : p); }} aria-label={isMoving ? "Cancel move" : `Move ${p.name}`} title={isMoving ? "Cancel" : "Drag, or tap to move"}
-                              className={`flex h-7 w-4 shrink-0 cursor-grab items-center justify-center rounded ${isMoving ? "bg-primary text-primary-foreground" : "text-muted-foreground/60 hover:text-foreground"}`}><GripVertical className="h-4 w-4" /></button>)}
-                        {trade && (trade.has(p.playerId)
-                          ? <button type="button" onClick={(e) => { e.stopPropagation(); trade.toggle(p); }} aria-pressed aria-label={`Take ${p.name} out of the trade`} title="In the trade. Click to take him out."
-                              className="flex h-7 w-[52px] shrink-0 items-center justify-center rounded-md border border-primary bg-primary text-[10px] font-bold leading-none text-primary-foreground">Added</button>
-                          : <button type="button" onClick={(e) => { e.stopPropagation(); trade.toggle(p); }} aria-pressed={false} aria-label={`${trade.label} ${p.name} in the trade`} title={`${trade.label} ${p.name} to the trade`}
-                              className="flex h-7 w-[52px] shrink-0 items-center justify-center rounded-md border border-primary/50 text-[10px] font-bold leading-none text-primary hover:bg-primary/10">{trade.label}</button>)}
+                        {canEdit && <RowGrip p={p} isMoving={isMoving} onPick={onPick} effectiveOn={effectiveOn} />}
+                        {trade && <RowTradeButton p={p} trade={trade} />}
                         <div className={`min-w-0 flex-1 ${fade}`}>
                           <div className={`truncate font-semibold ${p.alive === false ? "text-muted-foreground" : "text-primary"}`}>{p.playerId ? <PlayerName id={p.playerId} name={p.name} /> : p.name}{p.alive === false && <span className="ml-1 rounded border border-border px-1 text-[10px] font-bold text-muted-foreground">Out</span>}</div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">{p.team && <TeamBadge team={p.team} />}{posList(p.positions).join(", ")}{p.cost?.kind === "salary" ? <SalaryBox amount={p.cost.cell} /> : p.cost ? ` · ${p.cost.label}` : ""}{p.injuryTag ? <InjuryTagBadge tag={p.injuryTag} /> : p.onIl && <span className="inline-flex h-4 shrink-0 items-center justify-center rounded bg-destructive px-1 text-[10px] font-bold leading-none text-white" title="On the injured list" aria-label="On the injured list">IL</span>}{p.prospect && <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-orange-500 text-[10px] font-bold leading-none text-white" title="Prospect" aria-label="Prospect">P</span>}{!p.prospect && p.inMinors && <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-purple-600 text-[10px] font-bold leading-none text-white" title="In the minors" aria-label="In the minors">M</span>}</div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">{p.team && <TeamBadge team={p.team} />}{posList(p.positions).join(", ")}{p.cost?.kind === "salary" ? <SalaryBox amount={p.cost.cell} /> : p.cost ? ` · ${p.cost.label}` : ""}<RowTags p={p} /></div>
                           {savedNote && <div className={SAVED_NOTE}>{savedNote}</div>}
-                          {p.pendingNote && <div className="mt-0.5"><span className="inline-block whitespace-normal rounded border border-orange-500/60 px-1 text-[10px] font-bold leading-tight text-orange-700 dark:text-orange-400" title={p.pending === "claim" ? "A claim the waiver run decides" : "A move queued for the day boundary"}>{p.pendingNote}</span></div>}
+                          <RowPending p={p} />
                         </div>
                       </div>
                     </td>
@@ -345,14 +313,7 @@ export function DayTable({ title, rows, cats, totals, format, compact, canEdit, 
                   )}
                   {dropCol && (
                     <td className="py-[5px] pr-1.5">
-                      {p && (dropFor ? <DropForButton p={p} control={dropFor} />
-                        : !active && onDrop && (p.cantDrop
-                          ? <CantDropShield name={p.name} />
-                          // A locked player, or any player in a next-day league, still drops, effective after midnight Eastern
-                          // (the label and title say so). A small red dash, not a button with two lines.
-                          : <DropDash onClick={() => onDrop(p)}
-                              ariaLabel={`Drop ${p.name}${effectiveOn ? `, effective ${effectiveOn}` : dropsTomorrow(p, nextDay) ? ", effective tomorrow" : ""}`}
-                              title={effectiveOn ? `Drop ${p.name}, effective ${effectiveOn} when the week's lineups reopen` : dropsTomorrow(p, nextDay) ? (p.locked && !nextDay ? `${p.name}'s game has started: drop him effective tomorrow` : `Drop ${p.name}, effective tomorrow`) : `Drop ${p.name}`} />))}
+                      {p && <RowDrop p={p} active={active} onDrop={onDrop} dropFor={dropFor} nextDay={nextDay} effectiveOn={effectiveOn} />}
                     </td>
                   )}
                   {grid.game && <td className={`whitespace-nowrap ${px} py-[5px] text-[11px] text-muted-foreground ${fade}`}>
@@ -392,7 +353,7 @@ function hiddenViews(noLog: boolean, keeperValue: boolean): ReadonlySet<string> 
   return out.length ? new Set(out) : undefined;
 }
 
-export function DayView({ leagueId, compact = false, date, onDate, franchiseId, franchises, onFranchise, trade, adding, onAddDone, onAddCancel, tradeAction, onAutoStart, offseason = false, offseasonFacts, onTeamLog, keeperValue = false, hosted: Hosted, commish = null }: { leagueId: string;
+export function DayView({ leagueId, compact = false, date, onDate, franchiseId, franchises, onFranchise, trade, adding, onAddDone, onAddCancel, tradeAction, onAutoStart, offseason = false, offseasonFacts, rival = false, onStartTrade, onTeamLog, keeperValue = false, hosted: Hosted, commish = null }: { leagueId: string;
   /** Set a Team's Lineup from Commissioner Tools: the team being set. Each move
    *  says Saved in a green line over the lineup, with Undo for the move just made, and marks the rows it moved.
    */
@@ -415,10 +376,16 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   offseason?: boolean;
   /** The facts a view's Offseason state reads, desktop. */
   offseasonFacts?: OffseasonViewFacts;
+  /** Another team's page is on screen. */
+  rival?: boolean;
+  /** On another team's page: start a trade for one of its players from his row. */
+  onStartTrade?: (playerId: string) => void;
   /** The phone's Team Log page, opened from the info beside a Total (the desktop opens its Team Log view instead). */
   onTeamLog?: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
+  // My Team on the hosted desktop page wears the Navy Bar and draws the tuned table; elsewhere today's.
+  const framed = useLeagueFrame() === "navy" && !compact;
   // Stat range: today, the last 7, 14 or 30 days ending on the date, or the
   // season to date. The roster, games and locks stay the date's own; only the lines and totals widen. The phone's
   // dropdown also holds Frank's projected periods ("proj:n7", Team Page Views, Oct 29 2026; teamRange.ts). Offseason
@@ -428,7 +395,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   // declares each view and how its periods load), saved per league in this browser.
   // The seasons the league played on Yahoo, from the Team Log's last answer: the Team Log lists each one.
   const [logSeasons, setLogSeasons] = useState<{ leagueId: string; seasons: number[] } | null>(null);
-  const tv = useTeamView(leagueId, date, date === todayIso(), offseason, logSeasons?.leagueId === leagueId ? logSeasons.seasons : undefined);
+  const tv = useTeamView(leagueId, date, date === todayIso(), offseason, logSeasons?.leagueId === leagueId ? logSeasons.seasons : undefined, undefined, framed ? framedPeriods : undefined);
   // Offseason Mode's Rank and $ columns: Gross, Rate or Net, kept per league (SeasonValuePicker).
   const [valueView, setValueView] = useSeasonValueView(leagueId);
   // Offseason Mode's Values on the hosted phone's Team Settings: Earned or Projected apart from the
@@ -565,7 +532,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   const playsWhen = date === todayIso() ? "play today" : past ? `played ${weekday}` : `play ${weekday}`;
   const gamesLine = !d ? "" : d.games.length === 0 ? `No MLB games ${date === todayIso() ? "today" : `on ${fmtDay(date)}`}` : `${d.games.length} MLB game${d.games.length === 1 ? "" : "s"} ${date === todayIso() ? "today" : `on ${fmtDay(date)}`}`;
   // One name column width for both tables, measured over every player on the day view.
-  const sharedNameColW = useNameColW([...(d?.hitters ?? []), ...(d?.pitchers ?? [])], compact, canEdit);
+  const sharedNameColW = useNameColW([...(d?.hitters ?? []), ...(d?.pitchers ?? [])], compact, canEdit || !!onStartTrade);
   // Add from the team page: while a player waits to come in, every row offers Drop and the Move Tray at the
   // bottom of the window confirms. The standalone Drop and the trade buttons step aside so the row has one job.
   const [dropPick, setDropPick] = useState<any | null>(null);
@@ -590,16 +557,24 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   // columns never stagger; the view says which columns lead (Projections add PA and Starts).
   const deskLead = { H: leadColumns(tv.view, "H", hitAll), P: leadColumns(tv.view, "P", pitAll) };
   const ptsCol = tableProps.format === "points" ? 1 : 0;
+  // My Team's Navy Bar: the view's own look (teamViewFrame.ts).
+  const look = framed ? framedView(tv.view, tv.period, { points: ptsCol === 1, rival }) : null;
   // A cell view (wave A) draws its own columns in the tables; the strip above keeps the period's scored line, so each
   // side gets as many grid columns as the wider of the two.
-  const cellCols = { H: viewColumns(tv.view, "H", hitAll, ptsCol === 1, { date, sctx }), P: viewColumns(tv.view, "P", pitAll, ptsCol === 1, { date, sctx }) };
+  const colsOf = (side: "H" | "P") => {
+    const cols = viewColumns(tv.view, side, side === "H" ? hitAll : pitAll, ptsCol === 1, { date, sctx });
+    const rows: any[] = (side === "H" ? d?.hitters : d?.pitchers) ?? [];
+    if (!look || !cols) return cols;
+    return framedColumns(look.held && !q.isPlaceholderData ? heldSplitColumns(cols, rows.map((p) => p.cells)) : cols, look);
+  };
+  const cellCols = { H: colsOf("H"), P: colsOf("P") };
   // Frank has no fresh run (off-season, a stale run): the strip, the numbers and the dates give way to one line.
   const projOff = !!d?.projected && d?.projAvailable === false;
   // In the offseason a stats view shows MLB lines that never count, so the dates, the note, the totals
   // strip and its line under it stay off; the roster and its rows still show.
   const offStats = offseason && !!d?.scoring?.mlbOnly && !d?.projected;
   // Frank's projected views drop the totals strip and its line in the offseason too (their dates stay).
-  const offStrip = offStats || (offseason && !!d?.projected);
+  const offStrip = offStats || (offseason && !!d?.projected) || (!!look && !look.strip);
   // A cell view with the strip off draws only its own columns.
   const cellsOnly = !!cellCols.H && !!cellCols.P && offStrip;
   // Under a cell view the strip's cells sit over the table columns with their keys (a category's total over its column).
@@ -616,18 +591,23 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   // A cell view's own H/AB column (Splits) is wide too, wherever the strip's total sits.
   const habCell = cellCols.H ? columnKeys(cellCols.H).indexOf("HAB") : -1;
   // Every stat column at least as wide as its widest strip label or total.
-  const colMin = cellsOnly ? undefined : deskStripWidths({ totals: noLines ? null : d?.totals, hitCats, pitCats, lead: deskLead, projected: !!d?.projected, place: stripPlace, points: ptsCol === 1 && !cellCols.H, sctx });
+  const colMin = cellsOnly ? undefined : deskStripWidths({ totals: noLines ? null : d?.totals, hitCats, pitCats, lead: deskLead, projected: !!d?.projected, whole: look?.whole, place: stripPlace, points: ptsCol === 1 && !cellCols.H, sctx });
   const grid = deskGrid({
-    nameColW: sharedNameColW, drop: canEdit && (!!dropFor || !!tableProps.onDrop), trade: !dropFor && !!trade,
-    hitterStats: sideStats("H", hitCats), pitcherStats: sideStats("P", pitCats), roster: columns.length, statMinW: tv.view.cells?.minWidth, game: tv.view.cells?.game,
-    ranks: offseason, wide: [habAt, habCell], colMin, ownW: cellOwnW(cellCols.H, cellCols.P),
+    nameColW: framed ? Math.max(176, sharedNameColW - FRAME_NAME_TRIM) : sharedNameColW, drop: canEdit && (!!dropFor || !!tableProps.onDrop), trade: !dropFor && !!trade,
+    hitterStats: sideStats("H", hitCats), pitcherStats: sideStats("P", pitCats), roster: columns.length, statMinW: look?.statMin ?? tv.view.cells?.minWidth, game: look ? look.game : tv.view.cells?.game, frame: framed,
+    ranks: offseason, wide: [framed && cellsOnly ? -1 : habAt, habCell], colMin, ownW: cellOwnW(cellCols.H, cellCols.P),
   });
   // The cell view's meta and Total rows, once the response is the view's own (not the last view's, still on screen).
   const cellView = tv.view.cells && d?.view?.key === tv.view.cells.view ? d.view : null;
   // The period's dates beside the control, once its range has loaded; a stats window on a day with no league stats shows none, as the old range line did.
   const deskRange = !d || q.isPlaceholderData || projOff || offStats || (tv.period.range.kind === "stats" && d.scoring?.hasStats === false && !d.scoring?.mlbOnly) ? "" : periodRangeText(tv.period, d.range);
-  const deskDates = tv.view.log ? logRangeText(!q.isPlaceholderData ? d?.log : null) : tv.view.dates && !q.isPlaceholderData ? tv.view.dates(deskRange, cellView?.meta) : deskRange;
-  const deskTable = { grid, projected: tv.view.projected, period: tv.view.spanLabel?.(tv.period) ?? tv.period.label, blank: projOff, cellPct: statcastShowsPct(tv.view, tv.period), cellTotalLabel: tv.view.cells?.totalLabel, seasonValue: d?.seasonValue ?? null, valueView, onValueView: setValueView, offseason,
+  const viewDates = tv.view.log ? logRangeText(!q.isPlaceholderData ? d?.log : null) : tv.view.dates && !q.isPlaceholderData ? tv.view.dates(deskRange, cellView?.meta) : deskRange;
+  const deskDates = framed && !q.isPlaceholderData ? framedDates(tv.view, tv.period, viewDates, cellView?.meta) : viewDates;
+  // In the offseason the desktop Team card keeps Gross, Rate or Net in its head and the cap line at
+  // the end of the period row.
+  const framedOff = framed && offseason;
+  const headPicker = framedOff && d?.seasonValue?.kind === "earned" && d.seasonValue.season != null && !tv.view.log && !tv.view.keeper;
+  const deskTable = { grid, projected: tv.view.projected, period: tv.view.spanLabel?.(tv.period) ?? tv.period.label, blank: projOff, cellPct: statcastShowsPct(tv.view, tv.period), cellTotalLabel: tv.view.cells?.totalLabel, seasonValue: d?.seasonValue ?? null, valueView, onValueView: headPicker ? undefined : setValueView, offseason,
     // The starters' Total row is for counting up a live day's stats, so Offseason Mode drops it.
     noTotal: offseason };
   // The Team Log: its own tables from team-day's `log`, once the response is the log's.
@@ -635,6 +615,9 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   const log = logView && !q.isPlaceholderData ? d?.log ?? null : null;
   // In Your Lineup or Not in Your Lineup: the rows and Total rows on show.
   const [logWhich, setLogWhich] = useState<LogSide>("in");
+  // The framed log's calendars show his whole season whatever the period: a past season's rows already are one.
+  const logSeasonPeriod = framed && tv.view.log && tv.period.range.kind === "stats" && tv.period.range.span !== "season" ? tv.periods.find((p) => p.range.kind === "stats" && p.range.span === "season") : undefined;
+  const logSeason = { url: logSeasonPeriod ? `/api/hosted/leagues/${leagueId}/fun/team-day?date=${date}${tv.view.query(logSeasonPeriod)}${franchiseId ? `&franchiseId=${franchiseId}` : ""}` : null, from: log?.from ?? date };
   const shownLog = log ? logSide(log, logWhich, d?.totals) : null;
   // Both sides' stat columns (H/AB or IP, the categories, points), so the two tables line up.
   const logStats = Math.max(1 + hitCats.length, 1 + pitCats.length) + ptsCol;
@@ -722,19 +705,20 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   // Today's notices, sheets and trays, as consts so the hosted phone's Team screen draws the same ones in its own order.
   // The hosted phone draws the cap line itself, so it is kept apart from the notices
   // before it.
-  const capLineEl = d?.capLine && !logView ? <div className={`${compact ? "px-4" : "px-6"} pt-1.5 text-[12px] text-muted-foreground`} data-testid="team-cap-line">{d.capLine}</div> : null;
+  const capInRow = framedOff && !offPeriodsHidden && !deskDates;
+  const capLineEl = d?.capLine && !logView && !capInRow ? <div className={`${compact || framed ? "px-4" : "px-6"} pt-1.5 text-[12px] text-muted-foreground`} data-testid="team-cap-line">{d.capLine}</div> : null;
   const noticesBefore = (
     <>
       {/* Scored days only: a dynasty league outside Opening Day to Season Ends shows the roster with no stats. */}
-      {d?.scoring && !d.scoring.hasStats && !logView && !offStrip && (
-        <div role="status" className={`mx-4 mb-2 mt-1 flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px] ${compact ? "" : "sm:mx-6"}`}>
+      {d?.scoring && !d.scoring.hasStats && !logView && (!offStrip || (framed && !offseason)) && (
+        <div role="status" className={`mx-4 mb-2 mt-1 flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px] ${compact || framed ? "" : "sm:mx-6"}`}>
           <span>{offseasonNote(d.scoring, d.range?.to ?? date)}</span>
           {d.scoring.lastScoredOn && <button type="button" onClick={() => { setSpan("1"); onDate(d.scoring.lastScoredOn); }} className="h-7 rounded-md border border-border bg-background px-2 text-[12px] font-semibold">Go to Last Scored Day</button>}
         </div>
       )}
       {/* Weekly leagues: one line says the week is locked and when a move lands. */}
       {d?.weekLock?.locked && d.weekLock.note && (
-        <div role="status" className={`mx-4 mb-2 mt-1 rounded-md border border-primary/30 bg-primary/[0.06] px-3 py-2 text-[12px] ${compact ? "" : "sm:mx-6"}`}>
+        <div role="status" className={`mx-4 mb-2 mt-1 rounded-md border border-primary/30 bg-primary/[0.06] px-3 py-2 text-[12px] ${compact || framed ? "" : "sm:mx-6"}`}>
           {d.weekLock.banner
             ? <><b className="text-primary">{d.weekLock.banner.title}</b> {d.weekLock.banner.body}</>
             : <><b className="text-primary">{d.weekLock.unit && d.weekLock.unit !== "week" ? "Period" : "Week"} {d.weekLock.week ?? ""} is locked.</b> {d.weekLock.note}{d.weekLock.reopensOn ? ` Lineups reopen ${fmtDay(d.weekLock.reopensOn)}.` : ""}</>}
@@ -742,7 +726,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
       )}
       {/* WAIV-2: the server's banner names what locked the team (a guillotine cut, the legality sweep, the commissioner). */}
       {d?.lock && (
-        <div role="status" className={`mx-4 mb-2 mt-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-[12px] ${compact ? "" : "sm:mx-6"}`}>
+        <div role="status" className={`mx-4 mb-2 mt-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-[12px] ${compact || framed ? "" : "sm:mx-6"}`}>
           <b className="text-destructive">{d.lock.banner?.title ?? "Team Locked by the Commissioner."}</b> {d.lock.banner?.body ?? `${d.lock.note ? `${d.lock.note}. ` : ""}Lineup changes, adds, drops, claims and trades are paused until it is unlocked.`}{d.canEdit ? " As commissioner you can still make changes." : ""}
         </div>
       )}
@@ -751,7 +735,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   // Then the team's cap in a salary cap league: the cap sheet's used and room for the season.
   // The Active Roster and the Reserve Roster: the server's lines as they come (shared/hosted/rosterGroups.ts).
   const groups = d?.roster?.groups && !logView ? [d.roster.groups.active, d.roster.groups.reserve, d.roster.groups.total] : null;
-  const groupsEl = groups ? <div className={`${compact ? "px-4" : "px-6"} flex flex-wrap gap-x-4 pt-1 text-[12px] text-muted-foreground`} data-testid="team-roster-groups">{groups.map((g: { line: string }) => <span key={g.line}>{g.line}</span>)}</div> : null;
+  const groupsEl = groups ? <div className={`${compact || framed ? "px-4" : "px-6"} flex flex-wrap gap-x-4 pt-1 text-[12px] text-muted-foreground`} data-testid="team-roster-groups">{groups.map((g: { line: string }) => <span key={g.line}>{g.line}</span>)}</div> : null;
   const noticesTop = <>{savedEl}{noticesBefore}{capLineEl}{groupsEl}</>;
   const noticesMid = (
     <>
@@ -765,7 +749,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
           day ahead. No games in the offseason, so Auto-Start steps aside there too.
           */}
       {d && !logView && canEdit && !weekLocked && (compact ? (ahead || (!!d.autoStart && !onAutoStart)) : ahead) && (
-        <div className={`flex flex-wrap items-center gap-2 ${compact ? "px-4" : "px-6"} pb-2 pt-2.5`}>
+        <div className={`flex flex-wrap items-center gap-2 ${compact || framed ? "px-4" : "px-6"} pb-2 pt-2.5`}>
           {compact && !offseason && d.autoStart && !onAutoStart && (
             <label className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] font-semibold" title="Each morning before the first game, open spots fill and starters without a game sit for bench players who have one.">
               <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={!!d.autoStart.on} disabled={autoBusy} onChange={(e) => toggleAutoStart(e.target.checked)} />
@@ -779,10 +763,10 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
       {/* Speed pass: the roster's shape in gray while the first day loads. */}
       {(!d && q.isLoading) || (logView && d && !log) ? <RosterSkeleton compact={compact} /> : null}
       {/* Playoff Draft Simple and Medium only (the server says lineups "all"): a season league with an empty roster before the draft shows nothing here. */}
-      {d && !logView && d.lineups === "all" && !hasSlots(slots) && <div className={`${compact ? "px-4" : "px-6"} pb-1 text-[12px] text-muted-foreground`} data-testid="everyone-scores"><b className="text-foreground">Every drafted player scores.</b> This league has no lineups to set, so there is nothing to change.</div>}
-      {d?.lineupHidden && !logView && <div className={`${compact ? "px-4" : "px-6"} pb-1 text-[12px] text-muted-foreground`} data-testid="lineup-hidden">{LINEUP_HIDDEN_NOTE}</div>}
+      {d && !logView && d.lineups === "all" && !hasSlots(slots) && <div className={`${compact || framed ? "px-4" : "px-6"} pb-1 text-[12px] text-muted-foreground`} data-testid="everyone-scores"><b className="text-foreground">Every drafted player scores.</b> This league has no lineups to set, so there is nothing to change.</div>}
+      {d?.lineupHidden && !logView && <div className={`${compact || framed ? "px-4" : "px-6"} pb-1 text-[12px] text-muted-foreground`} data-testid="lineup-hidden">{LINEUP_HIDDEN_NOTE}</div>}
       {/* TEAM-11: a best ball league says why its lineup is not set here, on the phone and the desktop. */}
-      {d?.bestBallLine && !logView && hasSlots(slots) && <div className={`${compact ? "px-4" : "px-6"} pb-1 text-[12px] text-muted-foreground`} data-testid="best-ball-line">{d.bestBallLine}</div>}
+      {d?.bestBallLine && !logView && hasSlots(slots) && <div className={`${compact || framed ? "px-4" : "px-6"} pb-1 text-[12px] text-muted-foreground`} data-testid="best-ball-line">{d.bestBallLine}</div>}
       {/* The Counted Lineup: who best ball counted in the period holding this day, and their points. */}
       {d?.bestBallLine && !logView && hasSlots(slots) && <BestBallCounted leagueId={leagueId} franchiseId={franchiseId ?? null} date={date} compact={compact} />}
     </>
@@ -795,7 +779,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   );
   const overlays = (
     <>
-      {optimizing && optimizeOffer && <OptimizeLineupSheet leagueId={leagueId} date={date} franchiseId={franchiseId ?? null} custom={custom} onClose={() => setOptimizing(false)} />}
+      {optimizing && optimizeOffer && <OptimizeLineupSheet leagueId={leagueId} date={date} franchiseId={franchiseId ?? null} custom={custom} teamOf={(id) => all.find((p) => p.playerId === id)?.team} onClose={() => setOptimizing(false)} />}
       {/* Oct 11 2026 (L11): the move prompt sits pinned over the rows, where the eye is, with a way out. */}
       {moving && canEdit && !adding && (
         <div className="fixed inset-x-0 z-30" style={{ bottom: "calc(var(--fr-ad-footer-h, 0px) + var(--fr-bottom-bar-h, 0px))" }} role="status" aria-live="polite">
@@ -814,6 +798,20 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
       )}
     </>
   );
+  const viewNote = tv.view.note(tv.period, { regular: !!d?.regular, meta: cellView?.meta, logSource: log?.source, logOut: logWhich === "out" });
+  const moveHelp = `Drag a player by the grip onto a spot, or tap the grip and then the spot. Only eligible spots light up; landing on an occupied spot swaps the two. Drop removes a player. ${d?.lockHelp ?? "A lock means the game has started; that player stays put until tomorrow."}${rosterMeta.movesOpen ? ` Roster: ${rosterMeta.count} of ${rosterMeta.max}. Add free agents from the Players tab.` : ""}`;
+  const deskHead = compact ? null : (
+    <TeamHead title={tv.view.label} trade={<>{headPicker && <ValueReadSelect view={valueView} onChange={setValueView} />}{tradeAction}</>} note={framedRight(tv.view, cellView?.meta)} info={<><span>{framedNote(tv.view, tv.period, cellView?.meta) ?? viewNote}</span>{canEdit && !logView && <span>{moveHelp}</span>}</>}
+      lineup={d && !logView && canEdit && !weekLocked && !offseason ? {
+        optimize: optimizeOffer ? () => setOptimizing(true) : undefined,
+        startActive: () => { void startActive(); },
+        autoStart: d.autoStart ? { on: !!d.autoStart.on, busy: autoBusy, set: (on) => { void toggleAutoStart(on); } } : undefined,
+      } : null} />
+  );
+  const Table = framed ? RosterTable : DayTable;
+  // What only the framed table draws: the view's words, whole numbers, the green Total and a rival's plus. The offseason
+  // has no plays to count, so its side line keeps the day's games.
+  const framedProps = (side: "H" | "P") => (look ? { whole: look.whole, note: offseason && look.note(side) === undefined ? (side === "H" ? gamesLine : null) : look.note(side), greenTotal: !look.strip, onStartTrade } : {});
   const body = (
     <>
       {/* Team Page Views: on desktop the period control replaces the Stat Range dropdown; the period's
@@ -825,14 +823,9 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
           */}
       {!compact && (
         <>
-          <TeamHead title={tv.view.label} trade={tradeAction}
-            lineup={d && !logView && canEdit && !weekLocked && !offseason ? {
-              optimize: optimizeOffer ? () => setOptimizing(true) : undefined,
-              startActive: () => { void startActive(); },
-              autoStart: d.autoStart ? { on: !!d.autoStart.on, busy: autoBusy, set: (on) => { void toggleAutoStart(on); } } : undefined,
-            } : null} />
-          {!offPeriodsHidden && <TeamPeriodRow state={tv} dates={deskDates} live={live && tv.period.range.kind === "stats" ? <LiveBadge /> : null} pastIntent={pastIntent}
-            stepper={isOneDay(tv.period.range) || date !== todayIso() ? <><DeskStepper label={fmtDay(date)} onPrev={() => onDate(shiftDay(date, -1))} onNext={() => onDate(shiftDay(date, 1))} {...stepIntents} />
+          {!framed && deskHead}
+          {!offPeriodsHidden && !(look?.onePeriod && date === todayIso()) && <TeamPeriodRow state={tv} dates={deskDates || (capInRow && !logView ? d?.capLine ?? "" : "")} live={live && tv.period.range.kind === "stats" ? <LiveBadge /> : null} pastIntent={pastIntent}
+            stepper={(isOneDay(tv.period.range) && !look?.wholeSeason) || date !== todayIso() ? <><DeskStepper label={fmtDay(date)} onPrev={() => onDate(shiftDay(date, -1))} onNext={() => onDate(shiftDay(date, 1))} {...stepIntents} />
               {date !== todayIso() && <button type="button" data-no-touch-target="" onClick={() => onDate(todayIso())} className="h-9 shrink-0 rounded-md border border-border px-2.5 text-[12px] font-semibold">Today</button>}</> : null} />}
         </>
       )}
@@ -855,21 +848,27 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
       {d && all.length > 0 && compact && !offStrip && <DayTotals totals={noLines ? null : d.totals} hitCats={hitCats} pitCats={pitCats} compact dense={dense} projected={!!d.projected} phone={{ H: hitBox, P: pitBox }} points={pointsFmt} />}
       {/* Desktop (Team Page Views): the strip follows the view's period on the tables' grid, then one line says what the
           cells are. With no fresh Frank run, one plain line stands in for the strip and the numbers. */}
-      {d && logView && (
+      {d && logView && !framed && (
         <div className="px-6 pt-2.5">
           <LogSideToggle value={logWhich} onChange={setLogWhich} className="w-[340px] max-w-full" />
           <div className="pt-2 text-[12px] leading-normal text-muted-foreground">{tv.view.note(tv.period, { regular: !!d.regular, logSource: log?.source, logOut: logWhich === "out" })}</div>
         </div>
       )}
       {d && all.length > 0 && !compact && !logView && (projOff || !offStrip) && (projOff
-        ? <div role="status" className="px-6 pt-3.5 text-[12px] text-muted-foreground">{PROJ_UNAVAILABLE}</div>
+        ? <div role="status" className={`${framed ? "px-4 pb-3" : "px-6"} pt-3.5 text-[12px] text-muted-foreground`}>{PROJ_UNAVAILABLE}</div>
         : <>
-          <DayTotals totals={d.totals} hitCats={hitCats} pitCats={pitCats} compact={false} grid={grid} lead={deskLead} projected={tv.view.projected} place={stripPlace} points={ptsCol === 1 && !cellCols.H} />
-          <div className="px-6 pt-1.5 text-[12px] text-muted-foreground">{tv.view.note(tv.period, { regular: !!d.regular, meta: cellView?.meta })}</div>
+          {framed ? <TunedTotals totals={d.totals} hitCats={hitCats} pitCats={pitCats} grid={grid} lead={deskLead} points={ptsCol === 1} sctx={sctx} />
+            : <DayTotals totals={d.totals} hitCats={hitCats} pitCats={pitCats} compact={false} grid={grid} lead={deskLead} projected={tv.view.projected} place={stripPlace} points={ptsCol === 1 && !cellCols.H} />}
+          {!framed && <div className="px-6 pt-1.5 text-[12px] text-muted-foreground">{viewNote}</div>}
         </>)}
       {noticesMid}
-      {d && log && !shownLog && <div role="status" className="mx-6 mt-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px]">{LOG_OUT_PENDING}</div>}
-      {d && log && shownLog && (
+      {d && log && !shownLog && !framed && <div role="status" className="mx-6 mt-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px]">{LOG_OUT_PENDING}</div>}
+      {d && log && framed && (
+        <TeamLogViews which={logWhich} onWhich={setLogWhich} out={logWhich === "out"} points={ptsCol === 1} nameW={logNameW} from={log.from ?? date} season={logSeason}
+          pending={shownLog ? undefined : <div role="status" className="px-4 py-3 text-[12.5px] text-muted-foreground">{LOG_OUT_PENDING}</div>}
+          sides={[{ title: "Hitters", rows: shownLog?.hitters ?? [], totals: shownLog?.totals.hitters, cats: hitCats, lead: "HAB" }, { title: "Pitchers", rows: shownLog?.pitchers ?? [], totals: shownLog?.totals.pitchers, cats: pitCats, lead: "IP" }]} />
+      )}
+      {d && log && shownLog && !framed && (
         <>
           <TeamLogTable title="Hitters" rows={shownLog.hitters} totals={shownLog.totals.hitters} cats={hitCats} lead={["HAB"]} points={ptsCol === 1} stats={logStats} out={logWhich === "out"}
             nameColW={logNameW} from={log.from} totalNote={`${shownLog.hitters.length} players, every day of ${logPeriodPhrase(tv.period)}`} />
@@ -889,12 +888,12 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
             </>
           ) : (
             <>
-              <DayTable title="Hitters" rows={slotRows(d.hitters, hitKeys, slots, reserveOpen, active, custom, !!d.lineupHidden)} cats={hitCats} totals={d.totals?.hitters} headNote={gamesLine} {...tableProps} trade={dropFor ? undefined : trade} {...deskTable} lead={deskLead.H} headLine={tv.view.headLine?.("H", cellView?.meta) ?? null} cells={cellCols.H} cellTotal={tv.view.cells?.total ? cellView?.totals?.hitters ?? null : null} totalInfo={totalInfo} />
-              <DayTable title="Pitchers" rows={slotRows(d.pitchers, pitKeys, slots, reserveOpen, active, custom, !!d.lineupHidden)} cats={pitCats} totals={d.totals?.pitchers} {...tableProps} trade={dropFor ? undefined : trade} {...deskTable} lead={deskLead.P} headLine={tv.view.headLine?.("P", cellView?.meta) ?? null} cells={cellCols.P} cellTotal={tv.view.cells?.total ? cellView?.totals?.pitchers ?? null : null} totalInfo={totalInfo} />
+              <Table title="Hitters" {...framedProps("H")} rows={slotRows(d.hitters, hitKeys, slots, reserveOpen, active, custom, !!d.lineupHidden)} cats={hitCats} totals={d.totals?.hitters} headNote={gamesLine} {...tableProps} trade={dropFor ? undefined : trade} {...deskTable} lead={deskLead.H} headLine={tv.view.headLine?.("H", cellView?.meta) ?? null} cells={cellCols.H} cellTotal={tv.view.cells?.total ? cellView?.totals?.hitters ?? null : null} totalInfo={totalInfo} />
+              <Table title="Pitchers" {...framedProps("P")} rows={slotRows(d.pitchers, pitKeys, slots, reserveOpen, active, custom, !!d.lineupHidden)} cats={pitCats} totals={d.totals?.pitchers} {...tableProps} trade={dropFor ? undefined : trade} {...deskTable} lead={deskLead.P} headLine={tv.view.headLine?.("P", cellView?.meta) ?? null} cells={cellCols.P} cellTotal={tv.view.cells?.total ? cellView?.totals?.pitchers ?? null : null} totalInfo={totalInfo} />
             </>
           )}
           {/* Phone Cleaner Layout: no help paragraph under the tables; the chips say what moves. */}
-          {canEdit && !compact && <div className="px-6 pt-1 text-[11px] text-muted-foreground">Drag a player by the grip onto a spot, or tap the grip and then the spot. Only eligible spots light up; landing on an occupied spot swaps the two. Drop removes a player. {d.lockHelp ?? "A lock means the game has started; that player stays put until tomorrow."}{rosterMeta.movesOpen ? ` Roster: ${rosterMeta.count} of ${rosterMeta.max}. Add free agents from the Players tab.` : ""}</div>}
+          {canEdit && !compact && !framed && <div className="px-6 pt-1 text-[11px] text-muted-foreground">{moveHelp}</div>}
           {dropSheet}
         </>
       )}
@@ -927,11 +926,11 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   }
   if (compact) return body;
   // Desktop: the views sidebar runs down the left of everything the day view draws.
-  return (
-    <div className="flex">
-      <TeamViewSidebar active={tv.view.key} onChange={tv.setView} hidden={hiddenViews(noLog, keeperValue)} needWidth={keeperView ? undefined : grid.minWidth + 48} />
-      {/* Keeper Value: its own table in place of the day view. */}
-      <div className="min-w-0 flex-1">{keeperView ? <KeeperValueView leagueId={leagueId} franchiseId={franchiseId ?? null} /> : body}</div>
-    </div>
-  );
+  // Framed, the list opens by itself only where the period row still fits beside it on one line, so it holds still from view to view.
+  const views = <TeamViewSidebar active={tv.view.key} onChange={tv.setView} hidden={hiddenViews(noLog, keeperValue)} needWidth={framed ? Math.max(FRAME_VIEW_W, keeperView ? 0 : grid.minWidth) : keeperView ? undefined : grid.minWidth + 48} />;
+  // Keeper Value: its own table in place of the day view, and in the Navy Bar its own head over the list.
+  const keeperTable = keeperView && <KeeperValueView leagueId={leagueId} franchiseId={franchiseId ?? null} trade={tradeAction} aside={framed ? views : undefined} />;
+  if (framed && keeperTable) return keeperTable;
+  const deskBody = <div className="flex">{views}<div className="min-w-0 flex-1">{keeperTable || body}</div></div>;
+  return framed ? <>{deskHead}{deskBody}</> : deskBody;
 }

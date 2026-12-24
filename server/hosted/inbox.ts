@@ -9,7 +9,9 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { hostedNotifications } from "../../shared/models/hostedLeagues";
 import { TEST_LEAGUE_NOTICE_NOTE } from "../../shared/hosted/testDraft";
+import type { InboxKind } from "../../shared/hosted/inboxKinds";
 import { DEMO_BUILD_QUIET_NOTE } from "./demoLeagues";
+import { noticeGroupOf, type NoticeGroup } from "./fun/notifyPrefs";
 
 /** The note notifySender leaves on a row the member's own switches muted. */
 export const MUTED_BY_MEMBER_NOTE = "muted by member";
@@ -19,3 +21,10 @@ export const inboxDelivered = (): SQL => and(
   eq(hostedNotifications.status, "sent"),
   sql`coalesce(${hostedNotifications.error}, '') not in (${MUTED_BY_MEMBER_NOTE}, ${TEST_LEAGUE_NOTICE_NOTE}, ${DEMO_BUILD_QUIET_NOTE})`,
 )!;
+
+/** Notices about who is on the team and where he may sit, which the switches file under lineup alerts. */
+const ROSTER_NOTICES: ReadonlySet<string> = new Set(["legality_issue", "promotion_alert", "il_alert", "team_locked", "team_unlocked", "team_permissions_changed", "cant_drop_added"]);
+const KIND_OF_GROUP: Record<NoticeGroup, InboxKind> = { draft: "draft", trades: "trades", claims: "waivers", lineup: "lineup", league: "league", recap: "league" };
+
+/** Which tab of the desktop inbox a notice sits under: the switches' own group, with the roster's notices apart. */
+export const inboxKindOf = (type: string): InboxKind => (ROSTER_NOTICES.has(type) ? "roster" : KIND_OF_GROUP[noticeGroupOf(type)]);

@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { and, desc, eq } from "drizzle-orm";
 import { hostedNotifications } from "../../shared/models/hostedLeagues";
-import { inboxDelivered } from "../hosted/inbox";
+import { inboxDelivered, inboxKindOf } from "../hosted/inbox";
 import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
 import { resendConfigured } from "../email/resend";
@@ -21,7 +21,7 @@ router.get("/api/hosted/leagues/:id/fun/inbox", isAuthenticated, member(async (m
     .where(and(eq(hostedNotifications.userId, m.viewUserId ?? req.user.id), eq(hostedNotifications.leagueId, m.league.id), inboxDelivered()))
     .orderBy(desc(hostedNotifications.scheduledAt)).limit(50);
   const demo = isDemoLeague(m.league);
-  return { items: rows.map((n: any) => { const r = renderPush(demo ? asDemoNotice(n) : n); return { id: n.id, type: n.type, title: r.title, body: r.body, url: r.url.replace(/^https?:\/\/[^/]+/, ""), at: n.sentAt ?? n.scheduledAt, status: n.status }; }) };
+  return { items: rows.map((n: any) => { const r = renderPush(demo ? asDemoNotice(n) : n); return { id: n.id, type: n.type, kind: inboxKindOf(n.type), title: r.title, body: r.body, url: r.url.replace(/^https?:\/\/[^/]+/, ""), at: n.sentAt ?? n.scheduledAt, status: n.status }; }) };
 }));
 
 /** Hardening plan 4.2: web push for the shell. Hidden until the VAPID keys and migration 0073 are in. */

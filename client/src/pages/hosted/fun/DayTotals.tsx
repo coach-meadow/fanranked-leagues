@@ -25,7 +25,7 @@
  * no scroll bar when the columns pass the phone's width.
  */
 import { fmtStat, fmtPts } from "./AppShell";
-import { fmtProjStat } from "./numbers";
+import { fmtProjStat, fmtProjWhole } from "./numbers";
 import { catLabel, leadCell, leadTotal, LEAD_LABEL, PTS_EMPHASIS, type LeadKey } from "./rosterRow";
 import { IN_BAND, statTextW, type DeskGrid } from "./teamGrid";
 import type { PhoneBox } from "./PhoneRoster";
@@ -38,11 +38,13 @@ type Cell = { key: string; label: string; value: string };
 /** A points league leads each band with its points (both shells). */
 const ptsCells = (points: boolean, t: Totals): Cell[] => (points ? [{ key: "pts", label: "Pts", value: t.points == null ? "-" : fmtPts(t.points) }] : []);
 
-interface DeskBandInput {
+export interface DeskBandInput {
   totals: { hitters?: Totals; pitchers?: Totals } | null | undefined;
   hitCats: string[]; pitCats: string[];
   lead?: { H: LeadKey[]; P: LeadKey[] };
   projected?: boolean;
+  /** A full projected season prints whole numbers (fmtProjWhole). */
+  whole?: boolean;
   /** Under a cell view each cell names its own column (DayTotals `place`), and the strip has no Pts. */
   place?: { H: number[]; P: number[] } | null;
   points?: boolean;
@@ -53,9 +55,9 @@ interface DeskBandInput {
 /** The desktop strip's cells for each band, as it prints them: Pts (a points league, outside a cell view), the view's lead totals, the categories. */
 export function deskBandCells(o: DeskBandInput): { H: Cell[]; P: Cell[] } {
   const leadOf = o.lead ?? { H: ["HAB"], P: ["IP"] };
-  const fmt = o.projected ? fmtProjStat : fmtStat;
+  const fmt = o.projected ? (o.whole ? fmtProjWhole : fmtProjStat) : fmtStat;
   const line = (keys: LeadKey[], cats: string[], t: Totals): Cell[] =>
-    [...(o.place ? [] : ptsCells(!!o.points, t)), ...keys.map((k) => ({ key: `lead-${k}`, label: LEAD_LABEL[k], value: leadCell(k, t, o.projected) })), ...cats.map((c) => ({ key: c, label: catLabel(c, o.sctx), value: fmt(c, t[c]) }))];
+    [...(o.place ? [] : ptsCells(!!o.points, t)), ...keys.map((k) => ({ key: `lead-${k}`, label: LEAD_LABEL[k], value: leadCell(k, t, o.projected, o.whole) })), ...cats.map((c) => ({ key: c, label: catLabel(c, o.sctx), value: fmt(c, t[c]) }))];
   return { H: line(leadOf.H, o.hitCats, o.totals?.hitters ?? {}), P: line(leadOf.P, o.pitCats, o.totals?.pitchers ?? {}) };
 }
 

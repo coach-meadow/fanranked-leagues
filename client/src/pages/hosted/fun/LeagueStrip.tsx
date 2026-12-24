@@ -93,13 +93,13 @@ export function LiveAgo({ at }: { at: string | null | undefined }) {
   return <span className="font-normal text-muted-foreground">· updated {m < 1 ? "just now" : `${m}m ago`}</span>;
 }
 
-export function LeagueStrip({ meta, tab, desktop, part = "all", hideNote = false, collapsed = false, onTeam }: { /** The League tab's Activity card: a team's name opens that team. */ onTeam?: (id: string) => void; /** The League tab draws the note in its own card. */ hideNote?: boolean; /** Phone Players tab: the note folds to one row that opens in place. */ collapsed?: boolean; meta: { league: { id: string; state: string }; isCommissioner: boolean; note?: NoteMeta; history?: HistoryEntry[]; liveNow?: boolean; live?: LiveMeta }; tab: string; desktop?: boolean; part?: "all" | "top" | "feeds" }) {
+export function LeagueStrip({ meta, tab, desktop, part = "all", hideNote = false, hideGames = false, collapsed = false, onTeam }: { /** The desktop Team tab says the games in its own notice bar. */ hideGames?: boolean; /** The League tab's Activity card: a team's name opens that team. */ onTeam?: (id: string) => void; /** The League tab draws the note in its own card. */ hideNote?: boolean; /** Phone Players tab: the note folds to one row that opens in place. */ collapsed?: boolean; meta: { league: { id: string; state: string }; isCommissioner: boolean; note?: NoteMeta; history?: HistoryEntry[]; liveNow?: boolean; live?: LiveMeta }; tab: string; desktop?: boolean; part?: "all" | "top" | "feeds" }) {
   const { league } = meta;
   const pad = desktop ? "px-6" : "px-4";
   const wrap = desktop ? "mt-4 rounded-lg border border-border bg-background" : "";
   const [noteDismissed, dismissNote] = useNoteDismissal(league.id, meta.note);
   const showNote = part !== "feeds" && !hideNote && !!meta.note?.body && !noteDismissed;
-  const games = liveGamesLine(meta, league.state);
+  const games = hideGames ? null : liveGamesLine(meta, league.state);
   // On the desktop League tab the feeds are one card with tabs; every other page keeps the stack below.
   const framed = useLeagueFrame() !== null;
   if (framed && desktop && part === "feeds") return <ActivityCard leagueId={league.id} franchises={(meta as any).franchises ?? []} mine={(meta as any).myFranchiseId ?? null} isCommissioner={meta.isCommissioner} history={meta.history ?? []} onTeam={onTeam} />;
@@ -155,7 +155,7 @@ export function LeagueStrip({ meta, tab, desktop, part = "all", hideNote = false
 /** A member can close the pinned note. Remembered per league in this browser and keyed to the note's
  *  post time, so the next note the commissioner posts shows again.
  */
-function useNoteDismissal(leagueId: string, note: NoteMeta | undefined): [boolean, () => void] {
+export function useNoteDismissal(leagueId: string, note: NoteMeta | undefined): [boolean, () => void] {
   const key = `fr:commishNoteDismissed:${leagueId}`;
   const stamp = note ? note.at || note.body : "";
   const [dismissedStamp, setDismissedStamp] = useState<string | null>(() => {

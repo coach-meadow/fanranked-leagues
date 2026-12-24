@@ -79,38 +79,41 @@ export function ratingTint(r: number | null | undefined): string {
 
 const SCH = "block w-full rounded-[5px] px-0.5 py-[3px] text-center text-[11.5px] leading-[1.2]";
 const SCH_SMALL = "block text-[10px] font-normal text-muted-foreground";
+/** The framed table's small line (nothing under 11px) and its own mark for a pitcher's start: green text, no outline. */
+const TUNED_SMALL = "mt-0.5 block text-[11px] font-normal text-muted-foreground";
 const START = "font-bold shadow-[inset_0_0_0_1.5px_#1C3554] dark:shadow-[inset_0_0_0_1.5px_hsl(210_15%_92%)]";
 
-function SchedGameCell({ g }: { g: SchedGame }) {
+function SchedGameCell({ g, tuned = false }: { g: SchedGame; tuned?: boolean }) {
+  const start = tuned ? "font-bold text-primary" : START, small = tuned ? TUNED_SMALL : SCH_SMALL;
   const where = `${g.home ? "vs " : "@ "}${g.opp}`;
   // Matchup Ratings: the rated games carry `r` (null when Frank has no rating); a starter's off days carry none.
-  if ("r" in g) {
+  if ("r" in g && (g.r != null || !tuned)) {
     return (
-      <span className={`${SCH} ${g.starts ? START : ""} ${ratingTint(g.r)}`}>
+      <span className={`${SCH} ${g.starts ? start : ""} ${ratingTint(g.r)}`}>
         <b>{g.r != null ? g.r.toFixed(1) : "-"}</b>
-        <small className={SCH_SMALL}>{where}</small>
+        <small className={small}>{where}</small>
       </span>
     );
   }
   if (g.dim) return <span className={`${SCH} text-muted-foreground`}>{where}</span>;
-  if ("starts" in g) return <span className={`${SCH} ${g.starts ? START : ""}`}>{where}{g.starts && <small className={SCH_SMALL}>Start</small>}</span>;
-  // A long name wraps under the opponent rather than running into the next day (never cut short); the hand stays with it.
-  return <span className={SCH}>{where}<small className={`${SCH_SMALL} whitespace-normal`}>{g.sp ? `${g.sp}${g.hand ? `\u00a0${g.hand}` : ""}` : "TBD"}</small></span>;
+  if ("starts" in g) return <span className={`${SCH} ${g.starts ? start : ""}`}>{where}{g.starts && <small className={tuned ? "mt-0.5 block text-[11px]" : small}>{tuned ? "Starts" : "Start"}</small>}</span>;
+  // A long name wraps under the opponent rather than running into the next day (never cut short); the hand stays with it where there is room.
+  return <span className={SCH}>{where}<small className={`${small} whitespace-normal`}>{g.sp ? `${tuned ? g.sp.replace(" ", "\u00a0") : g.sp}${g.hand ? `${tuned ? " " : "\u00a0"}${g.hand}` : ""}` : "TBD"}</small></span>;
 }
 
 /** A Schedule day: its games stacked, or "Off" / "IL" muted; the Total row's count of starters playing. */
-function SchedDayCell({ d }: { d: SchedDay | number }) {
+function SchedDayCell({ d, tuned }: { d: SchedDay | number; tuned?: boolean }) {
   if (typeof d === "number") return <>{d}</>;
   if (!Array.isArray(d)) return <span className="text-muted-foreground/60">{d}</span>;
-  return <span className="flex flex-col items-center gap-0.5">{d.map((g, i) => <SchedGameCell key={i} g={g} />)}</span>;
+  return <span className="flex flex-col items-center gap-0.5">{d.map((g, i) => <SchedGameCell key={i} g={g} tuned={tuned} />)}</span>;
 }
 
 /** A Trends metric: the window's value over its change from the season, the change green, red or muted. */
-function TrendCellView({ c, digits }: { c: TrendCell; digits: number }) {
+function TrendCellView({ c, digits, tuned }: { c: TrendCell; digits: number; tuned?: boolean }) {
   return (
     <span className="flex flex-col items-end leading-[1.2]">
       <span>{fixed(c.v, digits)}</span>
-      {c.d != null && <small className={`text-[10.5px] font-semibold ${TREND_TONE[c.t ?? "flat"]}`}>{signedTo(c.d, digits)}</small>}
+      {c.d != null && <small className={`${tuned ? "text-[11.5px]" : "text-[10.5px] font-semibold"} ${TREND_TONE[c.t ?? "flat"]}`}>{signedTo(c.d, digits)}</small>}
     </span>
   );
 }
@@ -119,7 +122,7 @@ function TrendCellView({ c, digits }: { c: TrendCell; digits: number }) {
  * The wave B kinds, or undefined for a kind this file does not draw (TeamViewCell then prints the number). A missing
  * value is a dash.
  */
-export function shapedCell(kind: ViewCellKind, value: CellValue | undefined, digits = 1): ReactNode | undefined {
+export function shapedCell(kind: ViewCellKind, value: CellValue | undefined, digits = 1, tuned = false): ReactNode | undefined {
   const isNum = typeof value === "number" && Number.isFinite(value);
   switch (kind) {
     case "text": return value == null || value === "" ? <Dash /> : <>{String(value)}</>;
@@ -127,9 +130,9 @@ export function shapedCell(kind: ViewCellKind, value: CellValue | undefined, dig
     case "pct1": return isNum ? <>{(value as number).toFixed(1)}</> : <Dash />;
     case "pts": return isNum ? <b>{fmtPts(value as number)}</b> : <Dash />;
     case "rating": return isNum ? <b className={`inline-block min-w-[38px] rounded px-[5px] py-0.5 text-right ${ratingTint(value as number)}`}>{(value as number).toFixed(1)}</b> : <Dash />;
-    case "trend": return value && typeof value === "object" && !Array.isArray(value) ? <TrendCellView c={value as unknown as TrendCell} digits={digits} /> : <Dash />;
+    case "trend": return value && typeof value === "object" && !Array.isArray(value) ? <TrendCellView c={value as unknown as TrendCell} digits={digits} tuned={tuned} /> : <Dash />;
     case "spark": return value && typeof value === "object" && !Array.isArray(value) ? <FormSparkline s={value as unknown as FormSpark} /> : <Dash />;
-    case "sched": return value == null ? <Dash /> : <SchedDayCell d={value as unknown as SchedDay | number} />;
+    case "sched": return value == null ? <Dash /> : <SchedDayCell d={value as unknown as SchedDay | number} tuned={tuned} />;
     default: return undefined;
   }
 }

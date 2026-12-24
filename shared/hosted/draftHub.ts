@@ -151,6 +151,19 @@ const hubClock = (d: DraftHubRow) =>
 export const draftHubDetail = (d: DraftHubRow, when: WhenText = (iso) => fmtWhen(iso)) =>
   titleCase(`${hubStatus(d, when)} · ${d.rounds} ${d.format === "auction" ? "roster spots" : "rounds"}${hubClock(d)}`);
 
+/** A coming draft one fact a line (the desktop Team tab before the draft): its type, start, days left ("14", else the
+ *  status word) and the spots it fills. `status` is lastAndNextDraft's: "In 14 Days", "Today", "In Progress". */
+export function draftFacts(d: DraftHubRow, status: string, when: WhenText = (iso) => fmtWhen(iso)): { label: string; value: string }[] {
+  const style = d.mode === "offline" ? (d.format === "auction" ? "In Person" : "Offline") : d.mode === "slow" ? "Slow" : "Live";
+  const days = /^In (\d+) Days$/.exec(status)?.[1];
+  return [
+    { label: "Type", value: `${d.format === "auction" ? "Auction" : "Snake"}, ${style}` },
+    { label: "Starts", value: d.scheduledAt ? when(d.scheduledAt) : "Not scheduled" },
+    { label: days ? "Days Left" : "Status", value: days ?? status },
+    { label: "Roster Spots", value: String(d.rounds) },
+  ];
+}
+
 /** The room button's words: the results once it is over, in while it runs, open before. */
 export const draftHubButton = (d: Pick<DraftHubRow, "status">) => (d.status === "complete" ? "Results" : d.status === "active" ? "Enter the Room" : "Open the Room");
 

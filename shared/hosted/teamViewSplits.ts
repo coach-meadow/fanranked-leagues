@@ -104,3 +104,11 @@ export function splitCells(stat: SplitStat | null | undefined, pitcher: boolean,
   for (const c of cats) if (!(c in out)) out[c] = splitCategory(c, line, unknown, stated[c] ? rate(stat[stated[c]]) : null, ctx);
   return out;
 }
+
+/**
+ * The split columns worth drawing: a column no player on the side has a value for steps out. With no line for anybody, all of them stay.
+ */
+export function heldSplitColumns<T extends { key: string }>(columns: readonly T[], cells: readonly (ViewCells | null | undefined)[]): T[] {
+  const held = columns.filter((c) => cells.some((v) => v?.[c.key] != null));
+  return held.length ? held : [...columns];
+}

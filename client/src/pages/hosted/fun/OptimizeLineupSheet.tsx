@@ -10,10 +10,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { errMsg } from "@/lib/errMsg";
-import { slotLabel, type CustomSlot } from "@shared/hosted/rosterSlots";
+import { slotCode, isCustomSlotKey, slotLabel, type CustomSlot } from "@shared/hosted/rosterSlots";
 import { fmtProjStat, fmtTenths } from "@shared/hosted/numberFormats";
 import { OPTIMIZE_CAPPED_LINE, OPTIMIZE_TITLE } from "@shared/hosted/lineupOptimizer";
-import { BigButton, SheetActions } from "./AppShell";
+import { BigButton, SheetActions, SmallButton, fmtDay, posList } from "./AppShell";
+import { TeamBadge } from "@/components/ui/team-badge";
+import { FrameSheet, SHEET_ROW } from "./FrameSheet";
+import { useLeagueFrame } from "./leagueFrame";
+import { PlayerName } from "./PlayerCard";
 import { Sheet } from "./Sheet";
 import { invalidateLeague } from "./leagueKeys";
 
@@ -23,10 +27,13 @@ interface Suggestion {
   moves: { playerId: string; from: string; to: string }[]; players: SuggestionPlayer[]; before: number; after: number; capped: string[]; shortfalls: string[]; method: string;
 }
 
-export function OptimizeLineupSheet({ leagueId, date, franchiseId, custom, onClose }: {
+export function OptimizeLineupSheet({ leagueId, date, franchiseId, custom, teamOf, onClose }: {
   leagueId: string; date: string; franchiseId: string | null; custom: CustomSlot[];
+  /** A player's MLB club, from the roster on the page, for his badge on the desktop sheet. */
+  teamOf?: (playerId: string) => string | null | undefined;
   onClose: () => void;
 }) {
+  const framed = useLeagueFrame() != null;
   const { toast } = useToast();
   const qc = useQueryClient();
   const key = `/api/hosted/leagues/${leagueId}/fun/roster/optimize?date=${date}${franchiseId ? `&franchiseId=${franchiseId}` : ""}`;
@@ -59,6 +66,47 @@ export function OptimizeLineupSheet({ leagueId, date, franchiseId, custom, onClo
     } finally { setBusy(false); }
   };
   const total = (n: number) => (s?.kind === "points" ? `${fmtTenths(n)} pts` : fmtTenths(n));
+  if (framed) {
+    const seat = (k: string, on: boolean) => <span className={`font-display text-[18px] leading-none ${on ? "text-primary" : "text-muted-foreground"}`}>{isCustomSlotKey(k) ? slotLabel(k, custom) : slotCode(k)}</span>;
+    const line = "px-5 py-2.5 leading-snug";
+    return (
+      <FrameSheet title={OPTIMIZE_TITLE} wide="lg" onClose={onClose} info={s?.applies ? s.method : undefined}
+        right={s ? <span className="text-[12px] text-muted-foreground">{s.from === s.to ? fmtDay(s.from) : `${fmtDay(s.from)} to ${fmtDay(s.to)}`}</span> : undefined}
+        foot={<>
+          <span>{!!s?.moves.length && <>Projected starters: <b className="tabular-nums text-foreground">{total(s.before)}</b> now, <b className="tabular-nums text-primary">{total(s.after)}</b> after</>}</span>
+          <span className="flex gap-2">
+            <SmallButton variant="outline" onClick={onClose}>{s?.moves.length ? "Cancel" : "Close"}</SmallButton>
+            {!!s?.moves.length && <SmallButton onClick={apply} disabled={busy}>Apply Moves</SmallButton>}
+          </span>
+        </>}>
+        <div data-testid="optimize-lineup">
+          {q.isLoading && <div className={`${line} text-muted-foreground`}>Reading Frank's projections...</div>}
+          {q.isError && <div role="alert" className={`${line} text-destructive`}>{errMsg(q.error)}</div>}
+          {s && (s.from !== s.to || s.date !== date) && <div className={`${line} border-b border-border/70 text-[12px] text-muted-foreground`}>Projections cover {s.from === s.to ? fmtDay(s.from) : `${fmtDay(s.from)} to ${fmtDay(s.to)}`}. The moves save for {fmtDay(s.date)}.</div>}
+          {s?.note && <div role="status" className={line}>{s.note}</div>}
+          {!!s?.moves.length && <ul>{s.moves.map((m) => {
+            const p = byId.get(m.playerId);
+            const club = teamOf?.(m.playerId);
+            return (
+              <li key={m.playerId} className={SHEET_ROW}>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap">
+                    <PlayerName id={m.playerId} name={p?.name ?? "Player"} noTouchTarget className="font-semibold text-primary hover:underline" />
+                    {!!p?.positions.length && <span className="text-[11.5px] text-muted-foreground">{posList(p.positions).join(", ")}</span>}
+                    {club && <TeamBadge team={club} />}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] leading-snug tabular-nums text-muted-foreground">{projection(p)}{p?.starts ? `, ${fmtTenths(p.starts)} GS` : ""}</span>
+                </span>
+                <span className="inline-flex shrink-0 items-baseline gap-1.5">{seat(m.from, m.from !== "BN")}<span className="text-muted-foreground">to</span>{seat(m.to, m.to !== "BN")}</span>
+              </li>
+            );
+          })}</ul>}
+          {!!s?.capped.length && <div className={`${line} border-t border-border/70 text-[12px] text-muted-foreground`}>{s.capped.map((id) => byId.get(id)?.name ?? "Player").join(", ")}: {OPTIMIZE_CAPPED_LINE}</div>}
+          {s?.shortfalls.map((l) => <div key={l} className={`${line} border-t border-border/70 text-[12px] text-orange-700 dark:text-orange-400`}>{l}</div>)}
+        </div>
+      </FrameSheet>
+    );
+  }
   return (
     <Sheet title={OPTIMIZE_TITLE} onClose={onClose} wide>
       <div className="mt-2 flex flex-col gap-2 text-[13px]" data-testid="optimize-lineup">

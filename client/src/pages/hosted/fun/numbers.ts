@@ -21,7 +21,7 @@ export const fmtPts = (n: number) => tenths(n);
 export const fmtRotoPoints = (n: number) => (Number.isInteger(n) ? whole(n) : tenths(n));
 
 /** Innings in thirds, a category value and a projected value (shared/hosted/numberFormats.ts, so the server prints them the same way). */
-export { fmtIp, fmtProjStat, fmtStat } from "@shared/hosted/numberFormats";
+export { fmtIp, fmtProjStat, fmtProjWhole, fmtStat } from "@shared/hosted/numberFormats";
 
 export { fmtMoney, fmtSurplus, fmtValue } from "@shared/hosted/money";
 

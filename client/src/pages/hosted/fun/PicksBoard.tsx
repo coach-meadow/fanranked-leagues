@@ -25,6 +25,8 @@ import { franchiseColors, franchiseAbbr, franchiseSoftColors } from "@shared/hos
 import { boardRounds, boardsWithPicks, noPicksNote, orderNote as orderNoteOf, pickCardOrder, pickIsKept, pickNumber, pickValueTotalLabel, pickValueTotals, shownRounds, type SeasonBoard, type PickCell } from "@shared/hosted/pickBoard";
 import { PENDING_CONDITIONS_TITLE, pendingConditionRest } from "@shared/hosted/pickConditions";
 import type { PicksKeeperPayload } from "@shared/hosted/keeperBoards";
+import { Card, CardHead } from "./DesktopShell";
+import { KeyMark } from "./leagueFrame";
 import { KeeperTag, PickChipGrid } from "@/components/leagues/picks/PickChipGrid";
 
 interface Fr { id: string; name: string; abbrev?: string | null; draftPosition?: number | null; manager?: string | null }
@@ -293,11 +295,9 @@ export function PicksBoard({ leagueId, franchises, myFranchiseId, compact = fals
 }
 
 /**
- * My Team rail. The League card's By
- * Team view for one team, inverted: a row per round and a column per season. Each pick the team holds is a chip in
- * its ORIGINAL team's color, labeled Own or with that team's abbreviation; a pick it traded away is a dashed chip
- * in the color of the team that holds it now. Rounds past the last one with a move collapse to a line. No prices
- *. The card leaves the rail when the league has no future picks.
+ * My Team rail, Draft Picks as Round Tiles: a line per season and a tile per pick with its round
+ * number, navy for the team's own and green for one it got from another team, whose short name sits under the number. A
+ * pick traded away keeps its place as a dashed tile that names who holds it. No prices. The card leaves the rail when the league has no future picks.
  */
 export function TeamPicksCard({ leagueId, franchises, franchiseId, onMore }: { leagueId: string; franchises: { id: string; name: string }[]; franchiseId: string; onMore?: () => void }) {
   const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/values`], staleTime: 5 * 60_000 });
@@ -305,63 +305,39 @@ export function TeamPicksCard({ leagueId, franchises, franchiseId, onMore }: { l
   const boards: SeasonBoard[] = boardsWithPicks((data?.boards ?? []) as SeasonBoard[]).slice(0, 3);
   if (boards.length === 0) return null;
   const frs: Fr[] = (data.franchises?.length ? data.franchises : franchises) as Fr[];
-  const colors = franchiseColors(frs);
-  const color = (id: string) => colors.get(id) ?? "#4B5563";
   const fname = (id: string) => frs.find((f) => f.id === id)?.name ?? "A team";
   const abbr = (id: string) => { const f = frs.find((x) => x.id === id); return f ? franchiseAbbr(f.name, f.abbrev) : "TEAM"; };
-  const cellsFor = (b: SeasonBoard, r: number) => b.cells.filter((c) => c.round === r && (c.ownerId === franchiseId || c.originalId === franchiseId));
-  const moved = (c: PickCell) => c.traded && (c.ownerId === franchiseId || c.originalId === franchiseId);
-  const rounds = Math.max(...boards.map((b) => b.rounds));
-  const lastMove = boards.reduce((m, b) => b.cells.reduce((x, c) => (moved(c) ? Math.max(x, c.round) : x), m), 0);
-  const shown = Math.min(rounds, Math.max(4, lastMove));
-  const all = boards.flatMap((b) => b.cells);
-  const held = all.filter((c) => c.ownerId === franchiseId && !c.used);
-  const acquired = held.filter((c) => c.originalId !== franchiseId);
-  const gone = all.filter((c) => c.originalId === franchiseId && c.ownerId !== franchiseId && !c.used);
-  // The teams whose colors appear on the card, the team itself first.
-  const keyIds = Array.from(new Set([franchiseId, ...acquired.map((c) => c.originalId), ...gone.map((c) => c.ownerId)]));
+  const mine = (b: SeasonBoard) => b.cells.filter((c) => (c.ownerId === franchiseId || c.originalId === franchiseId) && !c.used).sort((x, y) => x.round - y.round);
+  const all = boards.flatMap(mine);
+  const held = all.filter((c) => c.ownerId === franchiseId).length;
+  const gone = all.some((c) => c.ownerId !== franchiseId);
   const strings = ((conds.data?.items ?? []) as any[]).filter((c) => !c.resolved && (c.holderFranchiseId === franchiseId || c.originalFranchiseId === franchiseId)).length;
-  const chip = (b: SeasonBoard, c: PickCell) => {
+  const box = "h-[11px] w-[11px] rounded-[2px]";
+  const tile = (b: SeasonBoard, c: PickCell) => {
     const title = `${b.season} round ${c.round}`;
-    if (c.ownerId !== franchiseId) {
-      const col = color(c.ownerId);
-      return <span key={`${c.round}.${c.slot}`} title={`${title}, traded to ${fname(c.ownerId)}`} className="inline-flex h-[22px] min-w-[38px] items-center justify-center rounded-[5px] border-2 border-dashed px-1 text-[10.5px] font-bold leading-none text-muted-foreground" style={{ borderColor: col }}>to {abbr(c.ownerId)}</span>;
-    }
+    const key = `${c.round}.${c.slot}.${c.originalId}`;
+    const cls = "min-w-0 rounded-[5px] py-1.5 text-center text-[12px] font-semibold leading-[1.3] tabular-nums";
+    if (c.ownerId !== franchiseId) return <span key={key} title={`${title}, traded to ${fname(c.ownerId)}`} className={`${cls} border border-dashed border-[#B4BECB] !py-[5px] text-muted-foreground dark:border-border`}>{c.round}<span className="block text-[11px] font-normal">to {abbr(c.ownerId)}</span></span>;
     const own = c.originalId === franchiseId;
-    return <Chip key={`${c.round}.${c.slot}`} color={color(c.originalId)} label={own ? "Own" : abbr(c.originalId)} size={22} title={own ? `${title}, own pick` : `${title}, from ${fname(c.originalId)}`} />;
+    return <span key={key} title={own ? `${title}, own pick` : `${title}, from ${fname(c.originalId)}`} className={`${cls} text-white ${own ? "bg-[#1C3155] dark:bg-[#3A5486]" : "bg-[#3F7F22]"}`}>{c.round}{!own && <span className="block text-[11px] font-normal">{abbr(c.originalId)}</span>}</span>;
   };
   return (
-    <div className="mb-4 overflow-hidden rounded-[9px] border border-border bg-background">
-      <div className="flex min-h-12 items-center justify-between gap-4 border-b border-border px-4">
-        <span className="py-3 font-display text-[22px] leading-none">Draft Picks</span>
-        {onMore && <button type="button" onClick={onMore} className="text-[12px] font-semibold text-primary hover:underline">Picks Board <span aria-hidden>›</span></button>}
-      </div>
-      <div className="px-3 pb-1 pt-2">
-        <div className="grid gap-x-1.5" style={{ gridTemplateColumns: `30px repeat(${boards.length}, minmax(0, 1fr))` }}>
-          <span />
-          {boards.map((b) => <span key={b.season} className="pb-1 text-center text-[11px] font-bold tabular-nums text-muted-foreground">{b.season}</span>)}
-          {Array.from({ length: shown }, (_, i) => i + 1).map((r) => (
-            <div key={r} className="contents">
-              <span className="flex items-center border-t border-border/70 py-1.5 font-display text-[18px] leading-none text-secondary">R{r}</span>
-              {boards.map((b) => {
-                const list = r <= b.rounds ? cellsFor(b, r) : [];
-                return (
-                  <span key={b.season} className="flex flex-wrap content-center items-center justify-center gap-1 border-t border-border/70 py-1.5">
-                    {list.length ? list.map((c) => chip(b, c)) : <span className="block h-[22px] w-[38px] rounded-[5px] border border-dashed border-border" aria-label="no pick" />}
-                  </span>
-                );
-              })}
+    <Card>
+      <CardHead title="Draft Picks"
+        info={<><KeyMark className={`${box} bg-[#1C3155] dark:bg-[#3A5486]`}>The team's own pick</KeyMark><KeyMark className={`${box} bg-[#3F7F22]`}>A pick from another team</KeyMark>{gone && <KeyMark className={`${box} border border-dashed border-[#B4BECB]`}>Traded away, and who holds it</KeyMark>}</>}
+        right={<><span className="text-[12px] text-muted-foreground">{held} Held</span>{onMore && <button type="button" onClick={onMore} className="text-[12px] font-semibold text-primary hover:underline">Picks Board <span aria-hidden>›</span></button>}</>} />
+      <div className="grid gap-2.5 py-2.5">
+        {boards.map((b) => {
+          const picks = mine(b);
+          return (
+            <div key={b.season} className="grid grid-cols-[43px_minmax(0,1fr)] items-start gap-[5px] text-[13px]">
+              <b className="py-1.5 font-semibold tabular-nums">{b.season}</b>
+              {picks.length ? <div className="grid grid-cols-5 gap-[5px]">{picks.map((c) => tile(b, c))}</div> : <span className="py-1.5 text-muted-foreground">No picks</span>}
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
-      {shown < rounds && <div className="border-t border-border bg-muted/30 px-4 py-1.5 text-[11.5px] text-muted-foreground"><b className="text-foreground">Rounds {shown + 1} to {rounds}</b>: own picks.</div>}
-      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-4 py-2">
-        {keyIds.map((id) => <span key={id} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px]"><Swatch color={color(id)} /><b>{abbr(id)}</b><span className="text-muted-foreground">{id === franchiseId ? "Own" : fname(id)}</span></span>)}
-      </div>
-      <div className="border-t border-border px-4 py-2 text-[11.5px] text-muted-foreground">
-        {held.length} pick{held.length === 1 ? "" : "s"} held{acquired.length ? `, ${acquired.length} acquired` : ""}{gone.length ? `, ${gone.length} traded away` : ""}.{strings > 0 && ` ${strings} carr${strings === 1 ? "ies" : "y"} a condition or swap right.`}
-      </div>
-    </div>
+      {strings > 0 && <div className="pb-2 text-[12px] text-muted-foreground">{strings} carr{strings === 1 ? "ies" : "y"} a condition or swap right</div>}
+    </Card>
   );
 }

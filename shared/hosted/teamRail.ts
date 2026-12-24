@@ -128,29 +128,6 @@ export const TEAM_RAIL_LABELS: Record<TeamRailCard, string> = {
   news: "Players in the News", farm: "Farm System", liveGames: "Live Games", waivers: "Waivers", trophies: "Trophy Case", discord: "League Discord",
 };
 
-/** One line on each card for the Customize editor, and when it shows. */
-export const TEAM_RAIL_BLURBS: Record<TeamRailCard, string> = {
-  thisWeek: "Your matchup, during the season.",
-  nextUp: "The league's next key dates.",
-  draftPrep: "Your draft, until it's done.",
-  keepers: "Who you're keeping, before the deadline.",
-  bestKeeps: "The players worth the most over their keeper cost.",
-  salaryCommitted: "Kept salaries each season against the cap.",
-  lineupCheck: "Lineup problems to fix before lock.",
-  tradeBlock: "Who's on the block and what you want.",
-  rivalry: "Your record against the team you're viewing.",
-  categoryTargets: "Categories within reach, in category leagues.",
-  probables: "Your pitchers' coming starts.",
-  rosterValue: "Your roster's dollars and league rank.",
-  picks: "The picks you own, by team color.",
-  news: "Moves and injuries for your players.",
-  farm: "Your prospects and their ETAs.",
-  liveGames: "Games on now.",
-  waivers: "Your budget, claims and the next run.",
-  trophies: "Your titles and awards.",
-  discord: "Join the league's Discord server.",
-};
-
 /**
  * A member's own rail. `order` is the
  * member's ranking of the cards; a card it leaves out keeps its default place after the ranked ones. `hidden` never

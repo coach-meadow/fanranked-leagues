@@ -17,9 +17,9 @@ import type { WeekStripData } from "./teamFirst";
 import { teamInitials } from "./teamInitials";
 
 /** One color a side, for its name, its score and its categories. The opponent's navy is lighter on a dark page. */
-const MINE = { text: "text-primary", box: "bg-primary" };
-const THEIRS = { text: "text-secondary dark:text-[#7FA8E6]", box: "bg-secondary dark:bg-[#7FA8E6]" };
-const TIED = "bg-muted-foreground/30";
+export const MINE = { text: "text-primary", box: "bg-primary" };
+export const THEIRS = { text: "text-secondary dark:text-[#7FA8E6]", box: "bg-secondary dark:bg-[#7FA8E6]" };
+export const TIED = "bg-muted-foreground/30";
 /** Categories to a line before it wraps. */
 const PER_LINE = 10;
 

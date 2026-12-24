@@ -22,6 +22,21 @@ export const SLOT_COL_W = 44;
 export const GAME_COL_W = 100;
 /** The Drop column: the red dash, standing and while an add picks who goes. */
 export const DROP_COL_W = 32;
+/**
+ * My Team's framed table: a wider Slot and Game, the Drop at the end of the row,
+ * and every stat column one width, H/AB too (a long season line runs left into the Game column's free room).
+ */
+/** What the framed table takes off the measured name column: its Drop sits at the row's end, not beside the name. */
+export const FRAME_NAME_TRIM = 30;
+export const FRAME_SLOT_W = 56;
+export const FRAME_GAME_W = 122;
+export const FRAME_DROP_W = 38;
+/** H/AB up to this wide shares the framed table's room with the other stats. */
+const FRAME_LEAD_SHARE_W = 60;
+/** The room at the row's end where nothing drops. */
+export const FRAME_END_W = 10;
+/** The room the framed table takes to hold every period and the day's stepper on one line. */
+export const FRAME_VIEW_W = 800;
 /** The trade builder's Add / Give button sits in the player cell, which grows by this much while a deal is built. */
 export const TRADE_BTN_W = 60;
 /** The narrowest a stat column gets before the table scrolls sideways. */
@@ -53,6 +68,8 @@ export interface DeskGrid {
   roster: number;
   /** The strip's grid-template-columns. */
   template: string;
+  /** The framed table's last column: the Drop, or a margin. 0 where the Drop sits after the player. */
+  end: number;
   /** Narrower than this and the table (and the strip) scroll sideways. */
   minWidth: number;
 }
@@ -74,24 +91,28 @@ export function statTextW(text: string, px = 13, bold = false): number {
  * column shares the room evenly, and the widest text sets how narrow they can all get before the table scrolls.
  * `ownW`: columns ahead of the line that keep a width of their own, so a long head there does not widen every number
  * beside it.
+ * `frame`: My Team's framed table (the FRAME widths above).
  */
-export function deskGrid(o: { nameColW: number; drop: boolean; trade: boolean; hitterStats: number; pitcherStats: number; roster: number; statMinW?: number; game?: boolean; ranks?: boolean; wide?: readonly number[]; colMin?: readonly (number | undefined)[]; ownW?: readonly number[] }): DeskGrid {
+export function deskGrid(o: { nameColW: number; drop: boolean; trade: boolean; hitterStats: number; pitcherStats: number; roster: number; statMinW?: number; game?: boolean; ranks?: boolean; wide?: readonly number[]; colMin?: readonly (number | undefined)[]; ownW?: readonly number[]; frame?: boolean }): DeskGrid {
   const ranks = !!o.ranks && o.game !== false;
   const game = o.game !== false && !ranks;
-  const fixed = [SLOT_COL_W, o.nameColW + (o.trade ? TRADE_BTN_W : 0), ...(o.drop ? [DROP_COL_W] : []), ...(game ? [GAME_COL_W] : []), ...(ranks ? Array<number>(RANK_COLS).fill(RANK_COL_W) : [])];
+  const fixed = [o.frame ? FRAME_SLOT_W : SLOT_COL_W, o.nameColW + (o.trade ? TRADE_BTN_W : 0), ...(o.drop && !o.frame ? [DROP_COL_W] : []), ...(game ? [o.frame ? FRAME_GAME_W : GAME_COL_W] : []), ...(ranks ? Array<number>(RANK_COLS).fill(RANK_COL_W) : [])];
   const lead = fixed.reduce((a, w) => a + w, 0);
   const stats = Math.max(1, o.hitterStats, o.pitcherStats);
   const roster = Math.max(0, o.roster);
-  const wide = new Set((o.wide ?? []).filter((i) => i >= 0 && i < stats));
+  const end = o.frame ? (o.drop ? FRAME_DROP_W : FRAME_END_W) : 0;
+  const wide = new Set((o.wide ?? []).filter((i) => i >= (o.frame && game ? 1 : 0) && i < stats));
   const statMin = Math.max(STAT_COL_MIN_W, o.statMinW ?? 0);
   const need = (i: number) => o.colMin?.[i] ?? 0;
   const own = (i: number) => (o.ownW?.[i] ? Math.max(statMin, o.ownW[i]) : null);
-  const statW = Array.from({ length: stats }, (_, i) => own(i) ?? (wide.has(i) ? Math.max(LEAD_STAT_W, need(i)) : null));
-  const shared = Math.max(statMin, ...Array.from({ length: stats }, (_, i) => (wide.has(i) || own(i) ? 0 : need(i))));
+  // Framed, a day's short H/AB ("2/3") behind Pts shares the room like the rest; a season's long one keeps its own width.
+  for (const i of wide) if (o.frame && need(i) > 0 && need(i) + 12 <= FRAME_LEAD_SHARE_W) wide.delete(i);
+  const statW = Array.from({ length: stats }, (_, i) => own(i) ?? (wide.has(i) ? (o.frame && need(i) > 0 ? need(i) : Math.max(LEAD_STAT_W, need(i))) + (o.frame ? 12 : 0) : null));
+  const shared = Math.max(statMin, ...Array.from({ length: stats }, (_, i) => (wide.has(i) || own(i) || (o.frame && o.wide?.includes(i)) ? 0 : need(i))));
   const statTemplate = statW.some((w) => w) ? statW.map((w) => (w ? `${w}px` : "minmax(0, 1fr)")).join(" ") : `repeat(${stats}, minmax(0, 1fr))`;
-  const template = [`${lead}px`, statTemplate, ...(roster ? [`repeat(${roster}, ${ROSTER_COL_W}px)`] : [])].join(" ");
+  const template = [`${lead}px`, statTemplate, ...(roster ? [`repeat(${roster}, ${ROSTER_COL_W}px)`] : []), ...(end ? [`${end}px`] : [])].join(" ");
   const statsMin = statW.reduce<number>((n, w) => n + (w ? Math.max(w, statMin) : shared), 0);
-  return { fixed, drop: o.drop, game, ranks, lead, stats, statW, roster, template, minWidth: lead + statsMin + roster * ROSTER_COL_W };
+  return { fixed, drop: o.drop, game, ranks, lead, stats, statW, roster, template, end, minWidth: lead + statsMin + roster * ROSTER_COL_W + end };
 }
 
 /**

@@ -4,10 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Bell } from "lucide-react";
 import { Sheet } from "./Sheet";
-import { Loading, LoadError, EmptyState, fmtWhenEt } from "./AppShell";
+import { Loading, LoadError, EmptyState, FOCUS, fmtWhenEt } from "./AppShell";
 import { DeskButton } from "./DesktopShell";
+import { FrameSheet, SHEET_ROW } from "./FrameSheet";
+import { FrameTabs } from "./leagueFrame";
+import { etDate } from "@shared/hosted/etTime";
+import { INBOX_KIND_LABEL, inboxKind, inboxTabs, type InboxKind } from "@shared/hosted/inboxKinds";
 
-export type InboxItem = { id: string; title: string; body: string; url: string; at: string; status: string };
+export type InboxItem = { id: string; title: string; body: string; url: string; at: string; status: string; /** Which tab it sits under (shared/hosted/inboxKinds.ts). */ kind?: string };
 const inboxKey = (leagueId: string) => `/api/hosted/leagues/${leagueId}/fun/inbox`;
 export const useInbox = (leagueId: string) => useQuery<{ items: InboxItem[] }>({ queryKey: [inboxKey(leagueId)], staleTime: 30_000 });
 
@@ -40,6 +44,44 @@ export function InboxSheet({ leagueId, emptyLine, onClose }: { leagueId: string;
   return <Sheet title="Notifications" onClose={onClose}><div className="-mx-5 mt-2"><InboxPanel leagueId={leagueId} compact emptyLine={emptyLine} /></div></Sheet>;
 }
 
+/** When it came: "Today, 3:05 AM", else "Jul 8, 3:05 AM", on the league's clock. */
+const whenCame = (at: string) => (etDate(new Date(at).getTime()) === etDate(Date.now())
+  ? `Today, ${fmtWhenEt(at, { hour: "numeric", minute: "2-digit" })}` : fmtWhenEt(at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+
+/**
+ * The desktop inbox: a tab for each kind of notice the list holds, newest first, a green
+ * dot on what arrived since this browser last opened it. Mark All Read clears the dots at once; closing does too.
+ */
+export function InboxDeskSheet({ leagueId, seen, onRead, onClose }: { leagueId: string; seen: number; onRead: () => void; onClose: () => void }) {
+  const q = useInbox(leagueId);
+  const [picked, setPicked] = useState<"all" | InboxKind>("all");
+  const items = q.data?.items ?? [];
+  const tabs = inboxTabs(items);
+  const active = tabs.some((t) => t.key === picked) ? picked : "all";
+  const isNew = (n: InboxItem) => new Date(n.at).getTime() > seen;
+  const shown = active === "all" ? items : items.filter((n) => inboxKind(n.kind) === active);
+  return (
+    <FrameSheet title="Notifications" wide="lg" onClose={onClose}
+      right={items.length === 0 ? undefined : items.some(isNew) ? <button type="button" onClick={onRead} className={`text-[12px] font-semibold text-white hover:underline ${FOCUS}`}>Mark All Read</button> : <span className="text-[12px] text-muted-foreground">All Read</span>}
+      tabs={items.length > 0 ? <FrameTabs items={tabs} active={active} onChange={setPicked} label="Kind of notice" /> : undefined}>
+      {q.isLoading ? <Loading pad="px-5" /> : q.error ? <LoadError pad="px-5" error={q.error} retry={() => q.refetch()} /> : items.length === 0 ? <EmptyState title="Nothing Yet" line={INBOX_EMPTY_LINE} /> : shown.map((n) => {
+        const cls = `${SHEET_ROW} !items-start`;
+        const body = (<>
+          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isNew(n) ? "bg-primary" : ""}`}>{isNew(n) && <span className="sr-only">New</span>}</span>
+          <span className="min-w-0 flex-1 leading-snug">
+            <span className="block font-semibold text-foreground">{n.title}</span>
+            {n.body && <span className="block text-foreground">{n.body}</span>}
+            <span className="mt-0.5 block text-[12px] text-muted-foreground">{INBOX_KIND_LABEL[inboxKind(n.kind)]}, {whenCame(n.at)}</span>
+          </span>
+        </>);
+        return n.url
+          ? <Link key={n.id} href={n.url} onClick={onClose} className={`${cls} hover:bg-muted/50`}>{body}<span className="shrink-0 text-[12px] font-semibold text-primary">Open</span></Link>
+          : <div key={n.id} className={cls}>{body}</div>;
+      })}
+    </FrameSheet>
+  );
+}
+
 /** When this browser last opened the league's inbox: a per-viewer marker, like the chat's (no read state on the server). */
 const SEEN_KEY = (leagueId: string) => `fr-inbox-seen:${leagueId}`;
 function readSeen(leagueId: string): number {
@@ -59,16 +101,16 @@ export function InboxBell({ leagueId }: { leagueId: string }) {
   const [seen, setSeen] = useState(() => readSeen(leagueId));
   const items = q.data?.items ?? [];
   const unread = items.filter((n) => new Date(n.at).getTime() > seen).length;
-  const show = () => {
+  const markRead = () => {
     const newest = items.reduce((t, n) => Math.max(t, new Date(n.at).getTime() || 0), seen);
-    writeSeen(leagueId, newest); setSeen(newest); setOpen(true);
+    writeSeen(leagueId, newest); setSeen(newest);
   };
   return (
     <>
-      <DeskButton variant="ghost" h={32} icon={<Bell className="h-3.5 w-3.5" />} onClick={show}>
+      <DeskButton variant="ghost" h={32} icon={<Bell className="h-3.5 w-3.5" />} onClick={() => setOpen(true)}>
         Notifications{unread > 0 && <span className="ml-1 rounded-full bg-primary px-1.5 text-[11px] font-bold leading-[18px] text-primary-foreground" aria-label={`${unread} new`}>{unread}</span>}
       </DeskButton>
-      {open && <InboxSheet leagueId={leagueId} onClose={() => setOpen(false)} />}
+      {open && <InboxDeskSheet leagueId={leagueId} seen={seen} onRead={markRead} onClose={() => { markRead(); setOpen(false); }} />}
     </>
   );
 }

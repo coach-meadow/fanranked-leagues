@@ -205,6 +205,9 @@ export function offseasonOpenLine(info: Pick<SeasonModeInfo, "tradesOpen" | "add
   return `${trades}, ${adds}.`;
 }
 
+/** The notice's first words under an "Offseason" label (the desktop Team tab). */
+export const OFFSEASON_PAUSED = "Roster rules paused.";
+
 /** The offseason banner line for the league and team pages. */
 export function offseasonBanner(info: SeasonModeInfo): string {
   return `Offseason: roster rules paused. ${offseasonOpenLine(info)}`;

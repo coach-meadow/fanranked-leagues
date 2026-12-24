@@ -6,7 +6,7 @@
 import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { LeaguePageZone } from "@shared/hosted/leaguePage";
-import { FOCUS } from "./AppShell";
+import { FOCUS } from "@/lib/focusRing";
 
 export type LeagueFrame = "navy" | "open";
 

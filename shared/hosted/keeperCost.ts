@@ -1550,3 +1550,9 @@ export function keeperSheetCounted(players: readonly { playerId: string; free?: 
   const free = new Set(players.filter((p) => p.free === true).map((p) => p.playerId));
   return Array.from(selected).filter((id) => !free.has(id)).length;
 }
+
+/** A saved keeper set against the league's count: the spots used, and the spots still open. A free keeper uses none. */
+export function keeperSpots(players: readonly { playerId: string; free?: boolean; keeper?: boolean }[], count: number): { used: number; open: number } {
+  const used = keeperSheetCounted(players, new Set(players.filter((p) => p.keeper === true).map((p) => p.playerId)));
+  return { used, open: Math.max(0, count - used) };
+}

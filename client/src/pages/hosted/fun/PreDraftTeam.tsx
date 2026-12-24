@@ -17,9 +17,15 @@ import { goWithin } from "./SetupChecklist";
 import { BoardQueueSheet } from "./BoardQueueSheet";
 import { HAS_BOARD_PAGES } from "@/lib/sitePages";
 
-interface PreDraftRead { rosterCount: number; queues: { draftId: string; queued: number }[] | null }
+export interface PreDraftRead { rosterCount: number; queues: { draftId: string; queued: number }[] | null }
 
-const pendingDrafts = (meta: any): DraftRow[] => ((meta.drafts ?? []) as DraftRow[]).filter((d) => d.status !== "complete");
+/** The league's drafts still to come or running. */
+export const pendingDrafts = (meta: any): DraftRow[] => ((meta.drafts ?? []) as DraftRow[]).filter((d) => d.status !== "complete");
+
+/** Each pending draft with how many players the manager has queued for it. */
+export const preDraftQueues = (meta: any, read: PreDraftRead | null): PreDraftQueue[] => pendingDrafts(meta).map((d) => ({
+  draftId: d.id, name: draftName(d), queued: read?.queues?.find((x) => x.draftId === d.id)?.queued ?? 0, scheduledAt: d.scheduledAt,
+}));
 
 /** Whether the team in view shows the pre-draft page: a draft is pending and the team holds nobody. `loading` while that is not known yet. */
 export function usePreDraft(meta: any, franchiseId: string | null | undefined): { on: boolean; loading: boolean; read: PreDraftRead | null } {
@@ -63,7 +69,7 @@ function StepAction({ step, isCommissioner, onRank }: { step: PreDraftStep; isCo
 }
 
 /** The commissioner's line under the checklist: the League tab's setup checklist (SetupChecklist), counted. */
-function CommissionerLine({ leagueId, compact, onInvite }: { leagueId: string; compact: boolean; onInvite?: () => void }) {
+export function CommissionerLine({ leagueId, compact, onInvite }: { leagueId: string; compact: boolean; onInvite?: () => void }) {
   const q = useQuery<{ items: { key: string; done: boolean; optional?: boolean }[] }>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/setup`], staleTime: 30_000 });
   const items = (q.data?.items ?? []).filter((i) => !i.optional);
   if (!items.length) return null;
@@ -79,20 +85,18 @@ function CommissionerLine({ leagueId, compact, onInvite }: { leagueId: string; c
   );
 }
 
-export function PreDraftTeam({ meta, franchiseId, own, read, compact = false, isCommissioner = false, onInvite }: {
+/** The phone's page (`compact`); the desktop's checklist and spots are PreDraftDesktop. */
+export function PreDraftTeam({ meta, franchiseId, own, read, isCommissioner = false, onInvite }: {
   meta: any; franchiseId: string; own: boolean; read: PreDraftRead | null; compact?: boolean; isCommissioner?: boolean; onInvite?: () => void;
 }) {
   const { league } = meta;
   const team = ((meta.franchises ?? []) as { id: string; name: string; logoUrl?: string | null }[]).find((f) => f.id === franchiseId);
   const drafts = pendingDrafts(meta);
-  const queues: PreDraftQueue[] = drafts.map((d) => {
-    const q = read?.queues?.find((x) => x.draftId === d.id);
-    return { draftId: d.id, name: draftName(d), queued: q?.queued ?? 0, scheduledAt: d.scheduledAt };
-  });
+  const queues = preDraftQueues(meta, read);
   const steps = own && read?.queues ? preDraftSteps({ teamName: team?.name ?? "", hasLogo: !!team?.logoUrl, queues, when: fmtDraftStartEt }) : [];
   const fill = rosterToFill(league.settings);
   const names = drafts.map((d) => draftName(d)).join(" and ");
-  const pad = compact ? "px-4" : "px-6";
+  const pad = "px-4";
   const [rankFor, setRankFor] = useState<string | null>(null);
   const ranking = drafts.find((d) => d.id === rankFor) ?? null;
   const [, navigate] = useLocation();
@@ -110,29 +114,16 @@ export function PreDraftTeam({ meta, franchiseId, own, read, compact = false, is
             <h3 className="font-display text-[24px] leading-none text-secondary dark:text-foreground">Before the Draft</h3>
             <span className="text-[13px] font-semibold text-muted-foreground">{steps.filter((s) => s.done).length} of {steps.length} done</span>
           </div>
-          {compact ? (
-            <ul className="mt-2 px-4 pb-2">
-              {steps.map((s) => (
-                <li key={`${s.key}${s.draftId ?? ""}`} className="flex min-h-[56px] items-center gap-3 border-b border-border/70 last:border-b-0">
-                  <StepMark done={s.done} />
-                  <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold">{s.label}</span><span className="block text-[13px] text-muted-foreground">{s.value}</span></span>
-                  <StepAction step={s} isCommissioner={isCommissioner} onRank={onRank} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="grid gap-3 px-6 pb-4 pt-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-              {steps.map((s) => (
-                <div key={`${s.key}${s.draftId ?? ""}`} className="flex flex-col items-start gap-1.5 rounded-lg border border-border p-3.5">
-                  <StepMark done={s.done} />
-                  <div className="mt-0.5 text-[14px] font-bold">{s.label}</div>
-                  <div className="text-[13px] text-muted-foreground">{s.value}</div>
-                  <StepAction step={s} isCommissioner={isCommissioner} onRank={onRank} />
-                </div>
-              ))}
-            </div>
-          )}
-          {isCommissioner && <CommissionerLine leagueId={league.id} compact={compact} onInvite={onInvite} />}
+          <ul className="mt-2 px-4 pb-2">
+            {steps.map((s) => (
+              <li key={`${s.key}${s.draftId ?? ""}`} className="flex min-h-[56px] items-center gap-3 border-b border-border/70 last:border-b-0">
+                <StepMark done={s.done} />
+                <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold">{s.label}</span><span className="block text-[13px] text-muted-foreground">{s.value}</span></span>
+                <StepAction step={s} isCommissioner={isCommissioner} onRank={onRank} />
+              </li>
+            ))}
+          </ul>
+          {isCommissioner && <CommissionerLine leagueId={league.id} compact onInvite={onInvite} />}
         </section>
       )}
       {fill.groups.map((g) => (
@@ -142,25 +133,15 @@ export function PreDraftTeam({ meta, franchiseId, own, read, compact = false, is
             <span className="text-[13px] text-muted-foreground tabular-nums">0 of {g.slots.length} filled</span>
           </div>
           {g.label === "Bench" ? (
-            <div className={`flex items-center gap-3 rounded-md border border-border px-3 ${compact ? "h-11" : "h-[42px]"}`}>
+            <div className="flex items-center gap-3 rounded-md border border-border px-3 h-11">
               <span className="inline-flex h-7 w-11 items-center justify-center rounded-md border border-border text-[13px] font-bold text-primary">BN</span>
               <span className="text-[14px] text-muted-foreground">{g.slots.length} open {g.slots.length === 1 ? "spot" : "spots"}</span>
             </div>
-          ) : compact ? (
+          ) : (
             <div className="grid grid-cols-5 gap-1.5">
               {g.slots.map((s, i) => (
                 <div key={`${s}${i}`} className="flex h-11 flex-col items-center justify-center rounded-md border-[1.5px] border-dashed border-border bg-muted/30">
                   <span className="text-[13px] font-bold">{s}</span><span className="text-[11px] text-muted-foreground">Open</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-md border border-border">
-              <div className="grid h-9 grid-cols-[76px_minmax(0,1fr)] items-center border-b border-border bg-muted/50 px-3 text-[12px] font-bold text-muted-foreground"><span>Slot</span><span>Player</span></div>
-              {g.slots.map((s, i) => (
-                <div key={`${s}${i}`} className="grid h-[42px] grid-cols-[76px_minmax(0,1fr)] items-center border-b border-border/70 px-3 last:border-b-0">
-                  <span className="inline-flex h-7 w-11 items-center justify-center rounded-md border border-border text-[13px] font-bold text-primary">{s}</span>
-                  <span className="text-[14px] text-muted-foreground">Open</span>
                 </div>
               ))}
             </div>

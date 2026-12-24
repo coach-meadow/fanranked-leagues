@@ -13,6 +13,7 @@ import { STATCAST_FORMAT } from "@shared/hosted/teamViewStatcast";
 import { ordinal } from "@shared/hosted/ordinal";
 import type { ViewCellKind } from "./teamViews";
 import { shapedCell } from "./TeamViewShapes";
+import { plainViewCell } from "./TeamViewCellPlain";
 
 /** A true minus sign, a plus on a gain, no sign on a zero. */
 export function signed(v: number, digits: number): string {
@@ -75,11 +76,13 @@ function PctBeside({ p }: { p: number }) {
  * A Statcast cell `{ v, p }` (Values) or `{ p }` (Percentiles): the number, and his percentile bar under it. With
  * `pct` (Values + Percentile), a value also shows its percentile small beside it, leading so the values stay aligned.
  */
-function StatcastCell({ cat, cell, pct = false }: { cat: string; cell: { v?: unknown; p?: unknown }; pct?: boolean }) {
+function StatcastCell({ cat, cell, pct = false, tuned = false }: { cat: string; cell: { v?: unknown; p?: unknown }; pct?: boolean; tuned?: boolean }) {
   const p = typeof cell.p === "number" && Number.isFinite(cell.p) ? cell.p : null;
   const v = typeof cell.v === "number" && Number.isFinite(cell.v) ? cell.v : null;
   const text = "v" in cell ? (v == null ? null : statcastText(cat, v)) : p == null ? null : ordinal(p);
   if (text == null) return <Dash />;
+  // My Team's framed table shades the cell itself, so the bar steps aside and the percentile reads in words under the value.
+  if (tuned) return <span className="flex flex-col leading-tight"><span>{text}</span>{pct && "v" in cell && p != null && <span className="mt-0.5 text-[11.5px] text-muted-foreground">{ordinal(Math.round(p))}</span>}</span>;
   return (
     <span className="flex w-full flex-col items-end gap-[3px]">
       {pct && "v" in cell && p != null ? <span className="flex items-baseline gap-1"><PctBeside p={p} /><span>{text}</span></span> : <span>{text}</span>}
@@ -97,14 +100,18 @@ export function fmtViewDollars(value: number, digits?: number): string {
 
 /**
  * `total`:
- * `pct`: Statcast's Values + Percentile (statcastShowsPct), each value with its percentile beside it.
+ * `pct`: Statcast's Values + Percentile (statcastShowsPct), each value with its percentile beside it. `tuned`: My Team's
+ * framed table (RosterTable), whose cells carry the shading and no text under 11px.
  */
-export function TeamViewCell({ kind, cat, value, digits, total = false, pct = false }: { kind: ViewCellKind; cat: string; value: CellValue | undefined; digits?: number; total?: boolean; pct?: boolean }) {
+export function TeamViewCell({ kind, cat, value, digits, total = false, pct = false, tuned = false }: { kind: ViewCellKind; cat: string; value: CellValue | undefined; digits?: number; total?: boolean; pct?: boolean; tuned?: boolean }) {
+  // The Navy Bar table prints the value views as plain numbers.
+  const plain = tuned ? plainViewCell(kind, cat, value) : undefined;
+  if (plain !== undefined) return <>{plain}</>;
   // Wave B: text, Trends, Schedule and rating cells draw in TeamViewShapes.tsx.
-  const shaped = shapedCell(kind, value, digits);
+  const shaped = shapedCell(kind, value, digits, tuned);
   if (shaped !== undefined) return <>{shaped}</>;
   // Wave C: a Statcast cell is its value (or percentile) over its bar.
-  if (kind === "statcast") return value && typeof value === "object" && !Array.isArray(value) ? <StatcastCell cat={cat} cell={value as { v?: unknown; p?: unknown }} pct={pct} /> : <Dash />;
+  if (kind === "statcast") return value && typeof value === "object" && !Array.isArray(value) ? <StatcastCell cat={cat} cell={value as { v?: unknown; p?: unknown }} pct={pct} tuned={tuned} /> : <Dash />;
   if (typeof value !== "number" || !Number.isFinite(value)) return <Dash />;
   switch (kind) {
     case "count": return <>{Number.isInteger(value) ? fmtInt(value) : String(value)}</>;

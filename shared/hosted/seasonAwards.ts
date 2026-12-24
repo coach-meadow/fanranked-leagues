@@ -140,3 +140,17 @@ export function teamOfWeekScore(w: Pick<TeamOfTheWeek, "score" | "of">): string 
 export function teamOfWeekHeading(weekly: readonly Pick<TeamOfTheWeek, "of">[]): string {
   return weekly.some((w) => w.of != null) ? "Categories Led" : "Score";
 }
+
+type TrophyLine = { label: string; season: number };
+/** A team's trophy case as rows: its titles, each honor with every season it was won (latest first), and this season's
+ *  Team of the Week (or weekly high score) count. Labels as they come; the caller prints them in Title Case. */
+export function trophyRows(c: { titles: number; season: number; current: readonly TrophyLine[]; past: readonly TrophyLine[]; weekly: readonly { label: string }[] }): { label: string; value: string }[] {
+  const years = new Map<string, number[]>();
+  for (const t of [...c.current, ...c.past]) years.set(t.label, [...(years.get(t.label) ?? []), t.season]);
+  const n = c.weekly.length;
+  return [
+    { label: "Titles", value: String(c.titles) },
+    ...[...years.entries()].map(([label, list]) => ({ label, value: [...list].sort((a, b) => b - a).join(", ") })),
+    ...(n ? [{ label: `${c.weekly.some((w) => /Team of the Week/.test(w.label)) ? "Team of the Week" : "Weekly High Score"}, ${c.season}`, value: `${n} time${n === 1 ? "" : "s"}` }] : []),
+  ];
+}
