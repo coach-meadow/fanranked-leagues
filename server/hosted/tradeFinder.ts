@@ -24,16 +24,16 @@ import { rosteredSlotsOf, teamNamesOf } from "./rows";
 
 export interface FinderResult { deals: FinderDeal[]; needs: string[]; extras: string[]; partners: { franchiseId: string; name: string; needs: string[] }[]; basis: string }
 
-export async function tradeFinder(db: HostedDb, league: any, myFranchiseId: string, opts: FinderOptions & { partner?: string | null; ranks?: RankLookup; facts?: Map<string, { name: string; positions: string[] }> } = {}): Promise<FinderResult> {
+export async function tradeFinder(db: HostedDb, league: any, myFranchiseId: string, opts: FinderOptions & { partner?: string | null; ranks?: RankLookup; facts?: Map<string, { name: string; positions: string[]; team?: string | null }> } = {}): Promise<FinderResult> {
   const ranks = opts.ranks ?? (await defaultRanks());
   const franchises = await teamNamesOf(db, league.id);
   const rosters = await rosteredSlotsOf(db, league.id);
   const ids: string[] = Array.from(new Set<string>(rosters.map((r: any) => String(r.playerId))));
-  const facts = opts.facts ?? new Map<string, { name: string; positions: string[] }>();
+  const facts = opts.facts ?? new Map<string, { name: string; positions: string[]; team?: string | null }>();
   if (!opts.facts && ids.length && (await tableExists(db, "players"))) {
     for (let i = 0; i < ids.length; i += 500) {
-      const chunk = await (db as any).select({ id: players.id, name: players.name, positions: players.positions }).from(players).where(inArray(players.id, ids.slice(i, i + 500)));
-      for (const p of chunk) facts.set(p.id, { name: p.name, positions: (p.positions ?? []) as string[] });
+      const chunk = await (db as any).select({ id: players.id, name: players.name, positions: players.positions, team: players.team }).from(players).where(inArray(players.id, ids.slice(i, i + 500)));
+      for (const p of chunk) facts.set(p.id, { name: p.name, positions: (p.positions ?? []) as string[], team: p.team ?? null });
     }
   }
   const cap = hostedCapConfig(league.settings);
@@ -61,7 +61,7 @@ export async function tradeFinder(db: HostedDb, league: any, myFranchiseId: stri
     franchiseId: f.id, name: f.name, room: cap ? room.get(f.id) ?? null : null, wants: blocks[f.id]?.wants ?? "", picks: picksByTeam.get(f.id) ?? [], faab: faabByTeam.get(f.id) ?? 0,
     players: rosters.filter((r: any) => r.franchiseId === f.id && !isIlSlot(r.slot)).map((r: any) => {
       const staff = ranks.staff.get(r.playerId) ?? null, dyn = ranks.dynasty.get(r.playerId) ?? null;
-      return { playerId: r.playerId, name: facts.get(r.playerId)?.name ?? r.playerId, positions: facts.get(r.playerId)?.positions ?? [], value: frvOf(staff, dyn), rank: staff ?? dyn ?? null, salary: salary.get(r.playerId) ?? 0, onBlock: (blocks[f.id]?.players ?? []).includes(r.playerId) };
+      return { playerId: r.playerId, name: facts.get(r.playerId)?.name ?? r.playerId, positions: facts.get(r.playerId)?.positions ?? [], team: facts.get(r.playerId)?.team ?? null, value: frvOf(staff, dyn), rank: staff ?? dyn ?? null, salary: salary.get(r.playerId) ?? 0, onBlock: (blocks[f.id]?.players ?? []).includes(r.playerId) };
     }),
   }));
   const me = teams.find((t) => t.franchiseId === myFranchiseId);
@@ -74,7 +74,7 @@ export async function tradeFinder(db: HostedDb, league: any, myFranchiseId: stri
 }
 
 /** A finder player as the screen shows him: this league's dollars earned, no rank-based value. */
-export interface ViewerFinderPlayer { playerId: string; name: string; positions: string[]; onBlock?: boolean; dollars: number | null }
+export interface ViewerFinderPlayer { playerId: string; name: string; positions: string[]; team?: string | null; onBlock?: boolean; dollars: number | null }
 export interface ViewerFinderDeal { partner: string; partnerName: string; give: ViewerFinderPlayer[]; get: ViewerFinderPlayer[]; givePicks: { pickId: string; label: string }[]; getPicks: { pickId: string; label: string }[]; giveFaab: number; getFaab: number; why: string; third?: { partner: string; partnerName: string; fromPartner: ViewerFinderPlayer[] } }
 
 /** The finder's deals for the screen: players in this league's dollars, picks unpriced, no edge. */
@@ -82,7 +82,7 @@ export async function finderForViewer(league: any, result: FinderResult): Promis
   const ids = new Set<string>();
   for (const d of result.deals) for (const p of [...d.give, ...d.get, ...(d.third?.fromPartner ?? [])]) ids.add(p.playerId);
   const values: Record<string, { dollars: number }> = ids.size ? await valuesFor(league, Array.from(ids)).catch(() => ({})) : {};
-  const player = (p: { playerId: string; name: string; positions: string[]; onBlock?: boolean }): ViewerFinderPlayer => ({ playerId: p.playerId, name: p.name, positions: p.positions, onBlock: p.onBlock, dollars: values[p.playerId]?.dollars ?? null });
+  const player = (p: { playerId: string; name: string; positions: string[]; team?: string | null; onBlock?: boolean }): ViewerFinderPlayer => ({ playerId: p.playerId, name: p.name, positions: p.positions, ...(p.team ? { team: p.team } : {}), onBlock: p.onBlock, dollars: values[p.playerId]?.dollars ?? null });
   const pick = (p: { pickId: string; label: string }) => ({ pickId: p.pickId, label: p.label });
   return {
     needs: result.needs, extras: result.extras,

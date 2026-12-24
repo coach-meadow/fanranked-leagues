@@ -54,7 +54,10 @@ import { useLeagueScoring } from "./leagueScoring";
 import { STAT_BY_KEY } from "@shared/hosted/statCatalog";
 import { usePlayerAdds } from "./usePlayerAdds";
 import { posList, fmtInt, fmtPts, fmtStat, fmtMoney, fmtTime, fmtWhenEt, etToday, shiftDay, UP, DOWN, FOCUS, LoadError, EmptyState } from "./AppShell";
-import { ProNote } from "./DesktopShell";
+import { CardHead, ProNote } from "./DesktopShell";
+import { FRAME_CARD, Segmented, useLeagueFrame } from "./leagueFrame";
+import { evenStatWidth } from "./leagueStats";
+import { FRAME_TABLE_HEAD, FrameCountRow, FramePager, GameLine } from "./playersFrame";
 import { sourceViewFilters, type BoardCol, type BoardContext, type BoardSource } from "./boardSource";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ButtonGroup, FilterMenu, ViewsRow, FindPlayer, AppliedLine } from "./PlayersToolbar";
@@ -69,7 +72,7 @@ import type { AddViaTeam } from "./AddFromTeam";
 import { AddPlus } from "./rowMoveMarks";
 import { WAIVERS_SET_LINE } from "@shared/hosted/commishOverrides";
 import { boardStatus, waiversClearDay } from "@shared/hosted/waivers";
-import { VALUE_VIEW_COPY, type ValueView } from "@shared/baseball/valueViews";
+import { VALUE_VIEWS, VALUE_VIEW_COPY, type ValueView } from "@shared/baseball/valueViews";
 import { boardValueRead, seasonValueRead } from "@shared/baseball/seasonValueRead";
 import { SeasonValuePicker, useSeasonValueView } from "./SeasonValuePicker";
 import { PLAYER_COST_HEAD } from "@shared/hosted/keeperCost";
@@ -79,6 +82,7 @@ import type { BoardPool } from "./AvailablePlayers";
 import { TeamPeriodRow, STRIP_CARD_STYLE, useTeamView } from "./TeamViewBar";
 import { TeamViewSidebar } from "./TeamViewSidebar";
 import { viewBarGroups, periodRangeText, statcastShowsPct, PLAYERS_VIEWS, PLAYERS_VIEW_SCOPE, PROJ_UNAVAILABLE } from "./teamViews";
+import { framedPeriods } from "./teamViewFrame";
 import { drawsViewColumns, playersViewColumns, playersViewQuery, VIEW_GROUP } from "./playersViewColumns";
 import { fmtIsoWeekday } from "@shared/hosted/etTime";
 import { milbVal } from "./milbLine";
@@ -144,7 +148,8 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   // The views: My Team's choice of view and period, kept per league apart from My Team's.
   const viewsOn = teamViews && !source;
   const viewDay = etToday();
-  const tv = useTeamView(leagueId, viewDay, true, offseason, undefined, PLAYERS_VIEW_SCOPE);
+  const navy = useLeagueFrame() === "navy";
+  const tv = useTeamView(leagueId, viewDay, true, offseason, undefined, PLAYERS_VIEW_SCOPE, navy && !source ? framedPeriods : undefined);
   const viewOn = viewsOn && drawsViewColumns(tv.view);
   // A view draws no stat columns, so a sort on one gives way to the board's own order while it is on.
   const shownSort = filters.sort && (!viewOn || VIEW_SORTS.has(filters.sort.key)) ? filters.sort : null;
@@ -182,6 +187,8 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   }, [url, data, av.isPlaceholderData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hosted = !source;
+  // The league page's Players tab wears the navy frame; every other home of this board draws as before.
+  const framed = navy && hosted;
   const { watched, flipWatch } = usePlayersWatch({ leagueId, hosted, base, serverUses: filters.show === "watch" || filters.sort?.key === "watch" });
 
   const raw: any[] = data?.players ?? [];
@@ -237,13 +244,15 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   };
   const visible = raw;
 
-  const adds = usePlayerAdds({ leagueId, data, list: raw, onAddViaTeam, off: !hosted });
+  const adds = usePlayerAdds({ leagueId, data, list: raw, onAddViaTeam, off: !hosted, onPage: framed });
   const { canAdd, limitReason, claimFor, startAdd, waivers, budget, roster } = adds;
 
   // ── Toolbar actions ──
   const views = source ? source.views(slot) : viewsFor(slot);
   // A source's view is named on its filters, so a sort or a filter keeps the view (its columns and its underline).
   const active = activeView(filters, saved, views) ?? filters.view ?? null;
+  // The streaming views leave a player's age out ("remove age from these views").
+  const agesOn = cols.age && !(framed && !searching && !viewOn && (active === "streamers" || active === "probables"));
   const boardCtx: BoardContext = { view: searching ? null : filters.view ?? null, board: data, slot, filters, setFilters };
   const switchSlot = (s: "H" | "P") => {
     // A source's view that has the other side too (Best Adds for You) stays on across the switch; one that has not gives way to the first.
@@ -315,23 +324,23 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   const marks = (p: any) => (
     <>
       {p.injuryTag ? <InjuryTagBadge tag={p.injuryTag} /> : p.onIl && <span className="inline-flex h-4 shrink-0 items-center justify-center rounded bg-destructive px-1 text-[10px] font-bold leading-none text-white" title="On the injured list" aria-label="On the injured list">IL</span>}
-      <ProspectMarks p={p} />
+      <ProspectMarks p={p} plain={framed} />
     </>
   );
   const out = (p: any) => started && p.alive === false;
   const nameCell = (p: any) => (
-    <div className="flex flex-col gap-[3px]">
-      <div className={`whitespace-nowrap text-[14px] font-semibold leading-[18px] ${out(p) ? "text-muted-foreground" : "text-primary"}`}>
+    <div className={`flex flex-col ${framed ? "gap-0.5" : "gap-[3px]"}`}>
+      <div className={`whitespace-nowrap ${framed ? "text-[13px]" : "text-[14px]"} font-semibold leading-[18px] ${out(p) ? "text-muted-foreground" : "text-primary"}`}>
         {source?.openPlayer
           ? <button type="button" data-no-touch-target="" onClick={() => source.openPlayer!(p.id)} className="text-left hover:underline">{p.name}</button>
           : <PlayerName id={p.id} name={p.name} className="!max-w-none !overflow-visible" />}
         {out(p) && <span className="ml-1.5 rounded border border-border px-1 text-[10px] font-bold text-muted-foreground">Out</span>}
-        {searching && p.kind && <span className="ml-1.5 rounded border border-border px-1 align-[1px] text-[10px] font-bold text-muted-foreground">{p.kind === "P" ? "Pitcher" : "Hitter"}</span>}
+        {searching && p.kind && <span className={`ml-1.5 text-muted-foreground ${framed ? "text-[11px] font-normal" : "rounded border border-border px-1 align-[1px] text-[10px] font-bold"}`}>{p.kind === "P" ? "Pitcher" : "Hitter"}</span>}
       </div>
       <div className="flex items-center gap-1.5 whitespace-nowrap text-[12px] leading-4 text-muted-foreground">
         {p.team && <TeamBadge team={p.team} club={p.club} />}
         <span>{posList(p.positions ?? []).join(", ")}</span>
-        {cols.age && p.age != null && <span className="text-muted-foreground/70">· Age {fmtAge(p.age)}</span>}
+        {agesOn && p.age != null && <span className={framed ? "-ml-0.5" : "text-muted-foreground/70"}>· Age {fmtAge(p.age)}</span>}
         {source?.nameExtra?.(p, boardCtx)}
         {marks(p)}
       </div>
@@ -368,7 +377,9 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   const viewData = viewUrl ? vq.data ?? null : null;
   const viewStale = vq.isPlaceholderData || vq.isFetching;
   const projOff = viewData?.lines != null && viewData.projAvailable === false;
-  const leadOf = (p: any) => otherSide(p) ? "-" : (!p.hasLine && p.milb?.level ? <span className="font-semibold" title={`${p.milb.level}: ${p.milb.line}`}>{p.milb.level}</span> : pitcher ? (p.ytd?.IP != null ? fmtStat("IP", p.ytd.IP) : "-") : (p.ytd?.AB != null ? `${fmtInt(p.ytd?.H ?? 0)}/${fmtInt(p.ytd.AB)}` : "-/-"));
+  // The framed Prospects table gives his level a column of its own, so the lead reads his at bats or innings there.
+  const minorsLead = (p: any) => (pitcher ? (statText(p, "IP")) : (() => { const h = milbVal(p, "H") ?? p.ytd?.H, ab = p.hasLine ? p.ytd?.AB : p.milb?.stats?.AB ?? p.ytd?.AB; return ab != null ? `${fmtInt(h ?? 0)}/${fmtInt(ab)}` : "-"; })());
+  const leadOf = (p: any) => otherSide(p) ? "-" : framed && minorsView ? minorsLead(p) : (!p.hasLine && p.milb?.level ? <span className="font-semibold" title={`${p.milb.level}: ${p.milb.line}`}>{p.milb.level}</span> : pitcher ? (p.ytd?.IP != null ? fmtStat("IP", p.ytd.IP) : "-") : (p.ytd?.AB != null ? `${fmtInt(p.ytd?.H ?? 0)}/${fmtInt(p.ytd.AB)}` : "-/-"));
   const statText = (p: any, c: string) => {
     if (otherSide(p)) return "-";
     // A projected line can be missing entirely (range=proj: ytd, cats and points null); it reads as a dash and sorts last.
@@ -411,12 +422,12 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   const nameW = useMemo(() => {
     let w = 0;
     for (const p of visible) {
-      const meta = 30 + measure(posList(p.positions ?? []).join(", "), "400", 12) + (cols.age && p.age != null ? measure(`· Age ${fmtAge(p.age)}`, "400", 12) + 6 : 0)
+      const meta = 30 + measure(posList(p.positions ?? []).join(", "), "400", 12) + (agesOn && p.age != null ? measure(`· Age ${fmtAge(p.age)}`, "400", 12) + 6 : 0)
         + (p.injuryTag || p.onIl ? 28 : 0) + (p.prospect || p.inMinors ? 22 : 0) + (source?.nameExtraText ? measure(source.nameExtraText(p, boardCtx), "400", 12) + 6 : 0);
       w = Math.max(w, measure(String(p.name ?? ""), "600", 14) + (out(p) ? 40 : 0) + (searching && p.kind ? 60 : 0), meta);
     }
     return Math.max(NAME_MIN_W, Math.ceil(w) + 16);
-  }, [visible.map((p: any) => [p.id, p.name, (p.positions ?? []).join(","), p.age, !!(p.injuryTag || p.onIl), !!(p.prospect || p.inMinors), out(p), p.kind, source?.nameExtraText?.(p, boardCtx)].join(":")).join("|"), cols.age, searching, fontsTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible.map((p: any) => [p.id, p.name, (p.positions ?? []).join(","), p.age, !!(p.injuryTag || p.onIl), !!(p.prospect || p.inMinors), out(p), p.kind, source?.nameExtraText?.(p, boardCtx)].join(":")).join("|"), agesOn, searching, fontsTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Columns for the chosen view ──
   const g7Tip = win7 ? `Games ${win7}` : "Games in the next seven days";
@@ -456,19 +467,29 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   // Overall: his rank among hitters and pitchers together on the same read.
   const overallCol: Col = { key: "overall", group: "value", label: "Overall", w: W.overall, sortKey: readSorts.overall, tip: `Rank among hitters and pitchers together by ${VALUE_VIEW_COPY[read].label} dollars`, cell: (p) => numText(seasonValueRead(p, read).overall) };
   const dollarsCol: Col = { key: "dollars", group: "value", label: "$", w: W.dollars, sortKey: readSorts.dollars, bold: true, tip: `${VALUE_VIEW_COPY[read].label}. ${VALUE_VIEW_COPY[read].note}`, cell: (p) => { const d = seasonValueRead(p, read).dollars; return d != null ? fmtMoney(Math.round(d)) : "-"; } };
+  const lvlCol: Col = { key: "lvl", group: "opp", label: "Lvl", w: 48, sortKey: null, left: true, cell: (p) => p.milb?.level ? <span title={`${p.milb.level}: ${p.milb.line}`}>{p.milb.level}</span> : p.hasLine ? "MLB" : "-" };
+  // Framed, a starter's announced starts sit in one column: how many, then each with its day and opponent.
+  const startsList = (p: any) => {
+    const list: any[] = Array.isArray(p.starts7) ? p.starts7 : [];
+    if (!list.length) return <span className="text-muted-foreground/60">None</span>;
+    return <span className="flex items-center gap-3"><b className="font-semibold">{list.length}</b><span className="flex flex-col gap-0.5 text-[12px] leading-4">{list.map((x, i) => <GameLine key={i} home={x.home} opp={x.opp} day={x.date === etToday() ? "Today" : dayHead(x.date)} />)}</span></span>;
+  };
   let columns: Col[] = [];
-  if (mode === "stats" && probView) {
+  if (mode === "stats" && framed && minorsView) columns.push(lvlCol);
+  if (mode === "stats" && probView && framed) {
+    columns.push({ key: "gs7", group: "opp", label: "Starts This Week", w: 146, sortKey: "gs7", left: true, tip: probTip, cell: startsList });
+  } else if (mode === "stats" && probView) {
     // Probable Pitchers: the next announced start and this week's starts lead, then the stats.
     columns.push({ key: "nextStart", group: "opp", label: "Next Start", w: 86, sortKey: "nextStart", left: true, cell: nextStartCell });
     columns.push({ key: "gs7", group: "opp", label: "Starts This Week", w: 118, sortKey: "gs7", tip: probTip, cell: startsCell });
   }
   if (mode === "stats") {
     if (cols.next && !probView) columns.push({ key: "next", group: "opp", label: "Next Game", w: W.next, sortKey: "next", left: true, cell: nextCell });
-    if (cols.g7 && hasG7 && !probView) columns.push({ key: "g7", group: "opp", label: "G 7d", w: W.g7, sortKey: "g7", tip: g7Tip, bold: true, cell: (p) => numText(p.g7) });
+    if (cols.g7 && hasG7 && !probView && !(framed && minorsView)) columns.push({ key: "g7", group: "opp", label: "G 7d", w: W.g7, sortKey: "g7", tip: g7Tip, bold: !framed, cell: (p) => numText(p.g7) });
     if (cols.gp) columns.push({ key: "G", group: "opp", label: "GP", w: W.gp, sortKey: "G", cell: (p) => numText(p.ytd?.G) });
     if (listCol) columns.push({ key: "list", group: "value", label: listCol.label, w: Math.max(52, Math.ceil(measure(listCol.label, "600", 12)) + 16), sortKey: "list", bold: true, ...(listCol.tip ? { tip: listCol.tip } : {}), cell: (p) => numText(p.listValue) });
     if (cols.rank) columns.push({ ...rankCol, ...(playoffLeague && showPost ? { tip: "Rank by playoff points" } : {}) });
-    if (cols.overall && !valuePoints && !playoffLeague) columns.push(overallCol);
+    if (cols.overall && !valuePoints && !playoffLeague && !(framed && minorsView)) columns.push(overallCol);
     if (valuePoints && (cols.points || playoffLeague)) columns.push(pointsCol);
     if (playoffLeague ? !valuePoints : cols.dollars) columns.push(dollarsCol);
     if (cols.rate && read !== "rate") columns.push({ key: "rate", group: "value", label: VALUE_VIEW_COPY.rate.head, w: W.rate, sortKey: "rate", tip: VALUE_VIEW_COPY.rate.note, cell: (p) => (p.rate != null ? fmtMoney(Math.round(p.rate)) : "-") });
@@ -478,17 +499,20 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
     if (cols.rost) columns.push({ key: "own", group: "owned", label: "Rost", w: W.rost, sortKey: "own", cell: (p) => (p.rosteredPct != null ? `${p.rosteredPct}%` : "-") });
     if (cols.addsDrops) columns.push({ key: "adds", group: "owned", label: "+/- Wk", w: W.addsDrops, sortKey: "adds", tip: `Adds and drops this week across leagues on ${siteName()}`, cell: (p) => `+${p.addsWeek ?? 0}/-${p.dropsWeek ?? 0}` });
     if (showStatus) columns.push({ key: "status", group: "owned", label: "Status", w: statusW, sortKey: "status", left: true, cell: statusCell });
-    const lead = statCols.lead;
-    columns.push({ key: lead.key, group: "stats", label: lead.label, w: pitcher || minorsView ? 50 : 64, sortKey: lead.sortKey, ctx: true, cell: leadOf });
+    // Framed: every stat column one width, sized to the widest header or value on the page.
+    const evenW = framed ? evenStatWidth(statKeys.map((c) => (c === "PTS" ? "Pts" : catLabel(c, sctx))), visible.map((p: any) => statKeys.map((c) => statText(p, c))), { px: 12.5, headPx: 11.5, pad: 13, min: 44, measure }) : 0;
+    const lead = framed && minorsView ? boardStatColumns([], slot).lead : statCols.lead;
+    columns.push({ key: lead.key, group: "stats", label: lead.label, w: framed ? (pitcher ? 52 : 66) : pitcher || minorsView ? 50 : 64, sortKey: lead.sortKey, ctx: true, cell: leadOf });
     for (const c of statKeys) {
       const label = c === "PTS" ? "Pts" : catLabel(c, sctx);
       // A league's own category can carry a long name; its column fits it (the sort arrow and padding included).
       const w = sctx?.custom.has(c) ? Math.max(catW(c), Math.ceil(measure(label, "600", 12)) + 22) : catW(c);
-      columns.push({ key: c, group: "stats", label, w, sortKey: c, cell: (p) => statText(p, c) });
+      columns.push({ key: c, group: "stats", label, w: framed ? evenW : w, sortKey: c, cell: (p) => statText(p, c) });
     }
   } else if (mode === "trends") {
     columns = [
       rankCol,
+      ...(framed && !valuePoints && !playoffLeague ? [overallCol] : []),
       ...(valuePoints ? [pointsCol] : [dollarsCol]),
       { key: "own", group: "owned", label: "Rostered", w: 76, sortKey: "own", cell: (p) => (p.rosteredPct != null ? `${p.rosteredPct}%` : "-") },
       { key: "addsWeek", group: "owned", label: "Adds This Week", w: 110, sortKey: "addsWeek", cell: (p) => numText(p.addsWeek ?? 0) },
@@ -505,11 +529,12 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
       // A source's Stats lens gives up Next Game, so it lives here.
       ...(source?.arrange ? [{ key: "next", group: "opp" as const, label: "Next Game", w: W.next, sortKey: "next", left: true, cell: nextCell }] : []),
       ...days.map((d, i) => ({
-        key: `day${i}`, group: "opp" as const, label: dayHead(d), w: W.day, sortKey: null,
+        key: `day${i}`, group: "opp" as const, label: dayHead(d), w: framed ? 86 : W.day, center: framed, sortKey: null,
         cell: (p: any) => {
           // The seven-day schedule comes per club (teamSched7, keyed by the player's team); a per-player sched7 is read if sent.
           const week: any[] = data?.teamSched7?.[p.schedTeam ?? p.team] ?? p.sched7 ?? [];
           const s = week.find((x: any) => x?.date === d) ?? week[i];
+          if (framed) return s && s.games > 0 ? <GameLine home={s.home} opp={s.opp} games={s.games} /> : <span className="text-muted-foreground">Off</span>;
           return s && s.games > 0
             ? <span className="flex h-[34px] items-center justify-center rounded-md bg-secondary/[0.09] text-[12.5px] font-semibold text-secondary dark:bg-secondary/40 dark:text-foreground">{s.home ? "v" : "@"} {s.opp}{s.games > 1 ? ` (${s.games})` : ""}</span>
             : <span className="flex h-[34px] items-center justify-center rounded-md bg-muted/60 text-[12.5px] font-semibold text-muted-foreground/60">Off</span>;
@@ -525,7 +550,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   const viewCols = viewOn ? playersViewColumns({
     view: tv.view, slot, cats: data?.slotCats ?? [], points: pointsLeague, date: viewDay, sctx,
     cellsOf: (p) => (viewData ? viewData.cells?.[p.id] ?? null : undefined), lineOf: (p) => (viewData ? viewData.lines?.[p.id] ?? null : undefined),
-    skip: otherSide, measure: (t) => measure(t, "600", 12), pct: statcastShowsPct(tv.view, tv.period),
+    skip: otherSide, measure: (t) => measure(t, "600", 12), pct: statcastShowsPct(tv.view, tv.period), framed,
   }) : [];
   // A view of one narrow column (a points league's Z-Scores) still fits its period's name over it on one line.
   const viewHeadW = viewCols.length ? Math.ceil(measure(viewGroupLabel(), "600", 12)) + 24 : 0;
@@ -541,7 +566,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   }
   // The last column keeps the card's 16px edge.
   if (columns.length) { const l = columns[columns.length - 1]; columns[columns.length - 1] = { ...l, w: l.w + 12, last: true }; }
-  const gutterW = source ? W.gutterPlus : canAdd ? W.gutterAdd : W.gutterStar;
+  const gutterW = source ? W.gutterPlus : canAdd ? (framed ? 84 : W.gutterAdd) : framed ? 52 : W.gutterStar;
   const fixedW = gutterW + columns.reduce((s, c) => s + c.w, 0);
   const minW = fixedW + nameW + 12;
 
@@ -656,7 +681,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
 
   // A view's own note (My Team's, for a page of players rather than a roster).
   const viewNote = projOff ? PROJ_UNAVAILABLE : tv.view.note(tv.period, { regular: false, meta: viewData?.meta ?? null, pool: true });
-  const note = viewOn ? viewNote : source?.foot?.(boardCtx) ?? (data?.fieldPending
+  const note = viewOn ? (framed && tv.view.key === "statcast" && !projOff ? "Baseball Savant. A cell's color is his percentile among qualified players: green in the top fifth, red in the bottom fifth, darker further out." : viewNote) : source?.foot?.(boardCtx) ?? (data?.fieldPending
     ? "No MLB team is in the playoff race right now."
     : data?.fieldNote && !showPost ? data.fieldNote
     : showPost ? `Postseason ${format === "roto" ? "category lines" : "points"} under this league's settings. Eliminated players are dimmed.`
@@ -674,6 +699,155 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   // The period's dates beside My Team's period tabs, once the view's answer is in.
   const viewRange = viewData && !vq.isPlaceholderData && !projOff ? periodRangeText(tv.period, viewData.range) : "";
   const viewDates = viewData && !vq.isPlaceholderData && tv.view.dates ? tv.view.dates(viewRange, viewData.meta) : viewRange;
+
+  if (framed) {
+    const set = (part: Partial<Filters>) => setFilters((f) => ({ ...f, ...part }));
+    const named = searching || viewOn ? null : active;
+    const title = viewOn ? "Players" : mode === "schedule" ? "Schedule" : mode === "trends" ? "Trends"
+      : named === "streamers" ? "Streamers" : named === "probables" ? "Probable Pitchers" : named === "prospects" ? "Prospects" : "Players";
+    // Group names sit over the whole board; a board with a title of its own reads without them, as a view does unless its days span.
+    const showGroups = viewOn ? !!tv.view.spanLabel && !projOff : mode === "stats" && !minorsView && !probView && title === "Players";
+    const groupText = (g: string) => (g === "opp" ? "Opportunity" : g === "value" ? (showPicker ? `Value, ${VALUE_VIEW_COPY[read].label}` : "Value") : g === "owned" ? "Owned" : g === VIEW_GROUP ? viewGroupLabel() : `${rangeText}, ${modeText}`);
+    const infoLines = [note, listCol?.note, data?.categoryNote, canAdd ? "The green plus adds a player now. The orange plus puts in a waiver claim." : null, roster ? `Your roster: ${roster.count} of ${roster.max}.` : null].filter(Boolean) as string[];
+    const strong = "font-semibold text-foreground";
+    const facts = (
+      <>
+        {limitReason ? <span className="font-semibold text-destructive">{limitReason}</span>
+          : budget && budget.weeklyLimit > 0 ? <span className="whitespace-nowrap"><span className="capitalize">{addsThisPeriodLabel(budget)}</span> <b className={`tabular-nums ${strong}`}>{budget.weekUsed} of {budget.weeklyLimit}</b></span> : null}
+        {waivers?.nextRunAt && <span className="whitespace-nowrap">Waivers Run <b className={strong}>{fmtWhenEt(waivers.nextRunAt)}</b></span>}
+        {waivers?.openPickups?.open && waivers.openPickups.closesAt && <span className="whitespace-nowrap">Open Pickups Until <b className={strong}>{fmtWhenEt(waivers.openPickups.closesAt)}</b></span>}
+      </>
+    );
+    // The count row holds the Value menu until the filters that are set need the room.
+    const valueMenu = showPicker && <FilterMenu<ValueView> end={framed} label="Value" value={read} isSet={false} onChange={pickValueRead} options={VALUE_VIEWS.map((v) => ({ key: v, label: VALUE_VIEW_COPY[v].label }))} />;
+    const crowded = pills.length > 1;
+    const controls = (
+      <>
+        {!crowded && valueMenu}
+        {mode === "stats" && !viewOn && <Segmented label="Stat mode" items={[{ key: "totals", label: "Totals" }, { key: "perGame", label: "Per Game" }]} active={statMode as "totals" | "perGame"} onChange={(k) => setCols({ ...cols, mode: k })} />}
+      </>
+    );
+    const th = (extra: string) => `whitespace-nowrap border-b border-border py-2 text-[11.5px] font-semibold ${FRAME_TABLE_HEAD} ${extra}`;
+    const arrow = (key: string | null) => (key != null && effSort.key === key ? <span className="text-[9px]" aria-hidden>{effSort.dir === 1 ? UP : DOWN}</span> : null);
+    const ariaSort = (key: string | null) => (key != null && effSort.key === key ? (effSort.dir === 1 ? "ascending" as const : "descending" as const) : undefined);
+    const ink = (key: string | null) => (key != null && effSort.key === key ? "text-secondary dark:text-foreground" : "text-muted-foreground");
+    const muted = (c: Col) => c.ctx || c.key === "overall";
+    const strongCol = (c: Col) => c.bold || c.key === "rank";
+    const align = (c: Col) => (c.left ? "text-left" : c.center ? "text-center" : "text-right");
+    // Named columns only: a wide card shares what is left over among them all, so nothing bunches at the right.
+    const framedTable = (
+      <div ref={topRef} aria-busy={av.isPlaceholderData || undefined} className={stale}>
+        <div className="relative">
+          <div ref={scrollRef} className="overflow-x-auto" style={{ scrollPaddingLeft: gutterW + nameW + 12, scrollPaddingRight: 32 }}>
+            <table className="w-full table-fixed border-separate border-spacing-0 text-[12.5px]" style={{ minWidth: minW }}>
+              <colgroup><col style={{ width: gutterW }} /><col style={columns.length > 4 ? { width: nameW + 12 } : undefined} />{columns.map((c) => <col key={c.key} style={{ width: c.w }} />)}</colgroup>
+              <thead>
+                {showGroups && (
+                  <tr>
+                    <th colSpan={2} aria-hidden className={`sticky left-0 z-[2] ${FRAME_TABLE_HEAD}`} />
+                    {groups.map((g, i) => <th key={`${g.key}${i}`} colSpan={g.span} scope="colgroup" className={`whitespace-nowrap px-1.5 pt-2 text-center text-[11.5px] font-medium text-muted-foreground ${FRAME_TABLE_HEAD}`}>{groupText(g.key)}</th>)}
+                  </tr>
+                )}
+                <tr>
+                  <th scope="col" className={th("sticky left-0 z-[2] !py-1 pl-4 text-left")}>
+                    <button type="button" onClick={() => clickSort("watch")} aria-label="Sort watched players first" title="Sort watched players first" className={`flex h-7 w-7 items-center justify-center rounded-md ${FOCUS} ${effSort.key === "watch" ? "text-amber-500" : "text-muted-foreground/50 hover:text-amber-500"}`}>
+                      <Star className="h-4 w-4" fill={effSort.key === "watch" ? "currentColor" : "none"} />
+                    </button>
+                  </th>
+                  <th scope="col" aria-sort={ariaSort("player")} style={{ left: gutterW }} className={th(`sticky z-[2] text-left ${nameEdge} ${ink("player")}`)}>
+                    <button type="button" onClick={() => clickSort("player")} className={`inline-flex items-center gap-0.5 ${FOCUS}`}>{nameLabel}{arrow("player")}</button>
+                  </th>
+                  {columns.map((c) => (
+                    <th key={c.key} scope="col" aria-sort={ariaSort(c.sortKey)} className={th(`group relative px-1.5 ${c.last ? "!pr-5" : ""} ${align(c)} ${ink(c.sortKey)}`)}>
+                      {c.sortKey ? <button type="button" onClick={() => clickSort(c.sortKey!)} className={`inline-flex items-center gap-0.5 ${FOCUS}`}>{c.label}{arrow(c.sortKey)}</button> : <span>{c.label}</span>}
+                      {c.tip && <span role="tooltip" className="pointer-events-none invisible absolute right-0 top-full z-30 mt-1 w-max max-w-[250px] whitespace-normal rounded-lg bg-foreground px-2.5 py-2 text-left text-[12px] font-normal leading-snug text-background group-focus-within:visible group-hover:visible">{c.tip}</span>}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((p: any) => (
+                  <tr key={p.id} className={`h-12 bg-background even:bg-card [&>td]:border-b [&>td]:border-border/70 ${out(p) ? "opacity-50" : ""}`}>
+                    <td className="sticky left-0 z-[1] bg-inherit py-1 pl-4 pr-1"><div className="flex items-center gap-1">{starBtn(p)}{addBtn(p)}</div></td>
+                    <td style={{ left: gutterW }} className={`sticky z-[1] bg-inherit ${nameEdge} py-1 pr-2`}>{nameCell(p)}</td>
+                    {columns.map((c) => (
+                      <td key={c.key} className={`whitespace-nowrap px-1.5 py-1 tabular-nums ${c.last ? "!pr-5" : ""} ${align(c)} ${muted(c) ? "text-muted-foreground" : "text-foreground"} ${strongCol(c) ? "font-semibold" : ""} ${c.cellClass?.(p) ?? ""}${c.group === VIEW_GROUP && viewStale ? " opacity-60 transition-opacity" : ""}`}>{c.cell(p)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {edges.right && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background" />}
+        </div>
+        <FramePager {...pager} onPage={goPage} />
+      </div>
+    );
+    const modes = ([{ key: "stats", label: "Stats" }, ...(caps.has("schedule") ? [{ key: "schedule", label: "Schedule" }] : []), { key: "trends", label: "Trends" }]) as { key: BoardMode; label: string }[];
+    const body = (
+      <>
+        <ViewsRow views={views} active={searching ? null : active} caps={caps} onPick={(v) => setFilters(v.build(slot))}
+          saved={saved.filter((s) => s.filters.slot === slot)} onPickSaved={(s) => setFilters(s.filters)} onDeleteSaved={deleteView} onSave={saveView} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-2.5">
+          <ButtonGroup label="Position" value={filters.pos} onChange={(k) => set({ pos: k })} items={posItems} />
+          {leaguePool?.short && <span className="whitespace-nowrap text-[12px] text-muted-foreground" title={`This league draws from ${leaguePool.label}`}>Player Pool <b className={strong}>{leaguePool.short}</b></span>}
+          <div className="ml-auto flex items-center gap-3">{crowded && valueMenu}<FindPlayer value={q} onChange={setQ} className="w-[190px]" /></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-2.5">
+          <FilterMenu<Show> label="Show" value={filters.show} isSet={filters.show !== "avail"} onChange={(k) => set({ show: k })} options={SHOW_ITEMS.map((s) => ({ key: s.key, label: s.label }))} />
+          {dynasty && <FilterMenu<Level> label="Level" value={filters.level} isSet={filters.level !== "mlb"} onChange={(k) => set({ level: k })} options={LEVEL_ITEMS.map((l) => ({ key: l.key, label: l.label, count: poolCounts?.[l.key] ?? null }))} />}
+          {!viewOn && <FilterMenu<Range> label="Stats" value={filters.range} isSet={filters.range !== "season"} valueLabel={filters.range === "season" ? `Season ${seasonYear}` : undefined} onChange={(k) => set({ range: k })}
+            options={RANGE_ITEMS.filter((r) => r.key !== "post" || started).map((r) => ({ key: r.key, label: r.key === "season" ? `Season ${seasonYear}` : r.label, disabled: !!r.cap && !caps.has(r.cap), note: "Coming soon" }))} />}
+          <FilterMenu<string> label="MLB Team" value={filters.team} isSet={!!filters.team} valueLabel={filters.team || "Any"} onChange={(k) => set({ team: k })}
+            options={[{ key: "", label: "Any" }, ...Array.from(new Set([...(filters.team ? [filters.team] : []), ...fieldTeams])).sort().map((t) => ({ key: t, label: t }))]} />
+          <MoreFiltersPopover filters={filters} onApply={setFilters} countUrl={countUrl} caps={caps} windowLabel={win7} statKeys={statKeys.filter((c) => c !== "PTS")} dynasty={dynasty} />
+          {!viewOn && (
+            <div className="ml-auto flex items-center gap-3">
+              <Segmented<BoardMode> label="Board View" items={modes} active={mode} onChange={setMode} />
+              <ColumnsMenu prefs={cols} onChange={setCols} pointsLeague={pointsLeague} catLabels={statKeys.map((c) => (c === "PTS" ? "Pts" : catLabel(c, sctx)))} caps={caps} per600={per600} hide={minorsView ? ["g7", "overall"] : active === "streamers" || active === "probables" ? ["age"] : undefined} />
+            </div>
+          )}
+        </div>
+        <FrameCountRow count={countText} pills={pills} onRemove={(p) => setFilters((f) => p.clear(f))} onClearAll={() => setFilters((f) => clearFilters(f))} facts={facts} controls={controls} />
+        {viewOn && (
+          <div className="[&>div]:mx-0 [&>div]:px-5">
+            <h2 className="px-5 pt-3.5 font-display text-[20px] font-normal leading-none text-secondary dark:text-foreground">{tv.view.label}</h2>
+            <TeamPeriodRow state={tv} dates={viewDates} />
+          </div>
+        )}
+        {viewOn && projOff && <p className="border-b border-border px-5 py-3 text-[13px] text-muted-foreground">{PROJ_UNAVAILABLE}</p>}
+        {av.isError && !data ? <LoadError pad="px-5" error={av.error} retry={() => void av.refetch()} />
+          : av.isLoading ? <BoardSkeleton />
+          : (
+            <>
+              {framedTable}
+              {data && !av.isPlaceholderData && total === 0 && (
+                <div className="flex items-center gap-3 px-5 py-6 text-[13px] text-muted-foreground">
+                  <span>{emptyLine}</span>
+                  {!searching && pills.length > 0 && <button type="button" onClick={() => setFilters((f) => clearFilters(f))} className={`font-semibold text-primary hover:underline ${FOCUS}`}>Clear All</button>}
+                </div>
+              )}
+              {av.isError && data && <LoadError pad="px-5" error={av.error} retry={() => void av.refetch()} />}
+            </>
+          )}
+        {adds.sheet}
+      </>
+    );
+    // Not the shell's Card: that one hides its overflow, which would cut the menus and stop the icon strip from staying in view.
+    return (
+      <div data-board="" className={`${FRAME_CARD.navy} !overflow-visible`}>
+        <div className="overflow-hidden rounded-t-[8px]">
+          <CardHead title={title} info={<>{infoLines.map((l) => <span key={l}>{l}</span>)}</>} right={<Segmented label="Players" items={[{ key: "H", label: "Hitters" }, { key: "P", label: "Pitchers" }]} active={slot} onChange={switchSlot} />} />
+        </div>
+        {viewsOn ? (
+          <div className="flex">
+            <TeamViewSidebar groups={PLAYERS_VIEW_GROUPS} active={tv.view.key} onChange={tv.setView} needWidth={minW + 36} collapsedDefault slim />
+            <div className="min-w-0 flex-1">{body}</div>
+          </div>
+        ) : body}
+      </div>
+    );
+  }
 
   const board = (
     <>

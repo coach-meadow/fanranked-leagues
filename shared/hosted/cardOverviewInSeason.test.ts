@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dynastyMoveText, formTile, fourthTile, leagueTiles, nextGameTile, paceShade, rangeColumns, rangeLines, recentColumns, recentGames, splitTiles, thisWeekTile, weekGames, type OverviewRange, type OverviewScheduleGame } from "./cardOverviewInSeason";
+import { dynastyMoveText, formTile, fourthTile, leagueFacts, leagueTiles, nextGameTile, paceShade, rangeColumns, rangeLines, recentColumns, recentGames, splitTiles, thisWeekTile, weekGames, type OverviewRange, type OverviewScheduleGame } from "./cardOverviewInSeason";
 
 const range = (key: string, g: number, box: Record<string, number>, stats: Record<string, number | null>): OverviewRange => ({ key, label: key, g, box, stats, value: null, rank: null });
 const SEASON = range("season", 150, { PA: 700, AB: 600, H: 168, HR: 42, R: 110, RBI: 100, SB: 37, BB: 80 }, { R: 110, HR: 42, RBI: 100, SB: 37, AVG: 0.28, OPS: 0.9 });
@@ -90,4 +90,9 @@ test("In This League and the Rankings line", () => {
   assert.equal(leagueTiles({ ownerText: null, slot: null, values: null, ranges: [] })[0].sub, "Free to add");
   assert.deepEqual(dynastyMoveText({ delta: 46, sinceDate: "2026-06-22" }), { text: "▲46 since Jun 22", tone: "good" });
   assert.equal(dynastyMoveText({ delta: 0, sinceDate: "2026-06-22" }), null);
+});
+
+test("this league as label and value: his team, his spot, his season value and his last 30 days", () => {
+  assert.deepEqual(leagueFacts({ ownerText: "Aces (you)", slot: "OF", values: { dollars: 24.7, rank: 19 }, ranges: [L30] }).map((x) => [x.label, x.value]), [["On", "Aces (you)"], ["Lineup", "Starting at OF"], ["Season Value", "$24.7, #19"], ["Last 30 Days", "$12.4"]]);
+  assert.deepEqual(leagueFacts({ ownerText: null, slot: null, values: null, ranges: [] }).map((x) => x.value), ["Free Agent", "Free to add", "-", "-"]);
 });

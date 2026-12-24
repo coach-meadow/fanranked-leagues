@@ -3,10 +3,11 @@
  * once more, the players to drop when the roster would be over its limit, what happens next, and the one button. The
  * drop picker takes exactly the number the deal needs (Must Fix 9): a radio when it is one, checkboxes that stop at
  * the number otherwise, and Accept stays off until that many are picked. The drops execute inside the trade, when it
- * goes through. Desktop: a centered sheet. Phone: a bottom sheet.
+ * goes through. Desktop: TradeAnswerDesk's
+ * dialog. Phone: a bottom sheet.
  */
 import "./tradeFlowStyles";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -20,7 +21,8 @@ import { errMsg, useSheetChrome } from "./Sheet";
 import type { PanelCtx } from "./TradesPanel";
 import { acceptToast, staleOffer } from "./tradeCopy";
 import { invalidateLeague } from "./leagueKeys";
-import { CheckRow, DealMini, GetSendCols } from "./TradeDealCard";
+import { AcceptDesk } from "./TradeAnswerDesk";
+import { CheckRow, GetSendCols } from "./TradeDealCard";
 import { acceptNextSteps } from "@shared/hosted/tradeFlowView";
 
 export interface DropCandidate { playerId: string; name: string; team: string | null; positions: string[]; slot: string | null }
@@ -62,11 +64,11 @@ export function AcceptSheet({ ctx, tradeId, assets, acceptances, dropsNeeded, de
   const { toast } = useToast();
   const qc = useQueryClient();
   const me = ctx.myFranchiseId;
-  const panel = useRef<HTMLDivElement>(null);
-  useSheetChrome(onClose, panel);
   const [preview, setPreview] = useState<any | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // The desktop's drop tables carry each player's season line, from the rows the trade table shows.
+  const lines = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/trade-roster?franchiseId=${me}`], staleTime: 60_000, enabled: !!me && !phone });
   const mine = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/roster?franchiseId=${me}`], enabled: !!me });
   useEffect(() => {
     let live = true;
@@ -100,9 +102,9 @@ export function AcceptSheet({ ctx, tradeId, assets, acceptances, dropsNeeded, de
   const after = myRow?.after, max = myRow?.max;
   const picker = need > 0 && (
     <div>
-      <div className="tx-label" style={{ marginBottom: phone ? 4 : 6 }}>Drop {need} Player{need === 1 ? "" : "s"} to Fit</div>
+      <div className="tx-label" style={{ marginBottom: 4 }}>Drop {need} Player{need === 1 ? "" : "s"} to Fit</div>
       <div style={{ fontSize: 12, color: "hsl(var(--muted-foreground))", marginBottom: 6 }}>
-        {after != null && max != null ? (phone ? `${after} active, limit ${max}. ` : `You'd have ${after} active and the limit is ${max}. `) : ""}{exactly(need)}{phone ? "" : " Minors and IL players don't count."}
+        {after != null && max != null ? `${after} active, limit ${max}. ` : ""}{exactly(need)}
       </div>
       <div className="tx-picks" role={need === 1 ? "radiogroup" : "group"} aria-label={`Drop ${need} to fit`}>
         {mine.isLoading && <div className="tx-pickrow">Loading your roster.</div>}
@@ -112,7 +114,7 @@ export function AcceptSheet({ ctx, tradeId, assets, acceptances, dropsNeeded, de
           return (
             <label key={c.playerId} className={`tx-pickrow${on ? " is-on" : ""}${off ? " is-off" : ""}`} data-testid="drop-row">
               <input type={need === 1 ? "radio" : "checkbox"} name={`drop-${tradeId}`} checked={on} disabled={off} onChange={() => setPicked((p) => toggleDrop(p, c.playerId, need))} />
-              <span className="tx-player tx-sm"><span className="tx-pname" style={{ display: "block", fontSize: phone ? 13 : 12.5 }}>{c.name}</span><span className="tx-psub">{c.team && <TeamBadge team={c.team} />}{[posList(c.positions).join(", "), c.slot === "BN" ? "Bench" : c.slot].filter(Boolean).join(" · ")}</span></span>
+              <span className="tx-player tx-sm"><span className="tx-pname" style={{ display: "block", fontSize: 13 }}>{c.name}</span><span className="tx-psub">{c.team && <TeamBadge team={c.team} />}{[posList(c.positions).join(", "), c.slot === "BN" ? "Bench" : c.slot].filter(Boolean).join(" · ")}</span></span>
             </label>
           );
         })}
@@ -122,47 +124,46 @@ export function AcceptSheet({ ctx, tradeId, assets, acceptances, dropsNeeded, de
   const whatNext = (
     <div className="tx-next">
       <b>What Happens Next</b><br />
-      {phone ? next.line : <>{next.steps.map((s, i) => <span key={i}>{i + 1}. {s}<br /></span>)}<span style={{ color: "hsl(var(--muted-foreground))" }}>Accepting can&apos;t be undone.</span></>}
+      {next.line}
     </div>
   );
   const foot = (
     <>
       <button type="button" className="tx-bigbtn tx-bigbtn-outline" onClick={onClose}>Cancel</button>
-      <button type="button" className="tx-bigbtn" disabled={!ready} onClick={submit} data-testid="accept-confirm">{busy ? "Accepting" : acceptLabel(need, chosen, phone)}</button>
+      <button type="button" className="tx-bigbtn" disabled={!ready} onClick={submit} data-testid="accept-confirm">{busy ? "Accepting" : acceptLabel(need, chosen, true)}</button>
     </>
   );
   const problems: string[] = preview?.problems ?? [];
   if (phone) {
     return (
-      <div className="txf tx-bottomwrap" onClick={onClose}>
-        <div ref={panel} className="tx-bottom" role="dialog" aria-modal="true" aria-label="Accept This Trade" onClick={(e) => e.stopPropagation()}>
-          <div className="tx-grab" />
-          <div style={{ padding: "4px 16px 8px", display: "flex", alignItems: "center" }}><h2 className="tx-panel-title" style={{ padding: 0, fontSize: 24, color: "hsl(var(--secondary))" }}>Accept This Trade</h2><button type="button" data-sheet-close className="tx-x" style={{ marginLeft: "auto" }} aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></button></div>
-          <div style={{ overflow: "auto", padding: "0 16px 8px", display: "flex", flexDirection: "column", gap: 10 }}>
-            {deal && <div className="ph-card" style={{ margin: 0 }}><div style={{ marginTop: -1 }}><GetSendCols deal={deal} me={me} years /></div></div>}
-            {!preview && <div className="tx-move-note">Checking your roster.</div>}
-            {problems.map((t, i) => <CheckRow key={i} tone="block" text={t.charAt(0).toUpperCase() + t.slice(1)} />)}
-            {picker}
-            {whatNext}
-          </div>
-          <div className="tx-actionbar">{foot}</div>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="txf tx-sheetwrap" onClick={onClose}>
-      <div ref={panel} className="tb-sheet" role="dialog" aria-modal="true" aria-label="Accept This Trade" onClick={(e) => e.stopPropagation()}>
-        <div className="tx-panel-head"><h2 className="tx-panel-title">Accept This Trade</h2><button type="button" data-sheet-close className="tx-x" aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></button></div>
-        <div className="tb-sheetbody">
-          {deal && <DealMini deal={deal} teams={ctx.franchises} me={me} />}
+      <BottomSheet onClose={onClose}>
+        <div className="tx-grab" />
+        <div style={{ padding: "4px 16px 8px", display: "flex", alignItems: "center" }}><h2 className="tx-panel-title" style={{ padding: 0, fontSize: 24, color: "hsl(var(--secondary))" }}>Accept This Trade</h2><button type="button" data-sheet-close className="tx-x" style={{ marginLeft: "auto" }} aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></button></div>
+        <div style={{ overflow: "auto", padding: "0 16px 8px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {deal && <div className="ph-card" style={{ margin: 0 }}><div style={{ marginTop: -1 }}><GetSendCols deal={deal} me={me} years /></div></div>}
           {!preview && <div className="tx-move-note">Checking your roster.</div>}
           {problems.map((t, i) => <CheckRow key={i} tone="block" text={t.charAt(0).toUpperCase() + t.slice(1)} />)}
           {picker}
           {whatNext}
         </div>
-        <div className="tb-foot">{foot}</div>
-      </div>
+        <div className="tx-actionbar">{foot}</div>
+      </BottomSheet>
+    );
+  }
+  return (
+    <AcceptDesk deal={deal ?? null} teams={ctx.franchises} me={me} checking={!preview} problems={problems} need={need} after={after} max={max}
+      candidates={candidates} loading={mine.isLoading} lines={lines.data} picked={picked} onPick={(id) => setPicked((p) => toggleDrop(p, id, need))}
+      steps={next.steps} ready={ready} confirm={busy ? "Accepting" : acceptLabel(need, chosen, false)} onSubmit={submit} onClose={onClose} />
+  );
+}
+
+/** The phone's bottom sheet around it: its own component, so the page behind is held only while it shows. */
+function BottomSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useSheetChrome(onClose, panel);
+  return (
+    <div className="txf tx-bottomwrap" onClick={onClose}>
+      <div ref={panel} className="tx-bottom" role="dialog" aria-modal="true" aria-label="Accept This Trade" onClick={(e) => e.stopPropagation()}>{children}</div>
     </div>
   );
 }

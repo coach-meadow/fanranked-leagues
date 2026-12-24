@@ -59,8 +59,17 @@ export const PastStandings = lazyPart(pastSeason, "PastStandings", "none");
 export const LedgerMovesPage = lazyPart(() => import("./TransactionLedger"), "LedgerMovesPage", "tab");
 export const TransactionLedger = lazyPart(() => import("./TransactionLedger"), "TransactionLedger", "panel");
 export const TradesPanel = lazyPart(() => import("./TradesPanel"), "TradesPanel", "panel");
+export const TradeMarketPage = lazyPart(() => import("./TradeMarketDesk"), "TradeMarketPage", "panel");
 export const WaiversPanel = lazyPart(() => import("./WaiversPanel"), "WaiversPanel", "panel");
+export const YourClaims = lazyPart(() => import("./YourClaims"), "YourClaims", "none");
 export const TradeBlockPanel = lazyPart(() => import("./TradeBlockPanel"), "TradeBlockPanel", "panel");
+export const MyBlockDialog = lazyPart(() => import("./MyBlockDesk"), "MyBlockDialog", "none");
+// The desktop's My Team parts a team opens now and then: the Team Log, the days before a draft, the offseason notice.
+export const TeamLogViews = lazyPart(() => import("./TeamLogViews"), "TeamLogViews", "panel");
+const preDraftDesktop = () => import("./PreDraftDesktop");
+export const PreDraftSteps = lazyPart(preDraftDesktop, "PreDraftSteps", "none");
+export const RosterToFill = lazyPart(preDraftDesktop, "RosterToFill", "panel");
+export const OffseasonNotice = lazyPart(() => import("./OffseasonNotice"), "OffseasonNotice", "none");
 export const CapSheet = lazyPart(() => import("./CapSheet"), "CapSheet", "panel");
 export const CapSheetCard = lazyPart(() => import("./CapSheetCard"), "CapSheetCard", "none");
 export const DraftHub = lazyPart(() => import("./DraftHub"), "DraftHub", "panel");

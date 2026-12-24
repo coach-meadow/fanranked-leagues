@@ -58,7 +58,9 @@ router.post("/api/hosted/leagues/:id/fun/roster/move", isAuthenticated, writeLim
       // Dynasty (plan 2.7): one shared path with the Discord /claim flow (server/hosted/fun/rosterMove.ts).
       const byCommissioner = m.isCommissioner && fid !== m.mine?.id;
       const out = await dynastyRosterMove(db as any, m.league, { id: fr.id, name: fr.name }, req.user.id,
-        { add: req.body?.add ?? null, drop: req.body?.drop ?? null, bid: req.body?.bid, effective: req.body?.effective }, { byCommissioner });
+        { add: req.body?.add ?? null, drop: req.body?.drop ?? null, bid: req.body?.bid, effective: req.body?.effective,
+          // A claim's fallback drops, from the Players tab's add sheet (the claim engine keeps at most two).
+          altDrops: Array.isArray(req.body?.altDropPlayerIds) ? req.body.altDropPlayerIds.map(String) : undefined }, { byCommissioner });
       // Grand Prize (spec 2.3): an add, a queued add or a claim; a drop on its own is not a counted move.
       if (req.body?.add) outsideContest().noteMove({ leagueId: m.league.id, franchiseId: fr.id, actorUserId: contestActor(req), kind: "claimed" in out ? "claim" : "add", playerId: String(req.body.add), atMs: clockNow() });
       if ("queued" in out) return res.json({ ok: true, ...out.body });

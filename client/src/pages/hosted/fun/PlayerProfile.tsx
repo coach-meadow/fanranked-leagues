@@ -171,6 +171,19 @@ export function profileFacts(d: any, o: { myFranchiseId: string | null; source: 
   return { mine, free, holdOnly, owners, ownerLabel, ownerValue, rostered, tag, statusLine, healthy, inMinors, drafting };
 }
 
+/** The card's draft facts: who drafted him, whether he is the viewer's or every copy is gone, and his next postseason game. */
+export function draftFacts(d: any, myFranchiseId: string | null) {
+  const dr = d?.draft ?? null;
+  const picks: any[] = dr?.picks ?? [];
+  const draftedBy = picks.length ? picks.map((pk) => `${pk.franchiseName}${pk.franchiseId === myFranchiseId ? " (you)" : ""}, ${pickLabel(pk.round, pk.slotInRound)}`).join("; ") : "Available";
+  const takenByMe = picks.some((pk) => pk.franchiseId === myFranchiseId);
+  const takenOut = picks.length > 0 && (d?.copies ?? 1) <= picks.length;
+  // A minor leaguer does not play his club's October games, so his card names none.
+  const ng = dr?.tags?.prospect ? null : dr?.nextGame ?? null;
+  const nextLine = ng ? `${ROUND_WORDS[ng.round ?? ""] ? `${ROUND_WORDS[ng.round]} · ` : ""}${fmtDay(ng.date)} ${ng.home ? "v" : "@"} ${ng.opp}${ng.start ? ` ${fmtTime(ng.start)}` : ""}${ng.probable ? ` · ${ng.probable}` : ""}` : null;
+  return { dr, picks, draftedBy, takenByMe, takenOut, nextLine };
+}
+
 export function PlayerProfile({ leagueId, myFranchiseId, playerId, name, actions, draft: draftMode, onClose }: { leagueId: string; myFranchiseId: string | null; playerId: string; name?: string; actions?: CardActions; draft?: DraftCardMode; onClose: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -196,14 +209,7 @@ export function PlayerProfile({ leagueId, myFranchiseId, playerId, name, actions
   const today = etToday();
   const tonight = (d?.schedule ?? []).find((g: any) => g.date === today) ?? null;
   const commissioner = !!d?.viewer?.commissioner;
-  const dr = d?.draft ?? null;
-  const picks: any[] = dr?.picks ?? [];
-  const draftedBy = picks.length ? picks.map((pk) => `${pk.franchiseName}${pk.franchiseId === myFranchiseId ? " (you)" : ""}, ${pickLabel(pk.round, pk.slotInRound)}`).join("; ") : "Available";
-  const takenByMe = picks.some((pk) => pk.franchiseId === myFranchiseId);
-  const takenOut = picks.length > 0 && (d?.copies ?? 1) <= picks.length;
-  // A minor leaguer does not play his club's October games, so his card names none.
-  const ng = dr?.tags?.prospect ? null : dr?.nextGame ?? null;
-  const nextLine = ng ? `${ROUND_WORDS[ng.round ?? ""] ? `${ROUND_WORDS[ng.round]} · ` : ""}${fmtDay(ng.date)} ${ng.home ? "v" : "@"} ${ng.opp}${ng.start ? ` ${fmtTime(ng.start)}` : ""}${ng.probable ? ` · ${ng.probable}` : ""}` : null;
+  const { dr, picks, draftedBy, takenByMe, takenOut, nextLine } = draftFacts(d, myFranchiseId);
   // The other two reads of his season beside Gross (shared/baseball/valueViews.ts), and the (i) that explains all three.
   const valueFacts = d?.values ? (
     <>
@@ -421,9 +427,9 @@ function RangeTable({ rows, cols, compact = false, first = "Range" }: { rows: an
  * when the view is opened (GET .../career). The panel opens on it when the in-season views have nothing to draw,
  * which is every league whose season has not started.
  */
-const TIER_COLORS: Record<TierKey, string> = { star: "#498a28", starter: "#8fb35e", bench: "#b4bec9", below: "#e0a0a0" };
+export const TIER_COLORS: Record<TierKey, string> = { star: "#498a28", starter: "#8fb35e", bench: "#b4bec9", below: "#e0a0a0" };
 const TIER_FILLS: Record<TierKey, string> = { star: "#e3efdc", starter: "#eef4ea", bench: "#eceff3", below: "#fbecec" };
-const TIER_NAME: Record<TierKey, string> = { star: "Star", starter: "Starter", bench: "Bench", below: "Below Replacement" };
+export const TIER_NAME: Record<TierKey, string> = { star: "Star", starter: "Starter", bench: "Bench", below: "Below Replacement" };
 /** The name beside the plot, where "Below Replacement" has no room. */
 const TIER_GUTTER_NAME: Record<TierKey, string> = { ...TIER_NAME, below: "Below" };
 const CHART_SURFACE = "hsl(var(--card))", CHART_MUTED = "hsl(var(--muted-foreground))", CHART_INK = "hsl(var(--foreground))", CHART_LINE = "hsl(var(--secondary))";
@@ -443,12 +449,13 @@ function startsLine(year: number, options: readonly number[]): string {
   const older = options.find((y) => y < year);
   return `Starts with the ${year} season.${older != null ? ` Pick ${older} above to see ${older === year - 1 ? "last year's" : `his ${older} season`}.` : ""}`;
 }
-/**
- * `inSeason`: the rolling 7, 15 and 30 games and the season to date
- * only, in a box of its own, Career left to the tab's bars; it opens on the league's own season, and while that season
- * has no games it says when it starts and which season the picker holds.
- */
-function TrendPanel({ trend, moves, seasonValue: leagueSeasonValue, seasonRank, careerPath, trendPath, cols, inSeason = false }: { careerPath: string; trendPath: string; cols: { key: string; label: string; from: "box" | "stat" }[]; trend: { year?: number | null; season: { date: string; dollars: number; rank: number }[]; rolling: TrendRow[]; tiers?: TrendTiers | null }; moves: any[]; seasonValue: number | null; seasonRank: number | null; inSeason?: boolean }) {
+interface TrendProps {
+  careerPath: string; trendPath: string; moves: any[]; seasonValue: number | null; seasonRank: number | null; inSeason?: boolean;
+  trend: { year?: number | null; season: { date: string; dollars: number; rank: number }[]; rolling: TrendRow[]; tiers?: TrendTiers | null };
+}
+/** What the value chart draws, for either look of it: the view and season picked, the points, the league's tiers, the
+ *  first, best and worst of them, and every line of words. The chart itself is the caller's. */
+export function useValueTrend({ trend, seasonValue: leagueSeasonValue, careerPath, trendPath, inSeason = false }: Omit<TrendProps, "moves" | "seasonRank">) {
   const modes = inSeason ? TREND_MODES.filter(([k]) => k !== "career") : TREND_MODES;
   const [mode, setMode] = useState<TrendMode>(() => { const m = trendOpensOn(trend.rolling, trend.season.length); return inSeason && m === "career" ? "30" : m; });
   const [picked, setPicked] = useState<number | null>(null);
@@ -470,6 +477,35 @@ function TrendPanel({ trend, moves, seasonValue: leagueSeasonValue, seasonRank, 
   // The league's own season reads its nightly values while it has them; any other is his line on its full-season pace.
   const nightly = own && trend.season.length >= 2;
   const seasonValue = own ? leagueSeasonValue : null;
+  const tiers = (career ? careerQ.data?.tiers ?? trend.tiers : own ? trend.tiers : fetched?.tiers) ?? null;
+  // A Career point's "date" is its season: the year under the point and in the readout.
+  const pts = (career
+    ? careerRows.map((s) => ({ date: String(s.season), v: s.value as number | null, r: (s.rank ?? null) as number | null }))
+    : mode === "season" && nightly
+    ? trend.season.map((s) => ({ date: s.date, v: s.dollars, r: s.rank as number | null }))
+    : trendPoints(rolling, mode)
+  ).filter((p) => p.v != null) as { date: string; v: number; r: number | null }[];
+  const last = pts[pts.length - 1];
+  const best = pts.reduce((a, b) => (b.r != null && (a.r == null || b.r < a.r) ? b : a), pts[0]);
+  const worst = pts.reduce((a, b) => (b.r != null && (a.r == null || b.r > a.r) ? b : a), pts[0]);
+  const nowTier = tierOf(last?.r ?? null, tiers);
+  const through = last ? `through ${fmtDay(last.date)}${own ? "" : `, ${year}`}` : "";
+  const what = last ? (career ? `What his ${last.date} season earned in this league's settings` : mode === "season" ? (nightly ? `Season value, taken nightly, ${through}` : `His season to date on a full-season pace, ${through}`) : `Last ${mode} games as a full season, ${through}`) : "";
+  const empty = career ? (careerQ.isLoading ? "Loading his seasons." : careerQ.isError ? "His seasons did not load." : careerRows.length ? "" : "No MLB seasons yet.")
+    : yearLoading ? `Loading his ${year} season.` : yearFailed ? `His ${year} season did not load.`
+    : !own ? `Not enough games in ${year} for this view.`
+    : trend.rolling.length === 0 && !nightly && year != null ? (inSeason ? startsLine(year, yearOptions) : `No ${year} games yet.`)
+    : mode === "season" ? "Nightly values start once the league has a few days of snapshots." : "Not enough games yet for a rolling window.";
+  return { modes, mode, setMode, career, careerRows, own, year, yearOptions, setPicked, nightly, rolling, seasonValue, tiers, pts, last, best, worst, nowTier, what, empty };
+}
+
+/**
+ * `inSeason`: the rolling 7, 15 and 30 games and the season to date
+ * only, in a box of its own, Career left to the tab's bars; it opens on the league's own season, and while that season
+ * has no games it says when it starts and which season the picker holds.
+ */
+function TrendPanel({ trend, moves, seasonValue: leagueSeasonValue, seasonRank, careerPath, trendPath, cols, inSeason = false }: TrendProps & { cols: { key: string; label: string; from: "box" | "stat" }[] }) {
+  const { modes, mode, setMode, career, careerRows, own, year, yearOptions, setPicked, nightly, rolling, seasonValue, tiers, pts, last, best, worst, nowTier, what, empty } = useValueTrend({ trend, seasonValue: leagueSeasonValue, careerPath, trendPath, inSeason });
   const [touched, setTouched] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
@@ -479,14 +515,6 @@ function TrendPanel({ trend, moves, seasonValue: leagueSeasonValue, seasonRank, 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const tiers = (career ? careerQ.data?.tiers ?? trend.tiers : own ? trend.tiers : fetched?.tiers) ?? null;
-  // A Career point's "date" is its season: the year under the point and in the readout.
-  const pts = (career
-    ? careerRows.map((s) => ({ date: String(s.season), v: s.value as number | null, r: (s.rank ?? null) as number | null }))
-    : mode === "season" && nightly
-    ? trend.season.map((s) => ({ date: s.date, v: s.dollars, r: s.rank as number | null }))
-    : trendPoints(rolling, mode)
-  ).filter((p) => p.v != null) as { date: string; v: number; r: number | null }[];
   const phone = W < 480;
   const H = phone ? 236 : 276, padL = 38, padT = 20, padB = 22;
   const gutter = tiers ? (phone ? 62 : 84) : 8;
@@ -497,9 +525,6 @@ function TrendPanel({ trend, moves, seasonValue: leagueSeasonValue, seasonRank, 
   const x = (i: number) => x0 + (pts.length > 1 ? (i / (pts.length - 1)) * (x1 - x0) : 0);
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo || 1)) * (plotB - padT);
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
-  const last = pts[pts.length - 1];
-  const best = pts.reduce((a, b) => (b.r != null && (a.r == null || b.r < a.r) ? b : a), pts[0]);
-  const worst = pts.reduce((a, b) => (b.r != null && (a.r == null || b.r > a.r) ? b : a), pts[0]);
   const high = pts.reduce((a, b) => (b.v > a.v ? b : a), pts[0]);
   const low = pts.reduce((a, b) => (b.v < a.v ? b : a), pts[0]);
   // The high's number sits above its point and the low's below; a flat line has neither.
@@ -510,19 +535,11 @@ function TrendPanel({ trend, moves, seasonValue: leagueSeasonValue, seasonRank, 
   const ticks = spacedTicks(tiers ? [tiers.star.dollars, tiers.starter.dollars, tiers.bench.dollars] : [Math.round(lo), Math.round((lo + hi) / 2), Math.round(hi)], y);
   const nSamples = Math.min(pts.length, 8);
   const samples: number[] = pts.length ? Array.from({ length: nSamples }, (_v, k) => Math.round((k / Math.max(1, nSamples - 1)) * (pts.length - 1))) : [];
-  const nowTier = tierOf(last?.r ?? null, tiers);
   const lineName = career ? "Season Value" : mode === "season" ? (nightly ? "Player Value" : "Season to Date Pace") : `Last ${mode} Games`;
-  const through = last ? `through ${fmtDay(last.date)}${own ? "" : `, ${year}`}` : "";
-  const what = last ? (career ? `What his ${last.date} season earned in this league's settings` : mode === "season" ? (nightly ? `Season value, taken nightly, ${through}` : `His season to date on a full-season pace, ${through}`) : `Last ${mode} games as a full season, ${through}`) : "";
   const pick = (next: TrendMode) => { setMode(next); setTouched(null); };
   const pickYear = (next: number) => { setPicked(next); setTouched(null); };
   // Under a Career point: its year, as much of it as the room between two points allows.
   const years = career ? careerYearLabels(pts.map((p) => p.date), pts.length > 1 ? (x1 - x0) / (pts.length - 1) : x1 - x0) : [];
-  const empty = career ? (careerQ.isLoading ? "Loading his seasons." : careerQ.isError ? "His seasons did not load." : careerRows.length ? "" : "No MLB seasons yet.")
-    : yearLoading ? `Loading his ${year} season.` : yearFailed ? `His ${year} season did not load.`
-    : !own ? `Not enough games in ${year} for this view.`
-    : trend.rolling.length === 0 && !nightly && year != null ? (inSeason ? startsLine(year, yearOptions) : `No ${year} games yet.`)
-    : mode === "season" ? "Nightly values start once the league has a few days of snapshots." : "Not enough games yet for a rolling window.";
   const onPoint = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     if (r.width > 0) setTouched(nearestPoint(((e.clientX - r.left) / r.width) * W, x0, x1, pts.length));

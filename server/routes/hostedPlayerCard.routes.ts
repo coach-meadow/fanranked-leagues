@@ -110,7 +110,8 @@ router.get("/api/hosted/leagues/:id/fun/player/:playerId/profile", isAuthenticat
     const keeperOutlook = keeperOutlookKind(m.league as any) != null && profile.owners.length > 0;
     // Contract leagues: the card's Contract tab (GET .../contracts/:playerId/card).
     const contract = contractModeOn((m.league as any).settings);
-    res.json({ ...profile, keeperOutlook, contract, viewer: { commissioner: !!m.isCommissioner, injuryEditor } });
+    // `contract` answers whether the tab shows, so his salary line's numbers go beside it.
+    res.json({ ...profile, salary: profile.contract, keeperOutlook, contract, viewer: { commissioner: !!m.isCommissioner, injuryEditor } });
   } catch (err: any) { replyFailed(res, err, "[player-profile] failed:", `The profile did not load: ${String(err?.message ?? err).slice(0, 200)}`); }
 });
 

@@ -14,7 +14,7 @@ import { isAuthenticated } from "../auth/middleware";
 import { DraftEngineError } from "../hosted/core/errors";
 import { valuesFor } from "../hosted/playerValues";
 import { dynastyPoolSeason } from "../hosted/fun/dynastyShell";
-import { tradeRoster } from "../hosted/tradeRoster";
+import { tradePlayerRows, tradeRoster } from "../hosted/tradeRoster";
 import { generatePicks, listPicks, cashLedger, settleCash } from "../hosted/picks";
 import { acceptTrade, commissionerResolveTrade } from "../hosted/transactionEngine";
 import { pendingConditions, commissionerSettle } from "../hosted/pickConditions";
@@ -61,6 +61,9 @@ router.get("/api/hosted/leagues/:id/trade-block", isAuthenticated, leagueAction(
   const values: Record<string, any> = await valuesFor(m.league, held.map((r) => r.playerId)).catch(() => ({}));
   const dollars = (id: string): number | null => (values[id]?.dollars ?? null);
   const names = Object.fromEntries(Object.entries(facts).filter(([id]) => onBlock.has(id)).map(([id, p]) => [id, { ...p, rank: values[id]?.rank ?? null, dollars: dollars(id) }]));
+  // The Trade Block page prints each player's season in the league's categories, the trade table's own lines.
+  const lines = onBlock.size ? await tradePlayerRows(db, m.league, Array.from(onBlock).map((playerId) => ({ playerId, slot: null }))).catch(() => null) : null;
+  for (const p of lines?.players ?? []) if (names[p.playerId]) Object.assign(names[p.playerId], { stats: p.stats, line: p.line, pitcher: p.pitcher });
   let myWeakest: { group: string; rank: number; teams: number } | null = null;
   if (m.mine) {
     const rosters: Record<string, ValuedPlayer[]> = {};
@@ -69,7 +72,7 @@ router.get("/api/hosted/leagues/:id/trade-block", isAuthenticated, leagueAction(
     const w = weakestGroup(groupRanks(rosters)[m.mine.id], teams);
     if (w) myWeakest = { ...w, teams };
   }
-  return { blocks, playersById: names, myWeakest, season: await dynastyPoolSeason(m.league).catch(() => null) };
+  return { blocks, playersById: names, hitCats: lines?.hitCats ?? [], pitCats: lines?.pitCats ?? [], myWeakest, season: await dynastyPoolSeason(m.league).catch(() => null) };
 }));
 
 /**

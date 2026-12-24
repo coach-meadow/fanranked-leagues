@@ -62,8 +62,7 @@ import { NoScheduleCardView, noScheduleCardFor } from "./OffseasonState";
 import { nextSeasonStart } from "@shared/hosted/offseasonScreens";
 import { STRIP_CARD_STYLE } from "./TeamViewBar";
 import { PreDraftTeam, PreDraftWait, preDraftHead, usePreDraft } from "./PreDraftTeam";
-import { PreDraftSteps, RosterToFill } from "./PreDraftDesktop";
-import { OffseasonNotice } from "./OffseasonNotice";
+import { OffseasonNotice, PreDraftSteps, RosterToFill } from "./lazyParts";
 import { seasonMeetings } from "@shared/hosted/rivalry";
 import { preDraftHiddenModules } from "@shared/hosted/preDraft";
 import { tableInit } from "./tradeInit";
@@ -79,9 +78,9 @@ import { teamInitials } from "./teamInitials";
 // Speed pass: everything off the Team tab loads by tab from its own chunk; see ./lazyParts.
 import {
   SeasonPicker, PastPodium, PastStandings, TeamSettings, LedgerMovesPage, TradeTable, MatchupDetail,
-  KeyDatesLine, HomeMatchups, ScheduleWeeks, CommissionerCard, RecentMoves, MyTeamSnapshot, BestAvailable, ChatPreview, PlayoffAvailable, TradesPanel, WaiversPanel,
+  KeyDatesLine, HomeMatchups, ScheduleWeeks, CommissionerCard, RecentMoves, MyTeamSnapshot, BestAvailable, ChatPreview, PlayoffAvailable, TradesPanel, TradeMarketPage, WaiversPanel,
   TradeBlockPanel, ChatTab, CapSheet, CapSheetCard, DynastySettings, DiscordSetup, DraftHub, DraftSetupPage, SetupChecklist, RoomHouseVote, WhatsNewCard, ImportReview, FantraxLiveDraftCard, WelcomeSheet,
-  NewsFeed, IntlBoard, MatchupSheet, BracketPanel, DuesPanel, PicksBoard, WindowCard, PowerTable, TargetsPanel, CategoryTargetsCard, LineupGradeCard, LineupGradesTable, WinLinesCard, WinLinesPanel, GrandPrizeLeagueCard, RulesTab, InboxSheet, InboxBell, SeasonSchedule, MySeason, DynastyTab, CategoryStandings, HotPanel, ProspectsCard, SeasonLineCard, PowerCard, HotCard,
+  NewsFeed, YourClaims, IntlBoard, MatchupSheet, BracketPanel, DuesPanel, PicksBoard, WindowCard, PowerTable, TargetsPanel, CategoryTargetsCard, LineupGradeCard, LineupGradesTable, WinLinesCard, WinLinesPanel, GrandPrizeLeagueCard, RulesTab, InboxSheet, InboxBell, SeasonSchedule, MySeason, DynastyTab, CategoryStandings, HotPanel, ProspectsCard, SeasonLineCard, PowerCard, HotCard,
   TradeReport, LeagueHistoryHub, LeagueHistoryCard, TeamRail, KeeperMarketCard, DynastyPowerCard, DYNASTY_TAB_PARTS, CONTRACT_TAB_PARTS, useIdlePrefetch,
   MembersList, MembersPanel, BuildScheduleButton, ScheduleComparePanel, ScheduleCompareCard, ChoppingBlock, PlayoffOddsCard, TeamWindowCard, KeeperValueSection,
 } from "./lazyParts";
@@ -207,7 +206,7 @@ export function useDynasty(meta: any) {
     const place = standingsStarted(rows) ? `${ordinal(i + 1)} of ${rows.length}` : noPlaceYetLine(leagueCalendarOf(league.calendar ?? league.settings?.calendar, Number(league.seasonYear)).openingDay, todayIso(), (day) => fmtLeagueDay(day, true));
     return i >= 0 ? { value: recordText(s, rows[i]).split(" ")[0], sub: place, ...(s?.kind === "h2h" && rows[i].pct != null && standingsStarted(rows) ? { pct: pctText(rows[i].pct) } : {}) } : undefined;
   };
-  const ctx: PanelCtx = { leagueId: league.id, seasonYear: league.seasonYear, isCommissioner: !!meta.isCommissioner, myFranchiseId: myFranchiseId ?? null, leagueName: league.name, discord: league.discord, api: league.api, marketplace: league.marketplace, orphans: league.orphans, owners: franchises.map((f: any) => ({ id: f.id, name: f.name, userId: f.userId ?? null })), visibility: league.visibility ?? null, sandbox: league.sandbox ?? null, sandboxes: league.sandboxes ?? [], renewal: league.renewal ?? null, kind: league.kind, leagueType: league.leagueType ?? null, state: league.state, updatedAt: league.updatedAt ?? null, franchises: franchises.map((f: any) => ({ id: f.id, name: f.name, logoUrl: f.logoUrl ?? null })), settings: league.settings ?? {} };
+  const ctx: PanelCtx = { leagueId: league.id, seasonYear: league.seasonYear, isCommissioner: !!meta.isCommissioner, myFranchiseId: myFranchiseId ?? null, leagueName: league.name, discord: league.discord, api: league.api, marketplace: league.marketplace, orphans: league.orphans, owners: franchises.map((f: any) => ({ id: f.id, name: f.name, userId: f.userId ?? null })), visibility: league.visibility ?? null, sandbox: league.sandbox ?? null, sandboxes: league.sandboxes ?? [], renewal: league.renewal ?? null, kind: league.kind, leagueType: league.leagueType ?? null, state: league.state, updatedAt: league.updatedAt ?? null, franchises: franchises.map((f: any) => ({ id: f.id, name: f.name, logoUrl: f.logoUrl ?? null, manager: f.manager ?? null })), settings: league.settings ?? {} };
   return { standings: s, rows, matchups: matchups.data?.matchups ?? [], live: scoreboard.data ?? null, liveConnected: liveScores.connected, viewFid, setViewFid, fname, flogo, fcolor, teamLine, ctx, standingsQ: standings, matchupsQ: matchups };
 }
 
@@ -1379,13 +1378,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
     if (note) return box(LEAGUE_SCREENS[v], <ScreenNote line={note} />);
     switch (v) {
       case "games": return <LiveGamesRail leagueId={league.id} />;
-      case "trades": return (
-        <Card>
-          <CardHead title={LEAGUE_SCREENS.trades} right={<ViewTabs items={[{ key: "table", label: "On the Table" }, { key: "block", label: "Trade Block" }]} active={deskTradeView} onChange={setDeskTradeView as any} />} />
-          {deskTradeView === "table" && <TradesPanel ctx={d.ctx} />}
-          {deskTradeView === "block" && <TradeBlockPanel leagueId={league.id} myFranchiseId={myFranchiseId ?? null} franchises={d.ctx.franchises} ctx={d.ctx} />}
-        </Card>
-      );
+      case "trades": return <LeagueFrameProvider value="navy"><TradeMarketPage ctx={d.ctx} view={deskTradeView} onView={setDeskTradeView} onTeam={openTeam} /></LeagueFrameProvider>;
       case "transactions": return <Card><CardHead title="Transactions" /><LedgerMovesPage leagueId={league.id} /></Card>;
       case "draftSetup": return <DraftSetupPage leagueId={league.id} />;
       default: return leagueModule(screenModule(v), "main");
@@ -1404,7 +1397,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
   ];
   return (
     <LeagueScoringProvider scoring={league.settings?.scoring} settings={league.settings}>
-    <PlayerCardProvider leagueId={league.id} myFranchiseId={myFranchiseId ?? null} actions={cardActions}>
+    <PlayerCardProvider leagueId={league.id} myFranchiseId={myFranchiseId ?? null} desk actions={cardActions}>
     <TradeReportProvider open={report.open}>
     <DeskPage>
       {commishBar.bar}
@@ -1412,7 +1405,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
         actions={myFranchiseId || isCommissioner ? <InboxBell leagueId={league.id} /> : undefined} />
       {report.id ? (
         <Container>
-          <div className="mx-auto max-w-[980px]">
+          <div>
             <button type="button" onClick={report.close} className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-3 text-[13px] font-semibold hover:bg-muted"><span aria-hidden>‹</span> Back</button>
             <TradeReport leagueId={league.id} tradeId={report.id} onOpenTrade={report.open} />
           </div>
@@ -1477,7 +1470,13 @@ export function DynastyDesktop({ meta }: { meta: any }) {
             {review && <TradeTable ctx={d.ctx} init={review} picks={picksQ.data?.picks ?? []} onClose={() => setReview(null)} />}
           </>
         )}
-        {tab === "players" && <><PlayoffAvailable leagueId={league.id} onAddViaTeam={myFranchiseId ? addViaTeam : undefined} views offseason={league.seasonMode?.mode === "offseason"} /><Card><IntlBoard leagueId={league.id} isCommissioner={!!isCommissioner} franchises={franchises} /></Card></>}
+        {tab === "players" && (
+          <LeagueFrameProvider value="navy">
+            <YourClaims ctx={d.ctx} />
+            <PlayoffAvailable leagueId={league.id} onAddViaTeam={myFranchiseId ? addViaTeam : undefined} views offseason={league.seasonMode?.mode === "offseason"} />
+            <Card><IntlBoard leagueId={league.id} isCommissioner={!!isCommissioner} franchises={franchises} /></Card>
+          </LeagueFrameProvider>
+        )}
         {/* Yahoo's league page shape with what FanRanked adds. Left: the week's matchups with record and rank, standings with title odds, the trade market, recent moves, the commissioner. Right: the viewer's snapshot, the best free agents by Player Value, chat, tonight's MLB games. The deeper panels follow below. */}
         {tab === "league" && (
           <>

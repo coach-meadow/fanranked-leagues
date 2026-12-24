@@ -10,13 +10,17 @@ import { useDebounced } from "./useDebounced";
 import { SlidersHorizontal } from "lucide-react";
 import { usePopover } from "./usePopover";
 import { FOCUS } from "./AppShell";
-import { ButtonGroup, SET_CLS } from "./PlayersToolbar";
+import { CardHead } from "./DesktopShell";
+import { useLeagueFrame } from "./leagueFrame";
+import { ButtonGroup, FRAMED_BTN, SET_CLS } from "./PlayersToolbar";
 import { SHOW_ITEMS, hiddenCount, statLabel, type Filters, type Show, type StatCond, type Op } from "./playersFilters";
 import { AGE_CHOICES, GAMES_CHOICES, STARTS_CHOICE, ageLabel, conditionStats } from "@shared/hosted/playersFilters";
 import { useLeagueScoring } from "./leagueScoring";
 
-const sec = "text-[12px] font-bold text-foreground";
+const SEC = "text-[12px] font-bold text-foreground";
 const row = "flex min-h-7 items-center gap-2 text-[13px] text-foreground";
+/** The league pages' frame: navy heads, green boxes, 720px. */
+const FRAMED_SEC = "text-[12.5px] font-semibold text-secondary dark:text-foreground";
 const inp = "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none h-8 rounded-lg border border-border bg-background px-2.5 text-[13px] font-semibold tabular-nums outline-none focus:border-secondary";
 
 export function MoreFiltersPopover({ filters, onApply, countUrl, caps, windowLabel, statKeys, dynasty, shows }: {
@@ -26,6 +30,8 @@ export function MoreFiltersPopover({ filters, onApply, countUrl, caps, windowLab
   shows?: Show[];
 }) {
   const pop = usePopover();
+  const framed = useLeagueFrame() === "navy";
+  const width = framed ? 720 : 600, sec = framed ? FRAMED_SEC : SEC, tick = framed ? "h-4 w-4 shrink-0 accent-primary" : "accent-secondary";
   // A stat condition's choices name the league's own categories and the catalog's short names (K%, BAA), never a key.
   const sctx = useLeagueScoring();
   const [draft, setDraft] = useState<Filters>(filters);
@@ -34,7 +40,9 @@ export function MoreFiltersPopover({ filters, onApply, countUrl, caps, windowLab
   useLayoutEffect(() => {
     if (!pop.open) return;
     const r = pop.triggerRef.current?.getBoundingClientRect();
-    if (r) setAlignRight(r.left + 600 > window.innerWidth - 16);
+    // The framed board names its own edge, so the panel stays inside the card.
+    const edge = pop.triggerRef.current?.closest("[data-board]")?.getBoundingClientRect().right ?? window.innerWidth;
+    if (r) setAlignRight(r.left + width > edge - 16);
   }, [pop.open]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = hiddenCount(filters);
   const set = (patch: Partial<Filters>) => setDraft((d) => ({ ...d, ...patch }));
@@ -50,24 +58,25 @@ export function MoreFiltersPopover({ filters, onApply, countUrl, caps, windowLab
   return (
     <div className="relative">
       <button ref={pop.triggerRef} type="button" aria-haspopup="dialog" aria-expanded={pop.open} onClick={pop.toggle}
-        className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-background px-3 text-[13px] font-semibold ${FOCUS} ${n ? SET_CLS : "border-border"}`}>
-        <SlidersHorizontal className="h-4 w-4" aria-hidden />More Filters
-        {n > 0 && <span className="rounded-full bg-secondary px-[7px] py-px text-[11px] tabular-nums text-secondary-foreground" aria-label={`${n} set`}>{n}</span>}
+        className={`${framed ? `${FRAMED_BTN} font-semibold` : `inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-background px-3 text-[13px] font-semibold ${FOCUS}`} ${n ? SET_CLS : "border-border"}`}>
+        {!framed && <SlidersHorizontal className="h-4 w-4" aria-hidden />}More Filters
+        {n > 0 && framed ? <span className="tabular-nums text-primary" aria-label={`${n} set`}>{n}</span> : n > 0 && <span className="rounded-full bg-secondary px-[7px] py-px text-[11px] tabular-nums text-secondary-foreground" aria-label={`${n} set`}>{n}</span>}
       </button>
       {pop.open && (
-        <div ref={pop.panelRef} role="dialog" aria-label="More Filters" tabIndex={-1} className={`outline-none absolute top-full z-40 mt-2 flex w-[600px] flex-col rounded-xl border border-border bg-background shadow-[0_12px_32px_rgba(15,23,42,0.16)] ${alignRight ? "right-0" : "left-0"}`}>
-          <div className="grid grid-cols-2 gap-[22px] p-[18px]">
-            <div className="flex flex-col gap-4">
+        <div ref={pop.panelRef} role="dialog" aria-label="More Filters" tabIndex={-1} className={`outline-none absolute top-full z-40 mt-2 flex ${framed ? "w-[720px] overflow-hidden" : "w-[600px]"} flex-col rounded-xl border border-border bg-background shadow-[0_12px_32px_rgba(15,23,42,0.16)] ${alignRight ? "right-0" : "left-0"}`}>
+          {framed && <CardHead title="More Filters" />}
+          <div className={framed ? "grid grid-cols-2 px-5 py-4" : "grid grid-cols-2 gap-[22px] p-[18px]"}>
+            <div className={`flex flex-col gap-4${framed ? " pr-5" : ""}`}>
               <fieldset className="flex flex-col gap-1">
                 <legend className={`${sec} mb-1.5`}>Availability</legend>
                 {SHOW_ITEMS.filter((s) => s.key !== "watch" && (!shows || shows.includes(s.key))).map((s) => (
-                  <label key={s.key} className={row}><input type="radio" name="players-avail" checked={draft.show === s.key} onChange={() => set({ show: s.key as Show })} className="accent-secondary" />{s.radio}</label>
+                  <label key={s.key} className={row}><input type="radio" name="players-avail" checked={draft.show === s.key} onChange={() => set({ show: s.key as Show })} className={tick} />{s.radio}</label>
                 ))}
               </fieldset>
               <fieldset className="flex flex-col gap-1">
                 <legend className={`${sec} mb-1.5`}>Health</legend>
-                <label className={row}><input type="checkbox" checked={draft.hideIl} onChange={(e) => set({ hideIl: e.target.checked })} className="accent-secondary" />Hide players on the injured list</label>
-                <label className={row}><input type="checkbox" checked={draft.hideDtd} onChange={(e) => set({ hideDtd: e.target.checked })} className="accent-secondary" />Hide day-to-day players</label>
+                <label className={row}><input type="checkbox" checked={draft.hideIl} onChange={(e) => set({ hideIl: e.target.checked })} className={tick} />Hide players on the injured list</label>
+                <label className={row}><input type="checkbox" checked={draft.hideDtd} onChange={(e) => set({ hideDtd: e.target.checked })} className={tick} />Hide day-to-day players</label>
               </fieldset>
               <div className="flex flex-col gap-2">
                 <span className={sec} id="mf-age">Age</span>
@@ -78,7 +87,7 @@ export function MoreFiltersPopover({ filters, onApply, countUrl, caps, windowLab
                 {!dynasty && <span className="text-[11px] text-muted-foreground">Ages show on dynasty boards.</span>}
               </div>
             </div>
-            <div className="flex flex-col gap-4">
+            <div className={`flex flex-col gap-4${framed ? " border-l border-border pl-5" : ""}`}>
               <div className="flex flex-col gap-2">
                 <span className={sec}>Games {windowLabel ?? "Next 7 Days"}</span>
                 <div className="flex items-center gap-2">
@@ -86,11 +95,11 @@ export function MoreFiltersPopover({ filters, onApply, countUrl, caps, windowLab
                     items={[{ key: "0", label: "Any" }, ...GAMES_CHOICES.map((g) => ({ key: String(g), label: `${g}+`, disabled: !hasG7 }))]} />
                   {!hasG7 && <span className="text-[11px] text-muted-foreground">Coming Soon</span>}
                 </div>
-                <label className={row}><input type="checkbox" checked={draft.playingToday} onChange={(e) => set({ playingToday: e.target.checked })} className="accent-secondary" />Playing today only</label>
+                <label className={row}><input type="checkbox" checked={draft.playingToday} onChange={(e) => set({ playingToday: e.target.checked })} className={tick} />Playing today only</label>
                 {pitcher && (
                   // Probable Pitchers: the two-start quick toggle.
                   <label className={`${row} ${caps.has("probables") ? "" : "text-muted-foreground"}`}>
-                    <input type="checkbox" disabled={!caps.has("probables")} checked={draft.startsMin >= STARTS_CHOICE} onChange={(e) => set({ startsMin: e.target.checked ? STARTS_CHOICE : 0 })} className="accent-secondary" />{STARTS_CHOICE}+ probable starts
+                    <input type="checkbox" disabled={!caps.has("probables")} checked={draft.startsMin >= STARTS_CHOICE} onChange={(e) => set({ startsMin: e.target.checked ? STARTS_CHOICE : 0 })} className={tick} />{STARTS_CHOICE}+ probable starts
                     {!caps.has("probables") && <span className="text-[11px]">Coming Soon</span>}
                   </label>
                 )}
@@ -120,16 +129,16 @@ export function MoreFiltersPopover({ filters, onApply, countUrl, caps, windowLab
                   </div>
                 ))}
                 {condStats.length > 0 && (
-                  <button type="button" onClick={() => set({ conds: [...draft.conds, { stat: condStats[0], op: "gte", value: 0 }] })} className={`self-start text-[12.5px] font-semibold text-primary ${FOCUS}`}>+ Add a Condition</button>
+                  <button type="button" onClick={() => set({ conds: [...draft.conds, { stat: condStats[0], op: "gte", value: 0 }] })} className={`self-start text-[12.5px] font-semibold text-primary ${FOCUS}`}>{framed ? "Add a Condition" : "+ Add a Condition"}</button>
                 )}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 border-t border-border/70 px-[18px] py-3">
-            <button type="button" onClick={reset} className={`text-[13px] font-semibold text-muted-foreground hover:text-foreground ${FOCUS}`}>Reset</button>
+          <div className={`flex items-center border-t border-border/70 ${framed ? "gap-2 px-5 py-3.5" : "gap-2.5 px-[18px] py-3"}`}>
+            <button type="button" onClick={reset} className={framed ? `${FRAMED_BTN} border-border font-semibold` : `text-[13px] font-semibold text-muted-foreground hover:text-foreground ${FOCUS}`}>Reset</button>
             <span className="flex-1" />
-            <button type="button" onClick={() => pop.close()} className={`h-[38px] rounded-lg border border-border bg-background px-4 text-[13px] font-semibold ${FOCUS}`}>Cancel</button>
-            <button type="button" onClick={() => { onApply(draft); pop.close(); }} className={`h-[38px] rounded-lg bg-secondary px-[18px] text-[13px] font-bold tabular-nums text-secondary-foreground ${FOCUS}`}>{count == null ? "Show Players" : `Show ${count.toLocaleString()} ${count === 1 ? "player" : "players"}`}</button>
+            <button type="button" onClick={() => pop.close()} className={framed ? `${FRAMED_BTN} border-border font-semibold` : `h-[38px] rounded-lg border border-border bg-background px-4 text-[13px] font-semibold ${FOCUS}`}>Cancel</button>
+            <button type="button" onClick={() => { onApply(draft); pop.close(); }} className={framed ? `h-8 whitespace-nowrap rounded-[7px] bg-secondary px-3 text-[12.5px] font-semibold tabular-nums text-secondary-foreground ${FOCUS}` : `h-[38px] rounded-lg bg-secondary px-[18px] text-[13px] font-bold tabular-nums text-secondary-foreground ${FOCUS}`}>{count == null ? "Show Players" : `Show ${count.toLocaleString()} ${count === 1 ? "player" : "players"}`}</button>
           </div>
         </div>
       )}

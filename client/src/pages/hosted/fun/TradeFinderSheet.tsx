@@ -12,13 +12,24 @@ import { useQuery } from "@tanstack/react-query";
 import { Sheet, Select } from "./Sheet";
 import { SmallButton, fmtMoney } from "./AppShell";
 import { money } from "./tradeRows";
+import { useWideScreen } from "./TradeDeal";
+import { TradeFinderDesk } from "./TradeFinderDesk";
 import type { PanelCtx } from "./TradesPanel";
 import { FINDER_NOTE, dealAssets, finderNeedsLine, type DealAsset } from "@shared/hosted/tradeFinder";
 
 /** One trade-table asset of a finder deal (shared dealAssets builds them; the app's finder reads the same). */
 export type FinderAsset = DealAsset;
 
-export function TradeFinderSheet({ ctx, onPick, onClose, initialPartner = "", initialTarget = "" }: { ctx: PanelCtx; onPick: (partner: string, give: string[], get: string[], assets?: FinderAsset[]) => void; onClose: () => void; initialPartner?: string; initialTarget?: string }) {
+interface FinderProps { ctx: PanelCtx; onPick: (partner: string, give: string[], get: string[], assets?: FinderAsset[]) => void; onClose: () => void; initialPartner?: string; initialTarget?: string }
+
+export function TradeFinderSheet(props: FinderProps) {
+  const f = useTradeFinder(props);
+  return useWideScreen("(min-width: 900px)") ? <TradeFinderDesk ctx={props.ctx} f={f} onClose={props.onClose} /> : <PhoneFinderSheet ctx={props.ctx} f={f} onClose={props.onClose} />;
+}
+export type TradeFinderState = ReturnType<typeof useTradeFinder>;
+
+/** What the finder is asked for, its deals, and handing one to the trade table. */
+function useTradeFinder({ ctx, onPick, initialPartner = "", initialTarget = "" }: FinderProps) {
   const [partner, setPartner] = useState(initialPartner);
   const [target, setTarget] = useState(initialTarget);
   const [withPicks, setWithPicks] = useState(true);
@@ -33,6 +44,12 @@ export function TradeFinderSheet({ ctx, onPick, onClose, initialPartner = "", in
   const key = `/api/hosted/leagues/${ctx.leagueId}/trades/finder${q.toString() ? `?${q}` : ""}`;
   const { data, isLoading } = useQuery<any>({ queryKey: [key], staleTime: 5 * 60_000 });
   const theirs = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/roster?franchiseId=${partner}`], enabled: !!partner });
+  const propose = (d: any) => onPick(d.partner, d.give.map((p: any) => p.playerId), d.get.map((p: any) => p.playerId), dealAssets(ctx.myFranchiseId ?? "", d));
+  return { partner, setPartner: (v: string) => { setPartner(v); setTarget(""); }, target, setTarget, withPicks, setWithPicks, twoForTwo, setTwoForTwo, threeWay, setThreeWay, data, isLoading, theirs, propose };
+}
+
+function PhoneFinderSheet({ ctx, f, onClose }: { ctx: PanelCtx; f: TradeFinderState; onClose: () => void }) {
+  const { partner, setPartner, target, setTarget, withPicks, setWithPicks, twoForTwo, setTwoForTwo, threeWay, setThreeWay, data, isLoading, theirs, propose } = f;
   const toggle = (on: boolean, set: (v: boolean) => void, label: string) => <SmallButton size="xs" variant={on ? "primary" : "outline"} onClick={() => set(!on)}>{label}</SmallButton>;
   const side = (title: string, players: any[], picks: any[] | undefined, faab: number | undefined, mine: boolean) => (
     <div>
@@ -46,7 +63,7 @@ export function TradeFinderSheet({ ctx, onPick, onClose, initialPartner = "", in
   return (
     <Sheet title="Find a Trade" onClose={onClose} wide>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Select value={partner} onChange={(v) => { setPartner(v); setTarget(""); }}><option value="">Every team</option>{ctx.franchises.filter((f) => f.id !== ctx.myFranchiseId).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>
+        <Select value={partner} onChange={setPartner}><option value="">Every team</option>{ctx.franchises.filter((f) => f.id !== ctx.myFranchiseId).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>
         {partner ? (
           <Select value={target} onChange={setTarget}><option value="">Any player of theirs</option>{(theirs.data?.roster ?? []).map((p: any) => <option key={p.playerId} value={p.playerId}>What would it take: {p.name ?? p.playerId}</option>)}</Select>
         ) : <div className="text-[12px] text-muted-foreground sm:pt-2">Pick a team to ask what it would take for one of their players.</div>}
@@ -70,7 +87,7 @@ export function TradeFinderSheet({ ctx, onPick, onClose, initialPartner = "", in
               {side(d.third ? `${d.partnerName} sends you` : "You get", d.get, d.getPicks, d.getFaab, false)}
               {d.third && side(`${d.third.partnerName} sends ${d.partnerName}`, d.third.fromPartner, undefined, undefined, false)}
             </div>
-            <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[11px] text-muted-foreground">{d.why}</span><SmallButton onClick={() => onPick(d.partner, d.give.map((p: any) => p.playerId), d.get.map((p: any) => p.playerId), dealAssets(ctx.myFranchiseId ?? "", d))}>Propose</SmallButton></div>
+            <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[11px] text-muted-foreground">{d.why}</span><SmallButton onClick={() => propose(d)}>Propose</SmallButton></div>
           </div>
         ))}
       </div>

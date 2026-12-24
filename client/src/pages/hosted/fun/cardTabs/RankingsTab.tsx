@@ -24,11 +24,12 @@ import { CardChip, CardHead, CardNote, CardTile, CardTiles, TABLE, TD, TH } from
 
 const NAVY = "var(--pp-navy)";
 const RED = "hsl(var(--destructive))";
-const MODE_WORD: Record<"dynasty" | "season_long", string> = { dynasty: "dynasty", season_long: "redraft" };
+export const MODE_WORD: Record<"dynasty" | "season_long", string> = { dynasty: "dynasty", season_long: "redraft" };
 
 type StaffTakes = { takes?: { rank: number; updatedAt: string; history: { date: string; rank: number }[] }[] };
 
-export function RankingsTab({ playerId }: { playerId: string }) {
+/** The tab's reads, the view picked, the view choices and the four tiles, for either card's look of them. */
+export function useCardRankings(playerId: string) {
   const page = useQuery<PlayerPagePayload<StaffTakes>>({ queryKey: playerKeys.page(playerId, "baseball"), staleTime: 5 * 60_000 });
   const adpQ = useQuery<{ adp: PlayerMarketAdp | null }>({ queryKey: playerKeys.marketAdp(playerId), staleTime: 10 * 60_000 });
   const marketAdp: CardMarketAdp | undefined = adpQ.data ? adpQ.data.adp ?? { adp: null, sites: [] } : undefined;
@@ -36,17 +37,22 @@ export function RankingsTab({ playerId }: { playerId: string }) {
   const p = page.data;
   const chips = p ? rankViewChipsOf(p.comparison, marketAdp) : [];
   const view: CardRankView = picked ?? chips.find((c) => !c.off)?.key ?? "dynasty";
-  const boardMode = view === "season_long" ? "season_long" : "dynasty";
+  const boardMode: "dynasty" | "season_long" = view === "season_long" ? "season_long" : "dynasty";
   const boards = view !== "adp" && !!p;
   const history = usePlayerBoardHistory<BoardHistory>(playerId, boardMode, { enabled: boards, staleTime: 10 * 60_000 });
   const moves = usePlayerBoardMoves<BoardMoves>(playerId, boardMode, { enabled: boards, staleTime: 10 * 60_000 });
+  const take = p?.staffTakes?.takes?.[0];
+  const staffHistory = take ? (take.history.length ? take.history : [{ date: take.updatedAt, rank: take.rank }]) : [];
+  const tiles = p ? rankTilesOf({ header: p.header, summary: p.summary, comparison: p.comparison, staffHistory, adp: marketAdp }) : [];
+  return { page, p, marketAdp, chips, view, setPicked, boardMode, history, moves, tiles } as const;
+}
+
+export function RankingsTab({ playerId }: { playerId: string }) {
+  const { page, p, marketAdp, chips, view, setPicked, boardMode, history, moves, tiles } = useCardRankings(playerId);
 
   if (page.isLoading) return <Loading pad="px-0" />;
   if (page.error || !p) return <LoadError pad="px-0" error={page.error ?? new Error("No rankings for him.")} retry={() => page.refetch()} />;
 
-  const take = p.staffTakes?.takes?.[0];
-  const staffHistory = take ? (take.history.length ? take.history : [{ date: take.updatedAt, rank: take.rank }]) : [];
-  const tiles = rankTilesOf({ header: p.header, summary: p.summary, comparison: p.comparison, staffHistory, adp: marketAdp });
   const offLines = chips.filter((c) => c.off);
 
   return (

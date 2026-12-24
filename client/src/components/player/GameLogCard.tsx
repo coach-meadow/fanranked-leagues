@@ -21,7 +21,7 @@ import { seasonsOf, type PlayerStatsPayload } from "./playerStats";
 
 type Kind = "hitter" | "pitcher";
 
-const RANGE_TABS: { key: GameLogRange; label: string }[] = [
+export const RANGE_TABS: { key: GameLogRange; label: string }[] = [
   { key: "last10", label: "Last 10" },
   { key: "last30", label: "Last 30" },
   { key: "season", label: "Season" },
@@ -67,7 +67,7 @@ function ilNote(il: PlayerIlStatus | undefined): string | null {
 /** A line of the table: one game alone, or the Total row (the server's keys plus the derived rates). */
 type Line = Record<string, number | null>;
 
-interface Col {
+export interface Col {
   label: string;
   cell: (t: Line) => string;
   /** The value line field the column shows (shared/hosted/ledgerLines.ts categoryLineField), so the player card can mark
@@ -93,7 +93,7 @@ const HIT_COLS: Col[] = [
   { label: "OBP", stat: "obp", cell: (t) => fmt.a3(t.obp), rate: true },
   { label: "SLG", stat: "slg", cell: (t) => fmt.a3(t.slg), rate: true },
 ];
-const PITCH_COLS: Col[] = [
+export const PITCH_COLS: Col[] = [
   { label: "IP", stat: "ip", cell: (t) => fmt.ip(t.ip) },
   count("H", "h"),
   count("ER", "er"),
@@ -105,7 +105,7 @@ const PITCH_COLS: Col[] = [
   { label: "WHIP", stat: "whip", cell: (t) => fmt.f2(t.whip), rate: true },
 ];
 /** The card's hitter columns: the page's with triples after doubles. */
-const CARD_HIT_COLS: Col[] = HIT_COLS.flatMap((c) => (c.stat === "doubles" ? [c, TRIPLES] : [c]));
+export const CARD_HIT_COLS: Col[] = HIT_COLS.flatMap((c) => (c.stat === "doubles" ? [c, TRIPLES] : [c]));
 
 const cellCls = "h-[25px] px-[5px] text-center border-b border-border whitespace-nowrap";
 const rateCls = "px-[7px]";

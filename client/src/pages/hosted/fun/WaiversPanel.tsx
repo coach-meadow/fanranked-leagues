@@ -277,7 +277,7 @@ function WaiversPanelBody({ ctx, compact = false, onTeam }: WaiversPanelProps) {
 }
 
 /** What the viewer's order and the tick boxes on his pending claims do. */
-const ORDER_HELP = "Your claims are decided in this order. Drag a row, or use the arrows. Tick two or more to group them: once a group wins its Most Adds, the rest of it is skipped.";
+export const ORDER_HELP = "Your claims are decided in this order. Drag a row, or use the arrows. Tick two or more to group them: once a group wins its Most Adds, the rest of it is skipped.";
 
 /** The League tab's Waivers head: what is left to bid, large, over the next run. A league that bids nothing names its system. */
 function BidLeft({ ws, data }: { ws: any; data: any }) {

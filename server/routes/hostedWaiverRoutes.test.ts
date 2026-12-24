@@ -22,6 +22,7 @@ mock.module("../db.ts", { namedExports: { db } });
 
 const express = (await import("express")).default;
 const hostedRoutes = (await import("./hosted.routes")).default;
+const rosterDayRoutes = (await import("./hostedRosterDay.routes")).default;
 
 const d: any = db;
 const rows = (r: any): any[] => r?.rows ?? r ?? [];
@@ -58,6 +59,7 @@ async function boot() {
     next();
   });
   app.use(hostedRoutes);
+  app.use(rosterDayRoutes);
   const server = await new Promise<Server>((resolve) => { const s: Server = app.listen(0, "127.0.0.1", () => resolve(s)); });
   return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => new Promise<void>((r) => server.close(() => r())) };
 }
@@ -102,4 +104,40 @@ test("WA9: the claim sheet's route follows the league's timing: an Add at Once f
   assert.deepEqual([c.body.id, c.body.playerId, c.body.status, Number(c.body.bid)], [c.body.claimId, C.p("fa"), "pending", 3]);
   const [lg] = rows(await d.execute(sql`select settings from hosted_leagues where id = ${C.id}::uuid`));
   assert.deepEqual(lg.settings.claimAltDrops?.[c.body.claimId], [C.p("sea")]);
+});
+
+test("the Players tab's move route holds a claim's alternate drops to the claim route's rules", async () => {
+  const L = await seed({ mode: "faab" });
+  await client.exec(`INSERT INTO players (id, name, team, positions) VALUES ('${L.p("a1")}','Spare One','SEA','{OF}'), ('${L.p("a2")}','Spare Two','SEA','{OF}'), ('${L.p("star")}','Protected','SEA','{OF}'), ('${L.p("theirs")}','Theirs','SEA','{OF}')`);
+  await d.insert(hostedRosters).values([
+    ...["a1", "a2", "star"].map((x) => ({ leagueId: L.id, franchiseId: L.f[0], playerId: L.p(x), slot: "BN", acquiredVia: "draft" })),
+    { leagueId: L.id, franchiseId: L.f[1], playerId: L.p("theirs"), slot: "OF", acquiredVia: "draft" },
+  ]);
+  await d.execute(sql`update hosted_leagues set settings = settings || ${JSON.stringify({ cantDrop: { players: [{ playerId: L.p("star") }] } })}::jsonb where id = ${L.id}::uuid`);
+  // The two routes name the claimed player and the drop differently, and answer a bad alternate alike.
+  const viaMove = (alts: unknown, drop: string | null = L.p("sea")) => call("POST", `/api/hosted/leagues/${L.id}/fun/roster/move`, "mem", { add: L.p("fa"), drop, bid: 3, altDropPlayerIds: alts });
+  const viaClaims = (alts: unknown) => call("POST", `/api/hosted/leagues/${L.id}/waivers`, "mem", { playerId: L.p("fa"), dropPlayerId: L.p("sea"), bid: 3, altDropPlayerIds: alts });
+  for (const [alt, code] of [["theirs", "not_found"], ["nobody", "not_found"], ["star", "cant_drop"]] as const) {
+    const [move, claims] = [await viaMove([L.p(alt)]), await viaClaims([L.p(alt)])];
+    assert.deepEqual([move.status, move.body.code], [code === "not_found" ? 404 : 409, code], move.text);
+    assert.deepEqual([claims.status, claims.body.error], [move.status, move.body.error], claims.text);
+  }
+  assert.equal((await d.select().from(hostedWaiverClaims).where(eq(hostedWaiverClaims.leagueId, L.id))).length, 0, "a refused alternate leaves no claim behind");
+
+  const altsOf = async (claimId: string) => rows(await d.execute(sql`select settings from hosted_leagues where id = ${L.id}::uuid`))[0].settings.claimAltDrops?.[claimId];
+  // Two kept, in order, with the first drop and a repeat left out.
+  const ok = await viaMove([L.p("a1"), L.p("sea"), L.p("a1"), L.p("a2"), L.p("yk")]);
+  assert.equal(ok.status, 200, ok.text);
+  assert.deepEqual(await altsOf(ok.body.claimId), [L.p("a1"), L.p("a2")]);
+  // One claim a player at a time, so each of these starts with none waiting.
+  const clear = () => d.delete(hostedWaiverClaims).where(eq(hostedWaiverClaims.leagueId, L.id));
+  // Alternates ride only with a first drop, and a body that is not a list is ignored.
+  await clear();
+  const bare = await viaMove([L.p("a1")], null);
+  assert.equal(bare.status, 200, bare.text);
+  assert.equal(await altsOf(bare.body.claimId), undefined);
+  await clear();
+  const odd = await viaMove("a1");
+  assert.equal(odd.status, 200, odd.text);
+  assert.equal(await altsOf(odd.body.claimId), undefined);
 });

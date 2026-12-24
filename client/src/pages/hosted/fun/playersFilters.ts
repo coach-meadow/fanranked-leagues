@@ -223,7 +223,8 @@ export function boardParams(f: Filters, x: ParamExtras = {}): string {
 
 // ── Sorting ─────────────────────────────────────────────────────────────────
 
-const ASC_FIRST = new Set(["ERA", "WHIP", "L", "BB9", "HR9"]);
+/** Stats a pitcher wants low, so a first press puts the best on top. */
+export const ASC_FIRST: ReadonlySet<string> = new Set(["ERA", "WHIP", "L", "BB9", "HR9"]);
 const TEXT_COLS = new Set(["player", "next", "nextStart", "status"]);
 
 /** The Rank and $ columns' sort keys under each value read. */

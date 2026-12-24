@@ -19,7 +19,7 @@ import { CardInfo, CardTabs, LEAGUE_COL_MARK, LeagueCategoryKey, SideScroll } fr
 import { percentileBand } from "@shared/playerStatsCard";
 import { MINOR_STAT_COLUMNS, SEASON_STAT_COLUMNS, seasonAge, type SeasonStatFormat } from "@shared/baseball/seasonStatSets";
 
-interface StatsResponse {
+export interface StatsResponse {
   hittingSeasons: Record<string, any>[];
   pitchingSeasons: Record<string, any>[];
   hittingCareer: Record<string, any> | null;
@@ -31,7 +31,7 @@ interface StatsResponse {
 }
 
 /** Season -> stat key -> league percentile, per kind (GET /api/players/:id/stat-percentiles). */
-interface StatPercentilesResponse {
+export interface StatPercentilesResponse {
   hitting: Record<string, Record<string, number>>;
   pitching: Record<string, Record<string, number>>;
 }
@@ -51,16 +51,16 @@ export interface Col {
 }
 
 type MlbSet = "std" | "adv" | "sc";
-type StatSet = MlbSet | "mil";
+export type StatSet = MlbSet | "mil";
 
-const SET_LABELS: Record<StatSet, string> = {
+export const SET_LABELS: Record<StatSet, string> = {
   std: "Standard",
   adv: "Advanced",
   sc: "Statcast",
   mil: "Minors",
 };
 /** Sets whose stats have a career total (Statcast has no career line). */
-const CAREER_SETS = new Set<MlbSet>(["std", "adv"]);
+export const CAREER_SETS = new Set<MlbSet>(["std", "adv"]);
 
 /** How each format prints here (the lists and their units: shared/baseball/seasonStatSets.ts). */
 const SET_FMT: Record<SeasonStatFormat, (v: any) => string> = { int: intFmt, rate: avgFmt, hundredth: eraFmt, tenth: decFmt, pct: pctFmt };
@@ -69,20 +69,20 @@ const setsOf = (side: "hitters" | "pitchers"): Record<MlbSet, Col[]> => ({
   adv: SEASON_STAT_COLUMNS[side].adv.map((c) => ({ key: c.key, label: c.label, fmt: SET_FMT[c.format] })),
   sc: SEASON_STAT_COLUMNS[side].sc.map((c) => ({ key: c.key, label: c.label, fmt: SET_FMT[c.format] })),
 });
-const HIT_SETS = setsOf("hitters");
-const PITCH_SETS = setsOf("pitchers");
+export const HIT_SETS = setsOf("hitters");
+export const PITCH_SETS = setsOf("pitchers");
 
 // Minor-league columns (the list: shared/baseball/seasonStatSets.ts MINOR_STAT_COLUMNS). Statcast trio (EV/Brl%/HH%)
 // is AAA-only → renders "—" at lower levels where Hawk-Eye coverage doesn't exist. `hi` marks the headline columns.
 const minorCols = (side: "hitters" | "pitchers", hi: ReadonlySet<string>): Col[] =>
   MINOR_STAT_COLUMNS[side].map((c) => ({ key: c.key, label: c.label, fmt: SET_FMT[c.format], hi: hi.has(c.key) || undefined }));
-const MINOR_HIT_COLS = minorCols("hitters", new Set(["hr", "ops", "exitVelocity"]));
-const MINOR_PITCH_COLS = minorCols("pitchers", new Set(["era", "so"]));
+export const MINOR_HIT_COLS = minorCols("hitters", new Set(["hr", "ops", "exitVelocity"]));
+export const MINOR_PITCH_COLS = minorCols("pitchers", new Set(["era", "so"]));
 
 // Interleave season totals with their per-level detail rows. A detail row is
 // only emitted when a season actually spans more than one level (otherwise the
 // total already is that single level). Detail rows are tagged for muted styling.
-function buildMinorRows(
+export function buildMinorRows(
   totals: Record<string, any>[],
   levels: Record<string, any>[],
   showLevels: boolean,

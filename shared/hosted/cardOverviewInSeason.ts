@@ -240,14 +240,30 @@ export function recentGames(o: { log: readonly OverviewLogGame[]; cats: readonly
 
 /* ------------------------------------------------------------ In This League ---- */
 
-/** Who has him here and where he plays for them, and his season value and rank with his last 30 days' value. */
-export function leagueTiles(o: { ownerText: string | null; slot: string | null | undefined; values: { dollars: number; rank: number | null } | null | undefined; ranges: readonly OverviewRange[] }): OverviewTile[] {
+interface LeagueSpot { ownerText: string | null; slot: string | null | undefined; values: { dollars: number; rank: number | null } | null | undefined; ranges: readonly OverviewRange[] }
+/** Where he plays for the team that has him ("Starting at C", "On the IL"); "Free to add" for a free agent. */
+function lineupWords(o: Pick<LeagueSpot, "ownerText" | "slot">): string | null {
   const slot = o.slot ?? null;
-  const where = !o.ownerText ? "Free to add" : !slot ? null : isIlSlot(slot) ? "On the IL" : slot === "bench" || slot === "BN" ? "On the bench" : slot === "minors" || slot === "MiLB" ? "In the minors" : `Starting at ${slot}`;
+  return !o.ownerText ? "Free to add" : !slot ? null : isIlSlot(slot) ? "On the IL" : slot === "bench" || slot === "BN" ? "On the bench" : slot === "minors" || slot === "MiLB" ? "In the minors" : `Starting at ${slot}`;
+}
+
+/** Who has him here and where he plays for them, and his season value and rank with his last 30 days' value. */
+export function leagueTiles(o: LeagueSpot): OverviewTile[] {
   const r30 = o.ranges.find((r) => r.key === "30");
   return [
-    { label: "On", value: o.ownerText ?? "Free Agent", sub: where, tone: null },
+    { label: "On", value: o.ownerText ?? "Free Agent", sub: lineupWords(o), tone: null },
     { label: "Season Value", value: o.values ? `${fmtValue(o.values.dollars)}${o.values.rank != null ? ` · #${o.values.rank}` : ""}` : "-", sub: r30?.value != null ? `Last 30 days: ${fmtValue(r30.value)}` : null, tone: null },
+  ];
+}
+
+/** The same facts as a list of label and value (the desktop hosted card, Dec 24 2026); a line it has no word for reads "-". */
+export function leagueFacts(o: LeagueSpot): { label: string; value: string }[] {
+  const r30 = o.ranges.find((r) => r.key === "30");
+  return [
+    { label: "On", value: o.ownerText ?? "Free Agent" },
+    { label: "Lineup", value: lineupWords(o) ?? "-" },
+    { label: "Season Value", value: o.values ? `${fmtValue(o.values.dollars)}${o.values.rank != null ? `, #${o.values.rank}` : ""}` : "-" },
+    { label: "Last 30 Days", value: r30?.value != null ? fmtValue(r30.value) : "-" },
   ];
 }
 

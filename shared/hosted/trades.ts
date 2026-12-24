@@ -586,6 +586,8 @@ export interface TradeDealAsset {
   age?: number | null; eta?: string | number | null;
   /** This season's line in the league's own categories (hitCats or pitCats). */
   stats?: Record<string, number | null>;
+  /** The same season's standard line (a pitcher's innings, a points league's columns). */
+  line?: Record<string, number | null> | null;
   prospect?: { rank: number; sources: number } | null;
   earned?: DealDollars | null;
   projected?: DealDollars | null;
@@ -593,6 +595,8 @@ export interface TradeDealAsset {
   contract?: { salary: number; /** A contract league: the years left on his deal ("3 Years Left"), which a trade carries unchanged. */ years?: string | null } | null;
   since?: { dollars: number } | null;
   onIl?: boolean; inMinors?: boolean;
+  /** The slot he fills on the roster he is on now ("OF", "bench"). */
+  slot?: string | null;
   /** Pick round, for the tile (R2). */
   round?: number;
 }

@@ -13,6 +13,8 @@ import { fmtProjStat, fmtPts } from "./numbers";
 import { catsAfterLead } from "@shared/hosted/categoryOrder";
 import { catLabel, LEAD_LABEL, orderCats, PTS_EMPHASIS, rowLeadCell, rowStat } from "./rosterRow";
 import { TeamViewCell } from "./TeamViewCell";
+import { StatcastText, statcastShade } from "./statcastShade";
+import { shapedCell } from "./TeamViewShapes";
 import { leadColumns, viewColumns, type TeamPeriod, type TeamViewDef, type ViewColumn } from "./teamViews";
 
 /** The group the view's columns sit under on the board (its header names the period, as My Team's spanning row does). */
@@ -47,21 +49,39 @@ export interface ViewColumnsInput {
   measure: (text: string) => number;
   /** Statcast's Values + Percentile: each value shows its percentile beside it. */
   pct?: boolean;
+  /** The navy frame: every stat column one width, and a Statcast cell shaded by percentile in place of its bar. */
+  framed?: boolean;
+}
+
+/** The views whose columns are not one kind of number, so each keeps its own width. */
+const MIXED = new Set(["trends", "sched", "board"]);
+/** One width for every stat column of a framed view, the widest one's. */
+function even(cols: BoardCol[], input: ViewColumnsInput): BoardCol[] {
+  if (!input.framed || MIXED.has(input.view.key)) return cols;
+  const w = Math.max(...cols.map((c) => (c.key === "view:lead-HAB" ? 0 : c.w)));
+  return cols.map((c) => (c.key === "view:lead-HAB" ? c : { ...c, w }));
 }
 
 /** Cell padding on the board (px-1.5 on each side) against My Team's (px-1): the board's columns are 4px wider. */
 const PAD = 4;
 /** Room for the 44px z-score bar beside its number, which shows from 72px of cell (TeamViewCell ZBar). */
 const Z_BAR_W = 84;
+/** Framed, the columns share the card: a wide enough one still draws the bar, a crowded board keeps the colored number. */
+const Z_FRAMED_W = 62;
 const STAT_W = 52;
+/** Framed, a Schedule day: a pitcher's name at 11px on one line. */
+const SCHED_W = 88;
 const dash = <span className="text-muted-foreground/60">-</span>;
 
 /** Statcast's Values + Percentile: room for a three-digit percentile beside a value like ".318" (10px "100", a 4px gap). */
 const STATCAST_PCT_W = 64;
 
 function width(c: ViewColumn, input: ViewColumnsInput): number {
-  const floor = c.kind === "z" ? Z_BAR_W : c.kind === "statcast" && input.pct ? STATCAST_PCT_W : Math.max(STAT_W, (input.view.cells?.minWidth ?? 0) + PAD);
-  const own = Math.max(c.w ?? 0, floor, Math.ceil(input.measure(c.label)) + 16);
+  const floor = c.kind === "z" ? (input.framed ? Z_FRAMED_W : Z_BAR_W) : c.kind === "statcast" && input.pct ? STATCAST_PCT_W : Math.max(STAT_W, (input.view.cells?.minWidth ?? 0) + PAD);
+  const own = Math.max(c.w ?? 0, floor, input.framed ? Math.ceil(input.measure(c.label) * 0.96) + 12 : Math.ceil(input.measure(c.label)) + 16);
+  // Framed, a Statcast cell has no bar to make room for: its header at the frame's smaller size sets the width.
+  if (input.framed && c.kind === "statcast") return Math.max(48, Math.ceil(input.measure(c.label) * 0.96) + 11);
+  if (input.framed && c.kind === "sched") return SCHED_W;
   return own * (c.span ?? 1);
 }
 
@@ -71,10 +91,13 @@ export function playersViewColumns(input: ViewColumnsInput): BoardCol[] {
   const all = orderCats(input.cats.filter((c) => c !== "PTS"), slot);
   const cells = viewColumns(view, slot, all, input.points, { date: input.date, sctx: input.sctx });
   if (cells) {
-    return cells.map((c): BoardCol => ({
+    const shaded = (c: ViewColumn) => !!input.framed && c.kind === "statcast";
+    const val = (p: any, c: ViewColumn) => input.cellsOf(p)?.[c.key] as { v?: unknown; p?: unknown } | null | undefined;
+    return even(cells.map((c): BoardCol => ({
       key: `view:${c.key}`, group: VIEW_GROUP, label: c.label, w: width(c, input), sortKey: null, center: c.center,
-      cell: (p) => (input.skip(p) ? dash : <TeamViewCell kind={c.kind} cat={c.key} value={input.cellsOf(p)?.[c.key]} digits={c.digits} pct={input.pct} />),
-    }));
+      ...(shaded(c) ? { cellClass: (p: any) => (input.skip(p) ? "" : statcastShade(val(p, c))) } : {}),
+      cell: (p) => (input.skip(p) ? dash : shaded(c) ? <StatcastText cat={c.key} value={val(p, c)} pct={!!input.pct} /> : input.framed && c.kind === "sched" ? shapedCell("sched", input.cellsOf(p)?.[c.key], c.digits, true) : <TeamViewCell kind={c.kind} cat={c.key} value={input.cellsOf(p)?.[c.key]} digits={c.digits} pct={input.pct} />),
+    })), input);
   }
   // Projections (My Team prints it the same way): a points league's points lead, then H/AB and PA or IP and Starts, then
   // the categories after the lead, each to the tenth.
@@ -88,5 +111,5 @@ export function playersViewColumns(input: ViewColumnsInput): BoardCol[] {
     const label = catLabel(c, input.sctx);
     out.push({ key: `view:${c}`, group: VIEW_GROUP, label, w: Math.max(STAT_W, Math.ceil(input.measure(label)) + 16), sortKey: null, cell: (p) => text(p, (l) => rowStat(c, l, fmtProjStat)) });
   }
-  return out;
+  return even(out, input);
 }

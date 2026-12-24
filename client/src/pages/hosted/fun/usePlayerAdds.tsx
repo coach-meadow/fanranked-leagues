@@ -13,6 +13,7 @@ import { useOptimisticAction } from "./useOptimisticAction";
 import { isFreeAgentBoardKey, takeFromBoard } from "./optimistic";
 import { invalidateLeague } from "./leagueKeys";
 import { ConfirmMoveSheet } from "./ConfirmSheet";
+import { AddPlayerSheet } from "./AddPlayerSheet";
 import { dropNoteFor, queuedWhen, moveReceipt, claimReceipt, type AddViaTeam } from "./AddFromTeam";
 import { fromBoardRow, fromRosterRow } from "./PlayerMoveCard";
 import type { PickupRule } from "@shared/hosted/salaryCost";
@@ -26,7 +27,8 @@ export type WaiverInfo = { mode: string; nextRunAt: string | null; minBid: numbe
   /** The open pickups window, where the league runs one. */
   openPickups?: { open: boolean; closesAt: string | null; nextOpensAt: string | null; line: string | null } | null } | null;
 
-export function usePlayerAdds({ leagueId, data, list, onAddViaTeam, off = false }: { leagueId: string; data: any; list: any[]; onAddViaTeam?: (a: AddViaTeam) => void; off?: boolean }) {
+export function usePlayerAdds({ leagueId, data, list, onAddViaTeam, off = false, onPage = false }: { leagueId: string; data: any; list: any[]; onAddViaTeam?: (a: AddViaTeam) => void; off?: boolean;
+  /** The desktop Players tab in its frame: the add opens a sheet here, with My Team one link away (AddPlayerSheet). */ onPage?: boolean }) {
   const { toast } = useToast();
   // Add a free agent: the gutter button opens a confirmation sheet; the sheet refuses when the
   // roster is at its ceiling unless a drop is chosen. My roster (for the drop picker) loads when the sheet opens.
@@ -41,6 +43,7 @@ export function usePlayerAdds({ leagueId, data, list, onAddViaTeam, off = false 
   const budgetCounts = !limitReason ? moveBudgetLine(budget, "adds") : null;
   const budgetLine = budgetCounts ? `${budgetCounts}.` : null;
   const [adding, setAdding] = useState<any | null>(null);
+  const [via, setVia] = useState<AddViaTeam | null>(null);
   // Hardening plan 4.5: the claim sheet knows what this week's claims already cost.
   const wv = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/waivers`], staleTime: 30_000, enabled: !off });
   const myPending: any[] = (wv.data?.claims ?? []).filter((c: any) => c.status === "pending" && c.franchiseId === wv.data?.mine);
@@ -59,7 +62,7 @@ export function usePlayerAdds({ leagueId, data, list, onAddViaTeam, off = false 
   // claim on him; a player on waivers goes by the waiver mode.
   const claimSystemFor = (p: any): string | null => (waivers ? rowClaimSystem(waivers.mode, waivers.freeAgentsNow, p?.waiversUntil) : null);
   const claimFor = (p: any) => claimSystemFor(p) != null;
-  const mine = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/team-day`], enabled: !!adding });
+  const mine = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/team-day`], enabled: !!adding || !!via });
   const myPlayers: any[] = [...(mine.data?.hitters ?? []), ...(mine.data?.pitchers ?? [])];
   // Speed pass: an add that lands now leaves the free-agent lists on the tap and the sheet closes;
   // a claim, or an add that waits for midnight, keeps the player listed. A refusal puts him back and says why.
@@ -84,7 +87,7 @@ export function usePlayerAdds({ leagueId, data, list, onAddViaTeam, off = false 
   // Add or Claim: to My Team to pick the drop in the roster's own format, else the confirmation sheet.
   const startAdd = (p: any) => {
     if (onAddViaTeam) {
-      onAddViaTeam({
+      (onPage ? setVia : onAddViaTeam)({
         add: fromBoardRow(p),
         claim: claimFor(p) && waivers ? { mode: claimSystemFor(p) ?? waivers.mode, nextRunAt: p?.claimRunsAt ?? waivers.nextRunAt, minBid: waivers.minBid, faabRemaining, bidLimit, pendingCount: myPending.length, pendingBids: myPending.reduce((s: number, c: any) => s + Number(c.bid ?? 0), 0), highBid: highBidOf(p?.id) } : null,
         contract,
@@ -109,7 +112,10 @@ export function usePlayerAdds({ leagueId, data, list, onAddViaTeam, off = false 
     void apiRequest("GET", `/api/hosted/leagues/${leagueId}/fun/available?id=${encodeURIComponent(pend.playerId)}`)
       .then((r) => r.json()).then((j) => { const hit = j?.players?.[0]; if (hit) startAdd(hit); }).catch(() => { /* the card's add stays a tap away */ });
   }, [list.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sheet = adding ? (
+  const sheet = via ? (
+    <AddPlayerSheet key={via.add.id} leagueId={leagueId} adding={via} roster={{ count: roster?.count ?? 0, max: roster?.max ?? 0 }} players={myPlayers} loading={mine.isLoading}
+      onPickOnTeam={onAddViaTeam ? () => { setVia(null); onAddViaTeam(via); } : undefined} onClose={() => setVia(null)} />
+  ) : adding ? (
     <ConfirmMoveSheet leagueId={leagueId} add={fromBoardRow(adding)}
       drop={dropId ? (() => { const d = myPlayers.find((p) => p.playerId === dropId); return d ? fromRosterRow(d) : null; })() : null}
       roster={{ count: roster?.count ?? 0, max: roster?.max ?? 0 }}

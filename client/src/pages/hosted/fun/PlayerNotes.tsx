@@ -20,7 +20,8 @@ interface NotesView { mine: { text: string; at: string } | null; league: LeagueN
 
 const areaCls = "min-h-[84px] w-full rounded-md border border-border bg-background px-3 py-2 text-[13.5px] leading-relaxed";
 
-export function PlayerNotesPanel({ leagueId, playerId, commissioner }: { leagueId: string; playerId: string; commissioner: boolean }) {
+/** The notes read and every write on it (save, clear, post, edit, delete, who may post), for either card's look of them. */
+export function usePlayerNotes(leagueId: string, playerId: string) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const key = `/api/hosted/leagues/${leagueId}/fun/player-notes?playerId=${encodeURIComponent(playerId)}`;
@@ -46,9 +47,14 @@ export function PlayerNotesPanel({ leagueId, playerId, commissioner }: { leagueI
     try { await apiRequest("PUT", `/api/hosted/leagues/${leagueId}/fun/player-notes/settings`, { leagueNotesBy: by }); qc.invalidateQueries({ queryKey: [key] }); }
     catch (e) { toast({ title: "Not saved", description: errMsg(e), variant: "destructive" }); }
   };
+  const dirty = mine.trim() !== (d?.mine?.text ?? "");
+  return { q, d, mine, setMine, draft, setDraft, editing, setEditing, busy, put, setBy, dirty };
+}
+
+export function PlayerNotesPanel({ leagueId, playerId, commissioner }: { leagueId: string; playerId: string; commissioner: boolean }) {
+  const { q, d, mine, setMine, draft, setDraft, editing, setEditing, busy, put, setBy, dirty } = usePlayerNotes(leagueId, playerId);
   if (q.isLoading) return <div className="text-[13px] text-muted-foreground">Loading notes...</div>;
   if (!d) return <div className="text-[13px] text-muted-foreground">Notes did not load. <button type="button" onClick={() => q.refetch()} className="font-semibold text-primary">Try again</button></div>;
-  const dirty = mine.trim() !== (d.mine?.text ?? "");
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="flex flex-col gap-1.5">

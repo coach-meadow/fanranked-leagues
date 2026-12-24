@@ -37,7 +37,7 @@ import { fromRosterRow } from "./PlayerMoveCard";
 import { ColumnValueInput, type ShownColumn } from "./RosterColumnCells";
 import { ValueReadSelect, useSeasonValueView } from "./SeasonValuePicker";
 import { RosterTable, TunedTotals } from "./RosterTable";
-import { TeamLogViews } from "./TeamLogViews";
+import { TeamLogViews } from "./lazyParts";
 import { RosterSkeleton } from "./Skeletons";
 import { LogSideToggle, TeamLogTable, logPeriodPhrase, logSide, LOG_OUT_PENDING, type LogSide } from "./TeamLog";
 import { TeamHead, TeamPeriodRow, isPastSeason, useTeamView } from "./TeamViewBar";

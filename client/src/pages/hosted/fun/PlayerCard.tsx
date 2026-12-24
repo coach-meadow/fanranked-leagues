@@ -12,6 +12,9 @@ import { PickHimButtons, pickSides } from "./PickHimButtons";
 // The profile loads on the first tap, not with the league page (speed pass, Sep 26 2026); the league shells warm it when idle.
 export const preloadPlayerProfile = () => import("./PlayerProfile");
 const PlayerProfile = lazy(() => preloadPlayerProfile().then((m) => ({ default: m.PlayerProfile })));
+/** The desktop hosted league's card, loaded the same way. */
+const preloadDeskCard = () => import("./deskCard/DeskCard");
+const DeskCard = lazy(() => preloadDeskCard().then((m) => ({ default: m.DeskCard })));
 import { intentProps, playerProfileKey } from "./prefetch";
 import { useHostedLook } from "../phone/hostedLookContext";
 import type { HostedPlayerCardProps } from "../phone/screens/player/PlayerCardScreen";
@@ -29,10 +32,11 @@ export type CardActions = {
   save?: (p: CardPlayer, saved: boolean) => void;
   isSaved?: (playerId: string) => boolean;
 };
-type Ctx = { leagueId: string; myFranchiseId: string | null; open: (id: string, name?: string) => void };
+type Ctx = { leagueId: string; myFranchiseId: string | null; open: (id: string, name?: string) => void; /** Starts loading the card this page opens. */ warm: () => void };
 const CardCtx = createContext<Ctx | null>(null);
 
-export function PlayerCardProvider({ leagueId, myFranchiseId, actions, children }: { leagueId: string; myFranchiseId: string | null; actions?: CardActions; children: ReactNode }) {
+/** `desk`: the desktop league page's own card (deskCard/). Every other page opens the card it always has. */
+export function PlayerCardProvider({ leagueId, myFranchiseId, actions, desk = false, children }: { leagueId: string; myFranchiseId: string | null; actions?: CardActions; desk?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState<{ id: string; name?: string } | null>(null);
   const value = useMemo<Ctx>(
     () => ({
@@ -42,8 +46,9 @@ export function PlayerCardProvider({ leagueId, myFranchiseId, actions, children 
         trackPlayerTouch({ id, name }, "league_card");
         setOpen({ id, name });
       },
+      warm: () => { void (desk ? preloadDeskCard() : preloadPlayerProfile()); },
     }),
-    [leagueId, myFranchiseId],
+    [leagueId, myFranchiseId, desk],
   );
   // Hosted Leagues on Phones: inside the hosted phone shell only, the spec's card (registered by slice H1)
   // takes today's props; everywhere else, today's profile. Reading the look loads no phone code.
@@ -54,6 +59,7 @@ export function PlayerCardProvider({ leagueId, myFranchiseId, actions, children 
       {/* The profile (PlayerProfile.tsx) replaces the card sheet; the provider and PlayerName stay. */}
       {open && <Suspense fallback={null}>{HostedCard
         ? <HostedCard leagueId={leagueId} myFranchiseId={myFranchiseId} playerId={open.id} name={open.name} actions={actions} onClose={() => setOpen(null)} />
+        : desk ? <DeskCard leagueId={leagueId} myFranchiseId={myFranchiseId} playerId={open.id} name={open.name} actions={actions} onClose={() => setOpen(null)} />
         : <PlayerProfile leagueId={leagueId} myFranchiseId={myFranchiseId} playerId={open.id} name={open.name} actions={actions} onClose={() => setOpen(null)} />}</Suspense>}
     </CardCtx.Provider>
   );
@@ -80,7 +86,7 @@ export function PlayerName({ id, name, className = "", noTouchTarget }: { id: st
   if (!ctx) return <>{HAS_PLAYER_PAGES ? <Link href={`/player/${id}`} className={className}>{name}</Link> : <span className={className}>{name}</span>}{mark}</>;
   // Speed pass: the profile starts loading on hover, press or focus, so it opens on its data.
   const intent = intentProps(qc, playerProfileKey(ctx.leagueId, id));
-  const warm = () => { void preloadPlayerProfile(); };
+  const { warm } = ctx;
   return <><button type="button" onPointerEnter={() => { warm(); intent.onPointerEnter(); }} onPointerDown={() => { warm(); intent.onPointerDown(); }} onFocus={() => { warm(); intent.onFocus(); }} data-no-touch-target={noTouchTarget ? "" : undefined} className={`inline-block max-w-full align-bottom text-left ${className}`} onClick={(e) => { e.stopPropagation(); ctx.open(id, name); }}>{name}</button>{mark}</>;
 }
 

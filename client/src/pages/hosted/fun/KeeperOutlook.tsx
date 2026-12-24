@@ -30,7 +30,7 @@ function Tile({ t }: { t: OutlookTile }) {
 }
 
 /** The legend's keys mirror the marks: a line with its dot or square, and the band as a wash. */
-function LegendKey({ kind }: { kind: "value" | "range" | "cost" }) {
+export function LegendKey({ kind }: { kind: "value" | "range" | "cost" }) {
   if (kind === "range") return <svg width="22" height="10" aria-hidden="true"><rect x="1" y="2" width="20" height="6" rx="2" fill={VALUE} fillOpacity={0.16} /></svg>;
   const color = kind === "value" ? VALUE : COST;
   return (
@@ -62,9 +62,15 @@ function ChartTooltip({ active, payload, priced }: { active?: boolean; payload?:
 }
 
 /** A direct label at the first and last point only (label selectively), beside the mark. */
-const endLabel = (rows: Row[], text: (s: OutlookSeason) => string, dy: number) => (props: any) => {
+const endLabel = (rows: Row[], text: (s: OutlookSeason) => string, dy: number, every = false) => (props: any) => {
   const { x, y, index } = props;
-  if (x == null || y == null || (index !== 0 && index !== rows.length - 1)) return null;
+  if (x == null || y == null || (!every && index !== 0 && index !== rows.length - 1)) return null;
+  if (every) {
+    // Above the higher of the season's two points and under the lower, so two close ones never write over each other.
+    const { value, cost } = rows[index], isValue = dy < 0;
+    const above = value == null || cost == null || value === cost ? isValue : isValue === value > cost;
+    return <text x={x} y={y + (above ? -12 : 22)} textAnchor="middle" fontSize={13} fontWeight={600} fill="hsl(var(--foreground))">{text(rows[index].s)}</text>;
+  }
   const last = index === rows.length - 1;
   return <text x={last ? x - 10 : x + 10} y={y + dy} textAnchor={last ? "end" : "start"} fontSize={12} fontWeight={600} fill="hsl(var(--foreground))">{text(rows[index].s)}</text>;
 };
@@ -75,12 +81,13 @@ function CostSquare(props: any) {
   return <rect key={`c${index}`} x={cx - 5} y={cy - 5} width={10} height={10} rx={2} fill={COST} stroke={SURFACE} strokeWidth={2} />;
 }
 
-function CostValueChart({ p, priced }: { p: PlayerOutlookPayload["player"]; priced: boolean }) {
+/** `every`: a label on each point, not the ends alone (the desktop hosted card, Dec 24 2026). */
+export function CostValueChart({ p, priced, every = false }: { p: PlayerOutlookPayload["player"]; priced: boolean; every?: boolean }) {
   const rows: Row[] = p.chart.map((c, i) => ({ season: String(c.season), value: c.value, band: c.band, cost: c.cost, s: p.seasons[i] }));
   return (
-    <div role="img" aria-label={p.summary} className="h-[220px] sm:h-[270px]">
+    <div role="img" aria-label={p.summary} className={every ? "h-[300px]" : "h-[220px] sm:h-[270px]"}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={rows} margin={{ top: 14, right: 16, left: 0, bottom: 0 }} accessibilityLayer>
+        <ComposedChart data={rows} margin={{ top: every ? 26 : 14, right: 16, left: 0, bottom: 0 }} accessibilityLayer>
           <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeWidth={1} />
           <XAxis dataKey="season" tick={AXIS_TEXT} tickLine={false} axisLine={{ stroke: "hsl(var(--border))" }} tickMargin={6} height={24} padding={{ left: 24, right: 24 }} />
           <YAxis tick={AXIS_TEXT} tickLine={false} axisLine={false} width={44} tickMargin={4} tickFormatter={(v: number) => `${v < 0 ? "-" : ""}$${Math.abs(Math.round(v))}`} domain={[(min: number) => Math.min(0, Math.floor(min)), "auto"]} allowDecimals={false} />
@@ -88,11 +95,11 @@ function CostValueChart({ p, priced }: { p: PlayerOutlookPayload["player"]; pric
           <Area dataKey="band" stroke="none" fill={VALUE} fillOpacity={0.14} isAnimationActive={false} activeDot={false} />
           <Line dataKey="value" stroke={VALUE} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" connectNulls isAnimationActive={false}
             dot={{ r: 5, fill: VALUE, stroke: SURFACE, strokeWidth: 2 }} activeDot={{ r: 6, fill: VALUE, stroke: SURFACE, strokeWidth: 2 }}>
-            <LabelList dataKey="value" content={endLabel(rows, (s) => s.valueLabel, -9)} />
+            <LabelList dataKey="value" content={endLabel(rows, (s) => s.valueLabel, -9, every)} />
           </Line>
           {priced && (
             <Line dataKey="cost" stroke={COST} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" connectNulls isAnimationActive={false} dot={CostSquare} activeDot={CostSquare}>
-              <LabelList dataKey="cost" content={endLabel(rows, (s) => s.cost.amountLabel ?? s.cost.label, 18)} />
+              <LabelList dataKey="cost" content={endLabel(rows, (s) => s.cost.amountLabel ?? s.cost.label, 18, every)} />
             </Line>
           )}
         </ComposedChart>

@@ -1,8 +1,9 @@
 /**
  * The Propose Trade builder. Two to four
- * teams. Desktop: a top bar (the title, the With team, + Add a Third Team), the first team's roster and one partner's
- * side by side as navy-headed tables with the season's stats, and The Deal rail: a card per team of what it gets, the
- * checks (blockers in red with the fix, warnings in amber, the cap room and roster counts in green), the note and Send.
+ * teams. Desktop: three columns under a navy bar. Before a partner is picked they are your
+ * roster, "Pick a Team to Trade With" and the other teams; after, your roster, theirs and The Deal: a card per team of
+ * what it gets, the checks (blockers in red with the fix, warnings in amber, the cap room and roster counts in green)
+ * and the note, with Cancel and Send along the foot.
  * Phone: one roster at a time under a My Roster / partner segment, and the deal in a tray docked at the bottom that
  * opens the full deal as a sheet. There is no second Review step: its checks live in the rail and the tray, and Send
  * stays off while a blocker stands ("Fix 1 Problem to Send").
@@ -34,7 +35,11 @@ import { Sheet, Select, PickList, inputCls, errMsg, when } from "./Sheet";
 import { PlayerName } from "./PlayerCard";
 import { invalidateLeague } from "./leagueKeys";
 import { staleOffer } from "./tradeCopy";
-import { catLabel } from "./rosterRow";
+import { FrameBand } from "./leagueFrame";
+import { evenStatWidth } from "./leagueStats";
+import { textMeasurer } from "@/lib/textWidth";
+import { catLabel, orderCats } from "./rosterRow";
+import { HEAD_BTN, NavyDialog, SELECT_CLS } from "./tradeDesk";
 import { HIT_COLS, PIT_COLS, MINORS_COLS, lineCells } from "./tradeRows";
 import { builderChecks, problemCount, problemsLabel, salaryNumber, sendButtonLabel, type BuilderCheck } from "./tradeBuilderChecks";
 import type { PanelCtx } from "./TradesPanel";
@@ -46,8 +51,8 @@ export interface TradeInit { counterOf: string | null; editOf?: string | null; t
   thread?: TradeMessage[] }
 
 const MAX_TEAMS = 4;
-/** The deal rail's width (board D-Build). */
-const RAIL = 380;
+/** The desktop's third column: the teams to pick from, then the deal. */
+const RAIL = 268;
 type Tab = "H" | "P" | "M" | "K";
 const TABS: [Tab, string][] = [["H", "Hitters"], ["P", "Pitchers"], ["M", "Minors"], ["K", "Picks"]];
 interface Sort { col: string; desc: boolean }
@@ -110,17 +115,21 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
   const rosterLoading = (t: string) => !!rosterQs[named.indexOf(t)]?.isLoading;
   const season = Object.values(rosters).find((r) => r?.season)?.season ?? null;
   const leagueCats = Object.values(rosters).find((r: any) => r?.hitCats?.length || r?.pitCats?.length) as any;
-  const hitCats: string[] = leagueCats?.hitCats ?? [];
-  const pitCats: string[] = leagueCats?.pitCats ?? [];
-  const colsFor = (tab: Tab) => (tab === "H" ? (hitCats.length ? hitCats : HIT_COLS) : tab === "P" ? (pitCats.length ? pitCats : PIT_COLS) : tab === "M" ? MINORS_COLS : []);
+  // The desktop's columns run in the one order every table uses.
+  const hitCats: string[] = wide ? orderCats(leagueCats?.hitCats ?? [], "H") : leagueCats?.hitCats ?? [];
+  const pitCats: string[] = wide ? orderCats(leagueCats?.pitCats ?? [], "P") : leagueCats?.pitCats ?? [];
+  // Innings lead the pitchers where the league does not score them and there is room.
+  const roomy = useWideScreen("(min-width: 1440px)");
+  const armCats = roomy && pitCats.length && !pitCats.includes("IP") ? ["IP", ...pitCats] : pitCats;
+  const colsFor = (tab: Tab) => (tab === "H" ? (hitCats.length ? hitCats : HIT_COLS) : tab === "P" ? (armCats.length ? armCats : PIT_COLS) : tab === "M" ? MINORS_COLS : []);
   const cellsFor = (p: any, tab: Tab): string[] => {
     if (tab === "M") return [p.age != null ? String(p.age) : "-", p.eta ? String(p.eta) : "-"];
-    const cats = p.pitcher ? pitCats : hitCats;
-    return cats.length && p.stats ? cats.map((c) => fmtStat(c, p.stats[c])) : lineCells(p);
+    const cats = p.pitcher ? armCats : hitCats;
+    return cats.length && p.stats ? cats.map((c) => fmtStat(c, p.stats[c] ?? p.line?.[c])) : lineCells(p);
   };
   /** A column's raw number for the sort. */
   const sortValue = (p: any, col: string): number => {
-    const v = col === "salary" ? salaryNumber(p.cost) : col === "Age" ? p.age : col === "ETA" ? Number(p.eta) : (hitCats.length || pitCats.length) && p.stats ? p.stats[col] : p.line?.[col];
+    const v = col === "salary" ? salaryNumber(p.cost) : col === "Age" ? p.age : col === "ETA" ? Number(p.eta) : (hitCats.length || pitCats.length) && p.stats ? p.stats[col] ?? p.line?.[col] : p.line?.[col];
     return v == null || !Number.isFinite(Number(v)) ? Number.NEGATIVE_INFINITY : Number(v);
   };
 
@@ -274,12 +283,10 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
   const avatar = (t: string, size = 36) => <Avatar text={teamInitials(fname(t))} src={flogo(t)} size={size} teamId={t} />;
 
   /** A team picker that looks like a button: the native list opens over it (no 16px zoom: the list's text is 16px). */
-  const teamPick = (value: string, onPick: (v: string) => void, options: { id: string; name: string }[], label: string, phone = false) => (
-    <label className={phone
-      ? "relative flex min-h-[40px] flex-1 items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-[14px] font-semibold"
-      : `relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[9px] border px-3 text-[13px] ${value ? "border-secondary bg-secondary/[.07]" : "border-border bg-background"}`}>
+  const teamPick = (value: string, onPick: (v: string) => void, options: { id: string; name: string }[], label: string) => (
+    <label className="relative flex min-h-[40px] flex-1 items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-[14px] font-semibold">
       <span className="flex items-center gap-2">
-        {value ? avatar(value, phone ? 24 : 22) : null}
+        {value ? avatar(value, 24) : null}
         <span className="font-semibold">{value ? fname(value) : "Pick a Team"}</span>
       </span>
       <span aria-hidden>▾</span>
@@ -289,7 +296,8 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
       </select>
     </label>
   );
-  const addTeamBtn = () => teams.length < MAX_TEAMS && !init.editOf && named.length >= 2 ? (
+  const canAddTeam = teams.length < MAX_TEAMS && !init.editOf && named.length >= 2;
+  const addTeamBtn = () => canAddTeam ? (
     <label className="relative inline-flex h-9 shrink-0 items-center rounded-[9px] border border-border bg-background px-3 text-[13px]">
       {teams.length === 2 ? "+ Add a Third Team" : "+ Add a Fourth Team"}
       <select value="" onChange={(e) => addTeam(e.target.value)} aria-label="Add a team to the trade" className="absolute inset-0 h-full w-full cursor-pointer text-[16px] opacity-0">
@@ -298,25 +306,25 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
       </select>
     </label>
   ) : null;
-  const partnerChip = (t: string) => (
-    <span key={t} className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-secondary bg-secondary/[.07] pl-3 pr-1 text-[13px] font-semibold">
-      {avatar(t, 22)}{fname(t)}
-      {!init.editOf && <button type="button" className={`${HIT} flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted`} aria-label={`Take ${fname(t)} out of the trade`} onClick={() => removeTeam(t)}>✕</button>}
-    </span>
+  // Desktop: the bar's right side. With, and more teams once there is one.
+  const headSelect = (value: string, onPick: (v: string) => void, options: { id: string; name: string }[], label: string) => (
+    <select value={value} onChange={(e) => onPick(e.target.value)} aria-label={label} className={SELECT_CLS}><option value="">Pick a Team</option>{options.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
   );
-
-  // Desktop top bar (board D-Build): title, With, + Add a Third Team, the stats line, close.
-  const topBar = () => (
-    <div className="flex min-h-[56px] flex-wrap items-center gap-3 border-b border-border bg-background px-5 py-2">
-      <h2 className="m-0 font-display text-[22px] leading-none text-secondary dark:text-foreground">{title}</h2>
-      {commissioner && <>{teamPick(left, (v) => setTeam(0, v), freeTeams(left), "First team")}<span className="text-[12px] font-bold text-muted-foreground">and</span></>}
-      {!commissioner && <span className="ml-3 text-[12px] font-bold text-muted-foreground">With</span>}
-      {!multi && teamPick(teams[1] ?? "", (v) => setTeam(1, v), freeTeams(teams[1] ?? "").filter((f) => f.id !== left), "Trade with")}
-      {multi && partners.map((t, i) => (t ? partnerChip(t) : <span key={`empty-${i}`}>{teamPick("", (v) => setTeam(i + 1, v), freeTeams(""), "Trade with")}</span>))}
-      {addTeamBtn()}
-      <span className="ml-auto text-[11.5px] text-muted-foreground">{season ? `Stats are ${season} season totals. ` : ""}Sort by any column.</span>
-      <button type="button" data-sheet-close data-no-touch-target onClick={onClose} aria-label="Close" className={`${HIT} flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border`}>✕</button>
-    </div>
+  const barTools = () => (
+    <>
+      {commissioner && <>{headSelect(left, (v) => setTeam(0, v), freeTeams(left), "First team")}<span className="text-[13px] text-muted-foreground">and</span></>}
+      {!commissioner && <span className="text-[13px] text-muted-foreground">With</span>}
+      {!multi && headSelect(teams[1] ?? "", (v) => setTeam(1, v), freeTeams(teams[1] ?? "").filter((f) => f.id !== left), "Trade with")}
+      {multi && partners.map((t, i) => (t ? (
+        <span key={t} className="inline-flex items-center gap-1 text-[13px] font-semibold">{fname(t)}{!init.editOf && <button type="button" className={`${HIT} flex h-7 w-6 items-center justify-center rounded text-muted-foreground hover:text-white`} aria-label={`Take ${fname(t)} out of the trade`} onClick={() => removeTeam(t)}>✕</button>}</span>
+      ) : <span key={`empty-${i}`}>{headSelect("", (v) => setTeam(i + 1, v), freeTeams(""), "Trade with")}</span>))}
+      {canAddTeam && (
+        <label className={`${HEAD_BTN} relative`}>
+          {teams.length === 2 ? "+ Add a Third Team" : "+ Add a Fourth Team"}
+          <select value="" onChange={(e) => addTeam(e.target.value)} aria-label="Add a team to the trade" className="absolute inset-0 h-full w-full cursor-pointer text-[13px] text-foreground opacity-0"><option value="">Add a Team</option>{freeTeams("").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
+        </label>
+      )}
+    </>
   );
 
   const tabOf = (t: string): Tab => tabs[t] ?? "H";
@@ -382,19 +390,19 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
       <>
         {p.team && <TeamBadge team={p.team} />}
         <span>{posList(p.positions).join(", ")}</span>
-        {p.cost?.kind === "salary" ? <SalaryBox amount={p.cost.cell} className="!h-4 !rounded-[4px]" /> : p.cost ? <span>{p.cost.label}</span> : null}
+        {p.cost?.kind === "salary" ? wide ? <span>{p.cost.cell}</span> : <SalaryBox amount={p.cost.cell} className="!h-4 !rounded-[4px]" /> : p.cost ? <span>{p.cost.label}</span> : null}
         {opts.years !== false && p.cost?.years && <span>{p.cost.years}</span>}
-        {String(p.slot).toLowerCase() === "il" && <span className="rounded bg-destructive px-1 text-[10px] font-bold leading-4 text-white">IL</span>}
+        {String(p.slot).toLowerCase() === "il" && <span className={wide ? "font-semibold text-destructive" : "rounded bg-destructive px-1 text-[10px] font-bold leading-4 text-white"}>IL</span>}
         {held && <span className="text-amber-700 dark:text-amber-400">{held}</span>}
       </>
     );
   };
 
   // ── Desktop: one team's roster as the board's table ──
-  const headLabel = (t: string, isLeft: boolean) => (isMe(t) ? "Your Roster: Check What You Send" : !commissioner && !isLeft ? `${fname(t)}: Check What You Want` : `${fname(t)}: Check What They Send`);
+  const headLabel = (t: string, isLeft: boolean) => (isMe(t) ? "Check What You Send" : !commissioner && !isLeft ? "Check What You Want" : "Check What They Send");
   const subLine = (t: string, isLeft: boolean) => {
     const r = rosterAfter(t);
-    const who = isMe(t) ? "You" : noManager.has(t) ? "No manager yet" : null;
+    const who = isMe(t) ? "You" : ctx.franchises.find((f) => f.id === t)?.manager ?? null;
     const counts = r ? `${r.active} of ${r.max} active, ${r.after} after${isLeft ? " the trade" : ""}` : null;
     return [who, counts].filter(Boolean).join(" · ");
   };
@@ -403,32 +411,35 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
     const rows = tabRows(t, tab);
     const statCols = colsFor(tab);
     const sort = sorts[t];
-    const nameW = statCols.length <= 5 ? 54 : Math.max(36, 100 - statCols.length * 8);
-    const statW = statCols.length ? (100 - nameW) / statCols.length : 0;
-    const th = "h-[30px] whitespace-nowrap bg-secondary px-[5px] text-right text-[11px] font-semibold text-white";
-    const td = "h-[44px] whitespace-nowrap border-b border-border/70 px-[5px] text-right";
+    const heads = statCols.map((c) => (tab === "M" ? c : catLabel(c, sctx)));
+    const statW = evenStatWidth(heads, rows.map((p) => cellsFor(p, tab)), { px: 12, headPx: 11, pad: 5, min: tab === "M" ? 64 : 30 });
+    // The names take what they need and the stats share the rest evenly.
+    const m = textMeasurer();
+    const nameW = tab === "M" ? undefined : Math.max(150, Math.ceil(Math.max(0, ...rows.map((p) => m(p.name, "600", 12.5)))) + 46);
+    const th = "h-[30px] whitespace-nowrap border-b border-border bg-muted px-[3px] text-right text-[11px] font-semibold text-muted-foreground";
+    const td = "h-[44px] whitespace-nowrap border-b border-border/60 px-[3px] text-right";
     return (
       <section className={`flex min-h-0 min-w-0 flex-col ${isLeft ? "border-r border-border" : ""}`}>
         {!isLeft && multi && (
           <div className="flex flex-wrap items-center gap-1.5 px-[14px] pt-3">
             {partners.filter(Boolean).map((p) => (
               <button key={p} type="button" onClick={() => setPartner(p)} className={`${HIT} inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-semibold ${p === t ? "border-secondary bg-secondary text-secondary-foreground" : "border-border bg-background text-muted-foreground"}`}>
-                {fname(p)}{sends(p).length > 0 && <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">{sends(p).length}</span>}
+                {fname(p)}{sends(p).length > 0 && <span>({sends(p).length})</span>}
               </button>
             ))}
           </div>
         )}
         <div className="flex items-center gap-2.5 px-[14px] pb-2 pt-3">
           {t ? avatar(t) : null}
-          <div className="flex min-h-[36px] min-w-0 flex-col justify-center">
-            <div className="font-display text-[22px] leading-none">{t ? fname(t) : "Pick a Team"}</div>
-            {subLine(t, isLeft) && <div className="text-[11.5px] text-muted-foreground">{subLine(t, isLeft)}</div>}
+          <div className="flex min-h-[42px] min-w-0 flex-col justify-center">
+            <div className="font-display text-[22px] leading-none text-secondary dark:text-foreground">{t ? fname(t) : "Pick a Team"}</div>
+            {subLine(t, isLeft) && <div className="text-[12px] text-muted-foreground">{subLine(t, isLeft)}</div>}
           </div>
           <div className="ml-auto flex items-center gap-1.5">{paneTools(t, tab)}</div>
         </div>
         <div className="flex items-center gap-[18px] border-b border-border px-[14px]">
           {TABS.map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setTabs((s) => ({ ...s, [t]: k }))} className={`inline-flex h-11 items-center whitespace-nowrap border-b-2 text-[13px] font-semibold ${tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>{label} {tabCount(t, k)}</button>
+            <button key={k} type="button" onClick={() => setTabs((s) => ({ ...s, [t]: k }))} className={`inline-flex h-10 items-center whitespace-nowrap border-b-2 text-[13px] font-semibold ${tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>{label} {tabCount(t, k)}</button>
           ))}
         </div>
         {dollarsFor === t && dollarsPanel(t)}
@@ -437,16 +448,16 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
         <div className="min-h-0 flex-1 overflow-auto">
           {t && tab !== "K" && rosterLoading(t) && <div className="px-4 py-4 text-[13px] text-muted-foreground">Loading the roster.</div>}
           {t && tab !== "K" && (
-            <table className="w-full border-separate border-spacing-0 text-[12px] tabular-nums">
+            <table className="w-full table-fixed border-separate border-spacing-0 text-[12px] tabular-nums" style={{ minWidth: (nameW ?? 178) + 9 + statCols.length * statW + (multi ? 118 : 0) }}>
               <thead className="sticky top-0 z-10">
                 <tr>
-                  <th scope="col" className={`${th} !pl-3 !text-left`} style={{ width: `${nameW}%` }}>
-                    {salaried(t) ? <button type="button" onClick={() => sortBy(t, "salary")} className="font-semibold">{headLabel(t, isLeft)}{sort?.col === "salary" ? (sort.desc ? " · Most Salary First" : " · Least Salary First") : ""}</button> : headLabel(t, isLeft)}
+                  <th scope="col" className={`${th} !pl-3 !text-left`} style={{ width: nameW }}>
+                    {salaried(t) ? <button type="button" onClick={() => sortBy(t, "salary")} className="font-semibold">{headLabel(t, isLeft)}{sort?.col === "salary" ? (sort.desc ? " (Salary ▾)" : " (Salary ▴)") : ""}</button> : headLabel(t, isLeft)}
                   </th>
-                  {multi && <th scope="col" className={`${th} !text-left`} style={{ width: 128 }}>Send To</th>}
+                  {multi && <th scope="col" className={`${th} !text-left`} style={{ width: 118 }}>Send To</th>}
                   {statCols.map((c, j) => (
-                    <th key={c} scope="col" aria-sort={sort?.col === c ? (sort.desc ? "descending" : "ascending") : undefined} className={`${th} ${j === statCols.length - 1 ? "!pr-3" : ""}`} style={{ width: `${statW}%` }}>
-                      <button type="button" onClick={() => sortBy(t, c)} className="font-semibold">{tab === "M" ? c : catLabel(c, sctx)}{sort?.col === c ? (sort.desc ? " ▾" : " ▴") : ""}</button>
+                    <th key={c} scope="col" aria-sort={sort?.col === c ? (sort.desc ? "descending" : "ascending") : undefined} className={`${th} ${j === statCols.length - 1 ? (nameW ? "!pr-1.5" : "!pr-3") : ""}`} style={nameW ? undefined : { width: statW + (j === statCols.length - 1 ? 9 : 0) }}>
+                      <button type="button" onClick={() => sortBy(t, c)} className="font-semibold">{heads[j]}{sort?.col === c ? (sort.desc ? " ▾" : " ▴") : ""}</button>
                     </th>
                   ))}
                 </tr>
@@ -464,12 +475,12 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
                           <button type="button" role="checkbox" aria-checked={on} aria-label={`${on ? "Take" : "Add"} ${p.name} ${on ? "out of" : "to"} the trade`} onClick={(e) => { e.stopPropagation(); togglePlayer(t, p.playerId); }} className="flex items-center"><Box on={on} /></button>
                           <div className="min-w-0 text-left">
                             <div className="whitespace-nowrap text-[12.5px] font-semibold leading-4 text-primary" onClick={(e) => e.stopPropagation()}><PlayerName id={p.playerId} name={p.name} /></div>
-                            <div className="flex items-center gap-1 whitespace-nowrap text-[10.5px] leading-[14px] text-muted-foreground">{playerSub(p, { held: true })}</div>
+                            <div className="flex items-center gap-1 whitespace-nowrap text-[11px] leading-[15px] text-muted-foreground">{playerSub(p, { held: true })}</div>
                           </div>
                         </div>
                       </td>
                       {multi && <td className={`${td} ${bg} !text-left`}>{on ? destSelect(i, t, p.name) : null}</td>}
-                      {cells.map((v, j) => <td key={j} className={`${td} ${bg} ${j === cells.length - 1 ? "!pr-3" : ""} ${v === "-" ? "text-muted-foreground/60" : ""}`}>{v}</td>)}
+                      {cells.map((v, j) => <td key={j} className={`${td} ${bg} ${j === cells.length - 1 ? (nameW ? "!pr-1.5" : "!pr-3") : ""} ${v === "-" ? "text-muted-foreground/60" : ""}`}>{v}</td>)}
                     </tr>
                   );
                 })}
@@ -479,7 +490,7 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
           {t && tab !== "K" && !rosterLoading(t) && rows.length === 0 && <div className="px-4 py-4 text-[13px] text-muted-foreground">Nobody here.</div>}
           {t && tab === "K" && (
             <table className="w-full border-separate border-spacing-0 text-[12px]">
-              <thead className="sticky top-0 z-10"><tr><th scope="col" className={`${th} !pl-3 !text-left`}>{isMe(t) ? "Your Picks: Check What You Send" : !commissioner && !isLeft ? `${fname(t)}: Check What You Want` : `${fname(t)}: Check What They Send`}</th>{multi && <th scope="col" className={`${th} !pr-3 !text-left`} style={{ width: 128 }}>Send To</th>}</tr></thead>
+              <thead className="sticky top-0 z-10"><tr><th scope="col" className={`${th} !pl-3 !text-left`}>{headLabel(t, isLeft)}</th>{multi && <th scope="col" className={`${th} !pr-3 !text-left`} style={{ width: 128 }}>Send To</th>}</tr></thead>
               <tbody>
                 {teamPicks(t).map((x, n) => {
                   const i = indexOfPick(t, x.id);
@@ -507,7 +518,27 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
     );
   };
 
-  // The second pane (or the phone's list) before a partner is picked: every team you could trade with, one tap away.
+  // Desktop before a partner is picked: the middle column asks, and the third lists the other teams.
+  const pickSlot = left ? 1 : 0;
+  const askTeam = (label: string) => (
+    <section className="flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 border-r border-border px-8 text-center">
+      <h3 className="m-0 font-display text-[26px] font-normal leading-none text-secondary dark:text-foreground">{label}</h3>
+      <p className="m-0 max-w-[300px] text-[13px] text-muted-foreground">{assets.length ? "Your checked players stay in the deal." : "Their roster opens here."}</p>
+    </section>
+  );
+  const teamList = () => (
+    <aside className="min-h-0 overflow-y-auto border-l border-border" aria-label="Teams">
+      <FrameBand>{commissioner ? "Teams" : "Other Teams"}</FrameBand>
+      {freeTeams("").filter((f) => f.id !== left).map((f) => (
+        <button key={f.id} type="button" onClick={() => setTeam(pickSlot, f.id)} className="flex min-h-[54px] w-full items-center gap-3 border-b border-border/60 px-5 py-2 text-left hover:bg-primary/5">
+          {avatar(f.id, 34)}
+          <span className="min-w-0 text-[14px] font-semibold">{f.name}{f.manager && <span className="block text-[12px] font-normal text-muted-foreground">{f.manager}</span>}</span>
+        </button>
+      ))}
+    </aside>
+  );
+
+  // The phone's list before a partner is picked: every team you could trade with, one tap away.
   const teamPicker = () => (
     <section className="flex min-h-0 min-w-0 flex-col">
       <div className="px-4 pb-2 pt-3">
@@ -569,6 +600,7 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
   );
   const removeBtn = (a: TableAsset, i: number) => <button type="button" aria-label={`Take ${assetLabel(a)} out of the trade`} onClick={() => removeAsset(i)} className={`${HIT} text-[15px] leading-none text-muted-foreground hover:text-foreground`}>✕</button>;
   /** One row of a deal card: the house player line, a pick, dollars or a drop, with ✕. */
+  const sub = wide ? "text-[11px]" : "text-[10.5px]";
   const miniRow = ({ a, i }: { a: TableAsset; i: number }) => {
     const p = a.kind === "player" || a.kind === "drop" ? rowOf(a.playerId) : null;
     const x = a.kind === "pick" ? pickOf(a.pickId) : null;
@@ -577,16 +609,16 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
         <div className="grid grid-cols-[minmax(0,1fr)_auto_18px] items-center gap-2 px-3 py-2 text-[12.5px]">
           {a.kind === "player" ? (
             <div className="min-w-0">
-              <div className="whitespace-nowrap font-semibold leading-[19px] text-primary">{p ? <PlayerName id={a.playerId!} name={p.name} /> : nameOf(a.playerId)}</div>
-              {p && <div className="flex items-center gap-1 whitespace-nowrap text-[10.5px] leading-4 text-muted-foreground">{playerSub(p)}</div>}
-              {multi && <div className="text-[10.5px] text-muted-foreground">From {isMe(a.from) ? "you" : fname(a.from)}</div>}
+              <div className={`whitespace-nowrap font-semibold leading-[19px] text-primary ${wide ? "text-[13px]" : ""}`}>{p ? <PlayerName id={a.playerId!} name={p.name} /> : nameOf(a.playerId)}</div>
+              {p && <div className={`flex items-center gap-1 whitespace-nowrap ${sub} leading-4 text-muted-foreground`}>{playerSub(p)}</div>}
+              {multi && <div className={`${sub} text-muted-foreground`}>From {isMe(a.from) ? "you" : fname(a.from)}</div>}
             </div>
           ) : a.kind === "drop" ? (
-            <div className="min-w-0"><div className="font-semibold leading-[19px]">Drops {p?.name ?? nameOf(a.playerId)}</div><div className="text-[10.5px] leading-4 text-muted-foreground">To make room on the roster</div></div>
+            <div className="min-w-0"><div className="font-semibold leading-[19px]">Drops {p?.name ?? nameOf(a.playerId)}</div><div className={`${sub} leading-4 text-muted-foreground`}>To make room on the roster</div></div>
           ) : (
             <div className="min-w-0">
               <div className="font-semibold leading-[19px]">{x ? tradePickTitle(x) : assetLabel(a)}</div>
-              {(x || multi) && <div className="text-[10.5px] leading-4 text-muted-foreground">{[x ? pickDetail(x) : null, x && a.condition ? describeCondition(a.condition as any, x, fname, (id) => nameOf(id)) : null, multi ? `From ${isMe(a.from) ? "you" : fname(a.from)}` : null].filter(Boolean).join(" · ")}</div>}
+              {(x || multi) && <div className={`${sub} leading-4 text-muted-foreground`}>{[x ? pickDetail(x) : null, x && a.condition ? describeCondition(a.condition as any, x, fname, (id) => nameOf(id)) : null, multi ? `From ${isMe(a.from) ? "you" : fname(a.from)}` : null].filter(Boolean).join(" · ")}</div>}
               {a.kind === "pick" && allowedConds.some((k) => k !== "swap") && <div className="pt-0.5">{condButton(a, i)}</div>}
             </div>
           )}
@@ -616,7 +648,7 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
     return (
       <div key={t || "staged"} className="overflow-hidden rounded-[9px] border border-border bg-background">
         <div className={`flex items-center gap-2 px-3 py-[7px] ${navy ? "bg-secondary text-secondary-foreground" : "border-b-2 border-secondary bg-background text-foreground"}`} style={navy ? ({ "--tb-ava-bg": "rgba(255,255,255,.16)" } as CSSProperties) : undefined}>
-          {(t || left) ? <Avatar text={teamInitials(fname(t || left))} src={flogo(t || left)} size={24} onTeamColor={navy} textSize={8} /> : null}
+          {(t || left) ? <Avatar text={teamInitials(fname(t || left))} src={flogo(t || left)} size={wide ? 26 : 24} onTeamColor={navy} textSize={wide ? 11 : 8} /> : null}
           <b className="font-display text-[17px] font-normal leading-none">{head}</b>
           <span className="ml-auto font-display text-[19px] leading-none">{salaryIn(items)}</span>
         </div>
@@ -690,7 +722,7 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
   /** The deal as the rail and the phone's sheet show it: cards, checks, note. */
   const dealBody = () => (
     <>
-      <div className="flex flex-col gap-2.5 px-4">
+      <div className={`flex flex-col gap-2.5 ${wide ? "px-3.5" : "px-4"}`}>
         {saidBlock()}
         {cardTeams.map(dealCard)}
         {!wide && addTeamBtn() && <div>{addTeamBtn()}</div>}
@@ -758,8 +790,8 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
       <div className="relative -mx-5 -mb-5 -mt-5 flex h-[calc(100dvh_-_var(--fr-ad-footer-h,0px)_-_47px)] flex-col bg-background">
         <div className="flex items-center gap-2 border-b border-border bg-background px-3 py-2">
           <span className="text-[11px] font-bold text-muted-foreground">{commissioner ? "Teams" : "With"}</span>
-          {commissioner && teamPick(left, (v) => setTeam(0, v), freeTeams(left), "First team", true)}
-          {!multi && teamPick(teams[1] ?? "", (v) => setTeam(1, v), freeTeams(teams[1] ?? "").filter((f) => f.id !== left), "Trade with", true)}
+          {commissioner && teamPick(left, (v) => setTeam(0, v), freeTeams(left), "First team")}
+          {!multi && teamPick(teams[1] ?? "", (v) => setTeam(1, v), freeTeams(teams[1] ?? "").filter((f) => f.id !== left), "Trade with")}
           {multi && <span className="flex-1 text-[13px] font-semibold">{partners.filter(Boolean).map(fname).join(", ")}</span>}
         </div>
         <div className="mx-3 mt-2 flex rounded-md border border-border p-[3px]">
@@ -833,30 +865,29 @@ export function TradeTable({ ctx, init, picks, onClose }: { ctx: PanelCtx; init:
     </div>
   );
 
-  return (
-    // A phone's builder runs edge to edge (the "full" width keeps a 2% margin that a phone cannot spare).
-    <Sheet title={title} onClose={onClose} wide={wide ? "full" : "xl"} tall head={wide ? topBar() : phoneHead}>
-      {wide ? (
-        <div className="-mx-5 -mb-5 -mt-5 grid h-[calc(92dvh_-_var(--fr-ad-footer-h,0px)_-_60px)] min-h-[560px]" style={{ gridTemplateColumns: `minmax(0,1fr) minmax(0,1fr) ${RAIL}px` }}>
-          {pane(left, true)}
-          {activePartner ? pane(activePartner, false) : teamPicker()}
-          <aside className="flex min-h-0 flex-col border-l border-border bg-card">
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <div className="flex items-baseline justify-between px-4 pb-2.5 pt-3.5">
-                <h3 className="m-0 font-display text-[22px] leading-none text-secondary dark:text-foreground">The Deal</h3>
+  if (wide) {
+    const picking = !left || !activePartner;
+    return (
+      <NavyDialog title={title} onClose={onClose} width={1400} right={barTools()} bodyClass="!overflow-hidden"
+        info={<span>{season ? `Stats are ${season} season totals. ` : ""}Sort by any column.</span>}
+        foot={<><SmallButton className="ml-auto" variant="outline" onClick={onClose}>Cancel</SmallButton>{!picking && <SmallButton onClick={submit} disabled={sendOff}>{sendLabel}</SmallButton>}</>}>
+        <div className="grid h-[calc(100dvh_-_var(--fr-ad-footer-h,0px)_-_144px)] max-h-[900px] min-h-0" style={{ gridTemplateColumns: `minmax(0,1fr) minmax(0,1fr) ${RAIL}px` }}>
+          {left ? pane(left, true) : askTeam("Pick the First Team")}
+          {activePartner ? pane(activePartner, false) : askTeam(commissioner ? "Pick the Other Team" : "Pick a Team to Trade With")}
+          {picking ? teamList() : (
+            <aside className="min-h-0 overflow-y-auto border-l border-border">
+              <div className="flex items-baseline justify-between px-3.5 pb-2.5 pt-3.5">
+                <h3 className="m-0 font-display text-[22px] font-normal leading-none text-secondary dark:text-foreground">The Deal</h3>
                 {countLine && <span className="font-display text-[20px] text-muted-foreground">{countLine}</span>}
               </div>
               {dealBody()}
-            </div>
-            <div className="grid grid-cols-[1fr_1.6fr] gap-2 border-t border-border bg-background px-4 py-3">
-              <BigButton variant="outline" onClick={onClose}>Cancel</BigButton>
-              {sendBtn()}
-            </div>
-          </aside>
+            </aside>
+          )}
         </div>
-      ) : phone()}
-    </Sheet>
-  );
+      </NavyDialog>
+    );
+  }
+  return <Sheet title={title} onClose={onClose} wide="xl" tall head={phoneHead}>{phone()}</Sheet>;
 }
 
 /** FAAB, next season's FAAB or cap space, paid by one team. Its own component so the amount survives a recheck. */

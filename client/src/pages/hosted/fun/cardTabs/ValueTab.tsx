@@ -18,7 +18,8 @@ import { CardHead, CardNote, CardTile, CardTiles, TABLE, TD, TH } from "./parts"
 /** The tallest bar, in pixels. */
 const BAR_PX = 130;
 
-export function ValueTab({ d, careerUrl, frankUrl, inSeason }: { d: any; careerUrl: string; frankUrl: string; inSeason: ReactNode }) {
+/** The tab's two reads and what it draws from them with the card's profile. */
+export function useCardValue(d: any, careerUrl: string, frankUrl: string) {
   const careerQ = useQuery<{ seasons: CareerSeasonValue[] }>({ queryKey: [careerUrl], staleTime: 10 * 60_000 });
   const frankQ = useQuery<CardFrankRead>({ queryKey: [frankUrl], staleTime: 10 * 60_000 });
   const v = d?.values ?? null;
@@ -30,6 +31,11 @@ export function ValueTab({ d, careerUrl, frankUrl, inSeason }: { d: any; careerU
     today: etToday(),
   });
   const loading = careerQ.isLoading || frankQ.isLoading;
+  return { careerQ, frankQ, model, loading };
+}
+
+export function ValueTab({ d, careerUrl, frankUrl, inSeason }: { d: any; careerUrl: string; frankUrl: string; inSeason: ReactNode }) {
+  const { careerQ, frankQ, model, loading } = useCardValue(d, careerUrl, frankUrl);
   return (
     <div className="flex flex-col gap-[18px]" data-testid="card-tab-value">
       <CardTiles>{model.tiles.map((t) => <CardTile key={t.label} label={t.label} value={t.value} sub={t.sub} tone={t.tone} />)}</CardTiles>

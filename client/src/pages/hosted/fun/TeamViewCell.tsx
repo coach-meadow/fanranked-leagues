@@ -43,7 +43,7 @@ function ZBar({ z }: { z: number }) {
 }
 
 /** A rate without its leading zero, else to the tenth or hundredth. */
-function statcastText(key: string, v: number): string {
+export function statcastText(key: string, v: number): string {
   const f = STATCAST_FORMAT[key] ?? "tenth";
   if (f === "rate") return v >= 1 ? v.toFixed(3) : v.toFixed(3).replace(/^0/, "");
   return v.toFixed(f === "hundredth" ? 2 : 1);

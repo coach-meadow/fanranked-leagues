@@ -27,6 +27,8 @@ export interface BoardCol {
   ctx?: boolean;
   tip?: string;
   cell: (p: any) => ReactNode;
+  /** Classes for the whole cell (Statcast's percentile shade), in the desktop frame. */
+  cellClass?: (p: any) => string;
   bold?: boolean;
   last?: boolean;
 }

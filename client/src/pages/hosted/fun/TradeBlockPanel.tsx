@@ -8,7 +8,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { offerMatches, type PosGroup } from "@shared/hosted/tradeBlockMatch";
 import { Avatar, SmallButton, Loading, LoadError, BigButton, FOCUS, HIT, posList, ordinal } from "./AppShell";
@@ -21,8 +20,8 @@ import { TeamRow } from "./teamRows";
 import { teamInitials } from "./teamInitials";
 import { RAIL_ROW, RailFact, RailPlayer } from "./railRows";
 import { nextBlockSort, sortBlockRows } from "./tradeBlockSort";
-import { useOptimisticAction } from "./useOptimisticAction";
-import { exactKey, setTradeBlock } from "./optimistic";
+import { MyBlockDialog } from "./lazyParts";
+import { useMyBlock, WANT_CHIPS, type MyBlockProps } from "./myBlock";
 import { setPending } from "./pending";
 import type { TradeInit } from "./TradeTable";
 import { TradeTable } from "./lazyParts";
@@ -30,7 +29,7 @@ import { tableInit } from "./tradeInit";
 import { useTradeEntryBlock } from "./tradeEntry";
 import type { PanelCtx } from "./TradesPanel";
 import { bestBallLeagueOn, BEST_BALL_MOVES_CLOSED } from "@shared/hosted/bestBallLeague";
-import { money, rankText, HIT_COLS, PIT_COLS, MINORS_COLS, lineCells, slotText, CheckBox } from "./tradeRows";
+import { money, rankText, HIT_COLS, PIT_COLS, MINORS_COLS, lineCells, CheckBox } from "./tradeRows";
 
 const BAND = 4;
 const moneyDiff = (d: number) => (d > 0 ? `+$${d.toFixed(1)}` : d < 0 ? `−$${Math.abs(d).toFixed(1)}` : "$0.0");
@@ -226,7 +225,7 @@ function TradeBlockBody({ leagueId, myFranchiseId, franchises, compact = false, 
           </div>
         );
       })}
-      {editing && <BlockSheet leagueId={leagueId} myFranchiseId={myFranchiseId!} block={myBlock} queryKey={key} compact={compact} onClose={() => setEditing(false)} />}
+      {editing && <BlockSheet leagueId={leagueId} myFranchiseId={myFranchiseId!} block={myBlock} queryKey={key} compact={compact && !framed} onClose={() => setEditing(false)} />}
       {propose && ctx && <TradeTable ctx={ctx} init={propose} picks={picks.data?.picks ?? []} onClose={() => setPropose(null)} />}
     </div>
   );
@@ -234,143 +233,60 @@ function TradeBlockBody({ leagueId, myFranchiseId, franchises, compact = false, 
 
 // ── My trade block picker ──
 
-type Tab = "all" | "H" | "P" | "M";
-const WANT_CHIPS = ["SP", "RP", "C", "IF", "OF", "Prospects", "Draft Picks"];
-/** Split a saved wants line back into chips and the free-text note it was written from. */
-function splitWants(wants: string): { chips: Set<string>; rest: string } {
-  const parts = String(wants ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-  const chips = new Set(parts.filter((x) => WANT_CHIPS.includes(x)));
-  return { chips, rest: parts.filter((x) => !WANT_CHIPS.includes(x)).join(", ") };
+function BlockSheet({ compact, ...props }: MyBlockProps & { compact: boolean }) {
+  return compact ? <PhoneBlockSheet {...props} /> : <MyBlockDialog {...props} />;
 }
 
-function BlockSheet({ leagueId, myFranchiseId, block, queryKey, compact, onClose }: { leagueId: string; myFranchiseId: string; block: any; queryKey: string; compact: boolean; onClose: () => void }) {
-  const { toast } = useToast();
-  const q = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/trade-block/mine`] });
-  const [players, setPlayers] = useState<Set<string>>(new Set(block?.players ?? []));
-  const init = splitWants(block?.wants ?? "");
-  const [chips, setChips] = useState<Set<string>>(init.chips);
-  const [wantsText, setWantsText] = useState(init.rest);
-  const [note, setNote] = useState(block?.note ?? "");
-  const [tab, setTab] = useState<Tab>("all");
-  // Speed pass: the block shows as saved and the sheet closes on the tap; a refusal puts the old
-  // block back and says why; the block refetches either way.
-  const put = useOptimisticAction<{ players: string[]; wants: string; note: string; names: Record<string, string> }>({
-    run: (v) => apiRequest("PUT", queryKey, { players: v.players, wants: v.wants, note: v.note }),
-    patches: (v) => [{ match: exactKey(queryKey), patch: (old) => setTradeBlock(old, myFranchiseId, { players: v.players, wants: v.wants, note: v.note }, v.names) }],
-    settle: (c) => c.invalidateQueries({ queryKey: [queryKey] }),
-    errorTitle: "Not saved",
-    onSuccess: () => toast({ title: "Trade block updated" }),
-    exclusive: true,
-  });
-  const all: any[] = q.data?.players ?? [];
-  const season: number | null = q.data?.season ?? null;
-  const dollarsHead = season ? `${season} $` : "$";
-  const byValue = (a: any, b: any) => Number(b.dollars ?? -1e9) - Number(a.dollars ?? -1e9) || Number(a.rank ?? 1e9) - Number(b.rank ?? 1e9) || String(a.name).localeCompare(String(b.name));
-  const groups: { key: Exclude<Tab, "all">; title: string; cols: string[]; rows: any[] }[] = [
-    { key: "H", title: "Hitters", cols: HIT_COLS, rows: all.filter((p) => !p.minors && !p.pitcher).sort(byValue) },
-    { key: "P", title: "Pitchers", cols: PIT_COLS, rows: all.filter((p) => !p.minors && p.pitcher).sort(byValue) },
-    { key: "M", title: "Minors", cols: MINORS_COLS, rows: all.filter((p) => p.minors).sort(byValue) },
-  ];
-  const shown = groups.filter((g) => (tab === "all" || tab === g.key) && g.rows.length > 0);
-  const toggle = (id: string) => setPlayers((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const pickedNames = all.filter((p) => players.has(p.playerId)).map((p) => p.name);
-  const save = () => {
-    const names: Record<string, string> = Object.fromEntries(all.map((p) => [p.playerId, p.name]));
-    const wants = [...WANT_CHIPS.filter((c) => chips.has(c)), wantsText.trim()].filter(Boolean).join(", ");
-    if (put.fire({ players: Array.from(players), wants, note: note.trim(), names })) onClose();
-  };
-  const tabs = (
-    <div className={`flex gap-4 border-b border-border ${compact ? "-mx-5 px-5" : ""}`}>
-      {([["all", "All", all.length], ["H", "Hitters", groups[0].rows.length], ["P", "Pitchers", groups[1].rows.length], ["M", "Minors", groups[2].rows.length]] as [Tab, string, number][]).map(([k, label, n]) => (
-        <button key={k} type="button" onClick={() => setTab(k)} className={`${HIT} border-b-2 pb-2 pt-1 text-[13px] font-semibold ${tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>{label} <span className="font-normal text-muted-foreground/70">{n}</span></button>
-      ))}
-    </div>
-  );
-  const check = (on: boolean) => <CheckBox on={on} />;
-  const onBlockTag = <span className="ml-1.5 rounded bg-primary px-1 align-[1px] text-[10px] font-bold text-primary-foreground">On Block</span>;
+const GROUP_COLS = { H: HIT_COLS, P: PIT_COLS, M: MINORS_COLS };
 
+function PhoneBlockSheet(props: MyBlockProps) {
+  const { q, season, dollarsHead, players, toggle, chips, toggleChip, wantsText, setWantsText, note, setNote, tab, setTab, tabs, shown, pickedNames, save, saving } = useMyBlock(props);
+  const onBlockTag = <span className="ml-1.5 rounded bg-primary px-1 align-[1px] text-[10px] font-bold text-primary-foreground">On Block</span>;
   return (
-    <Sheet title="My Trade Block" onClose={onClose} wide="xl">
+    <Sheet title="My Trade Block" onClose={props.onClose} wide="xl">
       <div className="grid gap-3">
         <p className="text-[13px] text-muted-foreground">Tap a player to put him on the block. Only the players you pick show to the league.</p>
-        {tabs}
+        <div className="flex gap-4 border-b border-border -mx-5 px-5">
+          {tabs.map((t) => <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`${HIT} border-b-2 pb-2 pt-1 text-[13px] font-semibold ${tab === t.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>{t.label} <span className="font-normal text-muted-foreground/70">{t.n}</span></button>)}
+        </div>
         {q.isLoading && <Loading pad="px-0" />}
         {q.error && <LoadError pad="px-0" error={q.error} retry={() => q.refetch()} />}
         {shown.map((g) => (
           <div key={g.key}>
             <div className="flex items-baseline justify-between pb-1.5 pt-1"><span className="font-display text-[20px] leading-none">{g.title}</span><span className="text-[12px] text-muted-foreground">{g.key === "M" ? "Age and ETA" : season ? `${season} season` : "Season"}</span></div>
-            {compact ? (
-              <div className="-mx-5 border-t border-border/60">
-                {g.rows.map((p, i) => {
-                  const on = players.has(p.playerId);
-                  return (
-                    <div key={p.playerId} role="checkbox" aria-checked={on} tabIndex={0} onClick={() => toggle(p.playerId)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(p.playerId); } }} className="cursor-pointer">
-                      <PhonePlayerRow zebra={i % 2 === 1} highlight={on}
-                        star={check(on)} action={null}
-                        name={<>{p.name}{on && onBlockTag}</>}
-                        meta={<>{p.team && <TeamBadge team={p.team} />}<span className="whitespace-nowrap">{posList(p.positions).join(", ")}</span><span className="text-muted-foreground/60">· {p.slot === "minors" ? "MiLB" : String(p.slot ?? "").toUpperCase()}</span></>}
-                        right={<span className="shrink-0 text-right leading-[1.15] tabular-nums"><span className="block text-[12px] text-muted-foreground">{rankText(p.rank)}</span><span className="block text-[15px] font-bold text-foreground">{money(p.dollars)}</span></span>}
-                        cells={lineCells(p)} cellLabels={g.cols} />
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <table className="w-full border-collapse text-[13px]">
-                <thead>
-                  <tr className="border-b border-border bg-muted/50 text-[11px] font-semibold text-muted-foreground">
-                    <th className="w-8 py-1.5 pl-2" /><th className="w-12 py-1.5 text-left">Slot</th><th className="py-1.5 text-left">Player</th>
-                    {g.key !== "M" && <><th className="py-1.5 pr-2 text-right text-secondary">Rank</th><th className="py-1.5 pr-2 text-right text-secondary">{dollarsHead}</th></>}
-                    {g.cols.map((c) => <th key={c} className="py-1.5 pr-2 text-right">{c}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {g.rows.map((p) => {
-                    const on = players.has(p.playerId);
-                    return (
-                      <tr key={p.playerId} onClick={() => toggle(p.playerId)} aria-selected={on} className={`cursor-pointer border-b border-border/50 ${on ? "bg-primary/10 hover:bg-primary/15" : "even:bg-secondary/[0.03] hover:bg-primary/5"}`}>
-                        <td className="py-1.5 pl-2"><button type="button" role="checkbox" aria-checked={on} aria-label={`${on ? "Take" : "Put"} ${p.name} ${on ? "off" : "on"} the block`} onClick={(e) => { e.stopPropagation(); toggle(p.playerId); }} className="flex items-center">{check(on)}</button></td>
-                        <td className={`py-1.5 text-[12px] font-bold ${["bench", "BN", "minors", "il", "IL"].includes(String(p.slot)) ? "text-muted-foreground/60" : "text-primary"}`}>{slotText(p.slot)}</td>
-                        <td className="py-1.5">
-                          <div className="font-semibold text-primary"><span onClick={(e) => e.stopPropagation()}><PlayerName id={p.playerId} name={p.name} /></span>{on && onBlockTag}</div>
-                          <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">{p.team && <TeamBadge team={p.team} />}<span>{posList(p.positions).join(", ")}</span>{String(p.slot).toLowerCase() === "il" && <span className="rounded bg-destructive px-1 text-[10px] font-bold leading-4 text-white">IL</span>}</div>
-                        </td>
-                        {g.key !== "M" && <><td className="py-1.5 pr-2 text-right tabular-nums text-muted-foreground">{rankText(p.rank)}</td><td className="py-1.5 pr-2 text-right font-semibold tabular-nums">{money(p.dollars)}</td></>}
-                        {lineCells(p).map((v, j) => <td key={j} className={`py-1.5 pr-2 text-right tabular-nums ${v === "-" ? "text-muted-foreground/60" : ""}`}>{v}</td>)}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
+            <div className="-mx-5 border-t border-border/60">
+              {g.rows.map((p, i) => {
+                const on = players.has(p.playerId);
+                return (
+                  <div key={p.playerId} role="checkbox" aria-checked={on} tabIndex={0} onClick={() => toggle(p.playerId)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(p.playerId); } }} className="cursor-pointer">
+                    <PhonePlayerRow zebra={i % 2 === 1} highlight={on}
+                      star={<CheckBox on={on} />} action={null}
+                      name={<>{p.name}{on && onBlockTag}</>}
+                      meta={<>{p.team && <TeamBadge team={p.team} />}<span className="whitespace-nowrap">{posList(p.positions).join(", ")}</span><span className="text-muted-foreground/60">· {p.slot === "minors" ? "MiLB" : String(p.slot ?? "").toUpperCase()}</span></>}
+                      right={<span className="shrink-0 text-right leading-[1.15] tabular-nums"><span className="block text-[12px] text-muted-foreground">{rankText(p.rank)}</span><span className="block text-[15px] font-bold text-foreground">{money(p.dollars)}</span></span>}
+                      cells={lineCells(p)} cellLabels={GROUP_COLS[g.key]} />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ))}
         {!q.isLoading && <p className="text-[12px] text-muted-foreground"><b className="font-semibold text-foreground">Rank</b> and <b className="font-semibold text-foreground">{dollarsHead}</b>: where the player finished {season ?? "this season"} and the dollars he earned in this league's categories.</p>}
-        <div className={`grid gap-2.5 rounded-lg bg-secondary/[0.05] p-3 ${compact ? "" : "sm:grid-cols-[150px_1fr] sm:items-center"}`}>
+        <div className="grid gap-2.5 rounded-lg bg-secondary/[0.05] p-3">
           <span className="text-[12px] font-semibold text-muted-foreground">What You Want Back</span>
           <div className="flex flex-wrap gap-1.5">
-            {WANT_CHIPS.map((c) => { const on = chips.has(c); return <button key={c} type="button" aria-pressed={on} onClick={() => setChips((s) => { const n = new Set(s); n.has(c) ? n.delete(c) : n.add(c); return n; })} className={`${HIT} rounded-full border px-3 py-1.5 text-[12px] font-semibold ${on ? "border-secondary bg-secondary text-secondary-foreground" : "border-border bg-background"}`}>{c}</button>; })}
+            {WANT_CHIPS.map((c) => { const on = chips.has(c); return <button key={c} type="button" aria-pressed={on} onClick={() => toggleChip(c)} className={`${HIT} rounded-full border px-3 py-1.5 text-[12px] font-semibold ${on ? "border-secondary bg-secondary text-secondary-foreground" : "border-border bg-background"}`}>{c}</button>; })}
           </div>
           <span className="text-[12px] font-semibold text-muted-foreground">Anything Else</span>
           <input value={wantsText} onChange={(e) => setWantsText(e.target.value)} placeholder="A controllable starter, a 2027 first" maxLength={240} className={inputCls} aria-label="Anything else you want back" />
           <span className="text-[12px] font-semibold text-muted-foreground">Note</span>
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Open to anything that helps this year" maxLength={500} className={inputCls} aria-label="Note" />
         </div>
-        {/* One footer line on desktop (count and names left, the two buttons right); the phone keeps one full-width
-            Post block under the count, and the sheet's close button is the way out. */}
-        {compact ? (
-          <div className="sticky -bottom-5 -mx-5 -mb-5 grid gap-2 border-t border-border bg-background px-5 py-3">
-            <span className="text-[13px]"><b className="font-bold">{players.size}</b> on the block{pickedNames.length ? <span className="text-muted-foreground">: {pickedNames.join(", ")}</span> : null}</span>
-            <BigButton onClick={save} disabled={put.pending}>{put.pending ? "Saving" : "Post Block"}</BigButton>
-          </div>
-        ) : (
-          <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center gap-3 border-t border-border bg-background px-5 py-3">
-            <span className="shrink-0 text-[13px]"><b className="font-bold">{players.size}</b> on the block</span>
-            <span className="min-w-0 flex-1 text-[12px] text-muted-foreground">{pickedNames.join(", ")}</span>
-            <SmallButton variant="outline" onClick={onClose}>Cancel</SmallButton>
-            <SmallButton onClick={save} disabled={put.pending}>{put.pending ? "Saving" : "Post Block"}</SmallButton>
-          </div>
-        )}
+        {/* One full-width Post Block under the count; the sheet's close button is the way out. */}
+        <div className="sticky -bottom-5 -mx-5 -mb-5 grid gap-2 border-t border-border bg-background px-5 py-3">
+          <span className="text-[13px]"><b className="font-bold">{players.size}</b> on the block{pickedNames.length ? <span className="text-muted-foreground">: {pickedNames.join(", ")}</span> : null}</span>
+          <BigButton onClick={save} disabled={saving}>{saving ? "Saving" : "Post Block"}</BigButton>
+        </div>
       </div>
     </Sheet>
   );

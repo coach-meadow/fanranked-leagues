@@ -192,7 +192,7 @@ export async function tradeDollars(db: HostedDb, league: any, assets: any[], now
         // Retained salary (contract leagues, step 2b): the share the sending team keeps.
         ...base, playerId: id, label: p?.name ?? id, detail: a.kind === "drop" ? "Dropped to fit the roster" : Number(a.retainPct ?? 0) > 0 ? retainedAssetLine(Number(a.retainPct), a.retainSeasons ?? null) : null,
         team: p?.team ?? null, positions: p?.positions ?? [], pitcher: !!p?.pitcher, minors: !!p?.minors, age: p?.age ?? null, eta: p?.eta ?? null,
-        stats: p?.stats ?? {}, prospect: p?.prospect ? { rank: p.prospect.rank, sources: p.prospect.sources } : null,
+        stats: p?.stats ?? {}, line: p?.line ?? null, prospect: p?.prospect ? { rank: p.prospect.rank, sources: p.prospect.sources } : null,
         earned: p?.dollars != null && p.rank != null ? { dollars: p.dollars, rank: p.rank } : null,
         projected: pv ? { dollars: pv.dollars, rank: pv.rank } : null,
       };

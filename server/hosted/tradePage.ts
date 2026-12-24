@@ -108,7 +108,7 @@ async function computeBlocks(db: HostedDb, league: any, assets: TradeAsset[], na
     // His salary this season (keeper engine, Oct 8 2026: one salary per player, no contract term).
     a.contract = c ? { salary: Number(c.salary), ...(deals.has(a.playerId) ? { years: deals.get(a.playerId)!.text } : {}) } : null;
     a.since = since.get(a.playerId) ? { dollars: Number(since.get(a.playerId).dollars) } : null;
-    a.onIl = isIlSlot(row?.slot); a.inMinors = row?.slot === "minors" || row?.slot === "MiLB";
+    a.onIl = isIlSlot(row?.slot); a.inMinors = row?.slot === "minors" || row?.slot === "MiLB"; a.slot = row?.slot ?? null;
   }
 
   // This season's cap room, before and after (plan 3.4; one season since contracts went, Oct 8 2026).

@@ -73,6 +73,31 @@ export function PlayerMoveCard({ player, role, size = "md", aside }: { player: M
   );
 }
 
+/** A player on one line, as Recent Moves names him: his name, his positions, his club. */
+const MoveName = ({ p }: { p: MovePlayer }) => (
+  <span className="flex flex-wrap items-center gap-x-1.5">
+    <span className="whitespace-nowrap font-semibold text-primary">{p.name}</span>
+    {p.positions?.length ? <span className="text-[12px] text-muted-foreground">{posList(p.positions).join(", ")}</span> : null}
+    {p.team && <TeamBadge team={p.team} />}
+  </span>
+);
+
+/**
+ * A move as one slim row: who comes in, an arrow, who goes out. No age, rank or value (his
+ * note). `out` is the player going, or the words where nobody has been picked. The Players tab's add sheet and the
+ * desktop Move Tray draw it.
+ */
+export function MoveSides({ add, claim, out, addAside, outAside }: { add: MovePlayer; claim: boolean; out: MovePlayer | string; addAside?: React.ReactNode; outAside?: React.ReactNode }) {
+  const side = "min-w-0 px-5 py-2.5 text-[13px]", label = "mb-0.5 flex flex-wrap items-center gap-x-2 text-[12px] font-semibold";
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_34px_minmax(0,1fr)] border-b border-border">
+      <div className={side}><div className={`${label} text-primary`}>{ROLE[claim ? "claim" : "add"].label}{addAside}</div><MoveName p={add} /></div>
+      <span aria-hidden="true" className="flex items-center justify-center border-x border-border text-secondary dark:text-foreground">›</span>
+      <div className={side}><div className={`${label} text-destructive`}>{ROLE.drop.label}{outAside}</div>{typeof out === "string" ? <span>{out}</span> : <MoveName p={out} />}</div>
+    </div>
+  );
+}
+
 /** The place a second card would hold: an open spot, or the prompt to pick who goes. */
 export function MoveGhost({ text, role, size = "md" }: { text: string; /** With a role the ghost keeps the card's shape and label; without, it is one slim line. */ role?: MoveRole; size?: "md" | "sm" }) {
   const sm = size === "sm";
@@ -117,14 +142,16 @@ const SEG: Record<MeterSegment, string> = {
  * The roster meter: "Active Roster 18 of 18, then 17" over one segment per spot. The spots are the lineup and bench
  * spots (rosterLimit; IL and minors spots never count, and neither do the players in them), so it says Active. `after` is the count once the move lands.
  */
-export function RosterMeter({ count, max, after, adding, dropping, note }: { count: number; max: number; after: number; adding: boolean; dropping: boolean; note?: React.ReactNode }) {
+export function RosterMeter({ count, max, after, adding, dropping, note, split = false }: { count: number; max: number; after: number; adding: boolean; dropping: boolean; note?: React.ReactNode;
+  /** The count at the row's far end and a taller bar (the Players tab's add sheet). */ split?: boolean }) {
+  const h = split ? "h-3" : "h-2";
   return (
     <div className="grid min-w-0 gap-1.5 text-[12px]">
-      <b>Active Roster {count} of {max}{after !== count ? `, then ${after}` : ""}</b>
+      {split ? <div className="flex justify-between gap-3"><b className="font-semibold">Active Roster</b><span className="tabular-nums">{count} of {max}{after !== count ? `, then ${after}` : ""}</span></div> : <b>Active Roster {count} of {max}{after !== count ? `, then ${after}` : ""}</b>}
       <div className="flex gap-0.5" aria-hidden="true">
         {meterSegments(count, max, adding, dropping).map((s, i) => s === "swap"
-          ? <i key={i} className={`h-2 min-w-0 flex-1 rounded-[2px] ${SEG.swap}`}><i className="h-full flex-1" style={STRIPE} /><i className="h-full flex-1 bg-primary" /></i>
-          : <i key={i} className={`h-2 min-w-0 flex-1 rounded-[2px] ${SEG[s]}`} style={s === "going" ? STRIPE : undefined} />)}
+          ? <i key={i} className={`${h} min-w-0 flex-1 rounded-[2px] ${SEG.swap}`}><i className="h-full flex-1" style={STRIPE} /><i className="h-full flex-1 bg-primary" /></i>
+          : <i key={i} className={`${h} min-w-0 flex-1 rounded-[2px] ${SEG[s]}`} style={s === "going" ? STRIPE : undefined} />)}
       </div>
       {note && <span className="text-muted-foreground">{note}</span>}
     </div>

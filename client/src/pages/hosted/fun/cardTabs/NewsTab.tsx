@@ -29,14 +29,14 @@ function Tag({ item }: { item: PlayerFeedItem }) {
 }
 
 /** A link to where the item reads in full: a new tab off FanRanked (a board's own page, MLB's), in place on it. */
-function ItemLink({ item, className, children }: { item: PlayerFeedItem; className: string; children: React.ReactNode }) {
+export function ItemLink({ item, className, children }: { item: PlayerFeedItem; className: string; children: React.ReactNode }) {
   if (!item.url) return <>{children}</>;
   if (item.external) return <a href={item.url} target="_blank" rel={SOURCE_LINK_REL} className={className}>{children}</a>;
   return <Link href={item.url} className={className}>{children}</Link>;
 }
 
 /** An injury's moves, closed until asked for. */
-function Steps({ item }: { item: PlayerFeedItem }) {
+export function Steps({ item }: { item: PlayerFeedItem }) {
   const [open, setOpen] = useState(item.pinned);
   return (
     <div className="flex flex-col gap-1">

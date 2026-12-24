@@ -13,7 +13,7 @@ import { ACTIVE_SLOTS, slotEligible, type RosterSlots, type SlotKey } from "./ro
 import { DOLLAR_POINTS } from "./tradeValue";
 import { tenths } from "./money";
 
-export interface FinderPlayer { playerId: string; name: string; positions: string[]; value: number; rank: number | null; salary: number; onBlock?: boolean }
+export interface FinderPlayer { playerId: string; name: string; positions: string[]; team?: string | null; value: number; rank: number | null; salary: number; onBlock?: boolean }
 export interface FinderPick { pickId: string; label: string; value: number }
 export interface FinderTeam { franchiseId: string; name: string; players: FinderPlayer[]; room: number | null; wants?: string; picks?: FinderPick[]; faab?: number }
 export interface FinderLeg { partner: string; partnerName: string; give: FinderPlayer[]; get: FinderPlayer[]; givePicks?: FinderPick[]; getPicks?: FinderPick[]; giveFaab?: number; getFaab?: number }

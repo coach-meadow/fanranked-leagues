@@ -27,7 +27,7 @@ export function useFrankValuesToggle(): [boolean, (on: boolean) => void] {
   return [show, set];
 }
 
-function ValuesSwitch({ show, onChange }: { show: boolean; onChange: (on: boolean) => void }) {
+export function ValuesSwitch({ show, onChange }: { show: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
       <input type="checkbox" checked={show} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" />

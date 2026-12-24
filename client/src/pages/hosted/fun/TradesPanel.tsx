@@ -34,7 +34,7 @@ import { OfferBand, OffersFrame } from "./TradeOfferBands";
 import { cardHeading, factsFromList, marketClock, tradeView, waitsOnViewer } from "@shared/hosted/tradeFlowView";
 import { marketColumnTitles, type RowMoveKey } from "@shared/hosted/tradeFlowPage";
 
-export interface PanelCtx { leagueId: string; seasonYear: number; isCommissioner: boolean; myFranchiseId: string | null; franchises: { id: string; name: string; logoUrl?: string | null }[]; settings: any; leagueName?: string; discord?: any; api?: any; marketplace?: any; orphans?: any; owners?: { id: string; name: string; userId?: string | null }[]; visibility?: string | null; sandbox?: any; sandboxes?: any; renewal?: any; kind?: string; leagueType?: string | null; state?: string; /** The league row's updatedAt as loaded. */ updatedAt?: string | null }
+export interface PanelCtx { leagueId: string; seasonYear: number; isCommissioner: boolean; myFranchiseId: string | null; franchises: { id: string; name: string; logoUrl?: string | null; /** Who runs the team, null while nobody does. */ manager?: string | null }[]; settings: any; leagueName?: string; discord?: any; api?: any; marketplace?: any; orphans?: any; owners?: { id: string; name: string; userId?: string | null }[]; visibility?: string | null; sandbox?: any; sandboxes?: any; renewal?: any; kind?: string; leagueType?: string | null; state?: string; /** The league row's updatedAt as loaded. */ updatedAt?: string | null }
 
 
 /** Why this manager cannot start a trade now (TRADE-1, TRADE-10): tradeEntry.ts, a module without the trade flow's styles. */
@@ -136,7 +136,7 @@ export function marketRow(ctx: PanelCtx, s: Pick<TradesPanelState, "fname">, t: 
 const plainAsset = (a: any, s: Pick<TradesPanelState, "assetLabel">): TradeDealAsset => ({ kind: a.kind === "player" || a.kind === "drop" ? a.kind : "pick", from: a.from, to: a.to, label: s.assetLabel(a), playerId: a.playerId, team: null } as any);
 
 /** A row's side to show under You Get / You Send: the viewer's, else the deal's first team's. */
-function rowSide(ctx: PanelCtx, deal: TradeDollars | undefined, assets: any[], s: Pick<TradesPanelState, "fname" | "assetLabel">) {
+export function rowSide(ctx: PanelCtx, deal: TradeDollars | undefined, assets: any[], s: Pick<TradesPanelState, "fname" | "assetLabel">) {
   const me = ctx.myFranchiseId;
   if (deal?.teams?.length) {
     const side = deal.teams.find((x) => x.franchiseId === me) ?? sidesOf(deal, me)[0];

@@ -19,7 +19,7 @@ import {
 
 type ColSet = SplitColumnSet;
 
-const COL_SET_TABS: { key: ColSet; label: string }[] = [
+export const COL_SET_TABS: { key: ColSet; label: string }[] = [
   { key: "std", label: "Standard" },
   { key: "qual", label: "Quality" },
 ];
@@ -44,10 +44,10 @@ interface Col {
 const COL_FMT: Record<SplitColumn["format"], (v: number | null) => string> = { int, rate: f3, tenth: f1 };
 const colsOf = (set: ColSet): Col[] =>
   SPLIT_COLUMNS[set].map((c) => ({ label: c.label, fmt: (r: SplitLine) => COL_FMT[c.format](r[c.key]), tone: c.tone, stat: c.stat }));
-const COLS: Record<ColSet, Col[]> = { std: colsOf("std"), qual: colsOf("qual") };
+export const COLS: Record<ColSet, Col[]> = { std: colsOf("std"), qual: colsOf("qual") };
 
 /** How each grid / chart stat prints, plus the month chart's minimum axis top. */
-const STAT_VIEW: Record<SplitStat, { fmt: (r: SplitLine) => string; tick: (v: number) => string; axisFloor: number }> = {
+export const STAT_VIEW: Record<SplitStat, { fmt: (r: SplitLine) => string; tick: (v: number) => string; axisFloor: number }> = {
   ops: { fmt: (r) => f3(r.ops), tick: (v) => v.toFixed(1), axisFloor: 1 },
   avg: { fmt: (r) => f3(r.avg), tick: (v) => f3(v), axisFloor: 0.3 },
   obp: { fmt: (r) => f3(r.obp), tick: (v) => f3(v), axisFloor: 0.4 },
@@ -59,7 +59,7 @@ const STAT_VIEW: Record<SplitStat, { fmt: (r: SplitLine) => string; tick: (v: nu
   bbPct: { fmt: (r) => f1(r.bbPct), tick: (v) => `${Math.round(v)}%`, axisFloor: 15 },
 };
 
-const TONE_CLASS = { better: "text-primary font-extrabold", worse: "text-destructive font-extrabold" } as const;
+export const TONE_CLASS = { better: "text-primary font-extrabold", worse: "text-destructive font-extrabold" } as const;
 
 // ─── Pieces (render helpers, called as functions) ─────────────────────────
 
@@ -247,27 +247,16 @@ function table(data: PlayerSplitsPayload, cols: ColSet, totalLabel: string, mark
   );
 }
 
-const statLabelFor = (stat: SplitStat, kind: SplitsKind) => `${SPLIT_STATS[stat].label}${kind === "pitcher" ? " Allowed" : ""}`;
+export const statLabelFor = (stat: SplitStat, kind: SplitsKind) => `${SPLIT_STATS[stat].label}${kind === "pitcher" ? " Allowed" : ""}`;
 
 // ─── Card ────────────────────────────────────────────────────────────────
 
 const SPLITS_STALE_MS = 10 * 60 * 1000;
 
-export function SplitsCard({
-  playerId,
-  leagueStats,
-}: {
-  playerId: string;
-  /** The player card: the value line fields that are the league's categories, marked in Every Split
-   *  with a League Category key. The player page passes none.
-   */
-  leagueStats?: ReadonlySet<string>;
-}) {
+/** His splits for the season picked (his newest until one is), the season choices, and the pick. */
+export function usePlayerSplits(playerId: string) {
   // null = let the server pick his newest season.
   const [season, setSeason] = useState<SplitsSeason | null>(null);
-  const [cols, setCols] = useState<ColSet>("std");
-  const [stat, setStat] = useState<SplitStat>("ops");
-  const isMobile = useIsMobile();
   const { data, isLoading, isError, isFetching } = useQuery<PlayerSplitsPayload>({
     queryKey: playerKeys.splits(playerId, season),
     placeholderData: keepPreviousData,
@@ -299,6 +288,23 @@ export function SplitsCard({
     if (k === String(active)) return;
     setSeason(k === "career" ? "career" : Number(k));
   };
+  return { data, isLoading, isError, isFetching, active, seasonOptions, pickSeason };
+}
+
+export function SplitsCard({
+  playerId,
+  leagueStats,
+}: {
+  playerId: string;
+  /** The player card: the value line fields that are the league's categories, marked in Every Split
+   *  with a League Category key. The player page passes none.
+   */
+  leagueStats?: ReadonlySet<string>;
+}) {
+  const [cols, setCols] = useState<ColSet>("std");
+  const [stat, setStat] = useState<SplitStat>("ops");
+  const isMobile = useIsMobile();
+  const { data, isLoading, isError, isFetching, active, seasonOptions, pickSeason } = usePlayerSplits(playerId);
 
   const yearControl =
     seasonOptions.length > 0 && active != null ? (

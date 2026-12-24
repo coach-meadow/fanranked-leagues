@@ -18,7 +18,7 @@ import { useOptimisticAction } from "./useOptimisticAction";
 import { exactKey, dropFromDay, isFreeAgentBoardKey, takeFromBoard } from "./optimistic";
 import { fmtWhenEt, SmallButton, BigButton, HIT } from "./AppShell";
 import { CantDropShield, DropDash } from "./rowMoveMarks";
-import { PlayerMoveCard, MoveGhost, RosterMeter, BidControl, fromRosterRow, moveLabel, type MovePlayer } from "./PlayerMoveCard";
+import { PlayerMoveCard, MoveGhost, MoveSides, RosterMeter, BidControl, fromRosterRow, moveLabel, type MovePlayer } from "./PlayerMoveCard";
 import { clientNow } from "@/lib/sampleMode";
 import { useFooterInsetWanted } from "@/components/ads/footerInsetWanted";
 import { fmtIsoDay } from "@shared/hosted/etTime";
@@ -124,16 +124,12 @@ function useHeight<T extends HTMLElement>() {
 }
 
 /**
- * The Move Tray: pinned to the bottom of the window on every width, above the
- * phone tab bar and the footer ad, so the confirm never scrolls away. Desktop shows the two cards side by side,
- * then the bid (a FAAB claim), the roster meter and the buttons; phones put two compact cards side by side over
- * full-width buttons.
+ * The add or claim itself, for the Move Tray and the Players tab's sheet (AddPlayerSheet.tsx): the bid, whether it can
+ * go, when it lands, the words on the button and the POST. `alts` are a claim's alternate drops, tried in order.
  */
-export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone, onCancel, compact = false, dayKey }: {
-  leagueId: string; adding: AddViaTeam; roster: { count: number; max: number }; picked: any | null;
-  onClearPick: () => void; onDone: () => void; onCancel: () => void; compact?: boolean;
-  /** The roster day on screen, so a drop that lands now leaves it on the tap (speed pass, Sep 26 2026). */
-  dayKey?: string;
+export function useAddMove({ leagueId, adding, roster, picked, alts = [], onDone, dayKey, onShow = true }: {
+  leagueId: string; adding: AddViaTeam; roster: { count: number; max: number }; picked: any | null; alts?: string[]; onDone: () => void; dayKey?: string;
+  /** The receipt offers "Show Him", which needs the roster on the page. */ onShow?: boolean;
 }) {
   const { toast } = useToast();
   const [bid, setBid] = useState<number>(adding.claim?.minBid ?? 0);
@@ -152,8 +148,8 @@ export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone
   // and the player off the free-agent lists; a claim or a next-day move waits for the server's answer. A refusal
   // puts everything back and says why; the league refetches either way.
   const now = !claim && !tomorrow;
-  const move = useOptimisticAction<{ picked: any | null; bid: number; now: boolean }, any>({
-    run: async (v) => { const res = await apiRequest("POST", `/api/hosted/leagues/${leagueId}/fun/roster/move`, { add: adding.add.id, drop: v.picked?.playerId ?? null, bid: claim ? v.bid : undefined, effective: tomorrow ? "tomorrow" : "now" }); return res.json().catch(() => ({})); },
+  const move = useOptimisticAction<{ picked: any | null; bid: number; now: boolean; alts: string[] }, any>({
+    run: async (v) => { const res = await apiRequest("POST", `/api/hosted/leagues/${leagueId}/fun/roster/move`, { add: adding.add.id, drop: v.picked?.playerId ?? null, bid: claim ? v.bid : undefined, effective: tomorrow ? "tomorrow" : "now", ...(claim && v.picked && v.alts.length ? { altDropPlayerIds: v.alts } : {}) }); return res.json().catch(() => ({})); },
     patches: (v) => !v.now ? [] : [
       { match: isFreeAgentBoardKey(`/api/hosted/leagues/${leagueId}`), patch: (old) => takeFromBoard(old, adding.add.id, !!v.picked) },
       ...(v.picked && dayKey ? [{ match: exactKey(dayKey), patch: (old: any) => dropFromDay(old, v.picked.playerId) }] : []),
@@ -163,7 +159,7 @@ export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone
     onSuccess: (j, v) => {
       if (j?.claimed && j.instant) toast({ title: `Added ${adding.add.name}`, description: `He joins your roster ${queuedWhen(j.joinsOn)}${v.picked ? `, and ${v.picked.name} goes then. ${dropNoteFor(adding.postDropDays, { effectiveOn: j.joinsOn, deferred: true, name: v.picked.name }) ?? ""}` : "."}`.trim() });
       else if (j?.claimed) toast(claimReceipt(adding.add.name, j.processAt ?? null, v.picked?.name));
-      else toast(moveReceipt({ add: adding.add, addedSlot: j?.addedSlot, drop: v.picked ? fromRosterRow(v.picked) : null, dropNote: v.picked ? dropNoteFor(adding.postDropDays, { name: v.picked.name }) : null, onShow: () => showRosterRow(adding.add.id) }));
+      else toast(moveReceipt({ add: adding.add, addedSlot: j?.addedSlot, drop: v.picked ? fromRosterRow(v.picked) : null, dropNote: v.picked ? dropNoteFor(adding.postDropDays, { name: v.picked.name }) : null, onShow: onShow ? () => showRosterRow(adding.add.id) : undefined }));
       if (!v.now) onDone();
     },
     exclusive: true,
@@ -171,34 +167,49 @@ export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone
   const busy = move.pending;
   const confirm = () => {
     if (!canGo || busy) return;
-    if (move.fire({ picked, bid, now }) && now) onDone();
+    if (move.fire({ picked, bid, now, alts }) && now) onDone();
   };
-  const tray = useHeight<HTMLDivElement>();
-  // The tray stands above the footer ad on desktop too, so the ad's height is measured while it is open.
-  useFooterInsetWanted();
-  const size = compact ? "sm" : "md";
   const label = busy ? "Working" : !picked && !room ? "Pick a drop" : moveLabel({ verb, add: adding.add.name, drop: picked?.name ?? null, bid: faab ? bid : null });
-  const chip = claim && adding.add.waiversUntil
-    ? <span className={`${adding.add.waiversSet ? "whitespace-normal" : "whitespace-nowrap"} rounded-[9px] bg-warning/15 px-2 py-px text-[11px] font-semibold text-warning`}>Waivers until {waiversClearDay(adding.add.waiversUntil)}{adding.add.waiversSet ? `. ${WAIVERS_SET_LINE}` : ""}</span>
-    : tomorrow ? <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-400">Effective {adding.effectiveOn ?? "Tomorrow"}</span> : null;
-  const addCard = <PlayerMoveCard player={adding.add} role={claim ? "claim" : "add"} size={size} aside={chip} />;
-  const change = <button type="button" data-no-touch-target="" onClick={onClearPick} className={`${HIT} text-[12px] font-semibold text-primary hover:underline`}>Change</button>;
-  const dropCard = picked
-    ? <PlayerMoveCard player={fromRosterRow(picked)} role="drop" size={size} aside={change} />
-    : room ? <MoveGhost text="Open spot. No drop needed." /> : <MoveGhost role="drop" size={size} text={compact ? "Pick who goes. Tap Drop on any row." : "Pick who goes. Click the red dash on any row."} />;
   // The timing, the claim and the contract, in the words the old strip used.
   const notes = (claim || adding.contract || tomorrow) ? (
-    <div className="text-[12px] text-muted-foreground">
+    <>
       {tomorrow ? (adding.effectiveOn ? `Lineups are locked for the week, so the move runs ${adding.effectiveOn}; the drop goes at the same time. ` : adding.effective === "next_day" ? "Moves take effect after midnight Eastern; the drop goes at the same time. " : adding.addLocked ? `${adding.add.name}'s game has started, so the whole move runs after midnight Eastern${picked ? `; ${picked.name} plays for you today` : ""}. ` : `${picked?.name}'s game has started, so the whole move runs after midnight Eastern; he plays for you today. `) : ""}
       {claim ? claimSheetLine(claim) : ""}
       {adding.contract ? ` ${pickupSignsLine(adding.contract, faab ? bid : null)}` : ""}
       {adding.contract && adding.add.next ? ` ${pickupSurplusLine(adding.contract, adding.add.next, faab ? bid : null)}` : ""}
-    </div>
+    </>
   ) : null;
+  return { bid, setBid, claim, faab, room, after, problem, canGo, verb, tomorrow, busy, confirm, label, notes };
+}
+
+/**
+ * The Move Tray: pinned to the bottom of the window on every width, above the
+ * phone tab bar and the footer ad, so the confirm never scrolls away. Desktop shows the move as
+ * one slim row, then the bid (a FAAB claim), the roster meter and the buttons; phones put two compact cards side by side over
+ * full-width buttons.
+ */
+export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone, onCancel, compact = false, dayKey }: {
+  leagueId: string; adding: AddViaTeam; roster: { count: number; max: number }; picked: any | null;
+  onClearPick: () => void; onDone: () => void; onCancel: () => void; compact?: boolean;
+  /** The roster day on screen, so a drop that lands now leaves it on the tap (speed pass, Sep 26 2026). */
+  dayKey?: string;
+}) {
+  const { bid, setBid, claim, faab, room, after, problem, canGo, verb, tomorrow, busy, confirm, label, notes } = useAddMove({ leagueId, adding, roster, picked, onDone, dayKey });
+  const tray = useHeight<HTMLDivElement>();
+  // The tray stands above the footer ad on desktop too, so the ad's height is measured while it is open.
+  useFooterInsetWanted();
+  const chip = claim && adding.add.waiversUntil
+    ? <span className={`${adding.add.waiversSet ? "whitespace-normal" : "whitespace-nowrap"} rounded-[9px] bg-warning/15 px-2 py-px text-[11px] font-semibold text-warning`}>Waivers until {waiversClearDay(adding.add.waiversUntil)}{adding.add.waiversSet ? `. ${WAIVERS_SET_LINE}` : ""}</span>
+    : tomorrow ? <span className="text-[11px] font-semibold text-orange-700 dark:text-orange-400">Effective {adding.effectiveOn ?? "Tomorrow"}</span> : null;
+  const addCard = <PlayerMoveCard player={adding.add} role={claim ? "claim" : "add"} size="sm" aside={chip} />;
+  const change = <button type="button" data-no-touch-target="" onClick={onClearPick} className={`${HIT} text-[12px] font-semibold text-primary hover:underline`}>Change</button>;
+  const dropCard = picked
+    ? <PlayerMoveCard player={fromRosterRow(picked)} role="drop" size="sm" aside={change} />
+    : room ? <MoveGhost text="Open spot. No drop needed." /> : <MoveGhost role="drop" size="sm" text="Pick who goes. Tap Drop on any row." />;
   // A full roster with no drop picked has no "then" yet: the move cannot land until someone goes.
   const fits = !!picked || room;
   const meter = <RosterMeter count={roster.count} max={roster.max} after={fits ? after : roster.count} adding={fits} dropping={!!picked} note={!picked && room ? `${compact ? "Tap Drop" : "Click the red dash"} on a player to make room, or add him to the open spot.` : undefined} />;
-  const bidBox = faab ? <BidControl bid={bid} onBid={setBid} remaining={claim.faabRemaining} limit={claim.bidLimit} problem={problem} /> : null;
+  const bidBox = claim && faab ? <BidControl bid={bid} onBid={setBid} remaining={claim.faabRemaining} limit={claim.bidLimit} problem={problem} /> : null;
   const cancel = compact ? <BigButton variant="outline" onClick={onCancel}>Cancel</BigButton> : <SmallButton variant="outline" className="h-9 px-4 text-[13px]" onClick={onCancel}>Cancel</SmallButton>;
   const go = compact ? <BigButton onClick={confirm} disabled={!canGo || busy}>{label}</BigButton> : <SmallButton className="h-9 px-4 text-[13px]" onClick={confirm} disabled={!canGo || busy}>{label}</SmallButton>;
   return (
@@ -215,22 +226,19 @@ export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone
               : addCard}
             {bidBox}
             {meter}
-            {notes}
+            {notes && <div className="text-[12px] text-muted-foreground">{notes}</div>}
             {/* The confirm names the move, so it takes the wider share of the row. */}
             <div className="mt-0.5 grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] gap-2">{cancel}{go}</div>
           </div>
         ) : (
           <div className="mx-auto max-w-[1180px] px-8 pb-3">
-            <div className="grid gap-3 rounded-[9px] border border-border bg-background p-3 shadow-[0_8px_24px_rgba(15,30,60,0.14)]">
-              <div className="grid grid-cols-[minmax(0,1fr)_22px_minmax(0,1fr)] items-center gap-2">
-                {addCard}
-                <span className="text-center text-[16px] font-bold text-muted-foreground" aria-hidden="true">{picked ? "\u21c4" : "+"}</span>
-                {dropCard}
-              </div>
-              <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2.5">
+            <div className="overflow-hidden rounded-[10px] border border-secondary bg-background shadow-[0_8px_24px_rgba(15,30,60,0.14)]">
+              <MoveSides add={adding.add} claim={!!claim} addAside={chip} outAside={picked ? change : null}
+                out={picked ? fromRosterRow(picked) : room ? "Open spot. No drop needed." : "Pick who goes. Click the red dash on any row."} />
+              <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2.5 px-5 py-3">
                 {/* The bid and the meter both show on a claim, as they do on the phone. */}
                 <div className="grid min-w-[260px] flex-1 gap-2.5">{bidBox}{meter}</div>
-                {notes && <div className="min-w-[200px] flex-1">{notes}</div>}
+                {notes && <div className="min-w-[200px] flex-1"><div className="text-[12px] text-muted-foreground">{notes}</div></div>}
                 <div className="flex flex-wrap justify-end gap-2">{cancel}{go}</div>
               </div>
             </div>

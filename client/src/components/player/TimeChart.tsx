@@ -40,6 +40,8 @@ export interface TimePin {
   value: number;
   label: string;
   color: string;
+  /** The label's side, centered over or under the dot and in the text color; without it, beside the dot in its color. */
+  place?: "above" | "below";
 }
 
 export interface TimeMarker {
@@ -80,6 +82,7 @@ export function TimeChart({
   fmt,
   ariaLabel,
   compact = false,
+  axisPx = 10,
   hover: hoverOn = true,
 }: {
   /** YYYY-MM-DD axis ends. */
@@ -94,6 +97,8 @@ export function TimeChart({
   fmt: (v: number) => string;
   ariaLabel: string;
   compact?: boolean;
+  /** Size of the axis words. */
+  axisPx?: number;
   hover?: boolean;
 }) {
   const [ref, w] = useMeasure();
@@ -233,13 +238,13 @@ export function TimeChart({
           {ticks.map((v) => (
             <g key={v}>
               <line x1={padL} x2={w - padR} y1={yPx(v)} y2={yPx(v)} stroke="hsl(var(--border))" strokeWidth="1" />
-              <text x={padL - 6} y={yPx(v) + 3.5} textAnchor="end" fontSize="10" fill="hsl(var(--muted-foreground))">
+              <text x={padL - 6} y={yPx(v) + 3.5} textAnchor="end" fontSize={axisPx} fill="hsl(var(--muted-foreground))">
                 {fmt(v)}
               </text>
             </g>
           ))}
           {shownMonths.map((m) => (
-            <text key={m} x={xPx(m)} y={height - 6} textAnchor="middle" fontSize="10" fill="hsl(var(--muted-foreground))">
+            <text key={m} x={xPx(m)} y={height - 6} textAnchor="middle" fontSize={axisPx} fill="hsl(var(--muted-foreground))">
               {MON[Number(m.slice(5, 7)) - 1]}
             </text>
           ))}
@@ -283,7 +288,7 @@ export function TimeChart({
             return (
               <g key={"pin" + pin.date + pin.label}>
                 <circle cx={x} cy={y} r="4" fill={pin.color} stroke="hsl(var(--card))" strokeWidth="1.5" />
-                <text x={left ? x - 7 : x + 7} y={ty} textAnchor={left ? "end" : "start"} fontSize="10.5" fontWeight="600" fill={pin.color} style={{ paintOrder: "stroke", stroke: "hsl(var(--card))", strokeWidth: 3 }}>
+                <text x={pin.place ? Math.min(Math.max(x, padL + 34), w - padR - 34) : left ? x - 7 : x + 7} y={pin.place ? (pin.place === "above" ? y - 10 : y + 18) : ty} textAnchor={pin.place ? "middle" : left ? "end" : "start"} fontSize={pin.place ? 12 : "10.5"} fontWeight="600" fill={pin.place ? "hsl(var(--foreground))" : pin.color} style={{ paintOrder: "stroke", stroke: "hsl(var(--card))", strokeWidth: 3 }}>
                   {pin.label}
                 </text>
               </g>

@@ -218,6 +218,21 @@ export function whatMovedOf(m: BoardMoves | null | undefined): WhatMoved {
   };
 }
 
+/** What Moved as rows of a name and its change, with when it counts from said once: the desktop hosted
+ *  card. The same boards and order as whatMovedOf.
+ */
+export function whatMovedColumnsOf(m: BoardMoves | null | undefined): { since: string | null; rows: { name: string; change: string }[]; empty: string | null } {
+  if (!m) return { since: null, rows: [], empty: "No board moves on record." };
+  const since = m.reason === "il" ? `Since the injury, ${shortDate(m.since)}` : `Since ${shortDate(m.since)}`;
+  const rows = whatMovedRowsOf(m).map(({ row }) => ({ name: row.source, change: `${rankText(row.from)} to ${rankText(row.to)}` }));
+  const { from, to } = m.average;
+  return {
+    since,
+    rows: from == null || to == null ? rows : [...rows, { name: "Average Board Rank", change: Math.abs(to - from) < 0.05 ? `${to.toFixed(1)}, even` : `${from.toFixed(1)} to ${to.toFixed(1)}` }],
+    empty: rows.length ? null : `No live board moved him since ${shortDate(m.since)}.`,
+  };
+}
+
 /** One of the four tiles over the card's Rankings tab. */
 export interface RankTile {
   label: string;

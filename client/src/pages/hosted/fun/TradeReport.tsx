@@ -22,13 +22,17 @@ import { LoadError } from "./AppShell";
 import { CardRowsSkeleton } from "./Skeletons";
 import { MoveCard, teamLooks } from "./MoveCard";
 import { Box } from "./historyParts";
+import { Card, CardHead } from "./DesktopShell";
+import { FRAME_TH, FrameBand, InfoPop, LeagueFrameProvider } from "./leagueFrame";
 import { AccuracyTag, ValueCounted, VALUE_MODE_LABEL, useReportMode, useReportPicks } from "./tradeReportNav";
 import { fmtTradeDate, teamThenNow, tradeMove, type TradeAsset } from "./tradeMove";
 import { activeLineText, earnedThrough, isoMs, runningTotal, sideWithoutPicks, tradeLines, tradeTreeShown, tradeWinner, type Mode, type Segment, type TradeLine } from "@shared/hosted/tradeHistoryWalk";
 import { andList } from "@shared/words";
 import { fmtDollarTenths, fmtMoney } from "./numbers";
-import { Dash, kThTight } from "@/components/leagues/look/kit";
+import { PlayerName } from "./PlayerCard";
+import { Dash } from "@/components/leagues/look/kit";
 import { ChartReadout, barPath, labelGutter, useMeasure } from "@/components/player/shared";
+import { textMeasurer } from "@/lib/textWidth";
 
 // ── Types (server/hosted/tradeHistory.ts tradeReport) ───────────────────────
 
@@ -68,13 +72,16 @@ interface Report {
 const DAY = 86_400_000;
 const ms = isoMs;
 const mon = (iso: string) => new Date(ms(iso)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+const dayText = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const fmtDate = fmtTradeDate;
 /** Side A in the trade blue (the ledger's), side B in orange. Green and red mean a gain and a loss on these pages, so no
  *  side wears them. The light theme's orange and teal are deep enough to
  *  read at 4.5:1 as text on the page.
  */
 const SIDE_CLASS = ["text-[#2F6BBF] dark:text-[#7FA8E6]", "text-[#A85F0C] dark:text-[#F0A450]", "text-[#7B4BA8] dark:text-[#B592DA]", "text-[#17798F] dark:text-[#5CC3D8]"];
-const sideCls = (i: number) => SIDE_CLASS[i % SIDE_CLASS.length];
+/** The desktop's sides: the league's green, then navy, then the phone's purple and teal. */
+const DESK_SIDE = ["text-primary", "text-[#1C3155] dark:text-[#9DB4DE]", SIDE_CLASS[2], SIDE_CLASS[3]];
+const sideCls = (i: number, compact: boolean) => (compact ? SIDE_CLASS : DESK_SIDE)[i % SIDE_CLASS.length];
 /** A player's color is his side's, in shades. */
 const SHADES = [1, 0.55, 0.28, 0.78];
 interface Swatch { side: number; opacity: number }
@@ -85,11 +92,10 @@ const OTHER = ["text-[#8A6D1F] dark:text-[#D1B25A]", "text-[#B83280] dark:text-[
 const AXIS = "hsl(var(--muted-foreground))";
 const GRID = "hsl(var(--border))";
 const BAND = "hsl(var(--muted))";
-/** Chart text: Inter 10px, as the site's other charts draw their axes. */
-const FS = 10;
-/** The Numbers table's headers and cells: the League History tables' recipe. */
-const NUM_TH = kThTight;
-const NUM_TD = "border-b border-border/70 px-2 py-2";
+/** Chart text: Inter 10px on the phone, as the site's other charts draw their axes, and 11px on the desktop. */
+const chartFs = (compact: boolean) => (compact ? 10 : 11);
+/** The most seasons The Numbers fits in the desktop's side rail; a longer report's table runs under the charts instead. */
+const RAIL_SEASONS = 2;
 const shortName = (n: string) => { const w = n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV)$/i, "").replace(/\s*\((Pitcher|Batter)\)$/i, "").trim().split(/\s+/); return w.length > 1 ? w.slice(1).join(" ") : n; };
 /** An asset's color key: a player and a pick keep theirs in both modes; what came back for a player has its own. */
 const swatchKey = (row: Row) => (row.kind === "return" ? row.id : row.asset);
@@ -109,12 +115,41 @@ function Body({ compact, children, className = "" }: { compact: boolean; childre
 }
 
 /** A player's swatch: his side's color at his shade; an inferred player (a pick read from the draft order) is outlined. */
-function Dot({ sw, inferred = false }: { sw: Swatch; inferred?: boolean }) {
+function Dot({ sw, compact, inferred = false }: { sw: Swatch; compact: boolean; inferred?: boolean }) {
   return (
-    <span className={`relative inline-block h-2.5 w-2.5 shrink-0 ${sideCls(sw.side)}`} aria-hidden="true">
+    <span className={`relative inline-block h-2.5 w-2.5 shrink-0 ${sideCls(sw.side, compact)}`} aria-hidden="true">
       <span className={`absolute inset-0 rounded-sm ${inferred ? "border-[1.5px] border-dashed border-current" : "bg-current"}`} style={inferred ? undefined : { opacity: sw.opacity }} />
     </span>
   );
+}
+
+/** A section of the report: League History's own card on the phone, the page's framed card on the desktop, where `sub`
+ *  sits behind the title's "i". */
+function Section({ compact, title, sub, children }: { compact: boolean; title: string; sub?: ReactNode; children: ReactNode }) {
+  if (compact) return <Box compact title={title} sub={sub}>{children}</Box>;
+  return <Card><CardHead title={title} info={sub ? <p>{sub}</p> : undefined} />{children}</Card>;
+}
+
+/** Labels at the ends of lines, pushed apart to `gap` so two close totals never print over each other, inside top..bottom. */
+export function spreadLabels(ys: number[], gap: number, top: number, bottom: number): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y || a.i - b.i);
+  order.forEach((o, k) => { o.y = Math.max(o.y, k ? order[k - 1].y + gap : top); });
+  for (let k = order.length - 1; k >= 0; k--) order[k].y = Math.min(order[k].y, k === order.length - 1 ? bottom : order[k + 1].y - gap);
+  const out = [...ys];
+  order.forEach((o) => { out[o.i] = o.y; });
+  return out;
+}
+
+/** The first of each month inside a chart that covers less than a year, left out where it would touch the dates at the ends. */
+function monthMarks(t0: number, t1: number, x: (t: number) => number, room: number): { t: number; label: string }[] {
+  const out: { t: number; label: string }[] = [];
+  const d = new Date(t0);
+  for (let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); t < t1; ) {
+    const last = out.length ? x(out[out.length - 1].t) : x(t0);
+    if (x(t) - last >= room && x(t1) - x(t) >= room) out.push({ t, label: dayText(t) });
+    const m = new Date(t); t = Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1);
+  }
+  return out;
 }
 
 /** A chart legend under its chart, as the site's other charts draw theirs. */
@@ -152,16 +187,16 @@ function PointerSvg({ W, H, label, at, leave, children }: { W: number; H: number
 }
 
 /** The dollar lines across a chart, zero the strongest, each named in the left gutter. */
-function DollarLines({ ticks, y, left, right }: { ticks: number[]; y: (v: number) => number; left: number; right: number }) {
-  return <>{ticks.map((v) => <g key={v}><line x1={left} x2={right} y1={y(v)} y2={y(v)} stroke={v === 0 ? AXIS : GRID} strokeOpacity={v === 0 ? 0.5 : 1} /><text x={left - 6} y={y(v) + 3.5} textAnchor="end" fontSize={FS} fill={AXIS}>{fmtMoney(v)}</text></g>)}</>;
+function DollarLines({ ticks, y, left, right, fs }: { ticks: number[]; y: (v: number) => number; left: number; right: number; fs: number }) {
+  return <>{ticks.map((v) => <g key={v}><line x1={left} x2={right} y1={y(v)} y2={y(v)} stroke={v === 0 ? AXIS : GRID} strokeOpacity={v === 0 ? 0.5 : 1} /><text x={left - 6} y={y(v) + 3.5} textAnchor="end" fontSize={fs} fill={AXIS}>{fmtMoney(v)}</text></g>)}</>;
 }
 
 /** Later trades' labels in a band over the plot, in up to two rows, so a label never crosses a line (as TimeChart lays
  *  out its markers). A third crowded label is left off: Later Trades under the chart names every one. */
-function markerRows(xs: { label: string; xm: number }[], flipAt: number): (number | null)[] {
+function markerRows(xs: { label: string; xm: number }[], flipAt: number, fs: number): (number | null)[] {
   const rows: [number, number][][] = [[], []];
   return xs.map(({ label, xm }) => {
-    const w = label.length * FS * 0.56;
+    const w = label.length * fs * 0.56;
     const span: [number, number] = xm > flipAt ? [xm - 4 - w, xm - 4] : [xm + 4, xm + 4 + w];
     const row = rows.findIndex((taken) => taken.every(([a, b]) => span[1] + 8 <= a || span[0] >= b + 8));
     if (row < 0) return null;
@@ -172,13 +207,18 @@ function markerRows(xs: { label: string; xm: number }[], flipAt: number): (numbe
 
 function RunningChart({ r, sides, names, compact, W }: { r: Report; sides: SideValue[]; names: string[]; compact: boolean; W: number }) {
   const [hover, setHover] = useState<number | null>(null);
-  const H = runningHeight(compact, !!r.early);
-  const R = 16, B = 24;
+  const H = runningHeight(compact, !!r.early), fs = chartFs(compact);
+  // The desktop names each line at its end, in a right margin as wide as the longest name.
+  const endText = sides.map((s, i) => `${names[i]} ${fmtDollarTenths(s.total)}`);
+  const endKey = compact ? "" : endText.join("\n");
+  const endW = useMemo(() => { const m = textMeasurer(); return Math.ceil(Math.max(...endKey.split("\n").map((t) => m(t, "700", 12)))) + 18; }, [endKey]);
+  const R = compact ? 16 : endW, B = 24;
   const t0 = ms(r.at), t1 = ms(r.today) + DAY;
   const segs = sides.map((s) => s.rows.flatMap((row) => row.segments));
   const series = segs.map((sg) => runningTotal(sg, t0, t1));
   const vals = series.flatMap((p) => p.map((q) => q[1]));
-  const step = Math.max(10, Math.ceil(Math.max(20, ...vals.map(Math.abs)) / 5 / 10) * 10);
+  const unit = compact ? 10 : 5;
+  const step = Math.max(unit, Math.ceil(Math.max(2 * unit, ...vals.map(Math.abs)) / 5 / unit) * unit);
   const ymax = Math.max(step, Math.ceil((Math.max(0, ...vals) * HEADROOM) / step) * step), ymin = Math.min(0, Math.floor(Math.min(0, ...vals) / step) * step);
   const ticks: number[] = []; for (let v = ymin; v <= ymax + 1e-9; v += step) ticks.push(v);
   const L = labelGutter(ticks.map((v) => fmtMoney(v)), compact);
@@ -188,12 +228,15 @@ function RunningChart({ r, sides, names, compact, W }: { r: Report; sides: SideV
   // The phone draws the dashed lines alone and lists the trades under the chart.
   const marks = r.markers.filter((m) => ms(m.at) > t0 && ms(m.at) < t1).map((m) => ({ ...m, xm: x(ms(m.at)) }));
   const flipAt = L + (W - L - R) * 0.7;
-  const rows = compact ? marks.map(() => null) : markerRows(marks, flipAt);
+  const rows = compact ? marks.map(() => null) : markerRows(marks, flipAt, fs);
   const band = 14 * (rows.some((k) => k === 1) ? 2 : rows.some((k) => k === 0) ? 1 : 0);
   const T = 14 + band;
   const y = (v: number) => T + (1 - (v - ymin) / (ymax - ymin || 1)) * (H - T - B);
   const years = r.seasons.filter((yr) => r.windows[String(yr)]);
   const path = (p: [number, number][]) => p.map((q, i) => `${i ? "L" : "M"}${x(q[0]).toFixed(1)} ${y(q[1]).toFixed(1)}`).join(" ");
+  const endY = spreadLabels(series.map((p) => (p.length ? y(p[p.length - 1][1]) : y(0))), 16, T + 4, H - B);
+  // Under a year, dates name the axis; past that, each season's band carries its year.
+  const short = !compact && span < 330 * DAY;
   const at = (clientX: number, el: SVGSVGElement) => setHover(Math.min(t1, t0 + Math.min(1, Math.max(0, (pointerX(clientX, el, W) - L) / (W - L - R))) * span));
   const read = hover == null ? [] : segs.map((sg) => earnedThrough(sg, hover));
   return (
@@ -203,30 +246,31 @@ function RunningChart({ r, sides, names, compact, W }: { r: Report; sides: SideV
           const w = r.windows[String(yr)];
           const a = Math.max(t0, ms(w.start)), b = Math.min(t1, ms(w.end) + DAY);
           if (b <= a) return null;
-          return <g key={yr}><rect x={x(a)} y={T} width={Math.max(1, x(b) - x(a))} height={H - T - B} fill={BAND} opacity={0.7} /><text x={(x(a) + x(b)) / 2} y={H - 8} textAnchor="middle" fontSize={FS} fill={AXIS}>{seasonLabel(yr, r, false)}</text></g>;
+          return <g key={yr}><rect x={x(a)} y={T} width={Math.max(1, x(b) - x(a))} height={H - T - B} fill={BAND} opacity={compact ? 0.7 : 0.45} />{!short && <text x={(x(a) + x(b)) / 2} y={H - 8} textAnchor="middle" fontSize={fs} fill={AXIS}>{seasonLabel(yr, r, false)}</text>}</g>;
         })}
-        <DollarLines ticks={ticks} y={y} left={L} right={W - R} />
+        {short && [{ t: t0, label: dayText(t0) }, ...monthMarks(t0, t1, x, 64), { t: t1, label: dayText(ms(r.today)) }].map((d, i, all) => <text key={d.t} x={x(d.t)} y={H - 8} textAnchor={i === 0 ? "start" : i === all.length - 1 ? "end" : "middle"} fontSize={fs} fill={AXIS}>{d.label}</text>)}
+        <DollarLines ticks={ticks} y={y} left={L} right={W - R} fs={fs} />
         {marks.map((m, i) => {
           const row = rows[i], end = m.xm > flipAt;
-          return <g key={m.tradeId}><line x1={m.xm} x2={m.xm} y1={T - band} y2={H - B} stroke={AXIS} strokeDasharray="3 3" />{row != null && <text x={end ? m.xm - 4 : m.xm + 4} y={T - band + 10 + row * 14} textAnchor={end ? "end" : "start"} fontSize={FS} fontWeight={700} fill={AXIS}>{m.label}</text>}</g>;
+          return <g key={m.tradeId}><line x1={m.xm} x2={m.xm} y1={T - band} y2={H - B} stroke={AXIS} strokeDasharray="3 3" />{row != null && <text x={end ? m.xm - 4 : m.xm + 4} y={T - band + 10 + row * 14} textAnchor={end ? "end" : "start"} fontSize={fs} fontWeight={700} fill={AXIS}>{m.label}</text>}</g>;
         })}
-        {series.map((p, i) => <g key={i} className={sideCls(i)}><path d={path(p)} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />{p.length > 0 && <circle cx={x(p[p.length - 1][0])} cy={y(p[p.length - 1][1])} r={4} fill="currentColor" stroke="hsl(var(--background))" strokeWidth={1.5} />}</g>)}
+        {series.map((p, i) => <g key={i} className={sideCls(i, compact)}><path d={path(p)} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />{p.length > 0 && <circle cx={x(p[p.length - 1][0])} cy={y(p[p.length - 1][1])} r={4} fill="currentColor" stroke="hsl(var(--background))" strokeWidth={1.5} />}{!compact && <text x={W - R + 11} y={endY[i] + 4} fontSize={12} fontWeight={700} fill="currentColor">{endText[i]}</text>}</g>)}
         {hover != null && (
           <g pointerEvents="none">
             <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="hsl(var(--foreground))" strokeOpacity={0.2} />
-            {read.map((v, i) => <circle key={i} className={sideCls(i)} cx={x(hover)} cy={y(v)} r={3.5} fill="currentColor" stroke="hsl(var(--background))" strokeWidth={1.5} />)}
+            {read.map((v, i) => <circle key={i} className={sideCls(i, compact)} cx={x(hover)} cy={y(v)} r={3.5} fill="currentColor" stroke="hsl(var(--background))" strokeWidth={1.5} />)}
           </g>
         )}
       </PointerSvg>
       <ChartReadout head={hover == null ? null : fmtDate(new Date(Math.min(hover, ms(r.today))).toISOString().slice(0, 10))}
-        items={read.map((v, i) => ({ key: sides[i].owner, className: sideCls(i), label: names[i], value: fmtDollarTenths(v) }))} />
+        items={read.map((v, i) => ({ key: sides[i].owner, className: sideCls(i, compact), label: names[i], value: fmtDollarTenths(v) }))} />
     </>
   );
 }
 
 function BarsChart({ r, seasons, sides, names, swatchOf, labelOf, compact, W }: { r: Report; seasons: number[]; sides: SideValue[]; names: string[]; swatchOf: (row: Row) => Swatch; labelOf: (row: Row) => string; compact: boolean; W: number }) {
   const [hover, setHover] = useState<number | null>(null);
-  const { H } = chartSize(compact);
+  const { H } = chartSize(compact), fs = chartFs(compact);
   const R = 10, T = 18, B = 24;
   const stacks = sides.map((s) => seasons.map((yr) => {
     let pos = 0, neg = 0;
@@ -248,7 +292,7 @@ function BarsChart({ r, seasons, sides, names, swatchOf, labelOf, compact, W }: 
     <>
       <PointerSvg W={W} H={H} label="Dollars by season and player for each side" at={at} leave={() => setHover(null)}>
         {hover != null && <rect x={L + gw * hover} y={T} width={gw} height={H - T - B} fill="hsl(var(--foreground))" opacity={0.04} pointerEvents="none" />}
-        <DollarLines ticks={ticks} y={y} left={L} right={W - R} />
+        <DollarLines ticks={ticks} y={y} left={L} right={W - R} fs={fs} />
         {seasons.map((season, i) => {
           const cx = L + gw * i + gw / 2;
           const x0 = cx - (bw * sides.length + 4 * (sides.length - 1)) / 2;
@@ -261,10 +305,10 @@ function BarsChart({ r, seasons, sides, names, swatchOf, labelOf, compact, W }: 
                 // The side's season total over its bar, in red when it lost money that season; left off a bar too narrow for it.
                 const total = Number(sides[si].bySeason[String(season)] ?? 0);
                 const text = fmtDollarTenths(total);
-                const showTotal = Math.abs(total) >= 0.05 && bw >= 28 && text.length * FS * 0.6 <= bw + 6;
+                const showTotal = Math.abs(total) >= 0.05 && bw >= 28 && text.length * fs * 0.6 <= bw + 6;
                 const bx = x0 + si * (bw + 4);
                 return (
-                  <g key={si} className={sideCls(si)}>
+                  <g key={si} className={sideCls(si, compact)}>
                     {segs.map((sg, k) => {
                       const top = y(Math.max(sg.a, sg.b)), h = Math.max(0.5, Math.abs(y(sg.a) - y(sg.b)));
                       const sw = swatchOf(sg.row);
@@ -275,17 +319,17 @@ function BarsChart({ r, seasons, sides, names, swatchOf, labelOf, compact, W }: 
                         ? <path key={k} d={barPath(bx, top, bw, h, 3)} {...look}>{title}</path>
                         : <rect key={k} x={bx} y={top} width={bw} height={h} {...look}>{title}</rect>;
                     })}
-                    {showTotal && <text x={bx + bw / 2} y={y(up) - 4} textAnchor="middle" fontSize={FS} fontWeight={700} fill={total < 0 ? "hsl(var(--destructive))" : "hsl(var(--foreground))"}>{text}</text>}
+                    {showTotal && <text x={bx + bw / 2} y={y(up) - 4} textAnchor="middle" fontSize={fs} fontWeight={700} fill={total < 0 ? "hsl(var(--destructive))" : "hsl(var(--foreground))"}>{text}</text>}
                   </g>
                 );
               })}
-              <text x={cx} y={H - 8} textAnchor="middle" fontSize={FS} fill={AXIS}>{seasonLabel(season, r, false)}</text>
+              <text x={cx} y={H - 8} textAnchor="middle" fontSize={fs} fill={AXIS}>{seasonLabel(season, r, false)}</text>
             </g>
           );
         })}
       </PointerSvg>
       <ChartReadout head={yr == null ? null : seasonLabel(yr, r, true)}
-        items={yr == null ? [] : sides.map((s, i) => ({ key: s.owner, className: sideCls(i), label: names[i], value: fmtDollarTenths(Number(s.bySeason[String(yr)] ?? 0)) }))} />
+        items={yr == null ? [] : sides.map((s, i) => ({ key: s.owner, className: sideCls(i, compact), label: names[i], value: fmtDollarTenths(Number(s.bySeason[String(yr)] ?? 0)) }))} />
     </>
   );
 }
@@ -295,35 +339,37 @@ function BarsChart({ r, seasons, sides, names, swatchOf, labelOf, compact, W }: 
 function HoldersChart({ r, rows, sideOwners, clsOf, labelOf, counts, compact, W }: { r: Report; rows: Report["holders"]; sideOwners: string[]; clsOf: (owner: string) => string; labelOf: (owner: string, ownerName: string) => string; counts?: (ref: string, stint: number) => boolean; compact: boolean; W: number }) {
   // One rule for every row: the last name on the phone, the full name on the desktop, in a gutter sized to the longest.
   const nameOf = (h: Report["holders"][number]) => (compact ? shortName(h.name) : h.name);
-  const L = Math.min(W * 0.4, Math.max(compact ? 72 : 96, Math.max(0, ...rows.map((h) => nameOf(h).length)) * 6.4 + 12));
-  const R = 16, T = 10, rowH = compact ? 30 : 34;
+  const fs = chartFs(compact), barFs = compact ? fs : 12, nameFs = compact ? 11 : 13;
+  const L = Math.min(W * 0.4, Math.max(compact ? 72 : 96, Math.max(0, ...rows.map((h) => nameOf(h).length)) * (compact ? 6.4 : 7.4) + 12));
+  const R = compact ? 16 : 0, T = compact ? 10 : 4, rowH = compact ? 30 : 40, barH = compact ? 20 : 30;
   const t0 = ms(r.at), t1 = ms(r.today) + DAY;
   const x = (t: number) => L + ((Math.min(t1, Math.max(t0, t)) - t0) / Math.max(DAY, t1 - t0)) * (W - L - R);
   const years: number[] = []; for (let yr = new Date(t0).getUTCFullYear() + 1; yr <= new Date(t1).getUTCFullYear(); yr++) years.push(yr);
   const H = T + rows.length * rowH + 22;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-visible tabular-nums" role="img" aria-label="Timeline of which team rostered each player">
-      {years.map((yr) => { const xx = x(Date.UTC(yr, 0, 1)); return <g key={yr}><line x1={xx} x2={xx} y1={T} y2={T + rows.length * rowH} stroke={GRID} /><text x={xx + 3} y={T + rows.length * rowH + 14} fontSize={FS} fill={AXIS}>{yr}</text></g>; })}
-      {years.length === 0 && <text x={L} y={T + rows.length * rowH + 14} fontSize={FS} fill={AXIS}>{fmtDate(r.at)} to today</text>}
+      {years.map((yr) => { const xx = x(Date.UTC(yr, 0, 1)); if (!compact && (xx - L < 60 || W - xx < 130)) return <line key={yr} x1={xx} x2={xx} y1={T} y2={T + rows.length * rowH} stroke={GRID} />; return <g key={yr}><line x1={xx} x2={xx} y1={T} y2={T + rows.length * rowH} stroke={GRID} /><text x={xx + 3} y={T + rows.length * rowH + 14} fontSize={fs} fill={AXIS}>{yr}</text></g>; })}
+      {!compact && <><text x={L} y={T + rows.length * rowH + 14} fontSize={fs} fill={AXIS}>{dayText(t0)}{years.length ? `, ${new Date(t0).getUTCFullYear()}` : ""}</text><text x={W} y={T + rows.length * rowH + 14} textAnchor="end" fontSize={fs} fill={AXIS}>Today, {dayText(ms(r.today))}</text></>}
+      {compact && years.length === 0 && <text x={L} y={T + rows.length * rowH + 14} fontSize={fs} fill={AXIS}>{fmtDate(r.at)} to today</text>}
       {rows.map((h, i) => {
         const yy = T + i * rowH;
         return (
           <g key={h.ref}>
-            <text x={0} y={yy + 20} fontSize={11} fontWeight={600} fill="hsl(var(--foreground))"><title>{h.name}</title>{nameOf(h)}</text>
+            <text x={0} y={yy + (compact ? 20 : 25)} fontSize={nameFs} fontWeight={600} fill={`hsl(var(--${compact ? "foreground" : "primary"}))`}><title>{h.name}</title>{nameOf(h)}</text>
             {h.stints.map((s, j) => {
               const a = x(ms(s.from)), b = x(s.to ? ms(s.to) : t1);
               const si = sideOwners.indexOf(s.owner);
               const label = labelOf(s.owner, s.ownerName);
               const traded = j > 0 && h.stints[j - 1].out === "trade" && Math.abs(ms(h.stints[j - 1].to ?? s.from) - ms(s.from)) < 2 * DAY;
               // A team's name rides on its bar only where it fits whole; the legend under the chart names every bar.
-              const fits = label.length * FS * 0.56 <= b - a - 12;
+              const fits = label.length * barFs * 0.56 <= b - a - 12;
               // While on Their Roster: time that does not count for the team that traded for him draws faded.
               const faded = !!counts && !counts(h.ref, j);
               return (
-                <g key={j} className={si >= 0 ? sideCls(si) : clsOf(s.owner)}>
-                  <rect x={a} y={yy + 6} width={Math.max(2, b - a)} height={20} rx={4} fill="currentColor" opacity={faded ? 0.28 : 1}><title>{`${label}: ${fmtDate(s.from)} to ${s.to ? fmtDate(s.to) : "today"}${s.gap ? ` (${s.gap})` : ""}${faded ? ", not counted in While on Their Roster" : ""}`}</title></rect>
-                  {fits && <text x={a + 6} y={yy + 19.5} fontSize={FS} fontWeight={600} className={faded ? "fill-foreground" : BAR_TEXT}>{label}</text>}
-                  {traded && <rect x={a - 5} y={yy + 11} width={10} height={10} transform={`rotate(45 ${a} ${yy + 16})`} fill="hsl(var(--foreground))" />}
+                <g key={j} className={si >= 0 ? sideCls(si, compact) : clsOf(s.owner)}>
+                  <rect x={a} y={yy + 6} width={Math.max(2, b - a)} height={barH} rx={4} fill="currentColor" opacity={faded ? 0.28 : 1}><title>{`${label}: ${fmtDate(s.from)} to ${s.to ? fmtDate(s.to) : "today"}${s.gap ? ` (${s.gap})` : ""}${faded ? ", not counted in While on Their Roster" : ""}`}</title></rect>
+                  {fits && <text x={a + (compact ? 6 : 10)} y={yy + (compact ? 19.5 : 25)} fontSize={barFs} fontWeight={600} className={faded ? "fill-foreground" : BAR_TEXT}>{label}</text>}
+                  {traded && <rect x={a - 5} y={yy + 1 + barH / 2} width={10} height={10} transform={`rotate(45 ${a} ${yy + 6 + barH / 2})`} fill="hsl(var(--foreground))" />}
                 </g>
               );
             })}
@@ -405,6 +451,7 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
     const became = ownPick(row)?.became?.name;
     return a ? `${a.name}${became ? `: ${became}` : ""}` : row.label;
   };
+  const playerIds = new Map(r.sides.flatMap((s) => s.players.map((p) => [p.ref, p.playerId] as const)));
   /** A row's total, or why a pick has none. */
   const rowTotal = (row: Row): ReactNode => {
     const a = ownPick(row);
@@ -423,7 +470,7 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
       mode, noPicks, nameOf: (o) => r.owners[o]?.name ?? nameOf(o), leagueId, isCommissioner: r.isCommissioner,
       // The pace counts the picks, so it shows only while they count.
       pace: r.early && !noPicks ? (o) => r.early!.pace[mode]?.[o] ?? null : undefined,
-      swatch: (k, part) => { const sw = swatches.get(part === "back" ? `${k}#ret` : k); return sw ? <Dot sw={sw} /> : null; },
+      swatch: (k, part) => { const sw = swatches.get(part === "back" ? `${k}#ret` : k); return sw ? <Dot sw={sw} compact={compact} /> : null; },
     },
   );
   deal.when = `Traded ${r.date}`;
@@ -472,9 +519,9 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
   const seasonSub = [
     `Each season's dollars by player, stacked${ordered.length === 2 ? `: ${nameOf(ordered[0].owner)} on the left, ${nameOf(ordered[1].owner)} on the right` : ordered.length > 2 ? `, left to right: ${andList(ordered.map((s) => nameOf(s.owner)))}` : ""}.`,
     seasonLabel(r.season, r, true).includes("Since") && seasons.includes(r.season) ? `${r.season} counts from the trade on.` : "",
-    quiet.length ? `Nothing was earned in ${andList(quiet.map(String))}, so ${quiet.length === 1 ? "it is" : "they are"} left out.` : "",
     seasons.some((yr) => r.windows[String(yr)]?.end === r.today) ? "The current season counts through today." : "",
-  ].filter(Boolean).join(" ");
+  ];
+  const quietNote = quiet.length ? `Nothing was earned in ${andList(quiet.map(String))}, so ${quiet.length === 1 ? "it is" : "they are"} left out.` : "";
   const anyInferred = allRows.some((row) => row.inferred);
   const anyUnpriced = allRows.some((row) => row.unpriced?.length);
   const cell = (v: number | undefined, un: boolean, inferred?: boolean) => (
@@ -491,7 +538,152 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
   /** A season's figure on the phone list: the season muted, its value in the text color. */
   const seasonCell = (yr: number, v: ReactNode) => <span key={yr}><span className="text-muted-foreground">{seasonLabel(yr, r, false)}</span> {v}</span>;
 
-  // The sections are League History's own cards: framed on the desktop, bands running edge to edge on the phone, where
+  // How The Numbers are worked out: under the phone's list, behind the desktop card's "i".
+  const numbersNote = [
+    `Dollars are this league's auction dollars, ${r.budgetText}, from ${pricedWith}. A season is split by days on the roster.`,
+    "A dash means nothing was earned that season.",
+    anyInferred ? "Italic figures are a best guess: a pick's player read from the draft order, or a hold the imported moves do not show." : "",
+    anyUnpriced ? "A season marked No stats has no stats we could match." : "",
+  ].filter(Boolean).join(" ");
+  const logNote = mode === "team" && r.teamLog && Object.keys(r.teamLog).length > 0
+    ? `Team Log seasons: ${Object.entries(r.teamLog).map(([yr, t]) => `${yr} (${t.source === "native" ? "lineups set here" : t.verified ? "verified against Yahoo's weekly totals" : t.matched ? `checked against Yahoo's weekly totals, ${t.matched}` : "from Yahoo's daily rosters"})`).join("; ")}.`
+    : null;
+  /** The desktop's Numbers: a block per side, in the side rail while the seasons fit it. */
+  const inRail = !compact && seasons.length <= RAIL_SEASONS;
+  const numbers = () => {
+    const colW = inRail ? 58 : 76, edge = inRail ? "2" : "5";
+    const num = `${edge === "2" ? "last:pr-2" : "last:pr-5"} whitespace-nowrap px-1.5 text-right`;
+    const first = `${edge === "2" ? "pl-2" : "pl-5"} pr-2 text-left`;
+    const partial = seasons.map((yr) => seasonLabel(yr, r, true)).filter((l) => l.includes("("));
+    return (
+      <Card>
+        <CardHead title="The Numbers" info={<><p>{VALUE_MODE_LABEL[mode]}, by season.{partial.length ? ` ${andList(partial)}.` : ""}</p><p>{numbersNote}</p>{logNote && <p>{logNote}</p>}</>} />
+        {ordered.map((s, i) => (
+          <div key={s.owner} className="overflow-x-auto">
+            <FrameBand><span className={`inline-block h-2.5 w-2.5 rounded-sm bg-current ${sideCls(i, compact)}`} aria-hidden="true" />{names[i]}</FrameBand>
+            <table className="w-full border-collapse text-[13px] tabular-nums">
+              <thead><tr className={`text-[12px] [&>th]:border-b [&>th]:py-2 [&>th]:font-semibold ${FRAME_TH[inRail ? "open" : "navy"]}`}>
+                <th className={first}>Player</th>
+                {seasons.map((yr) => <th key={yr} className={num} style={{ width: colW, minWidth: colW }}>{yr}</th>)}
+                <th className={num} style={{ width: colW, minWidth: colW }}>Total</th>
+              </tr></thead>
+              <tbody className="[&>tr>td]:border-b [&>tr>td]:border-border/70 [&>tr>td]:py-2">
+                {s.rows.map((row) => (
+                  <tr key={row.id} className="align-top">
+                    <td className={`${first} font-semibold`}>
+                      <span className={row.kind === "player" ? "whitespace-nowrap" : undefined}><span className="mr-1.5 inline-flex align-[1px]"><Dot sw={swatchOf(row)} compact={compact} inferred={row.inferred} /></span>{row.kind === "player" && playerIds.get(row.ref ?? "") ? <span className="text-primary"><PlayerName id={playerIds.get(row.ref!)!} name={rowLabel(row)} noTouchTarget /></span> : rowLabel(row)}</span>
+                      {rowNotes(row)}
+                    </td>
+                    {seasons.map((yr) => <td key={yr} className={num}>{pendingPick(row) ? "" : cell(row.bySeason[String(yr)], !!row.unpriced?.includes(yr), row.inferred)}</td>)}
+                    <td className={`${num} font-bold ${row.inferred ? "italic" : ""}`}>{rowTotal(row)}</td>
+                  </tr>
+                ))}
+                <tr className="bg-muted/30 font-bold">
+                  <td className={first}>Side Total</td>
+                  {seasons.map((yr) => <td key={yr} className={num}>{cell(s.bySeason[String(yr)], false)}</td>)}
+                  <td className={num}>{fmtDollarTenths(s.total)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </Card>
+    );
+  };
+
+  const charts = (
+    <>
+      <Section compact={compact} title={compact ? `Running Total, ${mon(r.at)} ${r.season} to Today` : "Running Total"} sub="Dollars each side has earned since the trade, added up day by day. The shaded bands are regular seasons; flat stretches are offseasons and injured time.">
+        <Body compact={compact}>
+          <ChartBox compact={compact}>{(W) => <RunningChart r={r} sides={ordered} names={names} compact={compact} W={W} />}</ChartBox>
+          {compact && <div className={LEGEND}>
+            {ordered.map((s, i) => <span key={s.owner} className="inline-flex items-center gap-1.5"><span className={`inline-block h-[3px] w-3.5 rounded-sm bg-current ${sideCls(i, compact)}`} aria-hidden="true" />{names[i]} <b className="font-bold tabular-nums text-foreground">{fmtDollarTenths(s.total)}</b></span>)}
+          </div>}
+          {r.markers.length > 0 && onOpenTrade && (
+            <div className="mt-3 border-t border-border/70 pt-3">
+              {compact ? <>
+                <h3 className="font-display text-[18px] leading-none">Later Trades</h3>
+                <p className="mt-1 text-[12px] text-muted-foreground">The dashed lines: these players moved again. Open a trade for its own report.</p>
+              </> : <h3 className="flex items-center gap-2 text-[13px] font-semibold text-secondary dark:text-foreground">Later Trades<InfoPop><p>The dashed lines: these players moved again. Open a trade for its own report.</p></InfoPop></h3>}
+              <ul className="mt-1 divide-y divide-border/70">
+                {r.markers.map((m) => (
+                  <li key={m.tradeId}>
+                    <button type="button" onClick={() => onOpenTrade(m.tradeId, mode)} className="flex w-full items-center justify-between gap-3 py-1.5 text-left text-[13px] hover:text-primary">
+                      <span><span className="font-semibold">{m.label}</span><span className="text-muted-foreground"> · {fmtDate(m.at)}</span></span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Body>
+      </Section>
+
+      {/* Too early to call: one partial season says nothing a running total does not. */}
+      {!r.early && (
+        <Section compact={compact} title="Season by Season" sub={compact ? [...seasonSub.slice(0, 2), quietNote, ...seasonSub.slice(2)].filter(Boolean).join(" ") : seasonSub.filter(Boolean).join(" ")}>
+          <Body compact={compact}>
+            <ChartBox compact={compact}>{(W) => <BarsChart r={r} seasons={seasons} sides={ordered} names={names} swatchOf={swatchOf} labelOf={rowLabel} compact={compact} W={W} />}</ChartBox>
+            <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
+              {ordered.map((s, i) => (
+                <div key={s.owner} className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                  <span className={`font-bold ${sideCls(i, compact)} ${compact ? "w-full" : ""}`}>{names[i]}</span>
+                  {s.rows.filter((row) => !pendingPick(row)).map((row) => <span key={row.id} className="inline-flex items-center gap-1.5"><Dot sw={swatchOf(row)} compact={compact} inferred={row.inferred} />{rowLabel(row)}{row.inferred ? " (best guess)" : ""}</span>)}
+                </div>
+              ))}
+              {!compact && quietNote && <p>{quietNote}</p>}
+            </div>
+          </Body>
+        </Section>
+      )}
+
+      {holders.length > 0 && (
+        <Section compact={compact} title="Who Held Them, and When" sub={`Each player's teams since the trade. Diamonds mark trades.${mode === "team" ? " Faded time does not count for the team that traded for him." : ""}`}>
+          <Body compact={compact}>
+            <ChartBox compact={compact}>{(W) => <HoldersChart r={r} rows={holders} sideOwners={sideOwners} clsOf={otherCls} labelOf={holderLabel} counts={mode === "team" ? stintCounts : undefined} compact={compact} W={W} />}</ChartBox>
+            {(compact || others.length > 0 || holderTeams.some(([o, name]) => name !== nameOf(o))) && <div className={LEGEND}>
+              {holderTeams.map(([o, name]) => {
+                const si = sideOwners.indexOf(o);
+                // A side reads as the deal names it, so its color matches the charts above.
+                return <span key={o} className="inline-flex items-center gap-1.5"><span className={`inline-block h-2.5 w-2.5 rounded-sm bg-current ${si >= 0 ? sideCls(si, compact) : otherCls(o)}`} aria-hidden="true" />{si >= 0 ? teamThenNow(name, nameOf(o)) : name}</span>;
+              })}
+            </div>}
+          </Body>
+        </Section>
+      )}
+
+      {flipped.map(({ side, t }) => {
+        const team = side.nameThen ?? side.name;
+        // A drafted pick's tree is about the player it became.
+        const drafted = t.node.kind === "draft" ? assets.get(t.asset)?.became?.name ?? null : null;
+        const who = t.asset.startsWith("k:") ? (drafted ? shortName(drafted) : "the Pick") : shortName(t.label);
+        const title = `What ${team} Did with ${who}`;
+        // The tree is While on Their Roster's own story; Wherever They Played does not follow the return.
+        if (mode === "total") return (
+          <Section key={`${side.id}${t.asset}`} compact={compact} title={title}>
+            <Body compact={compact}><p className="text-[13px] text-muted-foreground">When {team} traded {who === "the Pick" ? "the pick" : who} on, what came back counts in While on Their Roster only. <button type="button" onClick={() => setMode("team")} className="font-semibold text-primary hover:underline">Show It</button></p></Body>
+          </Section>
+        );
+        const tot = r.total.find((x) => x.owner === side.id)?.rows.find((x) => x.asset === t.asset)?.total;
+        const own = r.team.find((x) => x.owner === side.id)?.rows.filter((x) => x.asset === t.asset);
+        const ownHold = own?.find((x) => x.kind !== "return")?.total;
+        const ret = own?.filter((x) => x.kind === "return").reduce((n, x) => n + x.total, 0) ?? 0;
+        const isPlayer = !t.asset.startsWith("k:") || !!drafted;
+        return (
+          <Section key={`${side.id}${t.asset}`} compact={compact} title={title} sub="How While on Their Roster follows a player: when his team traded him on, it is credited with what came back.">
+            <Body compact={compact}>
+              <div className="max-w-[680px]"><Tree node={t.node} /></div>
+              {isPlayer && tot != null && ownHold != null && <p className="mt-2 max-w-[78ch] text-[12px] text-muted-foreground">{who} earned {fmtDollarTenths(tot)} after {drafted ? "the draft" : "the trade"}, wherever he played. Of that, {fmtDollarTenths(ownHold)} came while {team} held him; what came back for him adds {fmtDollarTenths(ret)}.</p>}
+            </Body>
+          </Section>
+        );
+      })}
+    </>
+  );
+
+  // The sections are League History's own cards: framed on the desktop (Navy Bar in the main column,
+  // Open Sheet in the rail), bands running edge to edge on the phone, where
   // only the title keeps the page's edge (brand pass, Oct 14 2026).
   return (
     <div className="pb-10">
@@ -518,104 +710,26 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
       {/* The deal: on the phone in the list's grey strip, on the desktop as the list's own card. */}
       <div className={compact ? "bg-muted/40 px-3 py-3" : "mb-4"}><MoveCard m={deal} compact={compact} look={look} /></div>
 
-      <Box compact={compact} title={`Running Total, ${mon(r.at)} ${r.season} to Today`} sub="Dollars each side has earned since the trade, added up day by day. The shaded bands are regular seasons; flat stretches are offseasons and injured time.">
-        <Body compact={compact}>
-          <ChartBox compact={compact}>{(W) => <RunningChart r={r} sides={ordered} names={names} compact={compact} W={W} />}</ChartBox>
-          <div className={LEGEND}>
-            {ordered.map((s, i) => <span key={s.owner} className="inline-flex items-center gap-1.5"><span className={`inline-block h-[3px] w-3.5 rounded-sm bg-current ${sideCls(i)}`} aria-hidden="true" />{names[i]} <b className="font-bold tabular-nums text-foreground">{fmtDollarTenths(s.total)}</b></span>)}
-          </div>
-          {r.markers.length > 0 && onOpenTrade && (
-            <div className="mt-3 border-t border-border/70 pt-3">
-              <h3 className="font-display text-[18px] leading-none">Later Trades</h3>
-              <p className="mt-1 text-[12px] text-muted-foreground">The dashed lines: these players moved again. Open a trade for its own report.</p>
-              <ul className="mt-1 divide-y divide-border/70">
-                {r.markers.map((m) => (
-                  <li key={m.tradeId}>
-                    <button type="button" onClick={() => onOpenTrade(m.tradeId, mode)} className="flex w-full items-center justify-between gap-3 py-1.5 text-left text-[13px] hover:text-primary">
-                      <span><span className="font-semibold">{m.label}</span><span className="text-muted-foreground"> · {fmtDate(m.at)}</span></span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Body>
-      </Box>
-
-      {/* Too early to call: one partial season says nothing a running total does not. */}
-      {!r.early && (
-        <Box compact={compact} title="Season by Season" sub={seasonSub}>
-          <Body compact={compact}>
-            <ChartBox compact={compact}>{(W) => <BarsChart r={r} seasons={seasons} sides={ordered} names={names} swatchOf={swatchOf} labelOf={rowLabel} compact={compact} W={W} />}</ChartBox>
-            <div className="mt-2 space-y-1 text-[11px] text-muted-foreground">
-              {ordered.map((s, i) => (
-                <div key={s.owner} className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-                  <span className={`font-bold ${sideCls(i)} ${compact ? "w-full" : ""}`}>{names[i]}</span>
-                  {s.rows.filter((row) => !pendingPick(row)).map((row) => <span key={row.id} className="inline-flex items-center gap-1.5"><Dot sw={swatchOf(row)} inferred={row.inferred} />{rowLabel(row)}{row.inferred ? " (best guess)" : ""}</span>)}
-                </div>
-              ))}
-            </div>
-          </Body>
-        </Box>
+      {compact ? charts : (
+        <div className={inRail ? "grid gap-x-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start" : ""}>
+          <LeagueFrameProvider value="navy"><div className="min-w-0">{charts}{!inRail && numbers()}</div></LeagueFrameProvider>
+          {inRail && <LeagueFrameProvider value="open"><div className="min-w-0">{numbers()}</div></LeagueFrameProvider>}
+        </div>
       )}
-
-      {holders.length > 0 && (
-        <Box compact={compact} title="Who Held Them, and When" sub={`Each player's teams since the trade. Diamonds mark trades.${mode === "team" ? " Faded time does not count for the team that traded for him." : ""}`}>
-          <Body compact={compact}>
-            <ChartBox compact={compact}>{(W) => <HoldersChart r={r} rows={holders} sideOwners={sideOwners} clsOf={otherCls} labelOf={holderLabel} counts={mode === "team" ? stintCounts : undefined} compact={compact} W={W} />}</ChartBox>
-            <div className={LEGEND}>
-              {holderTeams.map(([o, name]) => {
-                const si = sideOwners.indexOf(o);
-                // A side reads as the deal names it, so its color matches the charts above.
-                return <span key={o} className="inline-flex items-center gap-1.5"><span className={`inline-block h-2.5 w-2.5 rounded-sm bg-current ${si >= 0 ? sideCls(si) : otherCls(o)}`} aria-hidden="true" />{si >= 0 ? teamThenNow(name, nameOf(o)) : name}</span>;
-              })}
-            </div>
-          </Body>
-        </Box>
-      )}
-
-      {flipped.map(({ side, t }) => {
-        const team = side.nameThen ?? side.name;
-        // A drafted pick's tree is about the player it became.
-        const drafted = t.node.kind === "draft" ? assets.get(t.asset)?.became?.name ?? null : null;
-        const who = t.asset.startsWith("k:") ? (drafted ? shortName(drafted) : "the Pick") : shortName(t.label);
-        const title = `What ${team} Did with ${who}`;
-        // The tree is While on Their Roster's own story; Wherever They Played does not follow the return.
-        if (mode === "total") return (
-          <Box key={`${side.id}${t.asset}`} compact={compact} title={title}>
-            <Body compact={compact}><p className="text-[13px] text-muted-foreground">When {team} traded {who === "the Pick" ? "the pick" : who} on, what came back counts in While on Their Roster only. <button type="button" onClick={() => setMode("team")} className="font-semibold text-primary hover:underline">Show It</button></p></Body>
-          </Box>
-        );
-        const tot = r.total.find((x) => x.owner === side.id)?.rows.find((x) => x.asset === t.asset)?.total;
-        const own = r.team.find((x) => x.owner === side.id)?.rows.filter((x) => x.asset === t.asset);
-        const ownHold = own?.find((x) => x.kind !== "return")?.total;
-        const ret = own?.filter((x) => x.kind === "return").reduce((n, x) => n + x.total, 0) ?? 0;
-        const isPlayer = !t.asset.startsWith("k:") || !!drafted;
-        return (
-          <Box key={`${side.id}${t.asset}`} compact={compact} title={title} sub="How While on Their Roster follows a player: when his team traded him on, it is credited with what came back.">
-            <Body compact={compact}>
-              <div className="max-w-[680px]"><Tree node={t.node} /></div>
-              {isPlayer && tot != null && ownHold != null && <p className="mt-2 max-w-[78ch] text-[12px] text-muted-foreground">{who} earned {fmtDollarTenths(tot)} after {drafted ? "the draft" : "the trade"}, wherever he played. Of that, {fmtDollarTenths(ownHold)} came while {team} held him; what came back for him adds {fmtDollarTenths(ret)}.</p>}
-            </Body>
-          </Box>
-        );
-      })}
-
-      <Box compact={compact} title="The Numbers" sub={`${VALUE_MODE_LABEL[mode]}, by season.`}>
-        {compact ? (
-          // The phone: a list, each asset with its total and its seasons under it, so nothing scrolls sideways.
+      {compact && (
+        // The phone: a list, each asset with its total and its seasons under it, so nothing scrolls sideways.
+        <Box compact title="The Numbers" sub={`${VALUE_MODE_LABEL[mode]}, by season.`}>
           <Body compact={compact}>
             {ordered.map((s, i) => (
               <div key={s.owner} className={i ? "mt-4" : ""}>
                 <div className="flex items-baseline justify-between gap-3 border-b-2 border-border pb-1">
-                  <span className={`font-display text-[18px] leading-none ${sideCls(i)}`}>{names[i]}</span>
+                  <span className={`font-display text-[18px] leading-none ${sideCls(i, compact)}`}>{names[i]}</span>
                   <span className="text-[13px] font-extrabold tabular-nums">{fmtDollarTenths(s.total)}</span>
                 </div>
                 {s.rows.map((row) => (
                   <div key={row.id} className="border-b border-border/70 py-1.5">
                     <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                      <span className="min-w-0 font-semibold"><span className="mr-1.5 inline-flex align-[1px]"><Dot sw={swatchOf(row)} inferred={row.inferred} /></span>{rowLabel(row)}</span>
+                      <span className="min-w-0 font-semibold"><span className="mr-1.5 inline-flex align-[1px]"><Dot sw={swatchOf(row)} compact={compact} inferred={row.inferred} /></span>{rowLabel(row)}</span>
                       <span className={`shrink-0 font-bold tabular-nums ${row.inferred ? "italic" : ""}`}>{rowTotal(row)}</span>
                     </div>
                     {!pendingPick(row) && (
@@ -633,50 +747,12 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
               </div>
             ))}
           </Body>
-        ) : (
-          // The desktop: a table running edge to edge, as League History's other tables do.
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[13px] tabular-nums">
-              <thead><tr>
-                <th className={`${NUM_TH} pl-6 text-left`}>Player</th>
-                {seasons.map((yr) => <th key={yr} className={`${NUM_TH} text-right`}>{seasonLabel(yr, r, true)}</th>)}
-                <th className={`${NUM_TH} pr-6 text-right`}>Total</th>
-              </tr></thead>
-              <tbody>
-                {ordered.map((s, i) => [
-                  <tr key={`h${s.owner}`}><td colSpan={seasons.length + 2} className={`bg-card pb-1 pl-6 pt-3 font-display text-[18px] leading-none ${sideCls(i)}`}>{names[i]}</td></tr>,
-                  ...s.rows.map((row) => (
-                    <tr key={row.id}>
-                      <td className={`${NUM_TD} max-w-[320px] pl-6 text-left font-semibold`}>
-                        <span className={row.kind === "player" ? "whitespace-nowrap" : undefined}><span className="mr-1.5 inline-flex align-[1px]"><Dot sw={swatchOf(row)} inferred={row.inferred} /></span>{rowLabel(row)}</span>
-                        {rowNotes(row)}
-                      </td>
-                      {seasons.map((yr) => <td key={yr} className={`${NUM_TD} whitespace-nowrap text-right`}>{pendingPick(row) ? "" : cell(row.bySeason[String(yr)], !!row.unpriced?.includes(yr), row.inferred)}</td>)}
-                      <td className={`${NUM_TD} whitespace-nowrap pr-6 text-right font-bold ${row.inferred ? "italic" : ""}`}>{rowTotal(row)}</td>
-                    </tr>
-                  )),
-                  <tr key={`t${s.owner}`} className="font-extrabold">
-                    <td className="border-b-2 border-t-2 border-border px-2 py-2 pl-6 text-left">Side Total</td>
-                    {seasons.map((yr) => <td key={yr} className="whitespace-nowrap border-b-2 border-t-2 border-border px-2 py-2 text-right">{cell(s.bySeason[String(yr)], false)}</td>)}
-                    <td className="whitespace-nowrap border-b-2 border-t-2 border-border px-2 py-2 pr-6 text-right">{fmtDollarTenths(s.total)}</td>
-                  </tr>,
-                ])}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Body compact={compact} className={compact ? "pt-0" : ""}>
-          <p className="max-w-[90ch] text-[12px] text-muted-foreground">
-            Dollars are this league's auction dollars, {r.budgetText}, from {pricedWith}. A season is split by days on the roster.
-            {" A dash means nothing was earned that season."}
-            {anyInferred ? " Italic figures are a best guess: a pick's player read from the draft order, or a hold the imported moves do not show." : ""}
-            {anyUnpriced ? " A season marked No stats has no stats we could match." : ""}
-          </p>
-          {mode === "team" && r.teamLog && Object.keys(r.teamLog).length > 0 && (
-            <p className="mt-1 text-[12px] text-muted-foreground">Team Log seasons: {Object.entries(r.teamLog).map(([yr, t]) => `${yr} (${t.source === "native" ? "lineups set here" : t.verified ? "verified against Yahoo's weekly totals" : t.matched ? `checked against Yahoo's weekly totals, ${t.matched}` : "from Yahoo's daily rosters"})`).join("; ")}.</p>
-          )}
-        </Body>
-      </Box>
+          <Body compact className="pt-0">
+            <p className="max-w-[90ch] text-[12px] text-muted-foreground">{numbersNote}</p>
+            {logNote && <p className="mt-1 text-[12px] text-muted-foreground">{logNote}</p>}
+          </Body>
+        </Box>
+      )}
     </div>
   );
 }

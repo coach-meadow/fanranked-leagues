@@ -424,3 +424,30 @@ export function playerMovesResponse(rows: readonly PlayerMoveRow[], o: { held: r
     teams: moveTeams(rows, o.league ?? [], o.aliases),
   };
 }
+
+/** One stretch of days on a team, or on none (`team` null: a free agent). `to` is the day the next one starts. */
+export interface HoldingSpan { team: string | null; from: string; to: string }
+
+/**
+ * Who has had him, oldest first, from his first dated move to `today`: the strip over the desktop card's Moves tab. A move onto a team starts that team's stretch, a move off one with no team to go to starts a free
+ * agent's. An offseason move with no day to it (a team let him go at renewal) turns the strip at New Year of its season;
+ * any other undated row is left out. Two stretches in a row on one team are one.
+ */
+export function holdingSpans(seasons: readonly PlayerMovesSeason[], today: string): HoldingSpan[] {
+  // The answer lists newest first, so reversed it reads in the order things happened; the sort keeps that within a day.
+  const moves = seasons.flatMap((s) => s.rows)
+    .reverse()
+    .map((r) => ({ r, day: r.date ?? (r.dateText === "Offseason" ? `${r.season}-01-01` : null) }))
+    .filter((x): x is { r: PlayerMoveRow; day: string } => x.day != null && x.day <= today)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const starts: { team: string | null; from: string }[] = [];
+  for (const { r, day } of moves) {
+    const team = isTeamName(r.to) ? r.to : isTeamName(r.from) ? null : undefined;
+    if (team === undefined) continue;
+    const last = starts.at(-1);
+    if (last?.team === team) continue;
+    if (last?.from === day) { last.team = team; if (starts.at(-2)?.team === team) starts.pop(); }
+    else starts.push({ team, from: day });
+  }
+  return starts.map((s, i) => ({ ...s, to: starts[i + 1]?.from ?? today })).filter((s) => s.to > s.from);
+}

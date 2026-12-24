@@ -25,9 +25,10 @@ const OPEN_WIDTH = 216;
  * (white) unless the manager switches it to navy with the small moon at its foot. The pins, folds and panel color
  * stay in this browser for every league (sidebarPrefs.ts). Desktop only; the phone keeps its range dropdown.
  */
-export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: given, collapsedDefault = false }: { active: string; onChange: (key: string) => void; /** Views this team has none of. */ hidden?: ReadonlySet<string>;
+export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: given, collapsedDefault = false, slim = false }: { active: string; onChange: (key: string) => void; /** Views this team has none of. */ hidden?: ReadonlySet<string>;
   /** Another screen's views (a synced league's My Team); the hosted Team tab's own when absent. */ groups?: readonly SidebarGroup[];
   /** Opens folded to the icon rail until the manager opens it. */ collapsedDefault?: boolean;
+  /** The Players tab's 46px rail in the navy frame: the views first, the list and color buttons at its foot. */ slim?: boolean;
   /** The width the content beside it needs to show without scrolling sideways; the sidebar folds to icons when the open list would leave less, unless the manager has opened or folded it himself. */ needWidth?: number }) {
   const [prefs, setPrefs] = useState<SidebarPrefs>(readSidebarPrefs);
   const framed = !!useLeagueFrame();
@@ -95,15 +96,18 @@ export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: g
   };
 
   if (collapsed) {
+    const showList = (
+      <button type="button" onClick={() => save({ ...prefs, collapsed: false })} aria-label="Show the views list" title="Show the views list"
+        className={cn("flex items-center justify-center rounded-md", slim ? "mx-auto h-[26px] w-[26px] opacity-[0.55] hover:opacity-100 focus-visible:opacity-100" : "mb-1.5 h-9 w-full border", FOCUS, slim ? cn(tone.quiet, tone.hover) : navy ? "border-white/20 text-[#aebcd0] hover:bg-white/[0.08]" : "border-border text-muted-foreground hover:bg-muted/60")}>
+        <ChevronsRight aria-hidden className="h-4 w-4" />
+      </button>
+    );
     return (
-      <nav ref={navRef} aria-label="Views" data-testid="team-view-sidebar" className={cn("shrink-0 rounded-bl-[9px] border-r", framed ? "w-[52px]" : "w-14", tone.panel)}>
+      <nav ref={navRef} aria-label="Views" data-testid="team-view-sidebar" className={cn(slim ? "w-[46px]" : framed ? "w-[52px]" : "w-14", "shrink-0 rounded-bl-[9px] border-r", tone.panel)}>
         {/* z-[5]: a sticky box is its own stacking layer, so without a level of its own its hover labels paint under
             the table beside it wherever that table pins a column (z 1 and 2), cut off at the Player column. */}
         <div className="sticky top-[76px] z-[5] flex flex-col gap-0.5 px-1.5 pb-3.5 pt-2.5">
-          <button type="button" onClick={() => save({ ...prefs, collapsed: false })} aria-label="Show the views list" title="Show the views list"
-            className={cn("mb-1.5 flex h-9 w-full items-center justify-center rounded-md border", FOCUS, navy ? "border-white/20 text-[#aebcd0] hover:bg-white/[0.08]" : "border-border text-muted-foreground hover:bg-muted/60")}>
-            <ChevronsRight aria-hidden className="h-4 w-4" />
-          </button>
+          {!slim && showList}
           {groups.map((g, i) => (
             <Fragment key={g.key}>
               {i > 0 && <span aria-hidden className={cn("mx-auto my-1.5 h-px w-[26px] shrink-0", navy ? "bg-white/[0.14]" : "bg-border")} />}
@@ -112,11 +116,11 @@ export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: g
                 return (
                   <div key={v.key} className="group relative">
                     <button type="button" onClick={() => onChange(v.key)} aria-label={v.label} aria-current={on ? "page" : undefined}
-                      className={cn("flex h-[38px] w-full items-center justify-center rounded-md", FOCUS, on ? tone.on : cn(tone.icon, tone.hover))}>
+                      className={cn("flex w-full items-center justify-center rounded-md", slim ? "h-8" : "h-[38px]", FOCUS, on ? tone.on : cn(tone.icon, tone.hover))}>
                       <ViewIcon view={v.icon ?? v.key} fallback={v.fallback ?? Table2} className="h-[18px] w-[18px]" />
                     </button>
                     <span aria-hidden className="pointer-events-none absolute left-[50px] top-1/2 z-10 -translate-y-1/2 whitespace-nowrap rounded-md bg-secondary px-2.5 py-1.5 text-[12px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                      {!framed && <span className="block text-[10.5px] font-medium text-[#aebcd0]">{g.label}</span>}{v.label}
+                      {!slim && !framed && <span className="block text-[10.5px] font-medium text-[#aebcd0]">{g.label}</span>}{v.label}
                     </span>
                   </div>
                 );
@@ -124,6 +128,7 @@ export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: g
             </Fragment>
           ))}
           <span aria-hidden className={cn("mx-auto my-1.5 h-px w-[26px] shrink-0", navy ? "bg-white/[0.14]" : "bg-border")} />
+          {slim && showList}
           {themeButton(true)}
         </div>
       </nav>

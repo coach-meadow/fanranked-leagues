@@ -113,7 +113,7 @@ export function OffseasonOverview(p: OffseasonProps) {
 }
 
 /** A dot per board on one axis (stale boards gray), the consensus marker, and every board's name linked under it. */
-function BoardDots({ strip }: { strip: BoardStrip }) {
+export function BoardDots({ strip }: { strip: BoardStrip }) {
   const c = strip.consensus;
   return (
     <>
@@ -139,7 +139,7 @@ function BoardDots({ strip }: { strip: BoardStrip }) {
 }
 
 /** One bar per season, the value on top and the season and his age under it; the peak season darker. */
-function SevenBars({ w }: { w: NonNullable<ReturnType<typeof sevenWindow>> }) {
+export function SevenBars({ w }: { w: NonNullable<ReturnType<typeof sevenWindow>> }) {
   const H = 70;
   return (
     <div className="flex items-end gap-1.5" data-testid="overview-seven-bars">
