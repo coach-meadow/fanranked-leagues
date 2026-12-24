@@ -19,6 +19,7 @@ import { Segmented } from "./AppShell";
 import { useNextLook, usePick } from "@/components/leagues/look/syncLook";
 import { Seg, StatTile } from "@/components/leagues/look/kit";
 import { ALL_PLAY_EXPLAINER, allPlayLine, type AllPlay } from "@shared/hosted/scheduleCompare";
+import { twoWayShade } from "./leagueStats";
 
 /** Synced-league next look only (hosted pages never get it): the viewer's row in the kit's pale green. */
 const NEXT_MINE = "!bg-[color-mix(in_srgb,hsl(var(--primary))_10%,hsl(var(--background)))]";
@@ -58,8 +59,7 @@ export function columnNames(d: ScheduleData, franchises: Franchise[]) {
 /** Each row's tint: green toward its best schedule, red toward its worst, clear in the middle. */
 export function tint(p: number, min: number, max: number): string | undefined {
   if (max - min < 1e-9) return undefined;
-  const t = (p - min) / (max - min), a = Math.abs(t - 0.5) * 2 * 0.3;
-  return t >= 0.5 ? `rgba(47,125,50,${a.toFixed(3)})` : `rgba(180,35,24,${a.toFixed(3)})`;
+  return twoWayShade((p - min) / (max - min));
 }
 function Luck({ v, big = false }: { v: number; big?: boolean }) {
   const pick = usePick();
