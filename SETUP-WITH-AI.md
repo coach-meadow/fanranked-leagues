@@ -26,7 +26,7 @@ docs before you call its API, and go by them where they differ from this page.
 
 Docker with Compose has to be there: check `docker compose version`. If it is not, ask before you install it.
 
-1. In a new folder, get `compose.yaml` from the top of the repository. Read it before you run it.
+1. In a new folder, get `compose.yaml` from the top of the [public repository](https://github.com/coach-meadow/fanranked-leagues). Read it before you run it.
 2. On a server with a domain, also get `.env.example`, save it as `.env` and set `SITE_DOMAIN`. The domain has to point at
    the server first. On their own computer, leave this out.
 3. `docker compose up -d`. It makes its own passwords and keys, in a Docker volume.
@@ -92,7 +92,8 @@ The same button works: afterwards the person changes the plan under **Settings**
 
 ### Railway, from $5 a Month
 
-Railway has a command line and an MCP server (mcp.railway.com). Make a project and a service from the public repository.
+Railway has a command line and an MCP server (mcp.railway.com). Make a project and a service from the
+[public repository](https://github.com/coach-meadow/fanranked-leagues).
 Set the variable `RAILWAY_DOCKERFILE_PATH` to `league-site/Dockerfile`, give the service an address, set `PUBLIC_SITE_URL`
 to it, and add every other setting in the table. The health check is `/healthz`.
 
