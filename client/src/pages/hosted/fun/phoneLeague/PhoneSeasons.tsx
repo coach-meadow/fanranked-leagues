@@ -1,7 +1,7 @@
 /**
  * The phone's League History seasons: a row per season with its champion, the
  * runner-up and the viewer's own finish; a row opens the season. The league's own season comes first and opens the League
- * tab. The desktop's list beside the Season Viewer keeps its rows (seasonRow, liveRow).
+ * tab. The desktop's list is HistorySeasons.
  */
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";

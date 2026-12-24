@@ -32,6 +32,8 @@ export const LongBallAvailable = lazyPart(() => import("./AvailablePlayers"), "L
 export const DynastyTab = lazyPart(() => import("./DynastyTab"), "DynastyTab", "tab");
 export const RulesTab = lazyPart(() => import("./RulesTab"), "RulesTab", "tab");
 export const ChatTab = lazyPart(() => import("./ChatTab"), "ChatTab", "tab");
+/** The same chat laid out for the desktop season shell, with its threads and side games beside it. */
+export const ChatDesk = lazyPart(() => import("./ChatDesk"), "ChatDesk", "tab");
 export const DynastySettings = lazyPart(() => import("./DynastySettings"), "DynastySettings", "tab");
 /** Connect a Discord Server: the commissioner's five steps, opened from League Settings. */
 export const DiscordSetup = lazyPart(() => import("./DiscordSetup"), "DiscordSetup", "tab");
@@ -45,7 +47,6 @@ export const DynastyFrontOffice = lazyPart(() => import("./frontOffice/dynasty/D
 const leagueHome = () => import("./LeagueHome");
 export const KeyDatesLine = lazyPart(leagueHome, "KeyDatesLine", "none");
 export const HomeMatchups = lazyPart(leagueHome, "HomeMatchups", "panel");
-export const ScheduleWeeks = lazyPart(leagueHome, "ScheduleWeeks", "panel");
 export const CommissionerCard = lazyPart(leagueHome, "CommissionerCard", "none");
 export const RecentMoves = lazyPart(leagueHome, "RecentMoves", "panel");
 export const MyTeamSnapshot = lazyPart(leagueHome, "MyTeamSnapshot", "panel");
@@ -85,6 +86,8 @@ export const IntlBoard = lazyPart(() => import("./IntlBoard"), "IntlBoard", "non
 export const BracketPanel = lazyPart(() => import("./PlayoffBracket"), "BracketPanel", "none");
 export const RecordBook = lazyPart(() => import("./RecordBook"), "RecordBook", "panel");
 export const AwardsPanel = lazyPart(() => import("./RecordBook"), "AwardsPanel", "panel");
+/** The hub's Records view on the desktop; the phone draws the two panels above. */
+export const RecordsDesk = lazyPart(() => import("./recordsDesk"), "RecordsDesk", "tab");
 // The Season Viewer's Final tab (League History PR 7c): both often render nothing (a season with no awards or marks).
 export const SeasonAwardsStrip = lazyPart(() => import("./RecordBook"), "SeasonAwardsStrip", "none");
 export const SeasonMarks = lazyPart(() => import("./RecordBook"), "SeasonMarks", "none");
@@ -115,6 +118,18 @@ export const CategoryStandings = lazyPart(() => import("./CategoryStandings"), "
 /** The desktop League tab's Category Standings and This Week cards. */
 export const CategoryStandingsCard = lazyPart(() => import("./CategoryStandingsCard"), "CategoryStandingsCard", "panel");
 export const ThisWeekCard = lazyPart(() => import("./ThisWeekCard"), "ThisWeekCard", "none");
+/** The desktop Standings card's own views for roto and season points, and the card under each. */
+const standingsViews = () => import("./StandingsViews");
+export const RotoStandings = lazyPart(standingsViews, "RotoStandings", "panel");
+export const PointsStandings = lazyPart(standingsViews, "PointsStandings", "panel");
+export const MyCategoriesCard = lazyPart(standingsViews, "MyCategoriesCard", "none");
+export const WeekPointsCard = lazyPart(standingsViews, "WeekPointsCard", "none");
+/** The League tab's own full screens on a computer. */
+export const GamesScreen = lazyPart(() => import("./deskScreens/GamesScreen"), "GamesScreen", "tab");
+export const WaiversScreen = lazyPart(() => import("./deskScreens/WaiversScreen"), "WaiversScreen", "tab");
+export const NewsScreen = lazyPart(() => import("./deskScreens/NewsScreen"), "NewsScreen", "tab");
+export const HotScreen = lazyPart(() => import("./deskScreens/HotScreen"), "HotScreen", "tab");
+export const GradesScreen = lazyPart(() => import("./deskScreens/GradesScreen"), "GradesScreen", "tab");
 export const SeasonSchedule = lazyPart(() => import("./SeasonSchedule"), "SeasonSchedule", "panel");
 // Customize Your League Page: modules a member can add to the desktop League tab.
 export const ProspectsCard = lazyPart(() => import("./ProspectsPanel"), "ProspectsCard", "none");
@@ -125,6 +140,10 @@ export const TeamRail = lazyPart(() => import("./TeamRail"), "TeamRail", "none")
 export const ScheduleCard = lazyPart(() => import("./ScheduleCard"), "ScheduleCard", "panel");
 export const MySeasonCard = lazyPart(() => import("./MySeasonCard"), "MySeasonCard", "panel");
 export const MySeason = lazyPart(() => import("./MySeason"), "MySeason", "panel");
+/** The desktop Matchups tab, and its card with no schedule. */
+const matchupsDesktop = () => import("./matchups/MatchupsDesktop");
+export const MatchupsDesktop = lazyPart(matchupsDesktop, "MatchupsDesktop", "tab");
+export const NoScheduleSteps = lazyPart(matchupsDesktop, "NoScheduleSteps", "tab");
 export const MatchupDetail = lazyPart(() => import("./MatchupDetail"), "MatchupDetail", "tab");
 export const ConstitutionPanel = lazyPart(() => import("./ConstitutionPanel"), "ConstitutionPanel", "none");
 export const DraftActions = lazyPart(() => import("./ScheduleDraft"), "DraftActions", "panel");
@@ -134,11 +153,15 @@ export const TradeReport = lazyPart(() => import("./TradeReport"), "TradeReport"
 export const LeagueHistoryTab = lazyPart(() => import("./LeagueHistoryTab"), "LeagueHistoryTab", "tab");
 // The hub's Drafts view, apart from the hub because it brings the draft room's board with it.
 export const DraftsView = lazyPart(() => import("./DraftsView"), "DraftsView", "panel");
+export const SeasonDraftDesk = lazyPart(() => import("./SeasonDraftDesk"), "SeasonDraftDesk", "panel");
 // The League History hub: Seasons, Drafts, Records, Teams and Trades under the League History tab.
 export const LeagueHistoryHub = lazyPart(() => import("./LeagueHistoryHub"), "LeagueHistoryHub", "tab");
 // The hub's Teams view (League History PR 9c): All-Time Standings and the Franchise Card.
 export const AllTimeStandings = lazyPart(() => import("./TeamsHistory"), "AllTimeStandings", "panel");
 export const FranchiseCard = lazyPart(() => import("./TeamsHistory"), "FranchiseCard", "panel");
+/** The same view on the desktop: Finish Dots, and the Franchise Card in the list's place. */
+export const TeamsDesk = lazyPart(() => import("./teamsDesk"), "TeamsDesk", "tab");
+export const FranchiseDesk = lazyPart(() => import("./franchiseDesk"), "FranchiseDesk", "tab");
 // The desktop League tab's League History card, where the Record Book, Awards and Season History were.
 export const LeagueHistoryCard = lazyPart(() => import("./LeagueHistoryCard"), "LeagueHistoryCard", "panel");
 // Keeper and Dynasty Values, Phase 3: the League tab's Keeper Market, in leagues that keep players.
@@ -178,6 +201,8 @@ export const BestKeepsCard = lazyPart(keeperValue, "BestKeepsCard", "none");
 export const PickMyKeepersCard = lazyPart(() => import("./PickMyKeepersCard"), "PickMyKeepersCard", "none");
 
 // ── Settings ─────────────────────────────────────────────────────────────────
+/** My Team Settings on the season league's desktop page. */
+export const TeamSettingsDesk = lazyPart(() => import("./TeamSettingsDesk"), "TeamSettingsDesk", "panel");
 export const TeamSettings = lazyPart(() => import("./TeamSettings"), "TeamSettings", "panel");
 export const LeaveLeague = lazyPart(() => import("./LeaveLeague"), "LeaveLeague", "none");
 export const ExportsPanel = lazyPart(() => import("./ExportsPanel"), "ExportsPanel", "panel");
@@ -196,7 +221,7 @@ export const InboxBell = lazyPart(() => import("./Inbox"), "InboxBell", "none");
  *  history module; the hub's Records view draws the Record Book. */
 export const DYNASTY_TAB_PARTS: Preloadable[][] = [
   [{ preload: preloadPlayerProfile }, PlayoffAvailable, MatchupDetail, SeasonSchedule, MySeason, BracketPanel, MatchupSheet],
-  [HomeMatchups, KeyDatesLine, SeasonPicker, TradesPanel, TradeBlockPanel, RecentMoves, DraftHub, HotPanel, PowerTable, LeagueHistoryCard],
+  [MatchupsDesktop, HomeMatchups, KeyDatesLine, SeasonPicker, TradesPanel, TradeBlockPanel, RecentMoves, DraftHub, HotPanel, PowerTable, LeagueHistoryCard],
   [DynastyTab, RulesTab, ChatTab, TeamSettings, DynastySettings, WaiversPanel, NewsFeed, DuesPanel, PicksBoard, CapSheet, CategoryStandings, LedgerMovesPage, LeagueHistoryHub, LeagueHistoryTab, TradeReport, RecordBook, AllTimeStandings],
 ];
 

@@ -14,7 +14,7 @@ import { Section, SmallButton, BigButton, SheetActions } from "./AppShell";
 import { Sheet, errMsg } from "./Sheet";
 import { LEAVE_LEAGUE_COPY as COPY, leaveSheetBody, leftLeagueLine } from "@shared/hosted/leaveLeague";
 
-export function LeaveLeague({ leagueId, leagueName, isCommissioner, coCommissioner = false, hasTeam, compact = false, look }: { leagueId: string; leagueName: string; /** The league's commissioner (the owner), who cannot leave. */ isCommissioner: boolean; /** A co-commissioner leaving their only team, who gives up the role too. */ coCommissioner?: boolean; hasTeam: boolean; compact?: boolean; /** "a": My Team A's strip at the foot of its card (myTeamA.css `.leave`). */ look?: "a" }) {
+export function LeaveLeague({ leagueId, leagueName, isCommissioner, coCommissioner = false, hasTeam, compact = false, look }: { leagueId: string; leagueName: string; /** The league's commissioner (the owner), who cannot leave. */ isCommissioner: boolean; /** A co-commissioner leaving their only team, who gives up the role too. */ coCommissioner?: boolean; hasTeam: boolean; compact?: boolean; /** "a": My Team A's strip at the foot of its card (myTeamA.css `.leave`). */ look?: "a" | /** The desktop My Team Settings rail. */ "desk" }) {
   const { toast } = useToast();
   const [, navigate] = useLocation();
   const qc = useQueryClient();
@@ -38,6 +38,11 @@ export function LeaveLeague({ leagueId, leagueName, isCommissioner, coCommission
         <div className="leave">
           <span><b className="font-semibold">{COPY.heading}</b>&nbsp; <span className="note">{isCommissioner ? COPY.commissionerNote : COPY.note}</span></span>
           {!isCommissioner && <button type="button" className="danger" onClick={() => setOpen(true)}>{COPY.heading}</button>}
+        </div>
+      ) : look === "desk" ? (
+        <div className="flex items-center gap-3 py-2.5 text-[12px]">
+          <span className="min-w-0 flex-1 leading-snug text-muted-foreground">{isCommissioner ? COPY.commissionerNote : COPY.note}</span>
+          {!isCommissioner && <SmallButton variant="outline" className="text-destructive" onClick={() => setOpen(true)}>{COPY.button}</SmallButton>}
         </div>
       ) : (<>
       <Section label={COPY.heading} />

@@ -287,6 +287,28 @@ export function FilterTabs({ value, onChange, pad }: { value: MoveFilter; onChan
 
 // ── The full list ───────────────────────────────────────────────────────────
 
+/** The page numbers under a list of moves, with the first and last page always there. Nothing for a single page. */
+export function PageNav({ page, onPage, dim = false, pad }: { page: PageSlice; onPage: (n: number) => void; /** The page on screen is the last one read. */ dim?: boolean; pad: string }) {
+  const cur = page.page;
+  const pages = page.pages;
+  if (pages <= 1) return null;
+  const go = (n: number) => { onPage(n); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
+  // Page numbers around the current one, with the first and last always there.
+  const nums = Array.from(new Set([1, cur - 1, cur, cur + 1, pages])).filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  return (
+    <nav aria-label="Pages" className={`flex flex-wrap items-center justify-center gap-1.5 border-t border-border ${pad} py-3${dim ? " opacity-50" : ""}`}>
+      <button type="button" disabled={cur === 1} onClick={() => go(cur - 1)} className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-[12px] font-semibold disabled:opacity-40"><ChevronLeft className="h-4 w-4" aria-hidden />Prev</button>
+      {nums.map((n, i) => (
+        <span key={n} className="flex items-center gap-1.5">
+          {i > 0 && n - nums[i - 1] > 1 && <span className="px-0.5 text-[12px] text-muted-foreground">…</span>}
+          <button type="button" aria-current={n === cur ? "page" : undefined} onClick={() => go(n)} className={`h-9 min-w-9 rounded-md px-2 text-[12px] font-bold tabular-nums ${n === cur ? "bg-secondary text-secondary-foreground" : "border border-border bg-background"}`}>{n}</button>
+        </span>
+      ))}
+      <button type="button" disabled={cur >= pages} onClick={() => go(cur + 1)} className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-[12px] font-semibold disabled:opacity-40">Next<ChevronRight className="h-4 w-4" aria-hidden /></button>
+    </nav>
+  );
+}
+
 /**
  * One page of a full moves list, by type (the tabs) and by team (the select), with the range and the page numbers.
  * The caller holds the filter, team and 1-based page and hands over that page's cards: the ledger pages its own rows
@@ -299,13 +321,8 @@ export function MovesPager({ items, teams, page, stored, filter, team, onFilter,
   items: MoveModel[]; teams: { id: string; name: string }[]; page: PageSlice; stored: number; filter: MoveFilter; team: string | null;
   onFilter: (f: MoveFilter) => void; onTeam: (t: string | null) => void; onPage: (n: number) => void; look: LookFn; compact?: boolean; head?: ReactNode; note?: ReactNode; loading?: boolean; busy?: boolean; empty?: string;
 }) {
-  const cur = page.page;
-  const pages = page.pages;
   const pad = compact ? "px-4" : "px-6";
   const dim = busy ? " opacity-50" : "";
-  const go = (n: number) => { onPage(n); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); };
-  // Page numbers around the current one, with the first and last always there.
-  const nums = Array.from(new Set([1, cur - 1, cur, cur + 1, pages])).filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
   return (
     <>
       <FilterTabs value={filter} onChange={onFilter} pad={pad} />
@@ -322,18 +339,7 @@ export function MovesPager({ items, teams, page, stored, filter, team, onFilter,
       {loading ? <div className={`${pad} py-4 text-[13px] text-muted-foreground`}>Loading moves.</div>
         : !page.total ? <div aria-busy={busy || undefined} className={`${pad} py-4 text-[13px] text-muted-foreground${dim}`}>{stored ? "No moves match those filters." : empty}</div>
         : <MoveList moves={items} compact={compact} look={look} head={head} busy={busy} />}
-      {pages > 1 && (
-        <nav aria-label="Pages" className={`flex flex-wrap items-center justify-center gap-1.5 border-t border-border ${pad} py-3${dim}`}>
-          <button type="button" disabled={cur === 1} onClick={() => go(cur - 1)} className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-[12px] font-semibold disabled:opacity-40"><ChevronLeft className="h-4 w-4" aria-hidden />Prev</button>
-          {nums.map((n, i) => (
-            <span key={n} className="flex items-center gap-1.5">
-              {i > 0 && n - nums[i - 1] > 1 && <span className="px-0.5 text-[12px] text-muted-foreground">…</span>}
-              <button type="button" aria-current={n === cur ? "page" : undefined} onClick={() => go(n)} className={`h-9 min-w-9 rounded-md px-2 text-[12px] font-bold tabular-nums ${n === cur ? "bg-secondary text-secondary-foreground" : "border border-border bg-background"}`}>{n}</button>
-            </span>
-          ))}
-          <button type="button" disabled={cur >= pages} onClick={() => go(cur + 1)} className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-[12px] font-semibold disabled:opacity-40">Next<ChevronRight className="h-4 w-4" aria-hidden /></button>
-        </nav>
-      )}
+      <PageNav page={page} onPage={onPage} dim={busy} pad={pad} />
       {note && <div className={`${pad} pb-3 text-[11px] text-muted-foreground`}>{note}</div>}
     </>
   );

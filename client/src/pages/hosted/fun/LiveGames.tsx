@@ -27,6 +27,12 @@ export function inningParts(inning: string | null | undefined): { half: "top" | 
   return { half: m[1].toLowerCase() as "top" | "bot" | "mid" | "end", num: m[2] };
 }
 
+/** "Final", or "Final 10" when the game went past nine. */
+export function finalWord(inning: string | null | undefined): string {
+  const n = Number(inningParts(inning).num);
+  return n > 9 ? `Final ${n}` : "Final";
+}
+
 /** Live first, then games still to come by first pitch, then finals. */
 export function orderGames<T extends { live: boolean; final: boolean; start: string | null }>(games: T[]): T[] {
   const rank = (g: T) => (g.live ? 0 : g.final ? 2 : 1);
@@ -58,7 +64,7 @@ function Club({ team, wide = false }: { team: string; wide?: boolean }) {
 }
 
 /** Speed pass: the score bugs' own 40px strips, gray, while the day's games load. */
-function GamesSkeleton({ n, cls }: { n: number; cls: string }) {
+export function GamesSkeleton({ n, cls }: { n: number; cls: string }) {
   return <div role="status" aria-busy="true" className={`flex flex-col gap-1.5 ${cls}`}><span className="sr-only">Loading the games.</span>{Array.from({ length: n }, (_, i) => <Bar key={i} h={40} className="rounded-md" />)}</div>;
 }
 
@@ -97,7 +103,7 @@ export function Strip({ g, wide = false }: { g: Game; wide?: boolean }) {
     return (
       <div className="grid h-10 overflow-hidden rounded-md border border-border bg-card text-muted-foreground" style={{ gridTemplateColumns: grid }}>
         <Club team={g.away} wide={wide} />{runs(sc.away, lost(sc.away, sc.home))}<Club team={g.home} wide={wide} />{runs(sc.home, lost(sc.home, sc.away))}
-        <span className={`flex h-full items-center justify-end ${wide ? "px-3 text-[12px] font-semibold" : "px-2.5 text-[11px] font-bold"}`}>Final</span>
+        <span className={`flex h-full items-center justify-end ${wide ? "px-3 text-[12px] font-semibold" : "px-2.5 text-[11px] font-bold"}`}>{wide ? finalWord(sc.inning) : "Final"}</span>
       </div>
     );
   }

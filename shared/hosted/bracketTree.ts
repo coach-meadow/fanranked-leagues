@@ -5,8 +5,10 @@
  * here from its own rules: byes to the best seeds, the classic slot order, or best against worst where the league
  * reseeds. Where reseeding leaves the pairings open, the round says so and no game claims a feeder. Pure.
  */
-import { bracketSlots, matchupSide, orderEntrants, pairOrdered } from "./bracket";
-import { shiftIsoDay } from "./etTime";
+import { bracketSlots, firstRoundPairs, matchupSide, orderEntrants, pairOrdered, playoffRoundName } from "./bracket";
+import { andList } from "../words";
+import { fmtIsoMonthDay, shiftIsoDay } from "./etTime";
+import type { BracketGame, BracketJson } from "./playoffBracket";
 import { playoffRoundCount, roundWeeksOf } from "./scoringPeriods";
 
 /** One side of a game: a team; the winner of a game (by its two seeds, null when they are not known); or a seed among those left. */
@@ -74,6 +76,18 @@ export function bracketTree<M extends TreeMatchup>({ rounds, seeds, config }: Tr
   return untangled(out);
 }
 
+/**
+ * What bracketTree draws for a bracket not started yet: round 1 as the engine would pair it if the playoffs began with
+ * these teams, best seed first (standings.ts seedOrder). The Rules tab's Playoffs card.
+ */
+export function projectedRounds(seeded: readonly string[], config: TreeInput<TreeMatchup>["config"], startsOn: string): Pick<TreeInput<TreeMatchup>, "rounds" | "seeds"> {
+  const endsOn = shiftIsoDay(startsOn, 7 * roundWeeksOf(config, 1) - 1);
+  return {
+    seeds: Object.fromEntries(seeded.map((id, i) => [id, i + 1])),
+    rounds: [{ round: 1, matchups: firstRoundPairs(seeded).map(([franchiseA, franchiseB]) => ({ franchiseA, franchiseB, startsOn, endsOn })) }],
+  };
+}
+
 /** The same rounds with each one's games in the order the next round takes them, so no two lines cross. */
 function untangled<M>(rounds: TreeRound<M>[]): TreeRound<M>[] {
   const out = rounds.map((r) => ({ ...r, games: r.games.map((g) => ({ ...g })) }));
@@ -86,4 +100,54 @@ function untangled<M>(rounds: TreeRound<M>[]): TreeRound<M>[] {
     for (const g of out[i].games) g.feeders = g.feeders.map((k) => order.indexOf(k));
   }
   return out;
+}
+
+/** One day on the way to the title: "Aug 31", "Semifinals", "1 v 4 and 2 v 3". */
+export interface PlayoffDate { date: string; label: string; sub: string }
+
+/**
+ * The playoffs as dates: the last regular-season day, each round's
+ * first day with who plays in it, and the day the champion is known. A round already drawn keeps its stored days; the
+ * rest follow the one before, as the engine will draw them. Empty with no bracket or no first day.
+ */
+export function playoffDates({ config, startsOn, rounds = [], lastWeek, seasonEnd }: {
+  config: TreeInput<TreeMatchup>["config"]; /** The day round 1 starts. */ startsOn: string | null | undefined; rounds?: TreeInput<TreeMatchup>["rounds"];
+  /** The regular season's last week and its last day. */ lastWeek?: { label: string; endsOn: string } | null; seasonEnd?: string | null;
+}): PlayoffDate[] {
+  const teams = Number(config.teams ?? 0);
+  const total = playoffRoundCount(teams);
+  const stored = (round: number) => rounds.find((r) => r.round === round)?.matchups.find((m) => !m.bracket && m.startsOn && m.endsOn);
+  let from = stored(1)?.startsOn ?? startsOn ?? null;
+  if (!total || !from) return [];
+  const first = firstRoundPairs(Array.from({ length: teams }, (_, i) => String(i + 1))).map(([a, b]) => `${a} v ${b}`);
+  const byes = bracketSlots(teams).length - teams;
+  const out: PlayoffDate[] = lastWeek ? [{ date: lastWeek.endsOn, label: `${lastWeek.label} Ends`, sub: "Seeds lock" }] : [];
+  let last = from;
+  for (let round = 1; round <= total; round++) {
+    from = stored(round)?.startsOn ?? from;
+    const before = round > 1 ? `${playoffRoundName(round - 1, teams).replace(/s$/, "")} winners` : "";
+    out.push({ date: from, label: playoffRoundName(round, teams), sub: round === 1 ? andList(first) : round === 2 && byes > 0 ? `${byes === 1 ? "Seed 1" : `Seeds ${andList(Array.from({ length: byes }, (_, i) => i + 1))}`} and the ${before}` : before });
+    last = stored(round)?.endsOn ?? shiftIsoDay(from, 7 * roundWeeksOf(config, round) - 1);
+    from = shiftIsoDay(last, 1);
+  }
+  out.push({ date: last, label: "Champion", sub: seasonEnd && seasonEnd >= last ? `Season ends ${fmtIsoMonthDay(seasonEnd)}` : "The title is decided" });
+  return out;
+}
+
+/** A finished bracket's game or bye as the tree takes it; `game` is null for a bye. */
+export interface PlayedMatchup extends TreeMatchup { game: BracketGame | null }
+
+/** A past season's rebuilt bracket (playoffBracket.ts) as the same tree: every round is played, a bye keeps its team's
+ *  place in the first round it sat out, and placement and consolation games stay out of it. */
+export function playedBracketTree(bracket: Pick<BracketJson, "rounds">): TreeRound<PlayedMatchup>[] {
+  return bracketTree<PlayedMatchup>({
+    seeds: {}, config: {},
+    rounds: bracket.rounds.map((r, i) => ({
+      round: i + 1,
+      matchups: [
+        ...r.games.filter((g) => g.kind === "bracket").map((g): PlayedMatchup => ({ franchiseA: g.a.teamKey, franchiseB: g.b.teamKey, status: "final", game: g })),
+        ...r.byes.map((b): PlayedMatchup => ({ franchiseA: b.teamKey, franchiseB: null, status: "final", game: null })),
+      ],
+    })),
+  });
 }

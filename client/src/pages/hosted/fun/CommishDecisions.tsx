@@ -4,6 +4,7 @@
  * this file only shows it.
  */
 import { useQuery } from "@tanstack/react-query";
+import { useFramePad } from "./leagueFrame";
 
 /** The lines under a table. Nothing shows when the commissioner changed nothing it reads. */
 export function CommishNotes({ notes, className = "" }: { notes?: readonly string[] | null; className?: string }) {
@@ -18,6 +19,7 @@ export function CommishNotes({ notes, className = "" }: { notes?: readonly strin
 /** The Rules tab's list of every decision still standing. Nothing shows for a league with none. */
 export function CommishDecisions({ leagueId, section, compact }: { leagueId: string; section: (props: { title: string; desc?: string; children: React.ReactNode }) => React.ReactNode; compact: boolean }) {
   const q = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/commish-overrides`] });
+  const pad = useFramePad();
   const lines: any[] = [...(q.data?.podiums ?? []), ...(q.data?.adjustments ?? [])];
   const players: any[] = q.data?.players ?? [];
   if (!lines.length && !players.length) return null;
@@ -25,7 +27,7 @@ export function CommishDecisions({ leagueId, section, compact }: { leagueId: str
     title: "Commissioner Decisions",
     desc: "Changes the commissioner made to this league's results. Each one is in the league's log with its reason.",
     children: (
-      <div className={`divide-y divide-border ${compact ? "" : "px-6"}`}>
+      <div className={`divide-y divide-border ${compact ? "" : pad}`}>
         {lines.map((a) => (
           <div key={a.id ?? a.season} className="py-1.5 text-[13px]">{a.season}: {a.change}<span className="block text-[11px] text-muted-foreground">{a.reason}</span></div>
         ))}

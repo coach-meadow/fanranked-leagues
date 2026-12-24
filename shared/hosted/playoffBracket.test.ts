@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { playedRoundText } from "./playoffBracket";
 import { bracketNote } from "./playoffBracket";
 import { bracketEntrants, bracketLabelText, buildBracket, placeTitle, placeWord, playoffText, podiumOf, roundLabel, playoffTeamsOf, bracketToJson, standingSeed, winnerUnknownLine } from "./playoffBracket";
 import type { HistoryMatchups, HistoryStandingRow, HistoryGame } from "./historyShapes";
@@ -211,4 +212,10 @@ test("the bracket's caption says what the scores are by the season's scoring (li
   assert.equal(bracketNote(one, "h2h_categories"), "6 teams made the playoffs. Scores are categories won that week. The tinted team advanced.");
   assert.equal(bracketNote(two, null), "4 teams made the playoffs. Scores are categories won that week, summed across a two-week round. The tinted team advanced.", "no format: the caption it always had");
   assert.equal(bracketNote(two, "h2h_points"), "4 teams made the playoffs. Scores are points scored that week, summed across a two-week round. The tinted team advanced.");
+});
+
+test("a played round over one of its games: its name in the singular and its week or weeks", () => {
+  assert.equal(playedRoundText({ label: "Semifinals", weeks: [23] }), "Semifinal, Week 23");
+  assert.equal(playedRoundText({ label: "Championship", weeks: [24, 25] }), "Final, Weeks 24 to 25");
+  assert.equal(playedRoundText({ label: "Round 1", weeks: [] }), "Round 1");
 });

@@ -86,6 +86,8 @@ export type ScoringFormat = "roto_5x5" | "h2h_categories" | "h2h_points" | "poin
 export const SCORING_LABEL: Record<ScoringFormat, string> = { roto_5x5: "Rotisserie", h2h_categories: "Head-to-Head Categories", h2h_points: "Head-to-Head Points", points: "Season Points" };
 /** The same names as a select value or a Review fragment, in sentence case: "Head-to-head categories". */
 export const SCORING_VALUE_LABEL = Object.fromEntries(Object.entries(SCORING_LABEL).map(([k, v]) => [k, sentenceCase(v)])) as Record<ScoringFormat, string>;
+/** Whether a league's scoring and roster spots are set: the wizard or an import wrote them, or both sections are there. */
+export const rulesAreSet = (s: any): boolean => s?.setup?.via === "wizard" || !!s?.importedFrom || (!!s?.roster?.slots && !!s?.scoring?.format);
 export interface ScoringSection {
   format: ScoringFormat; categories?: string[]; weights?: Record<string, number>; h2hMode?: "each_category" | "most_categories";
   /** Stats the commissioner built (settings.scoring.customCats), checked by validateCustomCats. */

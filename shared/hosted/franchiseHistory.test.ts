@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { standingPlaces } from "./franchiseHistory";
 import {
   SEASON_AWARD_KEYS, seasonAwardKeys, seasonFinishes, seasonPlaces, franchiseHistoryOf, franchiseCard, teamsList, sortFranchises, franchiseSortDir, pinFranchise,
   franchiseCoverageText, franchiseNote, historyCorrectionsOf, franchiseSpanText, teamNameRuns, cardKeyOf, managerGroups, meetingText, headToHeadNote, teamKeyOf, seasonResultText, wltText, seasonFinishText, currentTitleNote, DEFAULT_FRANCHISE_SORT,
-  type FranchiseHistoryInput, type FranchiseRow, type FranchiseSeasonInput, type FranchiseSortKey,
+  finishScale, trophyCounts, rivalMargin, rivalTotalsText, meetingScore,
+  type FranchiseHistoryInput, type FranchiseRow, type FranchiseSeasonInput, type FranchiseSeasonLine, type FranchiseSortKey,
 } from "./franchiseHistory";
 import { awardHolder } from "./seasonAwards";
 import { historyFinals, type ArchiveAwardsFull, type ArchiveLine, type ArchivedSeasonRow, type PastFinal } from "./archivedSeason";
@@ -720,4 +722,36 @@ test("managerGroups: two current franchises never merge, and one manager counts 
   assert.deepEqual([two.keyOf(2021, "t:a"), two.keyOf(2021, "t:b"), two.keyOf(2022, "t:b")], ["m:pat", "t:b", "m:pat"]);
   // A key no entry has stays itself (an unlinked imported team in the games).
   assert.equal(two.keyOf(2021, "yh:t.9"), "yh:t.9");
+});
+
+test("standingPlaces: each standings row's final place, by franchise then by name; a row with no line has none", () => {
+  const s: ArchivedSeasonRow = { standings: [line(1, "Aces", "A"), line(2, "Bats", "B"), line(3, "Old Club", null)], awards: { champion: "B", championName: "Bats", runnerUp: "A", runnerUpName: "Aces" } };
+  const rows = [{ teamKey: "t1", franchiseId: "A", name: "Renamed Aces" }, { teamKey: "t2", franchiseId: "B", name: "Bats" }, { teamKey: "t3", franchiseId: null, name: " old club" }, { teamKey: "t4", franchiseId: null, name: "Nobody" }];
+  assert.deepEqual(standingPlaces(s, rows), { t1: 2, t2: 1, t3: 3 });
+  assert.deepEqual(standingPlaces({ standings: [], awards: {} }, rows), {});
+});
+
+// ---- The desktop's Finish Dots and Franchise Card ----
+
+test("trophyCounts: titles from the title seasons, runner-up by its result, third by its place, newest first", () => {
+  const l = (season: number, place: number | null, result: string | null) => ({ season, place, result }) as FranchiseSeasonLine;
+  const counts = trophyCounts({ titleSeasons: [2019, 2022], seasons: [l(2023, 3, "Third Place"), l(2022, 1, "Champion"), l(2021, 2, "Runner-Up"), l(2020, 3, "Made Playoffs"), l(2018, null, null)] });
+  assert.deepEqual(counts.map((c) => [c.label, c.years]), [["Titles", [2022, 2019]], ["Runner-Up", [2021]], ["Third Place", [2023, 2020]]]);
+});
+
+test("finishScale is the lowest finish of any row, and null with none", () => {
+  const r = (...places: number[]) => ({ finishes: places.map((place, i) => ({ season: 2020 + i, place })) }) as unknown as FranchiseRow;
+  assert.equal(finishScale([r(1, 4), r(11), r()]), 11);
+  assert.equal(finishScale([r(), {} as FranchiseRow]), null);
+});
+
+test("a rival's margin, totals and scores in categories and in points", () => {
+  const record = { w: 2, l: 1, t: 0 };
+  const cats = { record, totals: { kind: "categories" as const, mine: 28, theirs: 20, ties: 6 } };
+  const pts = { record, totals: { kind: "points" as const, mine: 512.45, theirs: 530.1, ties: 0 } };
+  assert.deepEqual([rivalMargin(cats), rivalTotalsText(cats)], [8, "28-20-6"]);
+  assert.deepEqual([rivalMargin(pts), rivalTotalsText(pts)], [-17.6, "512.5-530.1"]);
+  assert.deepEqual([rivalMargin({ record }), rivalTotalsText({})], [1, null], "no totals: games won less lost");
+  assert.equal(meetingScore({ mine: 11, theirs: 4 }), "11-4");
+  assert.equal(meetingScore({ mine: 102, theirs: 98.52 }), "102.0-98.5");
 });

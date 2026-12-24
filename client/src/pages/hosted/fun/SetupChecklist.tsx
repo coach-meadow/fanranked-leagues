@@ -16,7 +16,8 @@ import { errMsg } from "@/lib/errMsg";
 import { SAMPLES_PATH } from "@/lib/siteSamples";
 import { invalidateLeague } from "./leagueKeys";
 import { SmallButton } from "./AppShell";
-import { CardHead } from "./DesktopShell";
+import { Card, CardHead } from "./DesktopShell";
+import { useLeagueFrame } from "./leagueFrame";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { setupStateLine, OPEN_SEASON_CONFIRM, openWithUnclaimedLine } from "@shared/hosted/setup";
 import { beforeDraftState } from "@shared/hosted/leaguePage";
@@ -31,6 +32,12 @@ interface Checklist { items: Item[]; complete: boolean; rosters: "draft" | "manu
 import { goWithin } from "./tabParam";
 export { goWithin };
 
+/** An open step as a member who cannot act on it reads it: what is missing, never how to do it. */
+const NOT_YET: Record<string, string> = {
+  settings: "Scoring and roster spots are not set yet", keepers: "The number of keepers is not set yet", schedule: "The weekly matchups are not built yet",
+  draft: "No draft is scheduled yet", start: "The season is not open yet", discord: "No server connected",
+};
+
 /** An inline link into the league's settings (an href from settingsHref), drawn as text in a sentence. */
 export function SettingsLink({ href, children }: { href: string; children: ReactNode }) {
   return <button type="button" onClick={() => goWithin(href)} className="font-bold text-primary hover:underline">{children}</button>;
@@ -41,6 +48,7 @@ export function SetupChecklist({ leagueId, state, isCommissioner, compact = fals
   const preseason = beforeDraftState(state);
   const q = useQuery<Checklist>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/setup`], enabled: preseason, staleTime: 30_000 });
   const emails = useSiteEmails();
+  const framed = useLeagueFrame() === "open" && !compact;
   const qc = useQueryClient();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
@@ -65,7 +73,7 @@ export function SetupChecklist({ leagueId, state, isCommissioner, compact = fals
     finally { setBusy(false); }
   };
   // A manager, not the commissioner: the league's setup state in one read-only card (onboarding gap 1).
-  if (!isCommissioner) {
+  if (!isCommissioner && !framed) {
     const padM = compact ? "px-4" : "px-6";
     const seats = items.find((i) => i.key === "seats");
     const draft = items.find((i) => i.key === "draft");
@@ -126,6 +134,54 @@ export function SetupChecklist({ leagueId, state, isCommissioner, compact = fals
       </AlertDialogPrimitive.Portal>
     </AlertDialogPrimitive.Root>
   );
+  if (framed) {
+    // The rail's list: the state of each step on the left, what it is and where it stands on the right.
+    const need = items.filter((i) => !i.optional);
+    const leagueSize = items.find((i) => i.key === "seats")?.detail.match(/of (\d+ teams)/)?.[1];
+    const state = (it: Item) => (it.done ? { word: "Done", tone: "text-primary" } : it.optional ? { word: "Optional", tone: "text-muted-foreground" } : { word: "To Do", tone: "text-[#B42318] dark:text-red-400" });
+    // A finished step, and any step for a member who cannot act on it, says its fact alone (the sentences with a number in
+    // them, else the first); the commissioner's open steps keep the how.
+    const detail = (it: Item) => {
+      const d = it.detail.replace(/^Optional\.\s+/, "");
+      if (it.key === "settings" && it.done) return [d.split(" · ")[0], leagueSize].filter(Boolean).join(", ");
+      if (isCommissioner && !it.done) return d;
+      if (!it.done && NOT_YET[it.key] && !/\d/.test(d)) return NOT_YET[it.key];
+      const parts = d.split(/[.:]\s+/).map((x) => x.replace(/\.$/, ""));
+      const facts = parts.filter((x) => /\d/.test(x));
+      return facts.length ? facts.join(", ") : parts[0];
+    };
+    return (
+      <Card>
+        <CardHead title="League Setup" right={<span className="text-[12px] text-muted-foreground">{need.filter((i) => i.done).length} of {need.length} Done</span>} />
+        <ol>
+          {items.map((it) => {
+            const s = state(it), button = isCommissioner ? rowButton(it) : null;
+            return (
+              <li key={it.key} className="flex items-start gap-2.5 border-b border-border/70 py-[9px] text-[13px] last:border-b-0">
+                <span className={`w-[62px] shrink-0 font-semibold ${s.tone}`}>{s.word}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{it.label}{it.optional && it.recommended && !it.done && <span className="ml-1.5 text-[12px] text-primary">Recommended</span>}</span>
+                  <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{detail(it)}</span>
+                  {isCommissioner && it.action?.kind === "open_season" && it.action.blocked && <span className="mt-1 block text-[12px]">{it.action.blocked}</span>}
+                  {isCommissioner && it.key === "seats" && !it.done && pending.length > 0 && (
+                    <span className="mt-1.5 block text-[12px]"><span className="text-muted-foreground">Emailed, not yet in:</span>
+                      {pending.map((p) => <span key={p.email} className="mt-0.5 flex flex-wrap items-center gap-x-2">{p.email}{emails && <button type="button" onClick={() => resend(p.email)} disabled={busy || resent[p.email]} className="font-bold text-primary disabled:opacity-50">{resent[p.email] ? "Sent" : "Resend"}</button>}<button type="button" onClick={() => dismiss(p.email)} disabled={busy} title="Take this address off the list. Use it when the manager joined with another address." className="font-bold text-muted-foreground disabled:opacity-50">Dismiss</button></span>)}
+                    </span>
+                  )}
+                </span>
+                {button}
+              </li>
+            );
+          })}
+        </ol>
+        {(isCommissioner ? complete : !!SAMPLES_PATH) && <p className="border-t border-border/70 py-2.5 text-[12px] leading-snug text-muted-foreground">
+          {isCommissioner ? (complete ? (rosters === "manual" ? "Everything is in. Open the season when you are ready." : "Everything is in. The season opens when the draft finishes.") : null) : null}
+          {SAMPLES_PATH && !isCommissioner && <><a href={SAMPLES_PATH} className="whitespace-nowrap font-semibold text-primary hover:underline">See a Finished League <span aria-hidden>›</span></a></>}
+        </p>}
+        {isCommissioner && dialog}
+      </Card>
+    );
+  }
   const pad = compact ? "px-4" : "px-6";
   const rows = (
     <ol>

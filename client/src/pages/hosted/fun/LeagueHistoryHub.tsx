@@ -10,26 +10,25 @@
  * The other panels come in through ./lazyParts, so opening Seasons never downloads the trade history's code.
  */
 import { useEffect, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 import { Section, Segmented, EmptyState, LoadError, SmallButton, Controls, Stepper } from "./AppShell";
-import { Card, CardHead, DeskStepper, ViewTabs } from "./DesktopShell";
+import { Card } from "./DesktopShell";
 import { CardRowsSkeleton } from "./Skeletons";
 import { inputCls } from "./Sheet";
-import { ordinal } from "./numbers";
 import { PastPodium, PastStandings, PastMatchups, PastMovesPage, PastBracket, PastDraft, PastRosters, SeasonSelect, FullSeasonLink } from "./PastSeasonHome";
-import { DraftsView, RecordBook, AwardsPanel, AllTimeStandings, FranchiseCard, LeagueHistoryTab, SeasonAwardsStrip, SeasonMarks } from "./lazyParts";
+import { LineTabs } from "./seasonDesk";
+import { HistorySeasons } from "./HistorySeasons";
+import { SeasonPages } from "./SeasonPages";
+import { DraftsView, RecordsDesk, RecordBook, AwardsPanel, AllTimeStandings, FranchiseCard, TeamsDesk, FranchiseDesk, LeagueHistoryTab, SeasonAwardsStrip, SeasonMarks } from "./lazyParts";
 import { historyMember, useHistorySeasons, useSeasonSummary, HISTORY_VISITOR_LINE } from "./historyQueries";
-import { useIntent, seasonPartKey, type IntentProps } from "./prefetch";
+import { useIntent, seasonPartKey } from "./prefetch";
 import { PhoneSeasons } from "./phoneLeague/PhoneSeasons";
 import { backInHub, deeperInHub, useHistoryRoute, type SetHistoryRoute } from "./useHistoryRoute";
 import { hubViewsFor, routePatchOfFilters, seasonViewRoute, tradeFiltersOf, type HistoryRoute, type HistoryView } from "./historyRoute";
 import type { MoveFranchise } from "./MoveCard";
 import { errStatus } from "@/lib/errMsg";
-import { defaultHubSeason, liveSeasonText, missingSeasonViews, NO_SEASONS_LINE, recordSeasonPicker, recordsAwards, seasonGapNote, SEASON_FINISH_NOTE, SEASON_SOURCE_LABEL, SEASON_SOURCE_NOTE, type SeasonTab } from "@shared/hosted/seasonView";
+import { missingSeasonViews, NO_SEASONS_LINE, recordSeasonPicker, recordsAwards, seasonGapNote, SEASON_SOURCE_NOTE, type SeasonTab } from "@shared/hosted/seasonView";
 import { importedDraftId } from "@shared/hosted/draftHistory";
-import { podiumSubline } from "@shared/hosted/archivedSeason";
-import type { HistorySeasonRow, SeasonsListResponse } from "@shared/hosted/historyParts";
-import { titleLeaders, type TitleCount } from "@shared/hosted/recordBook";
+import type { HistorySeasonRow } from "@shared/hosted/historyParts";
 
 export interface LeagueHistoryHubProps {
   leagueId: string;
@@ -69,10 +68,10 @@ export function HistoryHubBody(p: HubProps) {
   const pickView = (view: HistoryView) => { if (view !== route.view) setRoute({ view }, { push: true }); };
   // A filter change puts the link on Trades, which a visitor's link may not name yet.
   const body = hub.view === "seasons" ? <SeasonsView {...p} />
-    : hub.view === "drafts" ? <DraftsView leagueId={p.leagueId} myFranchiseId={p.myFranchiseId} compact={compact} route={route} setRoute={setRoute} />
+    : hub.view === "drafts" ? <DraftsView leagueId={p.leagueId} myFranchiseId={p.myFranchiseId} flogo={p.flogo} compact={compact} route={route} setRoute={setRoute} />
     : hub.view === "records" ? <RecordsView {...p} />
     : hub.view === "teams" ? <TeamsView {...p} />
-    : <LeagueHistoryTab leagueId={p.leagueId} compact={compact} filters={tradeFiltersOf(route)} onFilters={(patch) => setRoute({ view: "trades", ...routePatchOfFilters(patch) })} />;
+    : <LeagueHistoryTab leagueId={p.leagueId} compact={compact} flogo={p.flogo} filters={tradeFiltersOf(route)} onFilters={(patch) => setRoute({ view: "trades", ...routePatchOfFilters(patch) })} />;
   if (compact) {
     return (
       <div className="pb-6">
@@ -85,9 +84,9 @@ export function HistoryHubBody(p: HubProps) {
   }
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-[26px] leading-none">League History</h1>
-        {items.length > 1 && <ViewTabs items={items} active={hub.view} onChange={pickView} />}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+        <h1 className="font-display text-[26px] leading-none text-secondary dark:text-foreground">League History</h1>
+        {items.length > 1 && <LineTabs label="League History" items={items} active={hub.view} onChange={pickView} />}
       </div>
       {!member && <p className="mb-3 text-[13px] text-muted-foreground" data-testid="history-visitor-line">{HISTORY_VISITOR_LINE}</p>}
       {body}
@@ -97,115 +96,26 @@ export function HistoryHubBody(p: HubProps) {
 
 // ── Seasons ─────────────────────────────────────────────────────────────────
 
-/** A small grey tag: a season's source, or where the league's own season stands. Never uppercase or spaced out. */
-const chip = (text: string) => <span className="rounded bg-muted px-1.5 text-[11px] font-semibold">{text}</span>;
-
-/** The league's own season, first in the list: it opens the League tab, where its standings and matchups are. */
-export function liveRow(live: NonNullable<SeasonsListResponse["live"]>, onLeague: () => void) {
-  const t = liveSeasonText(live.state);
-  return (
-    <button key="live" type="button" onClick={onLeague} className="flex w-full items-center gap-3 border-b border-border/70 px-4 py-3 text-left">
-      <span className="w-[52px] shrink-0 font-display text-[22px] leading-none">{live.season}</span>
-      <span className="min-w-0 flex-1">
-        {chip(t.chip)}
-        <span className="mt-0.5 block text-[12px] text-muted-foreground">{t.note}</span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </button>
-  );
-}
-
-/** One past season: its champion (the viewer's own in the primary color), the champion's manager and line, the
- *  viewer's finish and where the season came from. */
-export function seasonRow(s: HistorySeasonRow, o: { myFranchiseId: string | null; selected: boolean; onOpen: () => void; intent: IntentProps }) {
-  const pod = s.podium;
-  const mine = !!pod?.championFranchiseId && pod.championFranchiseId === o.myFranchiseId;
-  const sub = pod ? podiumSubline(pod) : "";
-  const source = s.source && s.source !== "here" ? chip(SEASON_SOURCE_LABEL[s.source]) : null;
-  return (
-    <button key={s.season} type="button" onClick={o.onOpen} {...o.intent} aria-current={o.selected || undefined} className={`flex w-full items-center gap-3 border-b border-border/70 px-4 py-3 text-left ${o.selected ? "bg-primary/[0.08]" : ""}`}>
-      <span className="w-[52px] shrink-0 font-display text-[22px] leading-none tabular-nums">{s.season}</span>
-      <span className="min-w-0 flex-1">
-        {s.inProgress ? (
-          <>
-            <span className="flex flex-wrap items-center gap-1.5">{chip("In Progress")}{source}</span>
-            <span className="mt-0.5 block text-[12px] text-muted-foreground">Still in progress when it was imported.</span>
-          </>
-        ) : (
-          <>
-            <span className={`block text-[14px] font-semibold leading-tight [overflow-wrap:anywhere] ${mine ? "text-primary" : pod?.championName ? "" : "text-muted-foreground"}`}>{pod?.championName ?? "No champion"}</span>
-            {sub && <span className="mt-0.5 block text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{sub}</span>}
-            {(s.myFinish != null || source) && (
-              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {s.myFinish != null && <span className="text-[12px] text-muted-foreground">You finished {ordinal(s.myFinish)}</span>}
-                {source}
-              </span>
-            )}
-          </>
-        )}
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </button>
-  );
-}
-
-/** The teams with the most titles, over the desktop list. */
-export function titleStrip(titles: readonly TitleCount[], myFranchiseId: string | null) {
-  return (
-    <div className="mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-2 rounded-[9px] border border-border bg-background px-4 py-3">
-      <span className="text-[13px] font-semibold text-muted-foreground">Most Titles</span>
-      {titleLeaders(titles, 3).map((t) => (
-        <span key={t.key} className="flex items-baseline gap-1.5">
-          <span className={`text-[14px] font-semibold [overflow-wrap:anywhere] ${t.franchiseId && t.franchiseId === myFranchiseId ? "text-primary" : ""}`}>{t.name}</span>
-          <span className="font-display text-[18px] leading-none tabular-nums">{t.titles}</span>
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Seasons: the list, and the Season Viewer. The phone shows one at a time (a season opens over the list, and Back
- *  returns to it); the desktop shows the list in a rail beside the viewer. */
+/** Seasons: the list, and the Season Viewer, one at a time: a season opens over the list, and Back returns to it. The
+ *  desktop's list is Champions by Year over the Seasons table.
+ */
 function SeasonsView(p: HubProps) {
   const { leagueId, myFranchiseId, route, setRoute, compact = false } = p;
   const list = useHistorySeasons(leagueId);
   const intent = useIntent();
   const d = list.data;
-  if (compact && route.season != null) return <SeasonViewer {...p} season={route.season} seasons={d?.seasons ?? []} onAll={() => backInHub(setRoute, "historySeason", { season: null })} />;
+  if (route.season != null) return <SeasonViewer {...p} season={route.season} seasons={d?.seasons ?? []} onAll={() => backInHub(setRoute, "historySeason", { season: null })} />;
   if (list.isLoading) return <CardRowsSkeleton pad="px-4" rows={6} label="Loading the league's seasons" />;
   if (!d) return <LoadError error={list.error} retry={() => list.refetch()} />;
   if (!d.on) return <div className="px-4 py-6 text-[13px] text-muted-foreground">Season history starts once the database is updated.</div>;
   if (!d.live && !d.seasons.length) return <EmptyState title="No Seasons Yet" line={NO_SEASONS_LINE} />;
-  const shown = compact ? null : route.season ?? defaultHubSeason(d.seasons);
   const open = (season: number) => {
-    if (compact) {
-      setRoute({ season, part: "final" }, { push: true, state: { historySeason: 1 } });
-      try { window.scrollTo(0, 0); } catch { /* no window */ }
-    } else {
-      setRoute({ season });
-    }
+    setRoute({ season, part: "final" }, { push: true, state: { historySeason: 1 } });
+    try { window.scrollTo(0, 0); } catch { /* no window */ }
   };
-  if (compact) return <PhoneSeasons data={d} flogo={p.flogo} teamIds={p.franchises.map((f) => f.id)} onLeague={p.onLeague} onSeason={open} intentOf={(season) => intent(seasonPartKey(leagueId, season, "summary"))} />;
-  const rows = (
-    <div>
-      {d.live && liveRow(d.live, p.onLeague)}
-      {d.seasons.map((s) => seasonRow(s, { myFranchiseId, selected: s.season === shown, onOpen: () => open(s.season), intent: intent(seasonPartKey(leagueId, s.season, "summary")) }))}
-    </div>
-  );
-  const note = <div className="px-4 py-2 text-[11px] text-muted-foreground">{SEASON_FINISH_NOTE}</div>;
-  return (
-    <>
-      {d.titles.length > 0 && titleStrip(d.titles, myFranchiseId)}
-      <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
-        <div className="min-w-0"><Card><CardHead title="Seasons" pad="px-4" />{rows}{note}</Card></div>
-        <div className="min-w-0">
-          {shown != null
-            ? <SeasonViewer {...p} season={shown} seasons={d.seasons} onAll={() => setRoute({ season: null })} />
-            : <Card><EmptyState title="No Seasons Yet" line={NO_SEASONS_LINE} /></Card>}
-        </div>
-      </div>
-    </>
-  );
+  const warm = (season: number) => intent(seasonPartKey(leagueId, season, "summary"));
+  if (compact) return <PhoneSeasons data={d} flogo={p.flogo} teamIds={p.franchises.map((f) => f.id)} onLeague={p.onLeague} onSeason={open} intentOf={warm} />;
+  return <HistorySeasons leagueId={leagueId} list={d} teams={p.franchises} myFranchiseId={myFranchiseId} flogo={p.flogo} onTeam={p.onTeam} onLeague={p.onLeague} onSeason={open} intent={warm} />;
 }
 
 /**
@@ -223,7 +133,6 @@ export function SeasonViewer(p: HubProps & { season: number; seasons: readonly H
   const tabs: SeasonTab[] = q.data?.tabs ?? ["final"];
   const part: SeasonTab = tabs.includes(route.part) ? route.part : "final";
   useEffect(() => { if (fresh && !fresh.tabs.includes(route.part)) setRoute({ part: "final" }); }, [fresh, route.part, setRoute]);
-  const pad = compact ? "px-4" : "px-6";
 
   if (errStatus(q.error) === 404) {
     const missing = (
@@ -256,57 +165,54 @@ export function SeasonViewer(p: HubProps & { season: number; seasons: readonly H
     if (compact) { try { window.scrollTo(0, 0); } catch { /* no window */ } }
   };
 
-  const cards = { leagueId, season, myFranchiseId, flogo, categories, compact };
+  if (!compact) {
+    return (
+      <SeasonPages leagueId={leagueId} season={season} seasons={seasons} q={q} myFranchiseId={myFranchiseId} flogo={flogo} categories={categories} onTeam={onTeam} tabs={tabs} part={part} week={route.week}
+        onPart={pickPart} onWeek={pickWeek} onOpenWeek={openWeek} onOpenDraft={openDraft} onAll={p.onAll} onSeason={(s) => setRoute({ season: s, part })}
+        older={older} newer={newer} stepIntent={stepIntent} />
+    );
+  }
+
+  const cards = { leagueId, season, myFranchiseId, flogo, categories, compact: true };
   // Where the season came from, and what it does not store (the summary's h2h decides whether matchups count, D1).
   const footer = fresh ? [fresh.source ? SEASON_SOURCE_NOTE[fresh.source] : null, seasonGapNote(season, fresh.source, missingSeasonViews(fresh))].filter(Boolean).join(" ") : "";
   const finalTab = (
     <>
-      <PastPodium leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} flogo={flogo} desktop={!compact} />
+      <PastPodium leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} flogo={flogo} />
       {fresh?.bracket && (
         <>
-          {compact ? <Section label="Playoffs" /> : <CardHead title="Playoffs" />}
-          <PastBracket bracket={fresh.bracket} format={fresh.standings?.format} myFranchiseId={myFranchiseId} compact={compact} />
+          <Section label="Playoffs" />
+          <PastBracket bracket={fresh.bracket} format={fresh.standings?.format} myFranchiseId={myFranchiseId} compact />
         </>
       )}
       {/* The design's Final (League History PR 7c): the awards the podium does not name, then the season's marks. A
           season with no Matchups tab (roto, season points: D1) has no marks, no Top Week and no week links. */}
-      {fresh && <SeasonAwardsStrip leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} marks={fresh.tabs.includes("matchups")} compact={compact} onWeek={openWeek} />}
-      {fresh?.tabs.includes("matchups") && <SeasonMarks leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} compact={compact} onWeek={openWeek} />}
-      {fresh && !fresh.standings?.rows.length && !fresh.podium.first && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No final standings are stored for {season}.</div>}
-      {footer && <p className={`border-t border-border/70 ${pad} py-3 text-[12px] text-muted-foreground`}>{footer}</p>}
+      {fresh && <SeasonAwardsStrip leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} marks={fresh.tabs.includes("matchups")} compact onWeek={openWeek} />}
+      {fresh?.tabs.includes("matchups") && <SeasonMarks leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} compact onWeek={openWeek} />}
+      {fresh && !fresh.standings?.rows.length && !fresh.podium.first && <div className={`px-4 py-3 text-[13px] text-muted-foreground`}>No final standings are stored for {season}.</div>}
+      {footer && <p className={`border-t border-border/70 px-4 py-3 text-[12px] text-muted-foreground`}>{footer}</p>}
     </>
   );
-  const body: ReactNode = q.error ? <LoadError pad={pad} error={q.error} retry={() => q.refetch()} />
+  const body: ReactNode = q.error ? <LoadError pad="px-4" error={q.error} retry={() => q.refetch()} />
     : part === "standings" ? <PastStandings {...cards} onTeam={onTeam} />
     : part === "matchups" ? <PastMatchups {...cards} week={route.week} onWeek={pickWeek} />
-    : part === "moves" ? <PastMovesPage leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} franchises={franchises} compact={compact} />
-    : part === "draft" ? <PastDraft leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} compact={compact} onOpen={openDraft} />
-    : part === "rosters" ? <PastRosters leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} compact={compact} />
+    : part === "moves" ? <PastMovesPage leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} franchises={franchises} compact />
+    : part === "draft" ? <PastDraft leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} compact onOpen={openDraft} />
+    : part === "rosters" ? <PastRosters leagueId={leagueId} season={season} myFranchiseId={myFranchiseId} compact />
     : finalTab;
 
-  if (compact) {
-    return (
-      <>
-        <div className="px-4 pt-3"><SmallButton size="xs" variant="outline" onClick={p.onAll}>All Seasons</SmallButton></div>
-        <Controls>
-          <Stepper label={String(season)} onPrev={step(older)} onNext={step(newer)} prevIntent={stepIntent(older)} nextIntent={stepIntent(newer)} />
-          {tabs.length > 1 && (
-            <select aria-label="Season view" value={part} onChange={(e) => pickPart(e.target.value as SeasonTab)} className={`${inputCls} h-8 w-auto self-center text-[12px]`}>
-              {tabs.map((t) => <option key={t} value={t}>{TAB_LABEL[t]}</option>)}
-            </select>
-          )}
-        </Controls>
-        {body}
-      </>
-    );
-  }
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <ViewTabs items={tabs.map((t) => ({ key: t, label: TAB_LABEL[t] }))} active={part} onChange={pickPart} />
-        <DeskStepper label={String(season)} onPrev={step(older)} onNext={step(newer)} prevIntent={stepIntent(older)} nextIntent={stepIntent(newer)} />
-      </div>
-      <Card>{body}</Card>
+      <div className="px-4 pt-3"><SmallButton size="xs" variant="outline" onClick={p.onAll}>All Seasons</SmallButton></div>
+      <Controls>
+        <Stepper label={String(season)} onPrev={step(older)} onNext={step(newer)} prevIntent={stepIntent(older)} nextIntent={stepIntent(newer)} />
+        {tabs.length > 1 && (
+          <select aria-label="Season view" value={part} onChange={(e) => pickPart(e.target.value as SeasonTab)} className={`${inputCls} h-8 w-auto self-center text-[12px]`}>
+            {tabs.map((t) => <option key={t} value={t}>{TAB_LABEL[t]}</option>)}
+          </select>
+        )}
+      </Controls>
+      {body}
     </>
   );
 }
@@ -351,53 +257,39 @@ function RecordsView(p: HubProps) {
       </>
     );
   }
-  return (
-    <>
-      <div className="mb-3">{controls}</div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
-        <div className="min-w-0"><RecordBook leagueId={leagueId} myFranchiseId={myFranchiseId} season={pick.season} /></div>
-        {aw && <div className="min-w-0"><Card><CardHead title={aw.title} pad="px-4" /><AwardsPanel leagueId={leagueId} myFranchiseId={myFranchiseId} season={aw.season} compact /></Card></div>}
-      </div>
-    </>
-  );
+  return <RecordsDesk leagueId={leagueId} myFranchiseId={myFranchiseId} flogo={p.flogo} pick={pick} aw={aw} onSeason={choose} liveSeason={list.data.live?.season ?? list.data.seasonYear}
+    onFullSeason={open != null ? () => openSeason(open) : undefined} fullSeasonIntent={open != null ? intent(seasonPartKey(leagueId, open, "summary")) : undefined}
+    onWeek={(season, week) => { setRoute({ view: "seasons", season, part: "matchups", week }, { push: true }); try { window.scrollTo(0, 0); } catch { /* no window */ } }}
+    onTeam={(team) => { setRoute({ view: "teams", team }, { push: true }); try { window.scrollTo(0, 0); } catch { /* no window */ } }} />;
 }
 
 /**
- * Teams: All-Time Standings and each franchise's card, with the way to the Record Book's marks. The phone shows one at a
- * time: a History chevron opens the card as a new entry (a rival's card as one more), and All Managers goes back past
- * them to the list at its scroll (backInHub). The desktop shows the list full width, and an open card beside it in the
- * right column, swapped in place; Close clears it. A year or a meeting opens the Season Viewer as a new entry, so
- * browser Back returns to the card. A team's name opens the Team tab.
+ * Teams: All-Time Standings and each franchise's card, with the way to the Record Book's marks. One shows at a time, on
+ * the phone and the desktop: History opens the card as a new entry (a rival's card as one more), and All
+ * Managers, or All Teams, goes back past them to the list (backInHub). A year or a meeting opens the Season Viewer as a
+ * new entry, so browser Back returns to the card. A team's name opens the Team tab.
  */
 function TeamsView(p: HubProps) {
   const { leagueId, myFranchiseId, flogo, onTeam, route, setRoute, compact = false } = p;
-  const pad = compact ? "px-4" : "px-6";
-  const openCard = (k: string) => (compact ? setRoute({ team: k }, { push: true, state: { historyTeam: 1 } }) : setRoute({ team: k }));
-  const openRival = (k: string) => (compact ? setRoute({ team: k }, { push: true, state: deeperInHub("historyTeam") }) : setRoute({ team: k }));
-  const back = () => (compact ? backInHub(setRoute, "historyTeam", { team: null }) : setRoute({ team: null }));
   const scrollTop = () => { try { window.scrollTo(0, 0); } catch { /* no window */ } };
+  const openCard = (k: string) => { setRoute({ team: k }, { push: true, state: { historyTeam: 1 } }); scrollTop(); };
+  const onRival = (k: string) => { setRoute({ team: k }, { push: true, state: deeperInHub("historyTeam") }); scrollTop(); };
+  const back = () => backInHub(setRoute, "historyTeam", { team: null });
   const onSeason = (season: number) => { setRoute({ view: "seasons", season, part: "final" }, { push: true }); scrollTop(); };
   // A meeting opens that week of the season's Matchups (the week in the link, League History PR 7c).
   const onMeeting = (season: number, week: number) => { setRoute({ view: "seasons", season, part: "matchups", week }, { push: true }); scrollTop(); };
   const onTrades = (fid: string) => { setRoute({ view: "trades", team: fid }, { push: true }); scrollTop(); };
   const foot = (
-    <div className={`flex flex-wrap items-center justify-between gap-3 border-t border-border/70 ${pad} py-3`}>
-      <p className="max-w-prose text-[12px] text-muted-foreground">The Record Book has each team&#39;s best weeks and matchup marks.</p>
+    <div className={`flex flex-wrap items-center gap-3 border-t border-border/70 ${compact ? "justify-between px-4" : "justify-end px-5"} py-3`}>
+      {compact && <p className="max-w-prose text-[12px] text-muted-foreground">The Record Book has each team&#39;s best weeks and matchup marks.</p>}
       <SmallButton variant="outline" onClick={() => setRoute({ view: "records" }, { push: true })}>Open the Record Book</SmallButton>
     </div>
   );
-  const card = route.team != null
-    ? <FranchiseCard key={route.team} leagueId={leagueId} teamKey={route.team} myFranchiseId={myFranchiseId} flogo={flogo} compact={compact} onTeam={onTeam}
-        onBack={back} onRival={(k) => { openRival(k); if (compact) scrollTop(); }} onSeason={onSeason} onMeeting={onMeeting} onTrades={onTrades} />
-    : null;
-  if (compact && card) return card;
-  const list = <AllTimeStandings leagueId={leagueId} myFranchiseId={myFranchiseId} flogo={flogo} compact={compact} narrow={!compact && card != null} selectedKey={compact ? null : route.team}
-    onTeam={onTeam} onCard={(k) => { openCard(k); if (compact) scrollTop(); }} foot={foot} />;
-  if (!card) return list;
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-      <div className="min-w-0">{list}</div>
-      <div className="min-w-0">{card}</div>
-    </div>
-  );
+  const base = { leagueId, myFranchiseId, flogo, onTeam };
+  if (route.team != null) {
+    // The card takes the list's place. The phone's starts fresh for each team; the desktop's keeps the views it is on.
+    const card = { ...base, teamKey: route.team, onBack: back, onRival, onSeason, onMeeting, onTrades };
+    return compact ? <FranchiseCard key={route.team} {...card} /> : <FranchiseDesk {...card} />;
+  }
+  return compact ? <AllTimeStandings {...base} onCard={openCard} foot={foot} /> : <TeamsDesk {...base} onCard={openCard} foot={foot} />;
 }

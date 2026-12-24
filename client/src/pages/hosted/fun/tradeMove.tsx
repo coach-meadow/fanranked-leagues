@@ -58,6 +58,8 @@ export interface TradeMoveOptions {
   actions?: ReactNode;
   /** A side's pace for a full season, beside what it got, while the trade is too early to call. */
   pace?: (owner: string) => number | null;
+  /** Positions and clubs by player id, for the desktop's cards. */
+  players?: Record<string, { pos: string | null; team: string | null }>;
   /** The report's chart color for an asset's own earnings, or for what came back for it. */
   swatch?: (key: string, part: "own" | "back") => ReactNode;
 }
@@ -76,7 +78,8 @@ export function tradeMove(x: NotableTrade<TradeCardRow>, o: TradeMoveOptions): M
     return kept.length ? <>{kept.map((x, i) => <span key={i} className="block">{x}</span>)}</> : null;
   };
   const asset = (a: TradeAsset): MoveAsset => {
-    const base = { key: a.key, kind: a.kind, name: a.name, playerId: a.playerId, round: a.round, lead: o.swatch?.(a.key, "own") };
+    const who = a.playerId ? o.players?.[a.playerId] : undefined;
+    const base = { key: a.key, kind: a.kind, name: a.name, playerId: a.playerId, ...(who ? { pos: who.pos, mlb: who.team } : {}), round: a.round, lead: o.swatch?.(a.key, "own") };
     // With three or more teams, who sent each asset.
     const from = many && a.from ? `From ${thenOf(a.from)}` : null;
     // While on Their Roster: the player's own earnings, with what came back for him on its own line under his name.

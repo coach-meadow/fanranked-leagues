@@ -22,7 +22,7 @@ export const NEWS_TAG_TONE: Record<string, TagTone> = { activated: "green", reca
 export const NEWS_TAG_LABEL: Record<string, string> = { il: "IL", injury: "IL", activated: "Back", trade: "Trade", signed: "Signed", released: "Released", optioned: "Optioned", recalled: "Recalled", claimed: "Claimed", other: "Move" };
 
 /** Where the league's news comes from: under the phone's list, behind the desktop head's "i". */
-const NEWS_SOURCE_NOTE = "From MLB's transactions feed and the live injured list. Refreshes every ten minutes.";
+export const NEWS_SOURCE_NOTE = "From MLB's transactions feed and the live injured list. Refreshes every ten minutes.";
 
 /** My Team rail: one team's players, newest first, in its own card; the card leaves the rail when there is no news. */
 export function TeamNewsCard({ leagueId, franchiseId, days, limit = 5, onMore }: { leagueId: string; franchiseId: string; days: number; limit?: number; onMore?: () => void }) {
@@ -111,7 +111,14 @@ function NewsRow({ n, pad, franchise = true }: { n: any; pad: string; franchise?
 }
 
 /** What a move did to the player, the word the League tab's rows lead with at the right. */
-const NEWS_STATUS: Record<string, string> = { il: "To IL", injury: "On the IL", activated: "Activated", trade: "Traded", signed: "Signed", released: "Released", optioned: "Optioned", recalled: "Recalled", claimed: "Claimed" };
+export const NEWS_STATUS: Record<string, string> = { il: "To IL", injury: "On the IL", activated: "Activated", trade: "Traded", signed: "Signed", released: "Released", optioned: "Optioned", recalled: "Recalled", claimed: "Claimed" };
+/** What a row says happened. MLB files a rehab assignment as a signing or under "other". */
+export const newsStatus = (n: { kind: string; text?: string | null }): string => (/rehab assignment/i.test(n.text ?? "") ? "Rehab" : NEWS_STATUS[n.kind] ?? "Roster Move");
+/** The feed can hold one move twice, once from each club: a player's same news on the same day reads once. */
+export function oneLineEach<T extends { playerId?: string | null; playerName?: string | null; date: string; kind: string; text: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((n) => { const k = `${n.playerId ?? n.playerName}|${n.date}|${newsHeadline(n).text}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
 /** How many rows the League tab's card shows before Show All. */
 const NEWS_ROWS = 7;
 
@@ -120,7 +127,7 @@ function StatusRow({ n, pad }: { n: any; pad: string }) {
   const name = n.playerName ?? "Player";
   const club = newsClub(n), pos = newsPositions(n);
   const { text, tone } = newsHeadline(n);
-  const status = NEWS_STATUS[n.kind] ?? "Roster Move";
+  const status = newsStatus(n);
   // The status already says "Activated"; the line keeps which list he came off.
   const detail = [n.kind === "activated" ? text.replace(/^Activated\s+/, "") : text, n.franchise].filter((x) => x && x !== status).join(", ");
   return (
@@ -148,7 +155,7 @@ export function NewsFeed({ leagueId, hasTeam, compact = false }: { leagueId: str
   const { data, isLoading } = useQuery<any>({ queryKey: [key], staleTime: 5 * 60_000 });
   const framePad = useFramePad();
   const pad = compact ? "px-4" : framePad;
-  const items: any[] = data?.items ?? [];
+  const items: any[] = compact ? data?.items ?? [] : oneLineEach(data?.items ?? []);
   const scopes: { key: "league" | "mine"; label: string }[] = [{ key: "mine", label: "My Players" }, { key: "league", label: "Whole League" }];
   const quiet = (
     <>

@@ -14,7 +14,7 @@ import { bestCategoryValue } from "@shared/hosted/scoringFormats";
 import { ChevronRight } from "lucide-react";
 import { Avatar, LoadError, Section, Segmented, SeasonBody } from "./AppShell";
 import { CardHead, DeskTable, ViewTabs } from "./DesktopShell";
-import { MY_ROW, useFramePad, useFrameRowPad, useLeagueFrame } from "./leagueFrame";
+import { CUT_ROW, KeyMark, MY_ROW, useFramePad, useFrameRowPad, useLeagueFrame } from "./leagueFrame";
 import { CatBoxes, boxesWidth, ResultDots } from "./CatBoxes";
 import { PhoneStandingsList, StandingsLogo } from "./StandingsGrid";
 import { catLabel, isPitchCat, orderAllCats } from "./rosterRow";
@@ -35,12 +35,15 @@ import { pastDivisionTable } from "@shared/hosted/seasonStandings";
 import { currentSeasonLabel, SEASON_SOURCE_NOTE } from "@shared/hosted/seasonView";
 import { useSeasonDraft, useSeasonMatchups, useSeasonMoves, useSeasonRosters, useSeasonSummary } from "./historyQueries";
 import { PastDraftTable, PastRostersTable } from "./PastSeasonTables";
+import { evenStatWidth } from "./leagueStats";
+import { SeasonBracket } from "./SeasonFinal";
 import type { IntentProps } from "./prefetch";
 import { fmtCatValue, historyWeekStage, historyWeekTitle, ordinal } from "./numbers";
 import { kThTight } from "@/components/leagues/look/kit";
 import { PodiumSkeleton } from "./Skeletons";
 import { CommishNotes } from "./CommishDecisions";
 import { PLACE_COLUMN, PODIUM_COLUMNS, PODIUM_PHONE_HEAD, placeRows, placeSize, podiumGridPad, podiumNameBox, podiumNameLine, type PodiumPlace } from "./podiumGeometry";
+import { FramedPodium, FramedPodiumSkeleton, type PodiumTeam } from "./FramedPodium";
 import { OnLattice } from "@/components/DiamondLattice";
 
 // A team with no rank shows nothing beside its record, never "0th".
@@ -72,10 +75,12 @@ export function SeasonSelect({ value, options, onChange, end = false }: {
   value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void;
   /** Right-align the control (the desktop head). */ end?: boolean;
 }) {
+  // On the navy bar the box is still white: its words take the page's ink, not the bar's.
+  const inBar = useLeagueFrame() != null;
   return (
     <label className={`flex items-center gap-2 text-[12px] ${end ? "justify-end" : ""}`}>
       <span className="font-semibold text-muted-foreground">Season</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2 text-[13px] font-semibold tabular-nums">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`h-8 rounded-md border border-border bg-background px-2 text-[13px] font-semibold tabular-nums${inBar ? " text-foreground" : ""}`}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
@@ -235,6 +240,8 @@ export function PodiumView({ q, season, myFranchiseId, flogo, picker, desktop = 
     const at = (k: string | null | undefined) => (k ? byKey.get(k) ?? null : null);
     return { first: at(q.data?.podium.first), second: at(q.data?.podium.second), third: at(q.data?.podium.third) };
   }, [q.data]);
+  // The League tab's navy frame draws the podium in one short row.
+  const framed = useLeagueFrame() != null && desktop;
   // Oct 14 2026: a roto or season-points season shows each team's points, as its standings do, not a 0-0 record.
   const pointsTable = q.data?.standings?.format === "points";
   const col = (r: HistoryStandingRow | null, place: PodiumPlace) => {
@@ -259,7 +266,10 @@ export function PodiumView({ q, season, myFranchiseId, flogo, picker, desktop = 
   // same lattice. The lattice runs edge to edge under the head; the places sit above it.
   const unknown = q.data?.standings?.winnerUnknown;
   const decisions = <CommishNotes notes={q.data?.notes} className={`${desktop ? "px-6" : "px-4"} py-2`} />;
-  const podium = q.isLoading ? <PodiumSkeleton desktop={desktop} /> : unknown && !pod.first ? <div className={`${desktop ? "px-6" : "px-4"} py-4 text-[13px] text-muted-foreground`}>{winnerUnknownLine(season, unknown.finalists)}</div> : pod.first && (
+  const framedTeam = (r: HistoryStandingRow | null): PodiumTeam | null => r && { name: r.name, initials: initialsOf(r.name), logo: r.franchiseId ? flogo(r.franchiseId) ?? null : null, me: !!r.franchiseId && r.franchiseId === myFranchiseId, manager: r.manager ?? null, record: standingValueText(r, pointsTable, (v) => `${fmtCatValue(v)} pts`) };
+  const podium = framed && q.isLoading ? <FramedPodiumSkeleton />
+    : framed && pod.first ? <SeasonBody busy={q.isPlaceholderData}><FramedPodium teams={[pod.first, pod.second, pod.third].map(framedTeam)} medal={<Medal />} /></SeasonBody>
+    : q.isLoading ? <PodiumSkeleton desktop={desktop} /> : unknown && !pod.first ? <div className={`${desktop ? "px-6" : "px-4"} py-4 text-[13px] text-muted-foreground`}>{winnerUnknownLine(season, unknown.finalists)}</div> : pod.first && (
     <OnLattice>
     <SeasonBody busy={q.isPlaceholderData}>
     <div className={`grid items-end ${podiumGridPad(desktop)}`} style={{ gridTemplateColumns: PODIUM_COLUMNS }}>
@@ -299,13 +309,13 @@ function Medal() {
 type StandingLine = SummaryLine & { row: HistoryStandingRow };
 
 /** The season's final standings and its category totals, the live card's shape. */
-export function PastStandings({ leagueId, ...rest }: Props) {
+export function PastStandings({ leagueId, ...rest }: Props & { page?: boolean }) {
   const q = useSeasonSummary(leagueId, rest.season);
   return <PastStandingsView q={q} {...rest} />;
 }
 
 /** The standings from a summary the caller read (the hosted season read, or a synced league's). */
-export function PastStandingsView({ q, season, myFranchiseId, flogo, categories, compact = false, onTeam }: Omit<Props, "leagueId"> & { q: SummaryRead }) {
+export function PastStandingsView({ q, season, myFranchiseId, flogo, categories, compact = false, onTeam, page = false }: Omit<Props, "leagueId"> & { q: SummaryRead; /** League History's own Standings page on the desktop: one width for every number, where each team finished, a line under the last playoff team, and the bracket drawn as a tree. */ page?: boolean }) {
   const sctx = useLeagueScoring();
   const st: HistoryStandings | null = q.data?.standings ?? null;
   const [view, setView] = useState<string>("season");
@@ -339,7 +349,7 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
   const title = `${season} Standings`;
   const teamCell = (r: HistoryStandingRow, size = 40) => {
     if (framed) {
-      const face = <span className="flex items-center gap-2.5"><Avatar text={initialsOf(r.name)} src={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={size} title={r.name} teamId={r.franchiseId ?? undefined} /><span className="leading-tight"><span className={`font-semibold ${r.franchiseId ? "text-primary" : ""}`}>{r.name}</span>{(r.manager || mine(r)) && <span className="block pt-0.5 text-[12px] font-normal text-muted-foreground">{[r.manager, mine(r) ? "You" : null].filter(Boolean).join(", ")}</span>}</span></span>;
+      const face = <span className="flex items-center gap-2.5"><Avatar text={initialsOf(r.name)} src={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={size} {...(page ? { textSize: 11, muted: !r.franchiseId } : {})} title={r.name} teamId={r.franchiseId ?? undefined} /><span className="leading-tight"><span className={`font-semibold ${r.franchiseId ? "text-primary" : ""}`}>{r.name}</span>{r.manager && <span className="block pt-0.5 text-[12px] font-normal text-muted-foreground">{r.manager}</span>}</span></span>;
       return r.franchiseId && onTeam ? <button type="button" onClick={() => onTeam(r.franchiseId!)} className="text-left">{face}</button> : face;
     }
     const inner = <span className="flex items-center gap-2"><StandingsLogo name={r.name} logo={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={24} /><span className="block min-w-0"><span className={`block text-[13px] leading-[1.15] ${mine(r) ? "font-bold text-primary" : "font-semibold"}`}>{r.name}{mine(r) && <span className="ml-1.5 text-[11px] font-bold text-primary">You</span>}</span>{r.manager && <span className="block text-[11px] text-muted-foreground">{r.manager}</span>}</span></span>;
@@ -363,11 +373,21 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
     value: standingValueText(r, points, fmtCatValue),
     onClick: r.franchiseId && onTeam ? () => onTeam(r.franchiseId!) : undefined,
   }; };
-  const deskRow = (l: StandingLine, rank: number) => { const r = l.row; return { key: r.teamKey, className: mine(r) ? (framed ? MY_ROW : "bg-primary/[0.08]") : undefined, cells: { n: framed ? <span className="font-display text-[20px] leading-none text-primary">{rank}</span> : <span className="text-muted-foreground">{rank}</span>, team: teamCell(r, divs ? 32 : 40), rec: <b>{standingValueText(r, points, fmtCatValue)}</b>, pf: <span className="tabular-nums text-muted-foreground">{fmtCatValue(r.pointsFor)}</span>, pct: <span className="tabular-nums">{l.pct}</span>, gb: <span className="tabular-nums text-muted-foreground">{l.gb}</span>, seed: <span className="tabular-nums text-muted-foreground">{l.seed ?? "-"}</span>, moves: movesCell(l) } }; };
+  // The green rule under the last seed, where the playoff teams are the top of the table (League tab, Dec 24 2026).
+  const seeded = lines.filter((l) => l.seed != null).length;
+  const cut = framed && !divs && seeded > 0 && lines.slice(0, seeded).every((l) => l.seed != null) ? seeded : 0;
+  const finals = page ? q.data?.finalPlaces : undefined;
+  const finish = (k: string) => { const n = finals?.[k]; return n == null ? "-" : <span className={n <= 3 ? "font-bold text-primary" : ""}>{ordinal(n)}</span>; };
+  const statCols: { key: string; label: string; sep?: boolean; text: (l: StandingLine) => string }[] = [
+    { key: "rec", label: points ? "Points" : "Record", sep: true, text: (l) => standingValueText(l.row, points, fmtCatValue) }, ...(h2hPoints ? [{ key: "pf", label: "PF", text: (l: StandingLine) => fmtCatValue(l.row.pointsFor) }] : []),
+    { key: "pct", label: "Pct", text: (l) => l.pct }, { key: "gb", label: "GB", text: (l) => l.gb }, { key: "seed", label: "Seed", text: () => "" }, { key: "moves", label: "Moves", sep: true, text: () => "" }, ...(finals ? [{ key: "final", label: "Final", text: () => "" }] : []),
+  ];
+  const statWidth = page ? `${evenStatWidth(statCols.map((c) => c.label), lines.map((l) => statCols.map((c) => c.text(l))), { headPx: 12, pad: 24 })}px` : undefined;
+  const deskRow = (l: StandingLine, rank: number) => { const r = l.row; return { key: r.teamKey, className: framed ? `${mine(r) ? MY_ROW : ""} ${rank === cut ? CUT_ROW : ""}` : mine(r) ? "bg-primary/[0.08]" : undefined, cells: { n: framed ? <span className="font-display text-[20px] leading-none text-primary">{rank}</span> : <span className="text-muted-foreground">{rank}</span>, team: teamCell(r, page ? 32 : framed ? 30 : divs ? 32 : 40), final: finish(r.teamKey), rec: <b>{standingValueText(r, points, fmtCatValue)}</b>, pf: <span className="tabular-nums text-muted-foreground">{fmtCatValue(r.pointsFor)}</span>, pct: <span className="tabular-nums">{l.pct}</span>, gb: <span className={`tabular-nums ${page ? "" : "text-muted-foreground"}`}>{l.gb}</span>, seed: <span className={`tabular-nums ${page ? "" : "text-muted-foreground"}`}>{l.seed ?? "-"}</span>, moves: movesCell(l) } }; };
   const body = view === "cats" && hasCats ? (
-    <TotalsTable rows={season_rows} cats={cats} best={best} mine={mine} pad={pad} teamCell={(r) => teamCell(r, 24)} />
+    <TotalsTable rows={season_rows} cats={cats} best={best} mine={mine} pad={pad} teamCell={(r) => teamCell(r, 24)} even={page} />
   ) : view === "playoffs" && bracket ? (
-    <PastBracket bracket={bracket} format={st?.format} myFranchiseId={myFranchiseId} compact={compact} />
+    page ? <SeasonBracket bracket={bracket} myFranchiseId={myFranchiseId} flogo={flogo} onTeam={onTeam} /> : <PastBracket bracket={bracket} format={st?.format} myFranchiseId={myFranchiseId} compact={compact} />
   ) : view === "season" ? (
     compact ? (
       // The same phone standings as the live season.
@@ -375,14 +395,14 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
         {...(divs ? { groups: divs.groups.map((g) => ({ label: g.label, rows: g.lines.map((l) => phoneRow(l, placeOf(l))) })) } : { rows: lines.map((l, i) => phoneRow(l, i + 1)) })}
         note={framed ? undefined : <>{divs ? `${divs.note} ` : ""}{footerLine} Dots under the record are the last five regular-season weeks.<CommishNotes notes={q.data?.notes} /></>} />
     ) : (
-      <DeskTable cols={[{ key: "n", label: "#", align: framed ? "l" : "r", width: framed ? "44px" : "40px" }, { key: "team", label: "Team" }, { key: "rec", label: points ? "Points" : "Record", align: "r", sep: !framed }, ...(h2hPoints ? [{ key: "pf", label: "PF", align: "r" as const }] : []), { key: "pct", label: "Pct", align: "r" }, { key: "gb", label: "GB", align: "r" }, { key: "seed", label: "Seed", align: "r" }, { key: "moves", label: "Moves", align: "r", sep: !framed }]}
+      <DeskTable cols={[{ key: "n", label: "#", align: framed ? "l" : "r", width: framed ? "44px" : "40px" }, { key: "team", label: "Team" }, ...statCols.map((c) => ({ key: c.key, label: c.label, align: "r" as const, sep: !!c.sep && !framed, width: statWidth }))]}
         {...(divs ? { sections: divs.groups.map((g) => ({ label: g.label, rows: g.lines.map((l) => deskRow(l, placeOf(l))) })) } : { rows: lines.map((l, i) => deskRow(l, i + 1)) })}
         footer={framed ? undefined : <>{divs && <span className="mb-1 block">{divs.note}</span>}{footerLine}<CommishNotes notes={q.data?.notes} /></>} />
     )
   ) : null;
   const info = view === "cats" ? <span>Season totals in each category; the leader in each column is marked.</span>
     : view === "playoffs" && bracket ? <span>{bracketNote(bracket, st?.format)}</span>
-    : <>{divs && <span>{divs.note}</span>}<span>{footerLine}</span>{compact && !points && <span>Dots are the last five regular-season weeks.</span>}<CommishNotes notes={q.data?.notes} /></>;
+    : <>{divs && <span>{divs.note}</span>}{cut > 0 && <KeyMark className="h-0.5 w-[18px] bg-primary">Playoff Line, {cut} Teams</KeyMark>}<span>{footerLine}</span>{finals && <span>Final is where each team finished, playoffs counted.</span>}{compact && !points && <span>Dots are the last five regular-season weeks.</span>}<CommishNotes notes={q.data?.notes} /></>;
   return (
     <>
       {framed ? (
@@ -450,17 +470,19 @@ export function PastBracket({ bracket, format, myFranchiseId, compact }: { brack
 
 const TD = "border-b border-border/70 px-2 py-2 text-[13px]";
 
-function TotalsTable({ rows, cats, best, mine, pad, teamCell }: { rows: HistoryStandingRow[]; cats: string[]; best: (c: string) => number | null; mine: (r: HistoryStandingRow) => boolean; pad: string; teamCell: (r: HistoryStandingRow) => ReactNode }) {
+function TotalsTable({ rows, cats, best, mine, pad, teamCell, even = false }: { /** One width for every category. */ even?: boolean; rows: HistoryStandingRow[]; cats: string[]; best: (c: string) => number | null; mine: (r: HistoryStandingRow) => boolean; pad: string; teamCell: (r: HistoryStandingRow) => ReactNode }) {
   const sctx = useLeagueScoring();
   const framed = useLeagueFrame() != null;
   const hit = cats.filter((c) => !isPitchCat(c, sctx)), pit = cats.filter((c) => isPitchCat(c, sctx));
+  const width = even ? evenStatWidth(cats.map((c) => catLabel(c, sctx)), rows.map((r) => cats.map((c) => fmtCatValue(r.stats[c], c))), { pad: 16, min: 40 }) : undefined;
+  const th = width ? { style: { width, minWidth: width } } : {};
   const cell = (r: HistoryStandingRow, c: string) => { const v = r.stats[c]; const top = v != null && v === best(c); return <td key={c} className={`${TD} whitespace-nowrap text-right tabular-nums ${top ? "font-bold text-primary" : ""}`}>{fmtCatValue(v, c)}</td>; };
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full border-collapse">
+      <table className={`min-w-full border-collapse${even ? " [&_td:last-child]:pr-5 [&_tr:last-child>th:last-child]:pr-5" : ""}`}>
         <thead>
           {(hit.length > 0 && pit.length > 0) && <tr><th className={`${kThTight} ${pad.replace("px-", "pl-")}`} /><th className={`${kThTight} text-left`} colSpan={hit.length}>Hitting</th><th className={`${kThTight} text-left`} colSpan={pit.length}>Pitching</th></tr>}
-          <tr><th className={`${kThTight} ${pad.replace("px-", "pl-")} text-left`}>Team</th>{[...hit, ...pit].map((c) => <th key={c} className={`${kThTight} text-right`}>{catLabel(c, sctx)}</th>)}</tr>
+          <tr><th className={`${kThTight} ${pad.replace("px-", "pl-")} text-left`}>Team</th>{[...hit, ...pit].map((c) => <th key={c} {...th} className={`${kThTight} text-right`}>{catLabel(c, sctx)}</th>)}</tr>
         </thead>
         <tbody>{rows.map((r) => <tr key={r.teamKey} className={mine(r) ? "bg-primary/[0.08]" : ""}><td className={`${TD} ${pad.replace("px-", "pl-")} whitespace-nowrap`}>{teamCell(r)}</td>{[...hit, ...pit].map((c) => cell(r, c))}</tr>)}</tbody>
       </table>

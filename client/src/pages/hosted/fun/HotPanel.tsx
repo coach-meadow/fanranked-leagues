@@ -16,11 +16,11 @@ import { useLeagueScoring } from "./leagueScoring";
 import { PlayerName } from "./PlayerCard";
 import { RankNum, RowBand, TeamRow, TeamTag, type TeamLinks } from "./teamRows";
 
-type Scope = "rostered" | "free";
-const SCOPES: { key: Scope; label: string }[] = [{ key: "free", label: "Free Agents" }, { key: "rostered", label: "Rostered" }];
+export type Scope = "rostered" | "free";
+export const SCOPES: { key: Scope; label: string }[] = [{ key: "free", label: "Free Agents" }, { key: "rostered", label: "Rostered" }];
 const TH = "whitespace-nowrap border-b border-border bg-card px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
 const TD = "border-b border-border/70 px-2 py-2 text-[13px]";
-const EMPTY = <EmptyState title="Nothing Yet" line="Seven-day lines have not loaded for this season yet." />;
+export const EMPTY = <EmptyState title="Nothing Yet" line="Seven-day lines have not loaded for this season yet." />;
 const useHot = (leagueId: string) => useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/hot`], staleTime: 10 * 60_000 });
 
 export function HotCard({ leagueId, logoOf, onTeam, onAdd }: TeamLinks & { leagueId: string; /** A member with a team can add a free agent. */ onAdd?: (playerId: string) => void }) {

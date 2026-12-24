@@ -6,6 +6,7 @@
  * to the server changes no number on screen.
  */
 import { archivedPodium, podiumSubline, type ArchiveAwardsFull, type ArchivedPodium, type SeasonSource } from "./archivedSeason";
+import { standingPlaces } from "./franchiseHistory";
 import { bracketToJson, buildBracket, podiumOf, standingSeed, type BracketJson } from "./playoffBracket";
 import { pastStandingLines } from "./seasonStandings";
 import { seasonPlayedH2H, seasonShowsMatchups, seasonTabs, type SeasonTab } from "./seasonView";
@@ -123,6 +124,8 @@ export interface SeasonSummaryResponse {
   source: SeasonSource | null;
   tabs: SeasonTab[];
   has: { standings: boolean; matchups: boolean; moves: boolean; draft: boolean; rosters: boolean };
+  /** Where each team finished, playoffs counted, by team key (franchiseHistory standingPlaces). Omitted with none known. */
+  finalPlaces?: Record<string, number>;
   /** The season's matchups show (seasonShowsMatchups: its own stored format, else the league's). */
   h2h: boolean;
   fromArchive: HistoryKind[];
@@ -192,6 +195,7 @@ export function buildSeasonSummary(d: SeasonDetailParts, f: { playoffTeams: numb
     draft: f.kinds.includes("draft"),
     rosters: f.kinds.includes("rosters"),
   };
+  const finalPlaces = d.archive ? standingPlaces({ standings: d.archive.standings, awards: d.archive.awards }, rows) : {};
   const h2h = seasonShowsMatchups({ past: true, leagueH2H: f.leagueH2H, pastH2H: seasonPlayedH2H(d) });
   return {
     season: d.season,
@@ -205,6 +209,7 @@ export function buildSeasonSummary(d: SeasonDetailParts, f: { playoffTeams: numb
     standings: d.standings,
     lines: pastStandingLines(d).map((l) => ({ teamKey: l.row.teamKey, pct: l.pct, gb: l.gb, moves: l.moves, results: l.results, seed: standingSeed(l.row, b) })),
     ...(f.divisionOrder?.length ? { divisionOrder: [...f.divisionOrder] } : {}),
+    ...(Object.keys(finalPlaces).length ? { finalPlaces } : {}),
     bracket: bracketToJson(b),
     podium: { first: pod.first?.teamKey ?? null, second: pod.second?.teamKey ?? null, third: pod.third?.teamKey ?? null },
     weeks: d.matchups?.weeks.map((w) => ({ week: w.week, start: w.start, end: w.end, playoff: w.playoff, consolation: w.consolation, round: w.round })) ?? [],

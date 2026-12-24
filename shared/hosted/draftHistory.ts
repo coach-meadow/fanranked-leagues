@@ -7,6 +7,7 @@ import { franchiseForPick, overallToRoundSlot } from "./draftMath";
 import type { HistoryDraft } from "./historyShapes";
 import type { OrderType } from "../mockDraft/types";
 import { SPORTS } from "../constants/sports";
+import { isPitcherPos } from "./rosterSlots";
 
 /** One draft in the list. */
 export interface DraftHistoryRow {
@@ -108,6 +109,37 @@ export function draftPositions(picks: readonly Pick<DraftHistoryPick, "positions
   const known: readonly string[] = SPORTS.baseball.positions;
   const at = (p: string) => { const i = known.indexOf(p); return i < 0 ? known.length : i; };
   return Array.from(new Set(picks.flatMap((p) => p.positions))).sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+}
+
+/** A team's picks: in the order it made them, or an auction's dearest first. */
+export const draftTeamPicks = (d: Pick<DraftHistoryDetail, "draft" | "picks">, team: number): DraftHistoryPick[] =>
+  d.picks.filter((p) => p.team === team).sort((a, b) => (d.draft.auction ? (b.cost ?? 0) - (a.cost ?? 0) : 0) || a.overall - b.overall);
+
+/** Picks under one name: a round, twenty of an auction's sales, or a position. */
+export interface DraftPickGroup { key: string; label: string; picks: DraftHistoryPick[] }
+/** An auction has no rounds, so its sales group by this many. */
+const SALES_PER_GROUP = 20;
+
+/** The picks by round ("Round 1"), or an auction's sales twenty at a time ("Picks 1 to 20"). A group no pick is in stays out. */
+export function draftPicksByRound(d: Pick<DraftHistoryDetail, "draft" | "picks">, picks: readonly DraftHistoryPick[] = d.picks): DraftPickGroup[] {
+  const last = Math.max(0, ...d.picks.map((p) => p.overall));
+  const by = new Map<number, DraftHistoryPick[]>();
+  for (const p of picks) { const k = d.draft.auction ? Math.ceil(p.overall / SALES_PER_GROUP) : p.round; by.set(k, [...(by.get(k) ?? []), p]); }
+  return Array.from(by.entries()).sort((a, b) => a[0] - b[0]).map(([k, list]) => ({
+    key: String(k), picks: list, label: d.draft.auction ? `Picks ${(k - 1) * SALES_PER_GROUP + 1} to ${Math.min(last, k * SALES_PER_GROUP)}` : `Round ${k}`,
+  }));
+}
+
+/** The picks by each player's first position, in the site's order and the order they went. A player with none stays out. */
+export function draftPicksByPosition(picks: readonly DraftHistoryPick[]): DraftPickGroup[] {
+  const first = picks.map((p) => ({ positions: p.positions.slice(0, 1) }));
+  return draftPositions(first).map((pos) => ({ key: pos, label: pos, picks: picks.filter((p) => p.positions[0] === pos) }));
+}
+
+/** A team's picks as hitters and pitchers, by each player's first position (a two-way player is where he is listed first). */
+export function draftPicksBySide(picks: readonly DraftHistoryPick[]): { hitters: DraftHistoryPick[]; pitchers: DraftHistoryPick[] } {
+  const pitcher = (p: DraftHistoryPick) => isPitcherPos(p.positions.slice(0, 1));
+  return { hitters: picks.filter((p) => !pitcher(p)), pitchers: picks.filter(pitcher) };
 }
 
 /**

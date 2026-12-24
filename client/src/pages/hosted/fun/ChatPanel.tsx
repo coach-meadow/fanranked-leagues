@@ -9,8 +9,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, getAuthHeaders, leagueHeaders } from "@/lib/queryClient";
 import { apiPath } from "@/lib/discordActivity";
-import { SmallButton, rowKeys } from "./AppShell";
-import { hasUnread, latestAt, readSeenAt, writeSeenAt } from "./chatUnread";
+import { Avatar, SmallButton, rowKeys } from "./AppShell";
+import { teamInitials } from "./teamInitials";
+import { latestAt, readSeenAt, writeSeenAt } from "./chatUnread";
 import { mergeStream, type StreamExtra } from "./chatStream";
 import { PollBar } from "./BoardPanel";
 import { useOptimisticAction } from "./useOptimisticAction";
@@ -23,6 +24,8 @@ type Msg = { id: string; userId: string; displayName: string | null; body: strin
 
 /** The channel a panel shows (chat channels, ChatChannels.tsx). Without one the panel is the league's single stream. */
 export type PanelChannel = { id: string; slug: string; readOnly: boolean; mirrored: boolean };
+/** Who a line is from, on the desktop page: the team behind the manager, for its picture and name. */
+export type ChatTeam = { id: string; name: string; logo: string | null };
 /** A FanRanked line, as a channel draws it in place of the muted centered line. */
 export type SystemLine = { id: string; body: string; createdAt: string };
 
@@ -53,7 +56,7 @@ function withMentions(body: string, names: string[]): ReactNode {
   return out;
 }
 
-export function ChatPanel({ leagueId, compact, extras = [], onExtra, tools, fill = false, names = [], userId = null, channel, renderSystem, emptyText, onSeen }: { leagueId: string; compact?: boolean; extras?: StreamExtra[]; onExtra?: (id: string) => void; tools?: ReactNode; fill?: boolean; names?: string[]; userId?: string | null; channel?: PanelChannel; renderSystem?: (m: SystemLine) => ReactNode; emptyText?: string; /** The newest line's time, each time the open channel shows a newer one. */ onSeen?: (at: number) => void }) {
+export function ChatPanel({ leagueId, compact, extras = [], onExtra, tools, fill = false, names = [], userId = null, channel, renderSystem, emptyText, onSeen, teamOf }: { /** The desktop Chat page: a picture beside each line and the team by the manager's name. Left out, a line draws as it always has. */ teamOf?: (m: { userId: string; displayName: string | null; franchiseId?: string | null }) => ChatTeam | null;  leagueId: string; compact?: boolean; extras?: StreamExtra[]; onExtra?: (id: string) => void; tools?: ReactNode; fill?: boolean; names?: string[]; userId?: string | null; channel?: PanelChannel; renderSystem?: (m: SystemLine) => ReactNode; emptyText?: string; /** The newest line's time, each time the open channel shows a newer one. */ onSeen?: (at: number) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   // Writes go to the league's chat; a channel's read is the same address with the channel named.
@@ -115,7 +118,7 @@ export function ChatPanel({ leagueId, compact, extras = [], onExtra, tools, fill
     } catch (err: any) { toast({ title: "Image not sent", description: errMsg(err), variant: "destructive" }); }
     finally { setBusy(false); }
   };
-  const pad = compact ? "px-4" : "px-6";
+  const pad = compact ? "px-4" : teamOf ? "px-5" : "px-6";
   let lastDay = "";
   return (
     <div className={`flex flex-col ${fill ? "h-full min-h-0" : ""}`}>
@@ -135,27 +138,43 @@ export function ChatPanel({ leagueId, compact, extras = [], onExtra, tools, fill
           const day = new Date(m.createdAt).toDateString();
           const showDay = day !== lastDay; lastDay = day;
           const sys = m.userId === "system";
+          const team = teamOf?.(m) ?? null;
+          const actions = (
+            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+              {Object.entries((m as any).reactions ?? {}).map(([emoji, ids]: [string, any]) => (
+                <button key={emoji} type="button" onClick={() => react(m.id, emoji)} className={`rounded-md border px-1.5 py-0.5 text-[12px] ${userId && (ids ?? []).includes(userId) ? "border-primary/50 bg-primary/10" : "border-border"}`}>{emoji} {(ids ?? []).length}</button>
+              ))}
+              {picking === m.id
+                ? REACTIONS.map((emoji) => <button key={emoji} type="button" onClick={() => react(m.id, emoji)} className="rounded-md border border-border px-1.5 py-0.5 text-[14px]">{emoji}</button>)
+                : <button type="button" onClick={() => setPicking(m.id)} className={channel && compact ? "min-h-11 px-2 text-[11px] font-semibold text-muted-foreground" : `${teamOf ? "mr-1.5 text-[12px]" : "text-[11px]"} font-semibold text-muted-foreground`}>React</button>}
+              {channel && !channel.readOnly && !m.id.startsWith("optimistic:") && <button type="button" onClick={() => setReplyTo({ id: m.id, who: m.displayName ?? "Manager" })} className={`${teamOf ? "text-[12px]" : "text-[11px]"} font-semibold text-muted-foreground ${compact ? "min-h-11 px-2" : ""}`}>Reply</button>}
+            </div>
+          );
+          const said = IMAGE.test(m.body) ? <img src={m.body.slice(8)} alt="" className="mt-1 max-h-64 max-w-full rounded-md border border-border" /> : <div className={teamOf ? "text-[13px] leading-relaxed [overflow-wrap:anywhere]" : "text-[14px]"}>{withMentions(m.body, names)}</div>;
+          const time = new Date(m.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
           return (
             <div key={m.id}>
-              {showDay && (channel
+              {showDay && (teamOf ? <div className="mb-1 mt-2.5 text-center text-[12px] font-semibold text-muted-foreground">{new Date(m.createdAt).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div> : channel
                 ? <div className="mb-1 mt-2.5 text-center text-[11px] font-bold text-muted-foreground">{new Date(m.createdAt).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</div>
                 : <div className="my-2 text-center text-[10px] font-bold tracking-wide text-muted-foreground">{new Date(m.createdAt).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase()}</div>)}
-              {sys ? (
+              {teamOf && !sys ? (
+                <div className={`flex gap-3 py-[7px] ${(m as any).pending ? "opacity-60" : ""}`}>
+                  <Avatar text={teamInitials(team?.name ?? m.displayName ?? "Manager")} src={team?.logo} size={32} title={team?.name} teamId={team?.id} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12px] text-muted-foreground"><span className="text-[13px] font-semibold text-primary">{m.displayName ?? "Manager"}</span> {[team?.name, m.source === "discord" ? "Discord" : null, m.unmatched ? "Not Matched to a Team" : null].filter(Boolean).join(", ")} <span className="tabular-nums">{time}</span></div>
+                    {m.replyTo && <div className="my-0.5 border-l-2 border-border pl-2 text-[12px] text-muted-foreground [overflow-wrap:anywhere]">Replying to {m.replyTo.displayName ?? "Manager"}: {m.replyTo.body}</div>}
+                    {said}
+                    {actions}
+                  </div>
+                </div>
+              ) : sys ? (
                 renderSystem ? renderSystem(m) : <div className="py-1 text-center text-[12px] italic text-muted-foreground">{m.body}</div>
               ) : (
                 <div className={`py-1 ${(m as any).pending ? "opacity-60" : ""}`}>
-                  <div className="flex items-baseline gap-1.5"><span className="text-[13px] font-bold">{m.displayName ?? "Manager"}</span>{m.source === "discord" && <span className={channel ? "rounded border border-border px-1 text-[10px] font-bold text-muted-foreground" : "rounded border border-border px-1 text-[9px] font-bold uppercase text-muted-foreground"} title="Sent from Discord">Discord</span>}{m.unmatched && <span className="rounded border border-border px-1 text-[10px] font-bold text-muted-foreground">Not Matched to a Team</span>}<span className={`${channel ? "text-[11px]" : "text-[10px]"} text-muted-foreground`}>{new Date(m.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span></div>
+                  <div className="flex items-baseline gap-1.5"><span className="text-[13px] font-bold">{m.displayName ?? "Manager"}</span>{m.source === "discord" && <span className={channel ? "rounded border border-border px-1 text-[10px] font-bold text-muted-foreground" : "rounded border border-border px-1 text-[9px] font-bold uppercase text-muted-foreground"} title="Sent from Discord">Discord</span>}{m.unmatched && <span className="rounded border border-border px-1 text-[10px] font-bold text-muted-foreground">Not Matched to a Team</span>}<span className={`${channel ? "text-[11px]" : "text-[10px]"} text-muted-foreground`}>{time}</span></div>
                   {m.replyTo && <div className="my-0.5 inline-block rounded border border-border bg-card px-2 py-[3px] text-[12px] text-muted-foreground [overflow-wrap:anywhere]">Replying to {m.replyTo.displayName ?? "Manager"}: {m.replyTo.body}</div>}
-                  {IMAGE.test(m.body) ? <img src={m.body.slice(8)} alt="" className="mt-1 max-h-64 max-w-full rounded-md border border-border" /> : <div className="text-[14px]">{withMentions(m.body, names)}</div>}
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                    {Object.entries((m as any).reactions ?? {}).map(([emoji, ids]: [string, any]) => (
-                      <button key={emoji} type="button" onClick={() => react(m.id, emoji)} className={`rounded-md border px-1.5 py-0.5 text-[12px] ${userId && (ids ?? []).includes(userId) ? "border-primary/50 bg-primary/10" : "border-border"}`}>{emoji} {(ids ?? []).length}</button>
-                    ))}
-                    {picking === m.id
-                      ? REACTIONS.map((emoji) => <button key={emoji} type="button" onClick={() => react(m.id, emoji)} className="rounded-md border border-border px-1.5 py-0.5 text-[14px]">{emoji}</button>)
-                      : <button type="button" onClick={() => setPicking(m.id)} className={channel && compact ? "min-h-11 px-2 text-[11px] font-semibold text-muted-foreground" : "text-[11px] font-semibold text-muted-foreground"}>React</button>}
-                    {channel && !channel.readOnly && !m.id.startsWith("optimistic:") && <button type="button" onClick={() => setReplyTo({ id: m.id, who: m.displayName ?? "Manager" })} className={`text-[11px] font-semibold text-muted-foreground ${compact ? "min-h-11 px-2" : ""}`}>Reply</button>}
-                  </div>
+                  {said}
+                  {actions}
                 </div>
               )}
             </div>

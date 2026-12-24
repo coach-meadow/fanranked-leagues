@@ -27,7 +27,7 @@ interface ManagersView {
 }
 
 /** The Managers card for the caller's team. Hidden until co-managers are turned on (migration 0133). */
-export function TeamManagersCard({ leagueId, franchiseId, compact, look }: { leagueId: string; franchiseId: string; compact?: boolean; /** "a": My Team A's Managers card (myTeamA.css). */ look?: "a" }) {
+export function TeamManagersCard({ leagueId, franchiseId, compact, look }: { leagueId: string; franchiseId: string; compact?: boolean; /** "a": My Team A's Managers card (myTeamA.css). */ look?: "a" | /** The desktop My Team Settings rail: the rows alone, under the page's own head. */ "desk" }) {
   const url = `/api/hosted/leagues/${leagueId}/teams/${franchiseId}/managers`;
   const { data } = useQuery<ManagersView>({ queryKey: [url] });
   const qc = useQueryClient();
@@ -64,6 +64,31 @@ export function TeamManagersCard({ leagueId, franchiseId, compact, look }: { lea
   const newLink = (ok: string) => run("POST", `${url}/invite`, ok);
   const stopLink = () => run("DELETE", `${url}/invite`, "Link turned off");
   const pad = compact ? "px-4" : "px-6";
+  if (look === "desk") {
+    const quiet = "text-[12px] font-semibold text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50";
+    return (
+      <div data-testid="team-managers-card">
+        {data.managers.map((x) => (
+          <div key={x.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 py-2.5 text-[13px]">
+            <b className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{x.name}{x.you && <span className="font-normal text-muted-foreground"> (you)</span>}</b>
+            <span className="text-muted-foreground">{x.role === "owner" ? CO_MANAGER_COPY.ownerRole : CO_MANAGER_COPY.coManagerRole}</span>
+            {actionsOf(x).map((a) => <SmallButton key={a.label} variant="outline" size="xs" disabled={busy} onClick={a.onClick}>{a.label}</SmallButton>)}
+          </div>
+        ))}
+        {data.canEdit && (
+          <div className="border-b border-border/70 py-2.5">
+            {data.full ? <div className="text-[12px] text-muted-foreground">{CO_MANAGER_COPY.fullNote}</div> : link ? (
+              <>
+                <div className="flex gap-2"><input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-[12px]" aria-label="Co-manager link" /><SmallButton variant="navy" disabled={busy} onClick={copyLink}>Copy link</SmallButton></div>
+                <div className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{CO_MANAGER_COPY.inviteHelp}</div>
+                <div className="mt-2 flex gap-4"><button type="button" data-no-touch-target className={quiet} disabled={busy} onClick={() => newLink("New link made")}>{CO_MANAGER_COPY.newLinkButton}</button><button type="button" data-no-touch-target className={quiet} disabled={busy} onClick={stopLink}>{CO_MANAGER_COPY.stopLinkButton}</button></div>
+              </>
+            ) : <SmallButton variant="outline" disabled={busy} onClick={() => newLink("Link made")}>{CO_MANAGER_COPY.inviteButton}</SmallButton>}
+          </div>
+        )}
+      </div>
+    );
+  }
   if (look === "a") {
     return (
       <div className="card" data-testid="team-managers-card">

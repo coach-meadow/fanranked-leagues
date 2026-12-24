@@ -9,7 +9,7 @@
  */
 import type { SettingsHelpKey } from "@shared/hosted/settingsHelp";
 import { coManagersLine } from "@shared/hosted/coManagers";
-import { StandingsSkeleton, MatchupCardsSkeleton, LedgerSkeleton, PodiumSkeleton, Bar } from "./Skeletons";
+import { StandingsSkeleton, MatchupCardsSkeleton, PodiumSkeleton, Bar } from "./Skeletons";
 import { JerseyIcon, CardIcon, BannersIcon, LineScoreIcon, PennantIcon, InfieldIcon } from "./LeagueIcons";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearch } from "wouter";
@@ -31,7 +31,7 @@ import { h2hModeOf, divisionStandings, playoffsUnderWay, opponentsPerPeriodOf, s
 import { matchupOrder, sideTotals, categoryTies, periodRecord, teamGamesFirst } from "@shared/hosted/matchupOrder";
 import { drawsCategoryLines } from "@shared/hosted/matchupPayload";
 import { pctText } from "./rosterRow";
-import { etToday, rowKeys, LoadError, fmtRecord, RECORD_LEGEND, SmallButton, ordinal } from "./AppShell";
+import { etToday, LoadError, fmtRecord, RECORD_LEGEND, SmallButton, ordinal } from "./AppShell";
 import { playoffRoundLabel } from "./numbers";
 import { StandingsGrid, PhoneStandingsList, standCell, standMuted, standName, type StandingsRow, type PhoneStandingsRow } from "./StandingsGrid";
 import { useQuery } from "@tanstack/react-query";
@@ -42,7 +42,7 @@ import {
 } from "./AppShell";
 import { MoreSheet } from "./MoreSheet";
 import { bottomKeyFor } from "./chatUnread";
-import { DeskPage, Container, FantasyNav, Card, CardHead, DeskStepper, ViewTabs } from "./DesktopShell";
+import { DeskPage, Container, FantasyNav, Card, CardHead, ViewTabs } from "./DesktopShell";
 import { franchiseColor } from "./teamColorStyle";
 import { InviteSheet, ShareCardButton } from "./InviteSheet";
 import { ViewSettingsButton, type AutoStartControl } from "./ViewSettings";
@@ -50,7 +50,7 @@ import { ViewSettingsButton, type AutoStartControl } from "./ViewSettings";
 import { seasonSeatProps } from "./seatProps";
 import { LeagueStrip } from "./LeagueStrip";
 import { useOpenRows } from "./MatchupLines";
-import { useSeasonView, usePlayoffOdds, gbText, bigScore, scheduleFact } from "./leagueHooks";
+import { useSeasonView, usePlayoffOdds, gbText, scheduleFact } from "./leagueHooks";
 import { useChatUnread } from "./useChatUnread";
 import { TeamHeader } from "./TeamHeader";
 import { TeamNoticeBar } from "./TeamNoticeBar";
@@ -69,7 +69,7 @@ import { tableInit } from "./tradeInit";
 import type { TradeInit } from "./TradeTable";
 import { useBenchPoints, wltText } from "./ScoringExtras";
 import { CommishNotes } from "./CommishDecisions";
-import { finalStatusLabel, resultAdjustmentNote } from "@shared/hosted/commishOverrides";
+import { finalStatusLabel } from "@shared/hosted/commishOverrides";
 import { currentWeekOf } from "./teamFirst";
 import type { AddViaTeam } from "./AddFromTeam";
 import type { PanelCtx } from "./TradesPanel";
@@ -77,17 +77,22 @@ import { LegalityPanel, LegalityNotice } from "./LegalityPanel";
 import { teamInitials } from "./teamInitials";
 // Speed pass: everything off the Team tab loads by tab from its own chunk; see ./lazyParts.
 import {
-  SeasonPicker, PastPodium, PastStandings, TeamSettings, LedgerMovesPage, TradeTable, MatchupDetail,
-  KeyDatesLine, HomeMatchups, ScheduleWeeks, CommissionerCard, RecentMoves, MyTeamSnapshot, BestAvailable, ChatPreview, PlayoffAvailable, TradesPanel, TradeMarketPage, WaiversPanel,
-  TradeBlockPanel, ChatTab, CapSheet, CapSheetCard, DynastySettings, DiscordSetup, DraftHub, DraftSetupPage, SetupChecklist, RoomHouseVote, WhatsNewCard, ImportReview, FantraxLiveDraftCard, WelcomeSheet,
-  NewsFeed, YourClaims, IntlBoard, MatchupSheet, BracketPanel, DuesPanel, PicksBoard, WindowCard, PowerTable, TargetsPanel, CategoryTargetsCard, LineupGradeCard, LineupGradesTable, WinLinesCard, WinLinesPanel, GrandPrizeLeagueCard, RulesTab, InboxSheet, InboxBell, SeasonSchedule, MySeason, DynastyTab, CategoryStandings, HotPanel, ProspectsCard, SeasonLineCard, PowerCard, HotCard,
+  SeasonPicker, PastPodium, PastStandings, TeamSettings, TeamSettingsDesk, LedgerMovesPage, TradeTable, MatchupDetail, MatchupsDesktop, NoScheduleSteps,
+  KeyDatesLine, HomeMatchups, CommissionerCard, RecentMoves, MyTeamSnapshot, BestAvailable, ChatPreview, PlayoffAvailable, TradesPanel, TradeMarketPage, WaiversPanel,
+  TradeBlockPanel, ChatTab, ChatDesk, CapSheet, CapSheetCard, DynastySettings, DiscordSetup, DraftHub, DraftSetupPage, SetupChecklist, RoomHouseVote, WhatsNewCard, ImportReview, FantraxLiveDraftCard, WelcomeSheet,
+  NewsFeed, YourClaims, IntlBoard, MatchupSheet, BracketPanel, WindowCard, TargetsPanel, CategoryTargetsCard, LineupGradeCard, LineupGradesTable, WinLinesCard, GrandPrizeLeagueCard, RulesTab, InboxSheet, InboxBell, SeasonSchedule, MySeason, DynastyTab, CategoryStandings, ProspectsCard, SeasonLineCard, PowerCard, HotCard,
   TradeReport, LeagueHistoryHub, LeagueHistoryCard, TeamRail, KeeperMarketCard, DynastyPowerCard, DYNASTY_TAB_PARTS, CONTRACT_TAB_PARTS, useIdlePrefetch,
-  MembersList, MembersPanel, BuildScheduleButton, ScheduleComparePanel, ScheduleCompareCard, ChoppingBlock, PlayoffOddsCard, TeamWindowCard, KeeperValueSection,
-} from "./lazyParts";
+  BuildScheduleButton, ScheduleCompareCard, ChoppingBlock, PlayoffOddsCard, TeamWindowCard, KeeperValueSection } from "./lazyParts";
 import { PhoneThisWeek, PhoneStandings, PhoneMoreList, PhonePower, PhoneGrades, PhoneDraftPicks, PhoneDraft } from "./lazyParts";
 import { PhoneSheet } from "./phoneLeague/PhoneSheet";
 import { PickMyKeepersCard } from "./lazyParts";
 import { DuesCard, LeaguePicksGrid, MembersCard, MySeasonCard, ScheduleCard, CategoryStandingsCard, ThisWeekCard } from "./lazyParts";
+// The League tab's own full screens.
+import { GamesScreen, WaiversScreen, NewsScreen, HotScreen, GradesScreen } from "./lazyParts";
+import { ScreenBack } from "./deskScreens/parts";
+import { memberSeason } from "./deskScreens/memberSeason";
+import { FramedPodiumSkeleton } from "./FramedPodium";
+import type { MemberSeason } from "./MembersCard";
 import { ShellSeg } from "./SettingsShell";
 import { TradeReportProvider, useTradeReportParam } from "./tradeReportNav";
 import { LeagueScoringProvider } from "./leagueScoring";
@@ -130,6 +135,7 @@ import { liveInterval } from "./liveScoreKeys";
 import { RaptiveAdSlot } from "@/lib/siteAds";
 import { ByFrame, LeagueFrameProvider, Segmented as FrameSegmented, ZONE_FRAME, useFramePad, useFrameRowPad, useLeagueFrame } from "./leagueFrame";
 import { LeagueStandingsCard, StandingsInfo, bracketTeamOf } from "./LeagueStandingsCard";
+import type { MatchupsView } from "./matchups/parts";
 import { useLeaguePage, LeaguePageEditor, ModuleFrame, ZoneEnd } from "./CustomizeLeaguePage";
 import { draftHubShows } from "@shared/hosted/draftHub";
 import { LEAGUE_PAGE_MODULES, ZONE_SIZE, type LeaguePageSize, type LeaguePageZone } from "@shared/hosted/leaguePage";
@@ -451,85 +457,6 @@ function MatchupsRows({ d, week, compact, onTeam, categories = [], onOpen, only 
   );
 }
 
-/** The week's dates beside the stepper: "Mon, Sep 7 - Sun, Sep 13", nothing else. */
-function WeekMeta({ d, week }: { d: ReturnType<typeof useDynasty>; week: number }) {
-  const rows = d.matchups.filter((m: any) => m.week === week);
-  if (!rows.length) return null;
-  const m = rows[0];
-  return <span className="text-[12px] text-muted-foreground">{fmtDay(m.startsOn)} - {fmtDay(m.endsOn)}</span>;
-}
-
-/**
- * The desktop week list: one line a matchup, the two
- * numbers meeting in the middle like a scoreboard, names right- and
- * left-aligned to them, the viewer's row tinted. One number a side:
- * categories won so far, or the points. Click a row to open it under the list.
- */
-function MatchupsLedger({ d, week, myFranchiseId, picked, onPick, side = false }: { d: ReturnType<typeof useDynasty>; week: number; myFranchiseId: string | null; picked: string | null; onPick: (id: string) => void; /** the points matchup's side column: smaller rows, your matchup green-soft, no footnote */ side?: boolean }) {
-  const intent = useIntent();
-  const liveById = new Map<string, any>(((d.live?.week === week ? d.live.matchups : null) ?? []).map((x: any) => [x.id, x]));
-  const weekRows = d.matchups.filter((m: any) => m.week === week).map((m: any) => { const lv = liveById.get(m.id); return m.status === "final" || !lv?.result ? m : { ...m, result: lv.result, live: true }; });
-  // Several opponents a period: the viewer's games lead a list that can run past a hundred rows.
-  const rows = opponentsPerPeriodOf(d.ctx.settings) > 1 ? teamGamesFirst(weekRows, myFranchiseId) : weekRows;
-  if (d.matchupsQ.isLoading) return <LedgerSkeleton rows={Math.max(1, Math.ceil(d.ctx.franchises.length / 2))} />;
-  if (d.matchupsQ.error) return <LoadError pad="px-6" error={d.matchupsQ.error} retry={() => d.matchupsQ.refetch()} />;
-  if (!rows.length) return <EmptyState title="No Schedule Yet" line="The commissioner builds the schedule when the season is set up." />;
-  const mine = rows.find((m: any) => m.franchiseA === myFranchiseId || m.franchiseB === myFranchiseId);
-  const current = picked && rows.some((m: any) => m.id === picked) ? picked : mine?.id ?? rows[0]?.id;
-  const lead = (m: any): "a" | "b" | null => { const t = sideTotals(m.result); return !t ? null : t.a > t.b ? "a" : t.b > t.a ? "b" : null; };
-  const pts = rows.some((m: any) => m.result?.kind === "h2h_points");
-  // No tie count in the desktop lists; a second line made the rows unequal heights.
-  const oneWin = h2hModeOf(d.ctx.settings) === "most_categories";
-  if (side) {
-    return (
-      <div>
-        <PeriodRecordLine d={d} rows={rows} myId={myFranchiseId} className="pb-1.5 text-[12px]" />
-        {rows.map((m: any) => {
-          const isMine = !!myFranchiseId && (m.franchiseA === myFranchiseId || m.franchiseB === myFranchiseId);
-          const on = m.id === current;
-          const l = lead(m);
-          // The phone card's order (shared/hosted/matchupOrder): the viewer, else the leader, on the left.
-          const o = matchupOrder(m, myFranchiseId);
-          const num = (k: "a" | "b") => <span className={`text-center font-display text-[17px] leading-none tabular-nums ${l === k ? "text-primary" : "text-muted-foreground/60"}`}>{m.franchiseB ? bigScore(m.result, k) : ""}</span>;
-          return (
-            <div key={m.id} {...rowKeys(() => { if (m.franchiseB) onPick(m.id); })} {...(m.franchiseB ? intent(() => matchupRecapKey(d.ctx.leagueId, m, todayIso())) : {})} className={`grid cursor-pointer items-center gap-y-0.5 border-b border-border px-0.5 py-1.5 text-[12px] hover:bg-primary/[0.05] ${isMine ? "bg-primary/10" : ""} ${on && !isMine ? "ring-1 ring-inset ring-primary/40" : ""}`} style={{ gridTemplateColumns: "minmax(0,1fr) 44px 10px 44px minmax(0,1fr)" }}>
-              <span className="text-right font-semibold [overflow-wrap:anywhere]">{d.fname(o.left)}</span>
-              {num(o.leftSide)}
-              <span className="text-center text-muted-foreground/40">{m.franchiseB ? "-" : ""}</span>
-              {num(o.rightSide)}
-              <span className="text-left font-semibold [overflow-wrap:anywhere]">{o.right ? d.fname(o.right) : <span className="text-muted-foreground">bye</span>}</span>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-  return (
-    <>
-      <PeriodRecordLine d={d} rows={rows} myId={myFranchiseId} className="border-b border-border/70 px-6 py-2 text-[13px]" />
-      {rows.map((m: any, i: number) => {
-        const isMine = !!myFranchiseId && (m.franchiseA === myFranchiseId || m.franchiseB === myFranchiseId);
-        const on = m.id === current;
-        const l = lead(m);
-        // The phone card's order (shared/hosted/matchupOrder): the viewer, else the leader, on the left.
-        const o = matchupOrder(m, myFranchiseId);
-        const num = (side: "a" | "b") => <span className={`font-display text-[24px] leading-none tabular-nums ${l === side ? "text-primary" : "opacity-55"}`}>{m.franchiseB ? bigScore(m.result, side) : ""}</span>;
-        // The row is the two names and the two numbers, centered as one group; the whole row opens the matchup.
-        return (
-          <div key={m.id} {...rowKeys(() => { if (m.franchiseB) onPick(m.id); })} {...(m.franchiseB ? intent(() => matchupRecapKey(d.ctx.leagueId, m, todayIso())) : {})} className={`grid min-h-[46px] cursor-pointer items-center gap-x-3 gap-y-1 border-b border-border/70 px-6 py-2 text-[14px] hover:bg-primary/[0.05] ${isMine ? "bg-primary/[0.08]" : i % 2 === 1 ? "bg-card" : ""} ${on ? "ring-1 ring-inset ring-primary/40" : ""}`} style={{ gridTemplateColumns: "minmax(0,1fr) 44px 16px 44px minmax(0,1fr)" }}>
-            <span className={`text-right ${isMine && o.left === myFranchiseId ? "font-bold" : "font-medium"}`}>{d.fname(o.left)}</span>
-            <span className="text-right">{num(o.leftSide)}</span>
-            <span className="text-center text-[11px] text-muted-foreground">{m.franchiseB ? (m.result?.adjusted ? "*" : "-") : ""}</span>
-            <span className="text-left">{num(o.rightSide)}</span>
-            <span className={`text-left ${isMine && o.right === myFranchiseId ? "font-bold" : "font-medium"}`}>{o.right ? d.fname(o.right) : <span className="text-muted-foreground">bye</span>}</span>
-          </div>
-        );
-      })}
-      <div className="px-6 py-2 text-center text-[11px] text-muted-foreground">{pts ? "Points so far." : oneWin ? (opponentsPerPeriodOf(d.ctx.settings) > 1 ? "Categories won this week. Each game counts as one win, loss or tie." : "Categories won this week. The week counts as one win, loss or tie.") : "One number a side: categories won so far."} Click a matchup to open it above.<CommishNotes notes={rows.flatMap((m: any) => resultAdjustmentNote(m.result, d.fname(m.franchiseA), m.franchiseB ? d.fname(m.franchiseB) : null) ?? [])} /></div>
-    </>
-  );
-}
-
 /**
  * The phone strip's room policy: "Week 2 vs Name" on one line
  * when it fits; if the name overflows, drop the week label; if it still
@@ -670,6 +597,8 @@ export function SettingsTab({ meta, d, compact, fixedPage }: { meta: any; d: Ret
   }
   const body = page === "league" && isCommissioner ? (
     <DynastySettings key={settingsKey} seg={seg} focusSetting={changedSetting} onSettingsChanged={settingsChanged} leagueScreens={screenLinks} ctx={d.ctx} compact={compact} legality={<LegalityPanel leagueId={league.id} myFranchiseId={myFranchiseId ?? null} isCommissioner franchises={d.ctx.franchises} compact={compact} />} commish={meta as any} />
+  ) : !compact ? (
+    <TeamSettingsDesk meta={meta} line={d.teamLine(myFranchiseId) ?? undefined} exports={!isCommissioner} seg={seg} />
   ) : (
     // My Team A in the shell: Get Help in its rail and footer, Leave League and a member's Exports inside the
     // Membership group. The hosted phone's own page (fixedPage) keeps My Team A's plain page under its own tabs.
@@ -1176,7 +1105,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
   const subPage = movesPage || !!deskView;
   const [sheet, setSheet] = useState(false);
   const [welcome, closeWelcome] = useWelcomeParam(!!myFranchiseId);
-  const [matchView, setMatchView] = useState<"week" | "schedule">("week");
+  const [matchView, setMatchView] = useState<MatchupsView>("week");
   const d = useDynasty(meta);
   // My Team before the draft: a pending draft and nobody on the team in view.
   const pre = usePreDraft(meta, d.viewFid);
@@ -1287,6 +1216,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
   const railBox = (title: React.ReactNode, body: React.ReactNode, right?: React.ReactNode) => <Card><CardHead title={title} right={right} pad="px-4" />{body}</Card>;
   const sized = (size: LeaguePageSize, title: string, main: React.ReactNode, rail: React.ReactNode, right?: React.ReactNode) => (size === "rail" ? railBox(title, rail, right) : box(title, main, right));
   const openMatchup = (id: string, w: number) => { setWeek(w); setMatchupParam(id, { replace: true }); setMatchView("week"); setTab("matchups"); };
+  const membersCard = (screen: { season?: MemberSeason; back?: React.ReactNode } = {}) => <MembersCard seats={seasonSeatProps(meta)} isCommissioner={!!isCommissioner} myFranchiseIds={[myFranchiseId, ...((meta as any).myFranchiseIds ?? [])]} readsEmails={canCustomize} onTeam={openTeam} {...screen} />;
   const leagueModule = (id: string, size: LeaguePageSize): React.ReactNode => {
     const rail = size === "rail";
     // Oct 13 2026: until the season view is decided the season cards hold their place without drawing either season.
@@ -1346,7 +1276,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
       // lands on Seasons, or on Trades for a visitor (hubViewsFor).
       case "leagueHistory": return <Card><LeagueHistoryCard leagueId={league.id} teams={franchises} myFranchiseId={myFranchiseId ?? null} isCommissioner={!!isCommissioner} onTeam={openTeam} right={moreLink("Open", () => openHistory({ view: "seasons" }), historyIntent)} /></Card>;
       // TEAM-12: a member who does not run the league reads the list of who runs each team.
-      case "members": return <Card><MembersCard seats={seasonSeatProps(meta)} isCommissioner={!!isCommissioner} myFranchiseIds={[myFranchiseId, ...((meta as any).myFranchiseIds ?? [])]} readsEmails={canCustomize} onTeam={openTeam} /></Card>;
+      case "members": return <Card>{membersCard()}</Card>;
       // The modules the default page has in a rail draw the same panel in either column; it fills the width it gets.
       case "waivers": return box("Waivers", <WaiversPanel ctx={d.ctx} onTeam={openTeam} />);
       case "activity": return <div className="[&>div]:mt-0"><LeagueStrip meta={meta as any} tab={tab} desktop part="feeds" onTeam={openTeam} /></div>;
@@ -1363,7 +1293,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
       case "lineupGrades": return myFranchiseId ? <LineupGradesTable leagueId={league.id} myFranchiseId={myFranchiseId} fname={d.fname} flogo={d.flogo} onTeam={openTeam} /> : null;
       case "categoryTargets": return myFranchiseId ? <CategoryTargetsCard leagueId={league.id} franchiseId={myFranchiseId} fname={d.fname} /> : null;
       case "schedule": return <Card><ScheduleCard d={d} myFranchiseId={myFranchiseId ?? null} onTeam={openTeam} onOpen={openMatchup} /></Card>;
-      case "bracket": return <BracketPanel ctx={{ leagueId: league.id, isCommissioner: !!isCommissioner, seasonYear: league.seasonYear }} fname={d.fname} live={d.live} frame="desktop" team={bracketTeamOf(d)} myFranchiseId={myFranchiseId ?? null} />;
+      case "bracket": return <BracketPanel league={league} ctx={{ leagueId: league.id, isCommissioner: !!isCommissioner, seasonYear: league.seasonYear }} fname={d.fname} live={d.live} frame="desktop" team={bracketTeamOf(d)} myFranchiseId={myFranchiseId ?? null} />;
       case "tradeOffers": return <TradesPanel ctx={d.ctx} embedded="card" onTeam={openTeam} />;
       case "teamWindow": return myFranchiseId ? <TeamWindowCard leagueId={league.id} franchiseId={myFranchiseId} logoOf={d.flogo} onTeam={openTeam} /> : null;
       case "prospects": return <ProspectsCard leagueId={league.id} myFranchiseId={myFranchiseId ?? null} logoOf={d.flogo} onTeam={openTeam} onBoard={() => setTab("players")} />;
@@ -1373,13 +1303,23 @@ export function DynastyDesktop({ meta }: { meta: any }) {
     }
   };
   // TEAM-1: a League screen opened from a link draws the module the League page draws for it, or the phone screen's panel.
+  // The screens rebuilt Dec 24 2026 carry the way back in their own navy head; the rest keep the button above them.
+  const OWN_BACK: readonly LeagueScreen[] = ["games", "waivers", "news", "hot", "grades", "members"];
   const deskScreen = (v: LeagueScreen): React.ReactNode => {
+    const back = OWN_BACK.includes(v) ? <ScreenBack onClick={closeDeskView} /> : undefined;
     const note = screenEmptyLine(v, { hasTeam: !!myFranchiseId, h2h: h2hLeague, draftHub: draftHubShows(meta), preDraft: (meta as any).preDraft, commissioner: !!isCommissioner });
-    if (note) return box(LEAGUE_SCREENS[v], <ScreenNote line={note} />);
+    if (note) return box(LEAGUE_SCREENS[v], <ScreenNote line={note} />, back);
     switch (v) {
-      case "games": return <LiveGamesRail leagueId={league.id} />;
+      case "games": return <GamesScreen leagueId={league.id} back={back} />;
+      case "waivers": return <WaiversScreen ctx={d.ctx} back={back} onTeam={openTeam} />;
+      case "news": return <NewsScreen leagueId={league.id} hasTeam={!!myFranchiseId} myTeam={myFranchiseId ? d.fname(myFranchiseId) : null} back={back} onTeam={(name) => { const f = franchises.find((x: any) => x.name === name); if (f) openTeam(f.id); }} />;
+      case "hot": return <HotScreen leagueId={league.id} myFranchiseId={myFranchiseId ?? null} back={back} onTeam={openTeam} onAdd={myFranchiseId ? (id) => cardActions.add?.({ id } as any) : undefined} />;
+      case "grades": return <GradesScreen leagueId={league.id} myFranchiseId={myFranchiseId ?? null} fname={d.fname} flogo={d.flogo} onTeam={openTeam} back={back} />;
+      case "members": return <Card>{membersCard({ season: memberSeason(d, ta, weeks.length), back })}</Card>;
       case "trades": return <LeagueFrameProvider value="navy"><TradeMarketPage ctx={d.ctx} view={deskTradeView} onView={setDeskTradeView} onTeam={openTeam} /></LeagueFrameProvider>;
       case "transactions": return <Card><CardHead title="Transactions" /><LedgerMovesPage leagueId={league.id} /></Card>;
+      // The full sheet, never the League tab's framed summary of it.
+      case "cap": return box(LEAGUE_SCREENS.cap, <CapSheet ctx={d.ctx} />);
       case "draftSetup": return <DraftSetupPage leagueId={league.id} />;
       default: return leagueModule(screenModule(v), "main");
     }
@@ -1413,8 +1353,8 @@ export function DynastyDesktop({ meta }: { meta: any }) {
       ) : (
       <Container wide={tab === "team" || tab === "dynasty" || tab === FRONT_OFFICE_TAB}>
         <LeagueStrip meta={meta as any} tab={tab} desktop part="top" hideNote={tab === "team" || (tab === "league" && !pastSeason)} hideGames={tab === "team" && !offNotice} />
-        {sheet && <InviteSheet leagueName={league.name} code={league.inviteCode} teams={franchises.map((f: any) => ({ id: f.id, name: f.name, open: !!f.open, claimToken: f.claimToken ?? null, previousManager: f.previousManager ?? null }))} onClose={() => setSheet(false)} />}
-      {welcome && <WelcomeSheet meta={meta} onClose={closeWelcome} onTeam={myFranchiseId ? () => openTeam(myFranchiseId) : undefined} />}
+        {sheet && <InviteSheet leagueName={league.name} code={league.inviteCode} teams={franchises.map((f: any) => ({ id: f.id, name: f.name, open: !!f.open, claimToken: f.claimToken ?? null, previousManager: f.previousManager ?? null }))} onClose={() => setSheet(false)} desk />}
+      {welcome && <WelcomeSheet desk meta={meta} onClose={closeWelcome} onTeam={myFranchiseId ? () => openTeam(myFranchiseId) : undefined} />}
         {arrivalRow && tab !== "matchups" && <MatchupSheet leagueId={league.id} matchup={withLive(d.live, arrivalRow)} onClose={closeArrival} onTeam={(id) => { closeArrival(); openTeam(id); }} viewerId={myFranchiseId ?? null} recLine={recordLineOf(d)} />}
         {tab === "team" && (
           <>
@@ -1490,17 +1430,16 @@ export function DynastyDesktop({ meta }: { meta: any }) {
           {/* Until the tab knows which season it shows (setup or predraft), a league that will most likely open on a past
               season holds its podium's place.
               */}
-          {seasonView.podiumAhead && !subPage && <Card><CardHead title={<Bar w={150} h={22} />} /><PodiumSkeleton desktop /></Card>}
-          {pastSeason && !subPage && <Card><PastPodium desktop leagueId={league.id} season={pastSeason} myFranchiseId={myFranchiseId ?? null} flogo={d.flogo} picker={<SeasonPicker view={seasonView} currentSeason={Number(league.seasonYear)} />} onFullSeason={() => openHistory(seasonViewRoute(pastSeason))} fullSeasonIntent={historyIntent} /></Card>}
+          {seasonView.podiumAhead && !subPage && framed("main", <Card><CardHead title={<Bar w={150} h={22} />} /><FramedPodiumSkeleton /></Card>)}
+          {pastSeason && !subPage && framed("main", <Card><PastPodium desktop leagueId={league.id} season={pastSeason} myFranchiseId={myFranchiseId ?? null} flogo={d.flogo} picker={<SeasonPicker view={seasonView} currentSeason={Number(league.seasonYear)} />} onFullSeason={() => openHistory(seasonViewRoute(pastSeason))} fullSeasonIntent={historyIntent} /></Card>)}
           {/* Oct 13 2026: about today, so they show whichever season the tab shows (the podium used to hide them in predraft). */}
           {!subPage && isCommissioner && league.settings?.fantraxLiveDraft && <FantraxLiveDraftCard meta={meta} />}
           {!subPage && <ImportReview meta={meta} />}
-          {!subPage && <SetupChecklist leagueId={league.id} state={league.state} isCommissioner={!!isCommissioner} onInvite={() => setSheet(true)} />}
           {!subPage && <RoomHouseVote leagueId={league.id} settings={league.settings} hasTeam={!!myFranchiseId} />}
           {deskView && !movesPage ? (
             <>
-            <button type="button" onClick={closeDeskView} className="mb-3 inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-3 text-[13px] font-semibold hover:bg-muted"><span aria-hidden>‹</span> Back to League</button>
-            {deskScreen(deskView)}
+            {!OWN_BACK.includes(deskView) && <button type="button" onClick={closeDeskView} className="mb-3 inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-3 text-[13px] font-semibold hover:bg-muted"><span aria-hidden>‹</span> Back to League</button>}
+            <LeagueFrameProvider value="navy">{deskScreen(deskView)}</LeagueFrameProvider>
             </>
           ) : movesPage ? (
             <>
@@ -1518,7 +1457,8 @@ export function DynastyDesktop({ meta }: { meta: any }) {
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
             <div className="min-w-0">{framed("main", drawZone("main"))}</div>
             <div className="min-w-0">
-              {framed("rail", rail.slice(0, 3))}
+              {/* League Setup leads the rail until the season opens. */}
+              {framed("rail", <><SetupChecklist leagueId={league.id} state={league.state} isCommissioner={!!isCommissioner} onInvite={() => setSheet(true)} />{rail.slice(0, 3)}</>)}
               {/* League-page ad: the One and Done rail position, third in the rail (under League Chat on the default page). Desktop only; nothing for Pro members. */}
               {page.editing
                 ? <div className="mb-4 flex h-[120px] items-center justify-center rounded-[9px] border border-dashed border-border px-4 text-center text-[12px] text-muted-foreground">Ad slot. It stays third in the rail; Pro members never see it.</div>
@@ -1547,57 +1487,15 @@ export function DynastyDesktop({ meta }: { meta: any }) {
           </>)}
           </>
         )}
-        {/* No schedule yet: one card that says when the matchups show,
-            with the dates up to the season's start and, for a commissioner, Build Schedule. No tabs, no week stepper, no
-            second card until a schedule exists.
-            */}
-        {tab === "matchups" && noSchedule && <NoScheduleCardView card={noScheduleCardFor(meta)} build={<BuildScheduleButton ctx={d.ctx} rows={d.matchups} />} />}
-        {/* No controls card. The matchup card's first row carries the tabs on the left and the week stepper with the dates on the right; the week's other matchups sit under it. */}
-        {tab === "matchups" && !noSchedule && matchView === "schedule" && (
-          <Card>
-            {/* The tabs sit in the same padded row as This Week's. */}
-            <div className="border-b border-border px-6"><ViewTabs items={[{ key: "week", label: "This Week" }, { key: "schedule", label: "Schedule" }]} active={matchView} onChange={setMatchView as any} /></div>
-            {/* Every week as the League home's week card; a row opens that matchup on This Week. */}
-            <ScheduleWeeks d={d} myFranchiseId={myFranchiseId ?? null} weekLabel={(w) => weekLabel(d, w)} categories={catList} pointsFormat={pointsFormat}
-              onOpen={(id, w) => { setWeek(w); setMatchupParam(id, { replace: true }); setMatchView("week"); }} />
-          </Card>
-        )}
-        {/* The chosen matchup first, the week's other matchups under it. */}
-        {tab === "matchups" && !noSchedule && matchView === "week" && (() => {
-          const rows = d.matchups.filter((m: any) => m.week === activeWeek && m.franchiseB);
-          const m = rows.find((x: any) => x.id === pickedMatchup) ?? rows.find((x: any) => x.franchiseA === myFranchiseId || x.franchiseB === myFranchiseId) ?? rows[0];
-          const prevWeek = () => setWeek(Math.max(weeks[0] ?? 1, activeWeek - 1));
-          const nextWeek = () => setWeek(Math.min(weeks[weeks.length - 1] ?? activeWeek, activeWeek + 1));
-          // A started points matchup opens on the points screen, which carries the week arrows itself.
-          const ptsScreen = pointsFormat && !!m && (m.status === "final" || String(m.startsOn ?? "").slice(0, 10) <= todayIso());
-          return (
-            <Card className="border-2 border-primary">
-              <div className="flex items-center gap-4 border-b border-border px-6">
-                <ViewTabs items={[{ key: "week", label: "This Week" }, { key: "schedule", label: "Schedule" }]} active={matchView} onChange={setMatchView as any} />
-                {/* A points matchup steps weeks from its own control line, so the header keeps only the tabs. */}
-                {/* No schedule yet: no week to step through, so no "Week 1" arrows that go nowhere. */}
-                {!ptsScreen && d.matchups.length > 0 && <span className="ml-auto flex items-center gap-3 py-1.5"><DeskStepper label={weekLabel(d, activeWeek)} onPrev={prevWeek} onNext={nextWeek} prevIntent={weekIntent(activeWeek - 1)} nextIntent={weekIntent(activeWeek + 1)} /><WeekMeta d={d} week={activeWeek} /></span>}
-              </div>
-              {m ? <MatchupDetail leagueId={league.id} matchup={m} compact={false} onTeam={openTeam} cats={league.settings?.scoring?.categories} recLine={recordLineOf(d)} oneWin={h2hModeOf(league.settings) === "most_categories"}
-                weekNav={{ onPrev: activeWeek > (weeks[0] ?? 1) ? prevWeek : undefined, onNext: activeWeek < (weeks[weeks.length - 1] ?? activeWeek) ? nextWeek : undefined }}
-                deskSide={<><div className="mb-1.5 mt-[18px] font-display text-[19px] leading-none text-secondary">{weekLabel(d, activeWeek)} Matchups</div><MatchupsLedger side d={d} week={activeWeek} myFranchiseId={myFranchiseId ?? null} picked={pickedMatchup} onPick={setPickedMatchup} /></>} /> : <EmptyState title="No Schedule Yet" line="The commissioner builds the schedule when the season is set up." />}
-            </Card>
-          );
-        })()}
-        {/* A started points week lists its matchups in the points screen's side column instead. */}
-        {/* With no schedule the card above already says so once; a second "Week 1 Matchups" card would repeat it. */}
-        {tab === "matchups" && matchView === "week" && d.matchups.length > 0 && !(pointsFormat && d.matchups.some((x: any) => x.week === activeWeek && x.franchiseB && (x.status === "final" || String(x.startsOn ?? "").slice(0, 10) <= todayIso()))) && (
-          <Card>
-            <CardHead title={<>{weekLabel(d, activeWeek)} Matchups</>} />
-            <MatchupsLedger d={d} week={activeWeek} myFranchiseId={myFranchiseId ?? null} picked={pickedMatchup} onPick={setPickedMatchup} />
-          </Card>
-        )}
-        {tab === "matchups" && !noSchedule && (
-          <BracketPanel ctx={{ leagueId: league.id, isCommissioner: !!isCommissioner, seasonYear: league.seasonYear }} fname={d.fname} live={d.live} frame="desktop" />
-        )}
-        {tab === "rules" && <Card><RulesTab meta={meta} compact={false} /></Card>}
-        {tab === "chat" && <Card><ChatTab leagueId={league.id} isCommissioner={!!isCommissioner} userId={(meta as any).userId ?? null} names={franchises.map((f: any) => f.name)} /></Card>}
-        {tab === "history" && <LeagueHistoryHub leagueId={league.id} myFranchiseId={myFranchiseId ?? null} franchises={franchises} flogo={d.flogo} categories={catList} onTeam={openTeam} onLeague={() => setTab("league")} />}
+        {/* The Matchups tab: matchups/MatchupsDesktop.tsx, or the steps to a schedule while there is none. */}
+        {tab === "matchups" && (noSchedule
+          ? <LeagueFrameProvider value="navy"><NoScheduleSteps meta={meta} build={<BuildScheduleButton solid ctx={d.ctx} rows={d.matchups} />} /></LeagueFrameProvider>
+          : <MatchupsDesktop d={d} league={league} isCommissioner={!!isCommissioner} me={myFranchiseId ?? null} cats={catList} points={pointsFormat} oneWin={h2hModeOf(league.settings) === "most_categories"} onTeam={openTeam}
+              weekLabel={(w) => weekLabel(d, w)} periodLine={(rows) => <PeriodRecordLine d={d} rows={rows} myId={myFranchiseId ?? null} className="border-b border-border/70 px-5 py-2 text-[13px]" />}
+              weeks={weeks} week={activeWeek} setWeek={setWeek} weekIntent={weekIntent} picked={pickedMatchup} setPicked={setPickedMatchup} openMatchup={openMatchup} view={matchView} setView={setMatchView} team={bracketTeamOf(d)} />)}
+        {tab === "rules" && <LeagueFrameProvider value="navy"><RulesTab meta={meta} compact={false} /></LeagueFrameProvider>}
+        {tab === "chat" && <ChatDesk leagueId={league.id} isCommissioner={!!isCommissioner} userId={(meta as any).userId ?? null} names={franchises.map((f: any) => f.name)} teams={franchises} look={bracketTeamOf(d)} />}
+        {tab === "history" && <LeagueFrameProvider value="navy"><LeagueHistoryHub leagueId={league.id} myFranchiseId={myFranchiseId ?? null} franchises={franchises} flogo={d.flogo} categories={catList} onTeam={openTeam} onLeague={() => setTab("league")} /></LeagueFrameProvider>}
         {tab === FRONT_OFFICE_TAB && foKind && <FrontOfficeTab kind={foKind} ctx={d.ctx} />}
         {tab === "dynasty" && <DynastyTab leagueId={league.id} myFranchiseId={myFranchiseId ?? null} isCommissioner={!!isCommissioner} contracts={contractModeOn(league.settings) ? () => <CapSheet ctx={d.ctx} /> : undefined} />}
         <KeepShown on={tab === "settings"} keep={!!isCommissioner}><SettingsTab meta={meta} d={d} compact={false} /></KeepShown>

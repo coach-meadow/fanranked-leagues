@@ -278,6 +278,32 @@ export function pairRecords(finals: readonly PairFinal[], key: string, season: n
   return [...by.values()].sort((a, b) => wltPct(b.all) - wltPct(a.all) || b.all.w - a.all.w || a.name.localeCompare(b.name));
 }
 
+/** Everything one side won and gave up against one rival: categories (won, lost, tied) or points (for, against). */
+export interface PairTotals { kind: "categories" | "points"; mine: number; theirs: number; ties: number }
+
+/**
+ * `key`'s totals against each rival, by rival key, over the same games pairRecords counts. A league that changed how it
+ * scores has both kinds of result; categories and points never add up together, so a rival's totals keep the kind of
+ * their newest meeting alone.
+ */
+export function pairTotals(finals: readonly PairFinal[], key: string): Map<string, PairTotals> {
+  const out = new Map<string, PairTotals>();
+  for (const m of [...finals].sort(finalOrder)) {
+    const r = m.result;
+    if (!m.franchiseB || (m.franchiseA !== key && m.franchiseB !== key) || !winnerOf(r)) continue;
+    const side = m.franchiseA === key ? "a" : "b";
+    const opp = side === "a" ? m.franchiseB : m.franchiseA;
+    const kind = r?.kind === "h2h_points" ? "points" : "categories";
+    const had = out.get(opp);
+    const t = had?.kind === kind ? had : { kind, mine: 0, theirs: 0, ties: 0 } as PairTotals;
+    t.mine += sideScore(r, side);
+    t.theirs += sideScore(r, side === "a" ? "b" : "a");
+    t.ties += kind === "categories" ? Number(r?.ties) || 0 : 0;
+    out.set(opp, t);
+  }
+  return out;
+}
+
 /** Equal slices for a spread of fractional values (rates, points). */
 export const SPREAD_BINS = 24;
 /** Whole-number values spanning at most this many get one slice per value, so a count stat (HR, wins) never leaves
@@ -541,4 +567,52 @@ export function recordBookText(f: { scope: RecordBookScope; season: number | nul
   }
   out.push("Titles count each past season's champion.");
   return { note: `${out.join(" ")}${adjusted}`, empty: "Records fill in as weeks are scored and seasons finish." };
+}
+
+/**
+ * A record on its worst-to-best run: the worst value of its
+ * kind, and how far from worst to best the average sits (0 to 1). The record is one end of its spread, so the end it is
+ * on says which way the stat runs: an ERA record is the lowest value, and the worst week the highest.
+ */
+export function recordRun(spread: Pick<StatSpread, "min" | "max" | "mean">, record: number): { worst: number; average: number } {
+  const lower = Math.abs(record - spread.min) < Math.abs(record - spread.max);
+  const span = spread.max - spread.min;
+  const up = span > 0 ? Math.min(1, Math.max(0, (spread.mean - spread.min) / span)) : 1;
+  return { worst: lower ? spread.max : spread.min, average: lower ? 1 - up : up };
+}
+
+/** One bar of How Often: the results it counts from (a whole-number spread's own value), how many, and whether it holds
+ *  the lowest or the highest result, which are the records. */
+export interface SpreadBar { from: number; n: number; record: boolean }
+export function spreadBars(s: StatSpread): SpreadBar[] {
+  const width = (s.hi - s.lo) / s.bins.length;
+  const whole = width === 1 && s.lo === s.min - 0.5;
+  return s.bins.map((n, i) => ({ from: whole ? s.min + i : Math.round(s.lo + i * width), n, record: i === 0 || i === s.bins.length - 1 }));
+}
+
+/** One graph of the Matchup Records card: what it counts, its spread and the record lines under it. */
+export interface RecordView { key: string; label: string; spread: LineSpread | null; lines: RecordLine[] }
+/**
+ * The Matchup Records card's graphs: the scores ("Categories in a Week", "Points in a Week") and the winning margins,
+ * for each kind of result the league has played (a league that changed format has both, and a second kind's margins say
+ * which they are). A line with no spread (the longest streak, a season's total) shows under every graph; with no graph at
+ * all, one view holds every line.
+ */
+export function recordViews(lines: readonly RecordLine[]): RecordView[] {
+  const plain = lines.filter((l) => !l.spread);
+  const views = new Map<string, RecordView>();
+  for (const l of lines) {
+    if (!l.spread) continue;
+    const cats = /cats?$/.test(l.spread.maxText);
+    const of = l.key === "rout" || l.key === "closest" ? "margin" : l.key === "seasonBest" || l.key === "seasonTotal" ? "season" : "score";
+    const key = `${of}-${cats ? "cats" : "pts"}`;
+    const unit = cats ? "Categories" : "Points";
+    const second = [...views.values()].some((v) => v.key.startsWith("margin") && v.key !== key);
+    const label = of === "season" ? `${unit} in a Season` : of === "score" ? `${unit} in a Week` : second ? `${cats ? "Category" : "Points"} Margin` : "Winning Margin";
+    const v = views.get(key) ?? { key, label, spread: l.spread, lines: [] };
+    v.lines.push(l);
+    views.set(key, v);
+  }
+  if (!views.size) return plain.length ? [{ key: "all", label: "Records", spread: null, lines: plain }] : [];
+  return [...views.values()].map((v) => ({ ...v, lines: [...v.lines, ...plain] }));
 }

@@ -13,7 +13,8 @@ import { Copy, Share2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { errMsg } from "@/lib/errMsg";
-import { BigButton, SheetActions } from "./AppShell";
+import { BigButton, SheetActions, SmallButton } from "./AppShell";
+import { FrameSheet } from "./FrameSheet";
 import { Sheet, Field, Select } from "./Sheet";
 import { claimShareText, inviteTeamHint, mustChooseTeam, previousManagerLine, type PreviousManager } from "@shared/hosted/join";
 
@@ -22,7 +23,7 @@ export type InviteTeam = { id: string; name: string; open: boolean; /** Commissi
 /** A ready-to-paste group-chat message (Football Playoff Draft: Short, With Rules, Trash Talk). */
 export type InviteMessage = { key: string; label: string; text: string };
 
-export function InviteSheet({ leagueName, code, teams, messages, note, onClose }: { leagueName: string; code: string; teams?: InviteTeam[]; messages?: (url: string) => InviteMessage[]; note?: string | null; onClose: () => void }) {
+export function InviteSheet({ leagueName, code, teams, messages, note, onClose, desk = false }: { /** The season league's desktop page: the link and its QR code side by side. */ desk?: boolean;  leagueName: string; code: string; teams?: InviteTeam[]; messages?: (url: string) => InviteMessage[]; note?: string | null; onClose: () => void }) {
   const { toast } = useToast();
   const open = (teams ?? []).filter((t) => t.open);
   const [team, setTeam] = useState("");
@@ -60,6 +61,49 @@ export function InviteSheet({ leagueName, code, teams, messages, note, onClose }
   // Facebook's share box, for a commissioner filling seats in a league-finder group. Only the open invite link goes
   // there: a claim link seats one person on one team, so it is sent to that person, never posted.
   const shareToFacebook = () => { if (!url || claimOnly) return; trackInviteSent("facebook"); window.open(facebookShareUrl(url), "_blank", "noopener,noreferrer"); };
+  if (desk) {
+    const link = "shrink-0 text-[12px] font-semibold text-primary hover:underline";
+    const claim = picked && !claimOnly ? picked : null;
+    return (
+      <FrameSheet title={`Invite to ${leagueName}`} onClose={onClose} wide="xl">
+        <div className={`grid ${url ? "grid-cols-[minmax(0,1fr)_290px]" : ""}`}>
+          <div className="space-y-3.5 px-5 py-4 text-[13px]">
+            <div className="text-[15px]">Friends join free. They just need an account.</div>
+            {note && <div className="text-muted-foreground" data-testid="text-invite-note">{note}</div>}
+            {claimOnly && <div data-testid="text-invite-claim-only">This league fills by claim link. Each team's link seats one person on that team.{claimable.length ? "" : " The commissioner sends each open team's claim link."}</div>}
+            {(claimOnly ? claimable.length > 0 : open.length > 0) && (
+              <Field label="Team for This Invite" hint={inviteTeamHint({ claimOnly, team: !!team, mustChoose: mustChooseTeam(invite?.openTeams ?? []) })}>
+                <Select value={claimOnly ? picked?.id ?? "" : team} onChange={setTeam}>
+                  {!claimOnly && <option value="">Any open team</option>}
+                  {(claimOnly ? claimable : open).map((t) => <option key={t.id} value={t.id}>{t.name || "Unnamed team"}{t.previousManager ? `, ${previousManagerLine(t.previousManager)}` : ""}</option>)}
+                </Select>
+              </Field>
+            )}
+            {url && <div className="flex gap-2"><input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-[13px]" /><SmallButton variant="navy" className="h-9" onClick={copy}>{copied ? "Copied" : "Copy link"}</SmallButton></div>}
+            {url && <div className="flex gap-2"><SmallButton onClick={share}>Share</SmallButton>{!claimOnly && <span data-testid="invite-share-facebook"><SmallButton variant="outline" onClick={shareToFacebook}>Share to Facebook</SmallButton></span>}</div>}
+            {claim && (
+              <div className="border-t border-border pt-3">
+                <div className="flex items-baseline justify-between gap-3"><b className="min-w-0 font-semibold [overflow-wrap:anywhere]">Claim Link for {claim.name || "This Team"}</b><button type="button" data-no-touch-target onClick={() => copyClaimWithWords(claim)} className={link}>Copy</button></div>
+                <div className="mt-0.5 break-all text-[12px] text-muted-foreground">{claimUrl(claim)}</div>
+                <div className="mt-1.5 text-[12px] leading-snug text-muted-foreground" data-testid="text-claim-send-to">Whoever opens it takes this team, name and roster kept. Send it to one person{claim.previousManager ? `: ${previousManagerLine(claim.previousManager)}` : ""}.</div>
+                <div className="mt-1 text-[12px] leading-snug text-muted-foreground" data-testid="text-claim-words">Shared with the words: {claimShareText(leagueName, claim.name || "your team")}.</div>
+              </div>
+            )}
+            {claimable.length > 1 && (
+              <div className="border-t border-border pt-3">
+                <button type="button" data-no-touch-target aria-expanded={allClaims} onClick={() => setAllClaims((v) => !v)} className={link}>{allClaims ? "Hide every team's claim link" : `Every open team's claim link (${claimable.length})`}</button>
+                {allClaims && <ul className="mt-1 max-h-[260px] overflow-y-auto">{claimable.map((t) => (
+                  <li key={t.id} className="flex items-baseline justify-between gap-3 border-b border-border/70 py-2 last:border-b-0"><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t.name || "Unnamed team"}{t.previousManager && <span className="block text-[12px] text-muted-foreground">{previousManagerLine(t.previousManager)}</span>}</span><button type="button" data-no-touch-target onClick={() => copyClaim(t)} className={link}>Copy link</button></li>
+                ))}</ul>}
+              </div>
+            )}
+            {messages && url && <ul className="border-t border-border">{messages(url).map((m) => <li key={m.key} className="border-b border-border/70 py-2 last:border-b-0"><div className="flex items-baseline justify-between gap-3"><b className="font-semibold">{m.label}</b><button type="button" data-no-touch-target onClick={() => copyMessage(m)} className={link}>Copy</button></div><div className="mt-0.5 text-[12px] text-muted-foreground">{m.text}</div></li>)}</ul>}
+          </div>
+          {url && <div className="flex items-center justify-center border-l border-border p-5"><span className="rounded-lg bg-white p-1.5"><canvas ref={canvas} width={220} height={220} role="img" aria-label="QR code for the invite link" /></span></div>}
+        </div>
+      </FrameSheet>
+    );
+  }
   return (
     <Sheet title={`Invite to ${leagueName}`} onClose={onClose}>
       <div className="mt-1 text-[13px] text-muted-foreground">Friends join free. They just need an account.</div>

@@ -118,7 +118,11 @@ export function awardRows(a: Record<string, any> | null | undefined, state: Awar
 export interface TeamOfTheWeek { week: number; franchiseId: string; name: string; score: number; of: number | null }
 /** GET /awards (seasonAwards in server/hosted/recap.ts): this season's awards, or one past season's (`?season=`, League
  *  History PR 7c). `awards` holds seasonAwardsFrom's fields, or an archived season's as stored. */
-export interface SeasonAwardsResponse { season: number; state: AwardsState; awards: Record<string, unknown>; standings: { rank: number; franchiseId: string | null; name: string; line: string }[]; weekly: TeamOfTheWeek[] }
+export interface SeasonAwardsResponse { season: number; state: AwardsState; awards: Record<string, unknown>; standings: { rank: number; franchiseId: string | null; name: string; line: string }[]; weekly: TeamOfTheWeek[]; /** What Most Points was won with ("239 category wins", "1,204.5 pts"); absent when the season holds no number. */ mostPointsText?: string }
+
+/** Most Points' number, in the words of the league's scoring. */
+export const mostPointsWords = (format: string | null | undefined, n: number | null | undefined): string | undefined =>
+  n == null || !(n > 0) ? undefined : format === "h2h_categories" ? `${n.toLocaleString("en-US")} category win${n === 1 ? "" : "s"}` : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })} pts`;
 
 /**
  * A past season's awards as its archive row holds them (League History PR 7c), with Best Record and Most Points read

@@ -38,6 +38,17 @@ export function bracketSlots(fieldSize: number): number[] {
   return slots;
 }
 
+/** Round-1 pairs for a field, best seed first, from the classic slot order; slots past the field are byes. */
+export function firstRoundPairs(seeded: readonly string[]): [string, string][] {
+  const slots = bracketSlots(seeded.length);
+  const pairs: [string, string][] = [];
+  for (let i = 0; i < slots.length; i += 2) {
+    const a = slots[i], b = slots[i + 1];
+    if (a <= seeded.length && b <= seeded.length) pairs.push([seeded[a - 1], seeded[b - 1]]);
+  }
+  return pairs;
+}
+
 // ── Placement games ──────────────────────────────────────────────────────────
 
 /** settings.playoffs.placement: no placement games, one game for third, or a game for every place. */

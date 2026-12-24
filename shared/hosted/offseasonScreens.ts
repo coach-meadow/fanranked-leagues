@@ -13,7 +13,8 @@
  * there) and MLB's published season (calendar.ts seasonFrame); whether the draft is still ahead is preDraft.ts
  * draftPending. Nothing here is a date of its own.
  */
-import { DAY_SHORT, fmtIsoDay, fmtIsoMonthDay, shiftIsoDay, isoWeekday } from "./etTime";
+import { DAY_SHORT, etDate, fmtIsoDay, fmtIsoMonthDay, fmtWhenEt, shiftIsoDay, isoWeekday } from "./etTime";
+import { SCORING_VALUE_LABEL, rulesAreSet, type ScoringFormat } from "./setup";
 import { calendarOptsOf, keyDates, resolveCalendar, seasonFrame, type KeyDateUses, type LeagueCalendar } from "./calendar";
 import { draftPending } from "./preDraft";
 import { periodOf } from "./scoringPeriods";
@@ -77,6 +78,14 @@ export function buildScheduleLine(teams: readonly { userId?: string | null }[], 
     : `Build the ${unit} matchups once the league is full. ${managed} of ${plural(teams.length, "team")} ${managed === 1 ? "has" : "have"} a manager.`;
 }
 
+/** "Your first matchup shows here when the season starts on Fri, Mar 26.", or once the schedule is built. */
+export function matchupsShowLine(f: Pick<NoScheduleFacts, "league" | "uses" | "today" | "hasTeam">): string {
+  const cal = resolveCalendar(f.league.settings?.calendar as LeagueCalendar | undefined, Number(f.league.seasonYear), f.league.mode === "postseason" ? "postseason" : "season", calendarOptsOf(f.uses));
+  const first = f.hasTeam ? "Your first matchup shows" : "The first matchups show";
+  const when = cal.openingDay > f.today ? ` when the season starts on ${fmtIsoDay(cal.openingDay)}` : " once it is built";
+  return `${first} here${when}.`;
+}
+
 /** The Matchups tab's one card while the league has no schedule. */
 export function noScheduleCard(f: NoScheduleFacts): NoScheduleCard {
   const seasonYear = Number(f.league.seasonYear);
@@ -89,15 +98,44 @@ export function noScheduleCard(f: NoScheduleFacts): NoScheduleCard {
   const unit = periodOf(f.league.settings).kind === "weekly" ? "weekly" : "";
   const schedule = unit ? `${unit} schedule` : "schedule";
   const who = draftAhead ? `The commissioner builds the ${schedule} after the draft.` : `The commissioner has not built the ${schedule} yet.`;
-  const first = f.hasTeam ? "Your first matchup shows" : "The first matchups show";
-  const when = cal.openingDay > f.today ? ` when the season starts on ${fmtIsoDay(cal.openingDay)}` : " once it is built";
   return {
     tag: f.offseason ? OFFSEASON_TAG : null,
     title: "No Schedule Yet",
-    body: `${who} ${first} here${when}.`,
+    body: `${who} ${matchupsShowLine(f)}`,
     dates,
     commissioner: f.canBuild ? { line: buildScheduleLine(f.teams, unit || "season's"), action: "Build Schedule" } : null,
   };
+}
+
+/** One line of the desktop card's table: what has to happen before the first matchup, where it stands and its date. */
+export interface ScheduleStep { key: "rules" | "keepers" | "seats" | "schedule" | "draft" | "start"; label: string; status: string; tone: "done" | "open" | "missing"; detail: string; /** "Sat, Mar 13", or null. */ date: string | null }
+
+/**
+ * The steps to a league's first matchup, over the same facts as noScheduleCard: its rules, its
+ * keepers, its managers, the schedule, the draft and the season's start. A step the league does not use has no line.
+ */
+export function scheduleSteps(f: Omit<NoScheduleFacts, "drafts"> & { drafts: readonly { status: string; scheduledAt?: string | null }[] | null | undefined }): ScheduleStep[] {
+  const s = f.league.settings ?? {};
+  const cal = resolveCalendar(s.calendar as LeagueCalendar | undefined, Number(f.league.seasonYear), f.league.mode === "postseason" ? "postseason" : "season", calendarOptsOf(f.uses));
+  const dateOf = (key: LeadUpKey) => keyDates(cal, f.today, f.uses).find((k) => k.key === key)?.date ?? null;
+  const day = (iso: string | null) => (iso ? fmtIsoDay(iso) : null);
+  const claimed = f.teams.filter((t) => !!t.userId).length;
+  const full = f.teams.length > 0 && claimed >= f.teams.length;
+  const weekly = periodOf(s).kind === "weekly";
+  const keepers = Number(s.keepers?.count ?? 0);
+  const rules = rulesAreSet(s);
+  const steps: ScheduleStep[] = [
+    { key: "rules", label: "Rules", status: rules ? "Done" : "Not set", tone: rules ? "done" : "missing", detail: SCORING_VALUE_LABEL[s.scoring?.format as ScoringFormat] ?? "Scoring and roster spots", date: null },
+  ];
+  if (f.uses.keepers) steps.push({ key: "keepers", label: "Keepers", status: keepers > 0 ? "Done" : "Not set", tone: keepers > 0 ? "done" : "missing", detail: keepers > 0 ? `${plural(keepers, "keeper")} per team` : "Each team keeps its players", date: day(dateOf("keeperDeadline")) });
+  steps.push({ key: "seats", label: "Teams Claimed", status: full ? "Done" : `${claimed} of ${f.teams.length}`, tone: full ? "done" : "open", detail: full ? "Every team has a manager" : "Open teams still get a schedule", date: null });
+  steps.push({ key: "schedule", label: "Schedule", status: "Not built", tone: "missing", detail: weekly ? "Weekly matchups" : "Season matchups", date: null });
+  if (draftPending(f.league.state, f.drafts)) {
+    const at = (f.drafts ?? []).find((d) => d.status !== "complete" && d.status !== "cancelled" && d.scheduledAt)?.scheduledAt ?? null;
+    steps.push({ key: "draft", label: "Draft", status: at ? "Scheduled" : "Not scheduled", tone: at ? "done" : "missing", detail: at ? fmtWhenEt(at, { hour: "numeric", minute: "2-digit" }) : "No start time yet", date: day(at ? etDate(Date.parse(at)) : f.uses.draft ? dateOf("draftDate") : null) });
+  }
+  steps.push({ key: "start", label: "Season Start", status: cal.openingDay > f.today ? "Next" : "Started", tone: "open", detail: "Week 1 matchups open here", date: day(cal.openingDay) });
+  return steps;
 }
 
 // ── My Team's views in the offseason ───────────────────────────────

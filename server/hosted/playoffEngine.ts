@@ -42,7 +42,7 @@ import { h2hStandings, seasonStandings, matchupScope, matchupSeasonPatch } from 
 import { resolveDivisions, seedOrder, playoffTeamsOverProblem } from "../../shared/hosted/standings";
 import { matchupColumns } from "./seasonEngine";
 import { roundWeeksOf, MAX_WEEKS_PER_ROUND } from "@shared/hosted/scoringPeriods";
-import { bracketPlaces, bracketSlots, orderEntrants, pairOrdered, lostInRounds, toiletBowlFormatOf, type ToiletBowlFormat, effectiveSideOptions, matchupSide, placementModeOf, playoffRoundOneStart, playoffDatesNote, playoffsLocked, playoffShapeChanged, bracketRoundCount, PLAYOFFS_LOCKED_LINE, type PlacementMode } from "../../shared/hosted/bracket";
+import { bracketPlaces, bracketSlots, firstRoundPairs, orderEntrants, pairOrdered, lostInRounds, toiletBowlFormatOf, type ToiletBowlFormat, effectiveSideOptions, matchupSide, placementModeOf, playoffRoundOneStart, playoffDatesNote, playoffsLocked, playoffShapeChanged, bracketRoundCount, PLAYOFFS_LOCKED_LINE, type PlacementMode } from "../../shared/hosted/bracket";
 import { notifySeasonClosed } from "./notifyEvents";
 import { fieldAt, spreadOf } from "../../shared/hosted/jsonRead";
 import { requireLeague, teamNamesOf, savedCalendarOf } from "./rows";
@@ -110,17 +110,6 @@ function pairGroup(members: string[], seedsObj: Record<string, number>): { pairs
   const pairs: [string, string][] = [];
   for (let i = 0; i < ordered.length / 2; i++) pairs.push([ordered[i], ordered[ordered.length - 1 - i]]);
   return { pairs, bye };
-}
-
-/** Round-1 pairs for a field from the classic slot order; slots past the field are byes. */
-function firstRoundPairs(seeded: string[]): [string, string][] {
-  const slots = bracketSlots(seeded.length);
-  const pairs: [string, string][] = [];
-  for (let i = 0; i < slots.length; i += 2) {
-    const a = slots[i], b = slots[i + 1];
-    if (a <= seeded.length && b <= seeded.length) pairs.push([seeded[a - 1], seeded[b - 1]]);
-  }
-  return pairs;
 }
 
 const addDays = (iso: string, days: number) => {
@@ -205,12 +194,7 @@ async function startPlayoffsTx(db: HostedDb, leagueId: string, actorUserId: stri
     if (seeded.length < cfg.teams) throw err("too_small", "not enough teams for the configured bracket");
 
     // Round 1 pairs from bracket slots; slots beyond the field are byes.
-    const slots = bracketSlots(cfg.teams);
-    const pairs: [string, string][] = [];
-    for (let i = 0; i < slots.length; i += 2) {
-      const a = slots[i], b = slots[i + 1];
-      if (a <= cfg.teams && b <= cfg.teams) pairs.push([seeded[a - 1], seeded[b - 1]]);
-    }
+    const pairs = firstRoundPairs(seeded);
     if (pairs.length === 0) throw err("bad_bracket", "bracket produced no round-1 matchups");
 
     const lastWeek = Math.max(...regular.map((m) => m.week));

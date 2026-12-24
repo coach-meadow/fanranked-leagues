@@ -9,7 +9,7 @@ export function TeamMark({ id, name, logo, size = 28, sub, onTeam, muted = false
   const cls = `text-left font-semibold leading-tight [overflow-wrap:anywhere] ${muted ? "text-muted-foreground" : "text-primary"}`;
   return (
     <span className="flex min-w-0 items-center gap-2.5 whitespace-normal">
-      <Avatar text={teamInitials(name)} src={logo} size={size} teamId={id} muted={muted} />
+      <Avatar text={teamInitials(name)} src={logo} size={size} textSize={Math.max(11, Math.round(size * 0.31))} teamId={id} muted={muted} />
       <span className="min-w-0">
         {id && onTeam ? <button type="button" data-no-touch-target="" onClick={() => onTeam(id)} className={`block ${cls} hover:underline ${FOCUS}`}>{name}</button> : <span className={`block ${cls}`}>{name}</span>}
         {sub && <span className="mt-0.5 block text-[12px] font-normal leading-tight text-muted-foreground [overflow-wrap:anywhere]">{sub}</span>}

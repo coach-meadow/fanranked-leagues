@@ -7,6 +7,7 @@ import { siteName } from "../../league-site/identity";
  */
 import { houseTeamsOf, type RoomDraftOptions } from "./publicRooms";
 import { isFootballKind, kindInfo } from "./funRules";
+import { fieldAt } from "./jsonRead";
 
 export interface OpenFranchise { id: string; name: string | null; userId: string | null }
 
@@ -144,6 +145,11 @@ export function canChooseTeam(o: { claim: boolean; openJoin: boolean; mine: bool
 
 /** A team as the invite preview lists it (InvitePreview.members). */
 export interface InviteListMember { id: string; name: string; claimed: boolean; isMine?: boolean; rosterCount?: number | null; previousManager?: PreviousManager | null }
+
+/** The step of someone who takes a seat with the season on: the invite page's, and the desktop Welcome sheet's. */
+export const lineupStep = (cadence: "daily" | "weekly") => ({ title: "Set Your Lineup", detail: cadence === "weekly" ? "The week's lineup locks at its first pitch." : "Tonight's lineup locks at first pitch." });
+/** How often a league's lineups are set, for those words. */
+export const lineupStepCadence = (settings: unknown): "daily" | "weekly" => { const c = fieldAt(settings, "rules", "lineups", "cadence"); return c === "weekly" || c === "period" ? "weekly" : "daily"; };
 
 export interface InviteTeamRow {
   id: string; name: string;

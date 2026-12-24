@@ -5,6 +5,8 @@
  */
 import type { ConstitutionSource, PublishedArticle } from "./constitutionTemplate";
 
+import { titleCase } from "./titleCase";
+
 export const CONSTITUTION_MAX = 20_000;
 export const SUMMARY_MAX = 200;
 
@@ -80,6 +82,39 @@ export function diffLines(oldText: string, newText: string, cap = 60): LineDiff 
   const seenA = new Map<string, number>();
   for (const l of a) { const n = (seenA.get(l) ?? 0) + 1; seenA.set(l, n); if (n > (inB.get(l) ?? 0)) { removed++; if (l.trim() && changed.length < cap) changed.push({ kind: "-", line: l }); } }
   return { added, removed, changed };
+}
+
+/** One numbered article of a constitution, with its point: the first sentence, for a list that opens to the rest. */
+export interface ConstitutionArticle { n: number; title: string; body: string; point: string }
+
+/** The first sentence of an article, without its period. A dot inside "3:00 a.m. Eastern" or "$1.50" ends nothing. */
+export function articlePoint(body: string): string {
+  const line = body.trim().split("\n")[0].trim();
+  const end = line.search(/(?<!\b[A-Za-z])[.!?](?=\s+["'(]?[A-Z0-9$]|\s*$)/);
+  return (end < 0 ? line : line.slice(0, end)).trim();
+}
+
+/** Articles with something to say, each with its point. */
+const withPoint = (a: Omit<ConstitutionArticle, "point">): ConstitutionArticle => ({ ...a, point: articlePoint(a.body) });
+
+/**
+ * A constitution as its articles: the ones it was written with from League Settings, or a plain text whose paragraphs
+ * are numbered ("3. Trades. Any two teams can deal ..."). `intro` is what stands ahead of article 1 (the title line).
+ * Null for any other text, which reads as it was typed.
+ */
+export function constitutionArticles(body: string, written?: readonly PublishedArticle[] | null): { intro: string; articles: ConstitutionArticle[] } | null {
+  if (written?.length) return { intro: "", articles: written.map((a) => withPoint({ n: a.n, title: a.title, body: a.body })) };
+  const lines = body.replace(/\r\n/g, "\n").split("\n");
+  const intro: string[] = [];
+  const found: Omit<ConstitutionArticle, "point">[] = [];
+  for (const line of lines) {
+    const m = /^\s*(\d{1,2})[.)]\s+([^.:\n]{2,60})(?:[.:]\s*(.*))?$/.exec(line);
+    if (m && Number(m[1]) === found.length + 1) found.push({ n: Number(m[1]), title: titleCase(m[2].trim()), body: m[3] ?? "" });
+    else if (found.length) found[found.length - 1].body += `\n${line}`;
+    else intro.push(line);
+  }
+  const articles = found.map((a) => withPoint({ ...a, body: a.body.trim() }));
+  return articles.length >= 2 && articles.every((a) => a.body) ? { intro: intro.join("\n").trim(), articles } : null;
 }
 
 /**

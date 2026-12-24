@@ -1,4 +1,3 @@
-import { siteName } from "../../../../../league-site/identity";
 /**
  * My Team (the Settings tab, every league kind): Three headed groups: Identity (image, name, abbreviation, team color),
  * Notifications (All Notifications, then the In App and Push, Email and Push lists, Discord and the folded inbox) and
@@ -10,13 +9,8 @@ import { siteName } from "../../../../../league-site/identity";
  * pinned footer with Get Help. Its groups narrow to the shell's content column (settingsShell.css).
  */
 import { discordForKind } from "@shared/hosted/discord";
-import { isFootballKind } from "@shared/hosted/funRules";
-import { errMsg } from "@/lib/errMsg";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { invalidateLeague } from "./leagueKeys";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { TeamBlock, EmptyState } from "./AppShell";
 import { TEAM_NAME_MAX } from "@shared/hosted/names";
@@ -25,64 +19,31 @@ import { CO_MANAGER_COPY } from "@shared/hosted/coManagers";
 import { fmtWhenEt } from "@shared/hosted/etTime";
 import { EXPORT_DATASETS, EXPORT_LABELS } from "@shared/hosted/csv";
 import {
-  NOTIFY_TIPS, alertRowsFor, allNotificationsPatch, allNotificationsState, emailRowsFor, pushRows, resolvedPrefs, switchOn,
-  type NotifyPrefs,
+  NOTIFY_TIPS, allNotificationsPatch, switchOn,
 } from "@shared/hosted/notifyDefaults";
 import { headlineCase } from "../phone/screens/h4words";
 
-import { usePushDevice, useSiteEmails } from "./PushSettings";
+import { DESK_INPUT } from "./deskForm";
 import { DiscordLinkCard } from "./DiscordLinkCard";
-import { INBOX_EMPTY_LINE, useInbox } from "./Inbox";
+import { INBOX_EMPTY_LINE, inboxLine, useInbox } from "./Inbox";
+import type { usePushDevice } from "./PushSettings";
 import { TeamManagersCard } from "./TeamManagers";
 import { gamePages } from "@/lib/gamePages";
 import { LeaveLeague } from "./LeaveLeague";
 import { GetHelpLink, discordInviteOf, hasHelp } from "./GetHelp";
-import { downloadExport } from "./ExportsPanel";
 import { DownMark, HelpMark, InboxMark, MtCardHead, MtSwitch, MtSwitchRow, TapButton, TapNote, useTap } from "./myTeamParts";
 import { SettingsShell, ShellRail } from "./SettingsShell";
 import { useSheetDocked } from "./StepFrame";
 import { teamColorName, teamSheetGroups, type TeamSheetGroup } from "./teamSheet";
 import { teamInitials } from "./teamInitials";
+import {
+  DEVICE_ROW, IMAGE_NOTE, COLOR_NOTE, NAME_RULES, NO_COLOR_SWATCH_BG, cleanAbbrev, noPushReason, squareBlob, uploadImage, useTeamColorPick, useTeamSettings,
+  type Run, type TeamSettingsMeta,
+} from "./teamSettingsState";
+
+export { NO_COLOR_SWATCH_BG, cleanAbbrev, squareBlob, uploadImage };
 
 
-/** Center-crop to a square and downscale to `size` px; returns a PNG (transparent sources) or JPEG blob. */
-export async function squareBlob(file: File, size = 256): Promise<Blob> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Could not read that image")); i.src = url; });
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
-    const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
-    const c = document.createElement("canvas"); c.width = size; c.height = size;
-    const ctx = c.getContext("2d")!; ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-    const type = file.type === "image/png" || file.type === "image/webp" ? "image/png" : "image/jpeg";
-    return await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Could not encode the image"))), type, 0.88));
-  } finally { URL.revokeObjectURL(url); }
-}
-
-export async function uploadImage(path: string, blob: Blob) {
-  const { supabase } = await import("@/lib/supabase");
-  const { data } = await supabase.auth.getSession();
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": blob.type, ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}) }, body: blob, credentials: "include" });
-  if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error ?? `Upload failed (${res.status})`); }
-  return res.json();
-}
-
-/** A team abbreviation as typed: capitals and digits only. */
-export const cleanAbbrev = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
-
-/** The No Color swatch: white with a red diagonal. */
-export const NO_COLOR_SWATCH_BG = "linear-gradient(135deg, #fff 45%, #d33 45%, #d33 55%, #fff 55%)";
-const NO_COLOR_SWATCH = NO_COLOR_SWATCH_BG;
-
-
-/** The line under Save Name (the name rules), behind its (i). */
-const NAME_RULES = `Name up to ${TEAM_NAME_MAX} characters; abbreviation 2 to 4 letters, shown on the draft board and tight rows. Both are checked for language that is not allowed on ${siteName()}.`;
-const IMAGE_NOTE = "PNG, JPEG or WebP. Cropped to a square.";
-const COLOR_NOTE = "Fills the team block on your Team page. Everyone in the league sees it.";
-const DEVICE_ROW = { label: "Push on This Device", hint: "Notifications reach this phone or browser even with the site closed." };
-
-type Run = (fn: () => Promise<unknown>, ok: string) => Promise<void>;
 type PreviewTeam = { name: string; initials: string; logo: string | null; sub: string; line?: { value: string; sub: string } };
 
 /** A hidden file input and the button that opens it; the picked image is squared and uploaded by `onPick`. */
@@ -115,28 +76,8 @@ function ImageControl({ logo, initials, busy, onPick, onClear }: { logo: string 
  * previews while it moves and saves once it closes. The colors themselves come from shared/hosted/teamColor.ts.
  */
 function TeamColorPicker({ leagueId, saved, busy, run, preview }: { leagueId: string; saved: string | null; busy: boolean; run: Run; preview: PreviewTeam }) {
-  // The pick in hand (preview, pressed swatch, color input) until the league reloads with it; undefined = the saved color.
-  const [draft, setDraft] = useState<string | null | undefined>(undefined);
-  const shown = draft !== undefined ? draft : saved;
+  const { shown, setDraft, save, pick } = useTeamColorPick({ leagueId, saved, busy, run });
   const tap = useTap();
-  const save = (next: string | null) => {
-    if (busy) return;
-    if (next === saved) { setDraft(undefined); return; }
-    void run(async () => {
-      setDraft(next);
-      try { await apiRequest("PUT", `/api/hosted/leagues/${leagueId}/fun/team/color`, { color: next }); }
-      catch (e) { setDraft(undefined); throw e; }
-    }, next ? "Team color saved" : "Team color removed");
-  };
-  // React's onChange on a color input is the native input event (every move); the native change event is the close.
-  const pick = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const el = pick.current;
-    if (!el) return;
-    const commit = () => save(normalizeTeamColor(el.value));
-    el.addEventListener("change", commit);
-    return () => el.removeEventListener("change", commit);
-  });
   const inputId = useId();
   const colorName = teamColorName(shown);
   return (
@@ -149,7 +90,7 @@ function TeamColorPicker({ leagueId, saved, busy, run, preview }: { leagueId: st
       <div className="swat mt-3" role="group" aria-label="Team color">
         {TEAM_COLOR_SWATCHES.map((s) => (
           <button key={s.name} type="button" aria-pressed={s.hex === shown} aria-label={s.name} title={s.name} onClick={() => save(s.hex)}
-            className={s.hex === shown ? "on" : ""} style={{ background: s.hex ?? NO_COLOR_SWATCH }} />
+            className={s.hex === shown ? "on" : ""} style={{ background: s.hex ?? NO_COLOR_SWATCH_BG }} />
         ))}
       </div>
       <div className="anycol">
@@ -190,8 +131,7 @@ function InboxFold({ leagueId, emptyLine }: { leagueId: string; emptyLine?: stri
   const [open, setOpen] = useState(false);
   const q = useInbox(leagueId);
   const items = q.data?.items ?? [];
-  const newest = items.reduce<string | null>((t, n) => (!t || new Date(n.at) > new Date(t) ? n.at : t), null);
-  const sub = q.isLoading ? "Loading" : items.length === 0 ? "Nothing yet" : `${items.length} notice${items.length === 1 ? "" : "s"}, newest ${new Date(newest!).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}`;
+  const sub = q.isLoading ? "Loading" : inboxLine(items);
   return { open, button: (
     <button type="button" className="dc inboxbtn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <span className="ico"><InboxMark /></span>
@@ -217,11 +157,11 @@ function InboxFold({ leagueId, emptyLine }: { leagueId: string; emptyLine?: stri
 }
 
 /** One quiet-hours field: "Not set" until it has a time (A's look), the browser's time picker once tapped. */
-function QuietField({ label, aria, value, save }: { label: string; aria: string; value: string; save: (v: string) => void }) {
+export function QuietField({ label, aria, value, save, desk = false }: { label: string; aria: string; value: string; save: (v: string) => void; /** The league's desktop page, which draws the box itself. */ desk?: boolean }) {
   const [editing, setEditing] = useState(false);
   return (
-    <label className="field"><span>{label}</span><span className="time">
-      <input type={editing || value ? "time" : "text"} placeholder="Not set" aria-label={aria} defaultValue={value}
+    <label className={desk ? "block" : "field"}><span className={desk ? "mb-1.5 block text-[12px] font-semibold text-muted-foreground" : undefined}>{label}</span><span className={desk ? "block" : "time"}>
+      <input type={editing || value ? "time" : "text"} placeholder="Not set" className={desk ? DESK_INPUT : undefined} aria-label={aria} defaultValue={value}
         onFocus={() => setEditing(true)} onBlur={(e) => { setEditing(false); if (e.target.value !== value) save(e.target.value); }} />
     </span></label>
   );
@@ -239,20 +179,10 @@ function QuietHours({ from, to, save }: { from: string; to: string; save: (patch
 
 /** Push on This Device: this browser's subscription (usePushDevice), or why it cannot have one. */
 function DeviceRow({ device }: { device: ReturnType<typeof usePushDevice> }) {
-  const why = !device.enabled ? "Push from the website opens once the site's push keys are set."
-    : !device.supported ? "This browser cannot receive push. On a phone, add the site to the home screen first."
-    : null;
+  const why = noPushReason(device);
   if (why) return <MtSwitchRow label={DEVICE_ROW.label} hint={why} control={<span className="q">Not Here</span>} />;
   return <MtSwitchRow label={DEVICE_ROW.label} hint={DEVICE_ROW.hint} on={!!device.on} disabled={device.busy} onChange={(v) => { if (!device.busy) void device.flip(v); }} />;
 }
-
-/** Flip a nested key in a prefs patch onto the shown prefs (what the switches read while a save is on its way). */
-function applyPatch(p: NotifyPrefs, patch: Record<string, any>): NotifyPrefs {
-  return { ...p, ...patch, push: { ...p.push, ...(patch.push ?? {}) }, email: { ...p.email, ...(patch.email ?? {}) } } as NotifyPrefs;
-}
-
-/** The Managers card's answer (TeamManagers.tsx), for the Team Sheet: the same query, read from the same cache. */
-type ManagersSeats = { ready: boolean; max: number; managers: { you: boolean; role: "owner" | "co_manager" }[] };
 
 /** The Team Sheet: one box, a group per My Team group, each row a setting and its answer. */
 function TeamSheetBox({ name, line, groups }: { name: string; line: string; groups: TeamSheetGroup[] }) {
@@ -266,8 +196,6 @@ function TeamSheetBox({ name, line, groups }: { name: string; line: string; grou
   );
 }
 
-type Meta = { league: { id: string; name: string; logoUrl?: string | null; kind?: string | null; seasonYear?: number }; franchises: { id: string; name: string; logoUrl?: string | null; color?: string | null; abbrev?: string | null }[]; myFranchiseId: string | null; isCommissioner: boolean; isOwner?: boolean; myFranchiseIds?: string[]; notifyPrefs?: Partial<NotifyPrefs> };
-
 /**
  * `prefsOnly`: just the Notifications group (the site pool, where members have no team name, logo or leave).
  * `previewLine`: the team's points line for the Team Color preview, where the page has it (the dynasty standings).
@@ -277,53 +205,16 @@ type Meta = { league: { id: string; name: string; logoUrl?: string | null; kind?
 export function TeamSettings({ meta: m, compact, prefsOnly, previewLine, leave, exports, help, frame }: { meta: any; compact?: boolean; prefsOnly?: boolean; previewLine?: { value: string; sub: string }; leave?: boolean; exports?: boolean; help?: boolean;
   /** The Settings tab: draw in the fixed Settings shell, with the My Team / League Settings switch in its bar (none for a manager). */
   frame?: { seg: ReactNode | null } }) {
-  const meta = m as Meta;
-  const { toast } = useToast();
-  const qc = useQueryClient();
-  const mine = meta.franchises.find((f) => f.id === meta.myFranchiseId) ?? null;
-  const kind = meta.league?.kind ?? undefined;
-  const emails = useSiteEmails();
-  const who = { commissioner: !!meta.isCommissioner, email: emails };
-  // A save in flight shows at once; the league's reload replaces it (or a failed save drops it).
-  const [pending, setPending] = useState<Record<string, any> | null>(null);
-  const saved = resolvedPrefs(kind, meta.notifyPrefs);
-  const savedKey = JSON.stringify(meta.notifyPrefs ?? null);
-  useEffect(() => { setPending(null); }, [savedKey]);
-  const prefs = pending ? applyPatch(saved, pending) : saved;
-  const [busy, setBusy] = useState(false);
-  const refresh = () => invalidateLeague(qc, meta.league.id);
-  const run: Run = async (fn, ok) => {
-    setBusy(true);
-    try { await fn(); refresh(); toast({ title: ok }); }
-    catch (e: any) { toast({ title: "Not saved", description: errMsg(e), variant: "destructive" }); }
-    finally { setBusy(false); }
-  };
-  const savePrefs = (patch: Record<string, any>, ok: string) => {
-    setPending((p) => {
-      const base = p ?? {};
-      return { ...base, ...patch, push: { ...(base.push ?? {}), ...(patch.push ?? {}) }, email: { ...(base.email ?? {}), ...(patch.email ?? {}) } };
-    });
-    return run(async () => {
-      try { await apiRequest("PUT", `/api/hosted/leagues/${meta.league.id}/fun/notify-prefs`, patch); }
-      catch (e) { setPending(null); throw e; }
-    }, ok);
-  };
-  const flip = (patch: Record<string, any>, on: boolean) => savePrefs(patch, on ? "Turned on" : "Turned off");
-  const all = allNotificationsState(kind, prefs, who);
+  const meta = m as TeamSettingsMeta;
+  const { mine, kind, who, emails, prefs, busy, run, savePrefs, flip, all, device, alerts, email, push, seats, expBusy, exportCsv } = useTeamSettings(meta, { readSeats: !!frame });
   const allTap = useTap();
-  const device = usePushDevice();
-  const alerts = alertRowsFor(kind, undefined, who);
-  const email = emailRowsFor(kind, who);
-  const push = pushRows(isFootballKind(kind));
   const inbox = InboxFold({ leagueId: meta.league.id, emptyLine: gamePages(kind)?.inboxEmpty });
   // In the shell Get Help moves from the Identity head to the rail and the footer.
   const helpLink = help && !frame && hasHelp(discordInviteOf(meta.league)) ? <GetHelpLink leagueName={meta.league.name} discordUrl={discordInviteOf(meta.league)} look={{ className: "help", icon: <HelpMark /> }} /> : null;
-  const [expBusy, setExpBusy] = useState<string | null>(null);
   // The shell's state: the sheet beside the content or behind its strip, the group the rail marks.
   const docked = useSheetDocked();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [groupOn, setGroupOn] = useState("identity");
-  const seats = useQuery<ManagersSeats>({ queryKey: [`/api/hosted/leagues/${meta.league.id}/teams/${mine?.id ?? ""}/managers`], enabled: !!frame && !!mine });
   useEffect(() => {
     if (!frame) return;
     // The group whose head has passed under the bar is the one on screen.
@@ -414,7 +305,7 @@ export function TeamSettings({ meta: m, compact, prefsOnly, previewLine, leave, 
       <div className="cardbody">
         <div className="exp">
           {EXPORT_DATASETS.map((d) => (
-            <button key={d} type="button" disabled={expBusy != null} onClick={() => downloadExport(meta.league.id, meta.league.name, meta.league.seasonYear ?? new Date().getFullYear(), d, setExpBusy, toast)}>
+            <button key={d} type="button" disabled={expBusy != null} onClick={() => exportCsv(d)}>
               <span>{expBusy === d ? "Preparing" : headlineCase(EXPORT_LABELS[d])}</span><em>CSV</em>
             </button>
           ))}

@@ -53,7 +53,7 @@ import {
 } from "@shared/hosted/historyParts";
 
 /** Bump when any part's shape or rules change: every ETag moves with it. */
-export const HISTORY_PARTS_VERSION = 4;
+export const HISTORY_PARTS_VERSION = 5;
 export const HISTORY_TTL_MS = 30 * 60_000;
 const MB = 1024 * 1024;
 

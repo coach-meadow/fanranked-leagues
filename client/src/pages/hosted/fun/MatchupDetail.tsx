@@ -130,7 +130,7 @@ export function splitRows(rows: any[], pitcher: boolean): { top: any[]; rest: an
 export const leadOf = (line: StatLine, pitcher: boolean) => pitcher ? fmtIp(derivedStat("IP", line) ?? 0) : `${Number(line?.H ?? 0)}/${Number(line?.AB ?? 0)}`;
 
 /** Positions the roster way: DH only when it is all a player has, three at most. */
-const posText = (positions: any) => { const list: string[] = Array.isArray(positions) ? positions.map(String) : []; const noDh = list.filter((x) => x.toUpperCase() !== "DH"); return (noDh.length ? noDh : list).slice(0, 3).join(", "); };
+export const posText = (positions: any) => { const list: string[] = Array.isArray(positions) ? positions.map(String) : []; const noDh = list.filter((x) => x.toUpperCase() !== "DH"); return (noDh.length ? noDh : list).slice(0, 3).join(", "); };
 
 /**
  * The player column is as wide as the longest name in the table, measured in
@@ -292,6 +292,14 @@ function BoxPhone({ d, cats, flip = false, mine = false, sctx }: { d: any; cats:
   );
 }
 
+export interface CatRow { cat: string; a: any; b: any; lead: "a" | "b" | null }
+/** The week's category rows: the result's own, or while it runs the swings and the rest of the board. */
+export function matchupCatRows(d: any): CatRow[] {
+  const r = d.result;
+  return r?.kind === "h2h_categories" && r.perCategory ? r.perCategory.map((c: any) => ({ cat: c.cat, a: c.a, b: c.b, lead: c.winner === "a" || c.winner === "b" ? c.winner : null }))
+    : [...(d.swings ?? []).map((e: any) => ({ cat: e.cat, a: e.a, b: e.b, lead: e.winner === "a" || e.winner === "b" ? e.winner : null })), ...((d.intel?.swing ?? []) as any[]).filter((s) => !(d.swings ?? []).some((e: any) => e.cat === s.cat)).map((s) => ({ cat: s.cat, a: s.a, b: s.b, lead: null }))];
+}
+
 export function MatchupDetail({ leagueId, matchup, compact, onTeam, cats: catsProp, viewerId = null, recLine, oneWin = false, weekNav, deskSide }: { leagueId: string; matchup: any; compact: boolean; onTeam?: (id: string) => void; cats?: string[]; viewerId?: string | null; recLine?: (fid: string) => string | null; /** h2hMode most_categories: the head shows a Win, Loss or Tie pill a side */ oneWin?: boolean; /** Desktop points matchup: the week stepper, in the control line. */ weekNav?: PointsWeekNav; /** Desktop points matchup: the side column under the summary (the week's matchups). */ deskSide?: ReactNode }) {
   const q = useMatchupRecap(leagueId, matchup);
   const d = q.data;
@@ -304,8 +312,7 @@ export function MatchupDetail({ leagueId, matchup, compact, onTeam, cats: catsPr
   // League scoring (custom categories, lowest-wins keys) so each player's cells evaluate like the matchup does.
   const sctx = scoringContext(d.scoring ?? {});
   const r = d.result;
-  const rows = r?.kind === "h2h_categories" && r.perCategory ? r.perCategory.map((c: any) => ({ cat: c.cat, a: c.a, b: c.b, lead: c.winner === "a" || c.winner === "b" ? c.winner : null }))
-    : [...(d.swings ?? []).map((e: any) => ({ cat: e.cat, a: e.a, b: e.b, lead: e.winner === "a" || e.winner === "b" ? e.winner : null })), ...((d.intel?.swing ?? []) as any[]).filter((s) => !(d.swings ?? []).some((e: any) => e.cat === s.cat)).map((s) => ({ cat: s.cat, a: s.a, b: s.b, lead: null }))];
+  const rows = matchupCatRows(d);
   // On the phone the viewer reads first, in navy; without a viewer in the matchup, the leader does.
   const mine = !!viewerId && (matchup.franchiseA === viewerId || matchup.franchiseB === viewerId);
   const aScore = r ? (r.kind === "h2h_points" ? Number(r.a) : Number(r.wins ?? 0)) : 0;

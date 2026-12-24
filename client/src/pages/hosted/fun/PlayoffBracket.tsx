@@ -4,7 +4,7 @@
  * under League settings, Season. Rounds start and advance on their own from
  * the nightly job; the controls are for the commissioner who will not wait.
  */
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -13,17 +13,21 @@ import { Card, CardHead } from "./DesktopShell";
 import { errMsg } from "./Sheet";
 import { useFramePad, useLeagueFrame } from "./leagueFrame";
 import { BracketTree, type BracketTeamLook } from "./BracketTree";
+import { ProjectedBracket, useSeeds } from "./ProjectedBracket";
 import { MatchupSheet } from "./MatchupSheet";
 import { bracketOptions, playoffControls, playoffRoundName, sideOptionHint, sideWon, scoreText } from "@shared/hosted/bracket";
 import { withLive } from "./liveMatchup";
-import { BRACKET_INFO, bracketGroups, bracketIntro, bracketPlaceLine, bracketStatusLine } from "./bracketView";
+import { BRACKET_INFO, bracketGroups, bracketIntro, bracketPlaceLine, bracketShapeLine, bracketStatusLine } from "./bracketView";
+import { playoffDates } from "@shared/hosted/bracketTree";
+import { fmtIsoMonthDay } from "@shared/hosted/etTime";
+import { plural } from "@shared/hosted/ordinal";
 
 type Ctx = { leagueId: string; isCommissioner: boolean; seasonYear: number };
 
 /** "card": inside the League tab's Standings card, with no head of its own. */
 type Frame = "phone" | "desktop" | "settings" | "card";
 
-export function BracketPanel({ ctx, fname, live, frame, controls = false, team, myFranchiseId }: { ctx: Ctx; fname: (id: string) => string; live?: { week: number; matchups: any[] } | null; frame: Frame; controls?: boolean; team?: BracketTeamLook; /** The viewer's team, tinted on the League tab. */ myFranchiseId?: string | null }) {
+export function BracketPanel({ ctx, fname, live, frame, controls = false, team, myFranchiseId, toChampion = false, tabs, league }: { /** With it, a desktop card draws the bracket as it would start today, before the first round exists. */ league?: any; ctx: Ctx; fname: (id: string) => string; live?: { week: number; matchups: any[] } | null; frame: Frame; controls?: boolean; team?: BracketTeamLook; /** The viewer's team, tinted on the League tab. */ myFranchiseId?: string | null; /** The desktop Matchups tab: the bracket ends at its champion, and the head says its size. */ toChampion?: boolean; /** The desktop Matchups tab: its views, under the card's head. */ tabs?: ReactNode }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const { data, error } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/playoffs`] });
@@ -48,6 +52,7 @@ export function BracketPanel({ ctx, fname, live, frame, controls = false, team, 
   };
 
   const rounds: any[] = data?.rounds ?? [];
+  const projected = useSeeds(league ?? {}, boxed && !!league && !!data?.configured && rounds.length === 0, false);
   const configured = Boolean(data?.configured);
   if (error) return says ? <div className={`${pad} py-3 text-[13px] text-destructive`}>The bracket did not load. {errMsg(error)}</div> : null;
   if (!data) return says ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading.</div> : null;
@@ -61,7 +66,9 @@ export function BracketPanel({ ctx, fname, live, frame, controls = false, team, 
   const placeLine = bracketPlaceLine(data, fname);
   const introLine = bracketIntro(data, fmtDay);
 
-  const intro = introLine ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>{introLine}</div> : null;
+  // Before the first round: the bracket as it stands today, with how the playoffs run behind the "i".
+  const ahead = boxed && league && introLine && data.startsOn && projected.seeded.length > 1;
+  const intro = introLine && !ahead ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>{introLine}</div> : null;
 
   const controlRow = controls && ctx.isCommissioner ? (
     <div className={`${frame === "phone" ? "grid gap-2" : "flex flex-wrap items-center gap-2"} ${pad} pb-3`}>
@@ -71,15 +78,26 @@ export function BracketPanel({ ctx, fname, live, frame, controls = false, team, 
     </div>
   ) : null;
 
-  const body = rounds.length === 0 ? null : (
+  // The Matchups tab: the champion's box closes the bracket, so the line over it keeps only the other places.
+  const titleBox = boxed && toChampion;
+  const lastDay = rounds.length || ahead ? playoffDates({ config: cfg, startsOn: data.startsOn, rounds }).at(-1)?.date : null;
+  const seedLine = data.champion ? [seeds[data.champion] ? `${seeds[data.champion]} seed` : "", team?.(data.champion)?.record ?? ""].filter(Boolean).join(", ") : "";
+  const otherPlaces = [data.consolationChampion ? `Consolation: ${fname(data.consolationChampion)}` : "", placeLine.replace(/ · /g, ", ")].filter(Boolean).join(", ");
+  const body = ahead ? (
     <div className={`${pad} py-3`}>
-      {champion && (
+      {projected.held && tab === "open" && <div className="mb-3 text-[12px] text-muted-foreground">{projected.line}</div>}
+      <ProjectedBracket league={league} seeds={projected} startsOn={String(data.startsOn).slice(0, 10)} fname={fname} team={team} me={myFranchiseId ?? null} stacked={tab === "open"} champion={titleBox ? { id: null, line: lastDay ? `Decided ${fmtIsoMonthDay(lastDay)}` : "" } : undefined} />
+    </div>
+  ) : rounds.length === 0 ? null : (
+    <div className={`${pad} py-3`}>
+      {titleBox && champion && otherPlaces && <div className="mb-3 text-[12px] text-muted-foreground">{otherPlaces}</div>}
+      {champion && !titleBox && (
         <div className="mb-3 flex items-baseline gap-2">
           <span className="font-display text-[22px] leading-none">Champion: {champion}</span>
           <span className="text-[12px] text-muted-foreground">{ctx.seasonYear}{data.consolationChampion ? ` · Consolation: ${fname(data.consolationChampion)}` : ""}{placeLine ? ` · ${placeLine}` : ""}</span>
         </div>
       )}
-      {boxed ? <BracketTree rounds={rounds.map((r: any) => ({ round: r.round, matchups: r.matchups.map((m: any) => withLive(live, m)) }))} config={cfg} seeds={seeds} toiletSeeds={data.toiletSeeds} fname={fname} team={team} me={myFranchiseId} stacked={tab === "open"} onOpen={setOpen} /> :
+      {boxed ? <BracketTree rounds={rounds.map((r: any) => ({ round: r.round, matchups: r.matchups.map((m: any) => withLive(live, m)) }))} config={cfg} seeds={seeds} toiletSeeds={data.toiletSeeds} fname={fname} team={team} me={myFranchiseId} stacked={tab === "open"} champion={titleBox ? { id: data.champion ?? null, line: data.champion ? seedLine : lastDay ? `Decided ${fmtIsoMonthDay(lastDay)}` : "" } : undefined} onOpen={setOpen} /> :
       <div className={compact ? "flex flex-col gap-4" : "overflow-x-auto"}>
         <div className={compact ? "contents" : "grid gap-4"} style={compact ? undefined : { gridTemplateColumns: `repeat(${rounds.length}, minmax(200px, 1fr))` }}>
           {rounds.map((r: any) => {
@@ -123,7 +141,7 @@ export function BracketPanel({ ctx, fname, live, frame, controls = false, team, 
 
   if (frame === "phone") return <><Section label="Playoffs" />{intro}{body}</>;
   // Oct 5 2026: the Bebas card head every desktop card uses (was a 15px bold line).
-  if (frame === "desktop") return <Card><CardHead title="Playoffs" info={boxed && rounds.length > 0 ? <BracketInfo config={cfg} /> : undefined} />{intro}{body}</Card>;
+  if (frame === "desktop") return <Card><CardHead title={titleBox && champion ? `${ctx.seasonYear} Playoffs` : "Playoffs"} right={titleBox && tab === "navy" ? <span className="text-[12px] text-muted-foreground">{champion ? plural(teams, "Team") : [bracketShapeLine({ ...cfg, teams }), ahead ? projected.line : ""].filter(Boolean).join(", ")}</span> : undefined} info={boxed && (rounds.length > 0 || ahead) ? <>{ahead && <span>{introLine}</span>}<BracketInfo config={cfg} /></> : undefined} />{tabs}{intro}{body}</Card>;
   return <>{intro}{controlRow}{body}</>;
 }
 

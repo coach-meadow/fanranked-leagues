@@ -17,7 +17,9 @@ import { periodOf } from "./scoringPeriods";
 import { isLowerBetter, isPitcherStat, isPointsFormat, scoringContext } from "./scoringFormats";
 import { h2hModeOf, byeCount } from "./standings";
 import { resolveRules, dailyLineupChanges, type SavedRules } from "./rules";
-import { resolveWaiverSettings } from "./waivers";
+import { resolveWaiverSettings, runScheduleLine } from "./waivers";
+import { orderAllCats, pointValueRows } from "./categoryOrder";
+import { PAYOUTS_LABEL, payoutsLine, resolvePayouts } from "./payouts";
 import { resolveReviewPolicy, reviewModeName } from "./transactions";
 import { playoffRoundName, effectiveSideOptions } from "./bracket";
 import { bracketPlayed } from "./playoffEligibility";
@@ -57,6 +59,10 @@ export interface InviteRuleRow {
   /** The setting's help entry: the tip's title and its general words. */
   help: SettingsHelpKey | null;
   graphic: InviteRuleGraphic | null;
+  /** In a points league, what each stat is worth, for the desktop page to draw; the phone keeps the row and its tip. */
+  points?: { label: string; stats: { label: string; points: string }[] }[];
+  /** Answers the desktop page lists on rows of their own: when claims run, how the pot is split. */
+  also?: { label: string; value: string }[];
 }
 export interface InviteRuleSection { key: InviteRuleGroup; label: string; rows: InviteRuleRow[] }
 
@@ -148,11 +154,31 @@ export function inviteRuleSections(settings: unknown, input: InviteRulesInput): 
         more = `No keepers this season: every team drafts a full roster. After the season each team keeps up to ${count}.${more ? ` ${more}` : ""}`;
       }
     }
-    const row: InviteRuleRow = { key: line.label, label: line.label, value, more, help: spec.help, graphic: graphicFor(line.label, s, input) };
+    const row: InviteRuleRow = { key: line.label, label: line.label, value, more, help: spec.help, graphic: graphicFor(line.label, s, input), ...deskExtras(line.label, s) };
     groups.set(spec.group, [...(groups.get(spec.group) ?? []), row]);
   }
   const league = { leagueType: input.leagueType, settings: s };
   return GROUP_ORDER.filter((g) => groups.get(g)?.length).map((g) => ({ key: g, label: groupLabel(g, league), rows: groups.get(g)! }));
+}
+
+/** What the desktop page draws beyond the row itself. */
+function deskExtras(label: string, s: unknown): Pick<InviteRuleRow, "points" | "also"> {
+  if (label === "Scoring" && isPointsFormat(String(fieldAt(s, "scoring", "format") ?? ""))) {
+    const ctx = scoringContext(fieldAt(s, "scoring") ?? {});
+    const rows = pointValueRows(fieldAt(s, "scoring", "weights") as Parameters<typeof pointValueRows>[0], ctx);
+    const side = (pitcher: boolean) => rows.filter((r) => isPitcherStat(r.key, ctx) === pitcher).map((r) => ({ label: r.label, points: r.points }));
+    const points = [{ label: "Hitting", stats: side(false) }, { label: "Pitching", stats: side(true) }].filter((g) => g.stats.length);
+    return points.length ? { points } : {};
+  }
+  if (label === "Waiver Mode") {
+    const ws = resolveWaiverSettings(s, "dynasty");
+    return ws.mode === "continual" ? {} : { also: [{ label: "Claims Run", value: runScheduleLine(ws).replace(/^Claims run (on )?/, "").replace(/\.$/, "").replace(/^e/, "E") }] };
+  }
+  if (label === "Dues") {
+    const line = payoutsLine(resolvePayouts(s));
+    return line ? { also: [{ label: PAYOUTS_LABEL, value: line.charAt(0).toUpperCase() + line.slice(1) }] } : {};
+  }
+  return {};
 }
 
 /** settings.rules as saved, for resolveRules, which fills in whatever it leaves out. */
@@ -177,7 +203,7 @@ function graphicFor(label: string, s: unknown, input: InviteRulesInput): InviteR
 function categoriesGraphic(s: unknown): InviteRuleGraphic | null {
   const format = String(fieldAt(s, "scoring", "format") ?? "roto_5x5");
   const catsRaw = fieldAt(s, "scoring", "categories");
-  const cats: string[] = Array.isArray(catsRaw) ? catsRaw.map(String) : [];
+  const cats: string[] = Array.isArray(catsRaw) ? orderAllCats(catsRaw.map(String), scoringContext(fieldAt(s, "scoring") ?? {})) : [];
   if (isPointsFormat(format) || !cats.length) return null;
   const ctx = scoringContext(fieldAt(s, "scoring") ?? {});
   const h2h = format === "h2h_categories";

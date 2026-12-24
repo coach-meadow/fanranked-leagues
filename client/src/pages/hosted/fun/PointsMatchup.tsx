@@ -19,8 +19,9 @@ import { fmtIsoMonthDay, fmtIsoWeekday } from "@shared/hosted/etTime";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { PlayerName } from "./PlayerCard";
 import { fmtPts, fmtIp, fmtTime, etToday, posList, fmtDay } from "./AppShell";
-import { boxLine, hitterLine, pitcherLine, shortGameText, noLineText } from "./rosterRow";
+import { wholeWeekLine, boxLine, hitterLine, pitcherLine, shortGameText, noLineText } from "./rosterRow";
 import { teamDayKey } from "./prefetch";
+import { evenStatWidth } from "./leagueStats";
 import { MatchupHead, MatchupHeadDesk } from "./MatchupHead";
 
 type Side = "a" | "b";
@@ -39,15 +40,16 @@ const slotLabel = (s: string | null | undefined) => (!s ? "-" : s === "bench" ? 
 const posText = (positions: any) => posList(positions).slice(0, 3).join(", ");
 
 /** A recap box row's week line ("6-22, 3 HR, 3 RBI, 5 R" / "14.0 IP, 1 ER, 10 K, W"). */
-const weekLine = (line: StatLine, pitcher: boolean) => {
+const weekLine = (line: StatLine, pitcher: boolean, whole = false) => {
   const l = line ?? {};
+  if (whole) return wholeWeekLine({ ...l, ...(pitcher ? { IP: derivedStat("IP", l) ?? 0 } : {}) } as any, pitcher);
   return pitcher ? pitcherLine({ ...l, IP: derivedStat("IP", l) ?? 0 } as any) : hitterLine(l as any);
 };
 
 /** The week: the contributed rows, each under the slot he scored from (the server's scoredSlot). */
-function weekCells(side: any, pitcher: boolean): Cell[] {
+export function weekCells(side: any, pitcher: boolean, /** The desktop screen: every count of the week ("2 SV"), none left off. */ whole = false): Cell[] {
   const rows: any[] = (pitcher ? side?.box?.pitchers : side?.box?.hitters) ?? [];
-  return rows.filter((p) => p.contributed).map((p) => ({ playerId: p.playerId, name: plain(p.name), team: p.team ?? null, positions: p.positions ?? [], slot: slotLabel(p.scoredSlot ?? p.slot), pts: Number(p.pts ?? 0), line: weekLine(p.line, pitcher) }));
+  return rows.filter((p) => p.contributed).map((p) => ({ playerId: p.playerId, name: plain(p.name), team: p.team ?? null, positions: p.positions ?? [], slot: slotLabel(p.scoredSlot ?? p.slot), pts: Number(p.pts ?? 0), line: weekLine(p.line, pitcher, whole) }));
 }
 
 /** The day: the rows that count, each with his game and his line; `lineOf` writes a played row's line (the points
@@ -87,7 +89,7 @@ export function ControlLine({ mode, setMode, label, onPrev, onNext, desk }: { mo
 }
 
 /** The day's points under the score: first team navy, the day's short name, second team green. */
-function DayPoints({ a, b, day, desk }: { a: number | null | undefined; b: number | null | undefined; day: string | null; desk: boolean }) {
+export function DayPoints({ a, b, day, desk }: { a: number | null | undefined; b: number | null | undefined; day: string | null; desk: boolean }) {
   if (!day || a == null || b == null) return null;
   return (
     <div className={`grid w-full items-baseline gap-2 font-extrabold tabular-nums ${desk ? "text-[14px]" : "text-[12px]"}`} style={{ gridTemplateColumns: "1fr auto 1fr" }}>
@@ -115,16 +117,16 @@ export function LineupRows({ first, second, day, desk, vals = true }: { first: C
   const badge = (c: Cell) => (c.team ? <TeamBadge team={c.team} /> : null);
   const cell = (c: Cell | null, side: Side) => {
     const right = side === "b";
-    if (!c) return <div className={`flex min-w-0 flex-col justify-center ${desk ? "px-2.5 text-[12px]" : "text-[11.5px]"} ${right ? (desk ? "items-end text-right" : "items-end pl-0.5 pr-2.5 text-right") : desk ? "" : "pl-2.5 pr-0.5"} text-muted-foreground/50`}>No starter</div>;
+    if (!c) return <div className={`flex min-w-0 flex-col justify-center ${desk ? "text-[12px]" : "text-[11.5px]"} ${right ? (desk ? "items-end pr-5 text-right" : "items-end pl-0.5 pr-2.5 text-right") : desk ? "pl-5" : "pl-2.5 pr-0.5"} text-muted-foreground${desk ? "" : "/50"}`}>No starter</div>;
     // L21: the full name on one line, never "A. Rutschman"; on the phone a long name steps down a size.
     const name = <PlayerName id={c.playerId} name={c.name} noTouchTarget />;
     if (desk) {
       return (
-        <div className={`flex min-w-0 flex-col justify-center px-2.5 py-1.5 ${right ? "items-end text-right" : ""}`}>
+        <div className={`flex min-w-0 flex-col justify-center py-2 ${right ? "items-end pr-5 text-right" : "pl-5"}`}>
           <div className={`flex items-center gap-1.5 whitespace-nowrap ${right ? "flex-row-reverse" : ""}`}>
-            <span className="text-[13px] font-bold">{name}</span>{badge(c)}{day && <span className="text-[11px] text-muted-foreground">{c.game}</span>}
+            <span className="text-[13px] font-semibold text-primary">{name}</span>{badge(c)}{day && <span className="text-[11px] text-muted-foreground">{c.game}</span>}
           </div>
-          <div className="text-[11.5px] text-foreground/80">{c.line}</div>
+          <div className="text-[12px] text-muted-foreground">{c.line}</div>
         </div>
       );
     }
@@ -142,14 +144,14 @@ export function LineupRows({ first, second, day, desk, vals = true }: { first: C
       </div>
     );
   };
-  const cols = !vals ? `minmax(0,1fr) ${desk ? 44 : 36}px minmax(0,1fr)` : desk ? "minmax(0,1fr) 48px 44px 48px minmax(0,1fr)" : "minmax(0,1fr) 40px 36px 40px minmax(0,1fr)";
+  const cols = !vals ? `minmax(0,1fr) ${desk ? 48 : 36}px minmax(0,1fr)` : desk ? "minmax(0,1fr) 58px 48px 58px minmax(0,1fr)" : "minmax(0,1fr) 40px 36px 40px minmax(0,1fr)";
   return (
     <>
       {pairs.map((r, i) => (
         <div key={`${r.slot}-${i}`} className={`grid items-stretch border-b border-border ${desk ? "min-h-[46px]" : "min-h-[58px]"}`} style={{ gridTemplateColumns: cols }}>
           {cell(r.a, "a")}
           {vals && val(r.a, r.lead, "a")}
-          <div className="grid place-items-center bg-secondary/10 text-[11px] font-extrabold text-secondary">{r.slot}</div>
+          <div className={`grid place-items-center font-extrabold text-secondary ${desk ? "bg-muted/60 text-[12px] dark:text-foreground" : "bg-secondary/10 text-[11px]"}`}>{r.slot}</div>
           {vals && val(r.b, r.lead, "b")}
           {cell(r.b, "b")}
         </div>
@@ -162,13 +164,13 @@ export function LineupRows({ first, second, day, desk, vals = true }: { first: C
 const MEDIAN_WORD: Record<MedianCell["outcome"], string> = { win: "Win", loss: "Loss", tie: "Tie" };
 
 /** One side's game against the league median: "Win +66.2", the word in the side's color on a win, muted on a loss. */
-function MedianCellText({ cell, side }: { cell: MedianCell | null; side: Side }) {
+export function MedianCellText({ cell, side }: { cell: MedianCell | null; side: Side }) {
   if (!cell) return <span>-</span>;
   const tone = cell.outcome === "win" ? (side === "a" ? "text-secondary" : "text-primary") : cell.outcome === "loss" ? "text-muted-foreground" : "text-foreground";
   return <span><b className={`font-extrabold ${tone}`}>{MEDIAN_WORD[cell.outcome]}</b> {signed(cell.margin)}</span>;
 }
 
-function Summary({ firstName, secondName, rows, desk, median }: { firstName: string; secondName: string; rows: { label: string; a: number | null | undefined; b: number | null | undefined; shade: boolean; sep?: boolean }[]; desk: boolean; /** Week, median-game leagues: the last row, each side's game against the league median (left side first). */ median?: { value: number; a: MedianCell | null; b: MedianCell | null } | null }) {
+function Summary({ firstName, secondName, rows, desk, median }: { firstName: string; secondName: string; rows: SummaryRow[]; desk: boolean; /** Week, median-game leagues: the last row, each side's game against the league median (left side first). */ median?: { value: number; a: MedianCell | null; b: MedianCell | null } | null }) {
   return (
     <div className={`tabular-nums ${desk ? "" : "mx-3 mt-3.5"}`}>
       <div className="grid items-center border-b-2 border-border text-[11px] font-bold" style={{ gridTemplateColumns: "1fr 110px 1fr" }}>
@@ -201,7 +203,7 @@ const lead = (line: StatLine, pitcher: boolean) => (pitcher ? fmtIp(derivedStat(
 const cellsOf = (line: StatLine, pitcher: boolean) => [lead(line, pitcher), ...(pitcher ? PIT_COLS : HIT_COLS).map(([k]) => String(Number(line?.[k] ?? 0)))];
 
 /** One team's box score, sorted by points: phone rows or a desktop table. */
-function TeamBox({ side, desk }: { side: any; desk: boolean }) {
+export function TeamBox({ side, desk }: { side: any; desk: boolean }) {
   const [open, setOpen] = useState<{ h: boolean; p: boolean }>({ h: false, p: false });
   const block = (pitcher: boolean) => {
     const rows: any[] = (pitcher ? side.box.pitchers : side.box.hitters) ?? [];
@@ -226,31 +228,33 @@ function TeamBox({ side, desk }: { side: any; desk: boolean }) {
       <span className="text-[10.5px] text-muted-foreground">{posText(p.positions)}</span>
     </>);
     if (desk) {
+      const w = evenStatWidth(["Pts", ...heads], [...shown, { line: total, pts: totalPts }].map((p) => [fmtPts(Number(p.pts ?? 0)), ...cellsOf(p.line, pitcher)]), { min: 62 });
       return (
-        <table key={title} className="mb-3 w-full border-collapse text-[12px] tabular-nums">
+        <table key={title} className="w-full table-fixed border-collapse text-[13px] tabular-nums">
+          <colgroup><col />{["Pts", ...heads].map((h) => <col key={h} style={{ width: w }} />)}</colgroup>
           <thead>
-            <tr className="border-b-2 border-border text-[10.5px] font-bold text-muted-foreground">
-              <th className="px-[5px] py-1 text-left">{title} <span className="font-semibold">{played}</span></th>
-              <th className="bg-secondary/10 px-[5px] py-1 text-right">Pts</th>
-              {heads.map((h) => <th key={h} className="whitespace-nowrap px-[5px] py-1 text-right">{h}</th>)}
+            <tr className="border-b border-border bg-muted/60 text-[12px] font-bold text-muted-foreground">
+              <th className="py-2 pl-5 pr-2 text-left">{title} <span className="font-semibold">{played}</span></th>
+              <th className="bg-secondary/10 px-2 py-2 text-right">Pts</th>
+              {heads.map((h) => <th key={h} className="whitespace-nowrap px-2 py-2 text-right">{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {shown.map((p) => (
               <tr key={p.playerId} className={`border-b border-border ${p.contributed ? "" : "text-muted-foreground"}`}>
-                <td className="px-[5px] py-[5px] text-left">
-                  <div className="whitespace-nowrap text-[13px] font-bold"><PlayerName id={p.playerId} name={plain(p.name)} noTouchTarget /></div>
-                  <div className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground">{p.team && <TeamBadge team={p.team} />}<span>{posText(p.positions)}</span></div>
-                  {p.capNote && <div className="text-[10.5px] text-muted-foreground">{p.capNote}</div>}
+                <td className="py-[7px] pl-5 pr-2 text-left">
+                  <div className="whitespace-nowrap text-[13px] font-semibold text-primary"><PlayerName id={p.playerId} name={plain(p.name)} noTouchTarget /></div>
+                  <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">{p.team && <TeamBadge team={p.team} />}<span>{posText(p.positions)}</span></div>
+                  {p.capNote && <div className="text-[11.5px] text-muted-foreground">{p.capNote}</div>}
                 </td>
-                <td className="bg-secondary/10 px-[5px] py-[5px] text-right font-extrabold text-secondary">{fmtPts(Number(p.pts ?? 0))}</td>
-                {cellsOf(p.line, pitcher).map((v, i) => <td key={i} className="whitespace-nowrap px-[5px] py-[5px] text-right">{v}</td>)}
+                <td className="bg-secondary/10 px-2 py-[7px] text-right font-extrabold text-secondary">{fmtPts(Number(p.pts ?? 0))}</td>
+                {cellsOf(p.line, pitcher).map((v, i) => <td key={i} className="whitespace-nowrap px-2 py-[7px] text-right">{v}</td>)}
               </tr>
             ))}
             <tr className="border-b border-border bg-card font-extrabold">
-              <td className="px-[5px] py-[5px] text-left">Total{toggle}</td>
-              <td className="px-[5px] py-[5px] text-right">{fmtPts(totalPts)}</td>
-              {cellsOf(total, pitcher).map((v, i) => <td key={i} className="px-[5px] py-[5px] text-right">{v}</td>)}
+              <td className="py-[7px] pl-5 pr-2 text-left">Total{toggle}</td>
+              <td className="px-2 py-[7px] text-right">{fmtPts(totalPts)}</td>
+              {cellsOf(total, pitcher).map((v, i) => <td key={i} className="px-2 py-[7px] text-right">{v}</td>)}
             </tr>
           </tbody>
         </table>
@@ -318,6 +322,34 @@ export function useMatchupDay(leagueId: string, matchup: any, first: Side, weekT
 /** The day's lineups are loading, or did not load. */
 export const DayWait = ({ failed }: { failed: boolean }) => <div className="px-3 py-4 text-[12px] text-muted-foreground">{failed ? "The day did not load." : "Loading the day."}</div>;
 
+export interface SummaryRow { label: string; a: number | null | undefined; b: number | null | undefined; shade: boolean; sep?: boolean }
+
+/** Where the points came from: the week's hitters, pitchers, optimal lineup and bench, or the day's, with the first
+ *  side's number first, and a median-game league's row. */
+export function pointsSummary(d: any, first: Side, { mode, dayA, dayB }: { mode: "week" | "day"; dayA: any; dayB: any }): { rows: SummaryRow[]; median: { value: number; a: MedianCell | null; b: MedianCell | null } | null } {
+  const second: Side = first === "a" ? "b" : "a";
+  const A = first === "a" ? d.a : d.b, B = first === "a" ? d.b : d.a;
+  const opt = d.optimal;
+  const rows: SummaryRow[] = mode === "week"
+    ? [
+      { label: "Hitters", a: A?.box?.hitPts, b: B?.box?.hitPts, shade: true },
+      { label: "Pitchers", a: A?.box?.pitPts, b: B?.box?.pitPts, shade: true },
+      ...(opt?.[first] && opt?.[second] ? [
+        { label: "Optimal", a: opt[first].optimal, b: opt[second].optimal, shade: false, sep: true },
+        { label: "Left on Bench", a: opt[first].bench, b: opt[second].bench, shade: false },
+      ] : []),
+    ]
+    : [
+      { label: "Hitters", a: dayA?.totals?.hitters?.starterPoints, b: dayB?.totals?.hitters?.starterPoints, shade: true },
+      { label: "Pitchers", a: dayA?.totals?.pitchers?.starterPoints, b: dayB?.totals?.pitchers?.starterPoints, shade: true },
+      { label: "Total", a: dayA?.totals?.starterPoints, b: dayB?.totals?.starterPoints, shade: true, sep: true },
+    ];
+  // median-game leagues end the week summary with each side's game against the league median.
+  const med = mode === "week" ? pointsMedianRow(d.result?.median) : null;
+  const medianRow = med ? { value: med.value, a: first === "a" ? med.a : med.b, b: first === "a" ? med.b : med.a } : null;
+  return { rows, median: medianRow };
+}
+
 export function PointsMatchup({ leagueId, d, matchup, compact, first, head, weekNav, side }: {
   leagueId: string;
   /** The recap. */
@@ -377,24 +409,7 @@ export function PointsMatchup({ leagueId, d, matchup, compact, first, head, week
     <SubBar title="Pitchers" />
     <LineupRows first={dayCells(dayA, true)} second={dayCells(dayB, true)} day desk={desk} />
   </>) : <DayWait failed={day.failed} />);
-  const opt = d.optimal;
-  const summaryRows = mode === "week"
-    ? [
-      { label: "Hitters", a: A?.box?.hitPts, b: B?.box?.hitPts, shade: true },
-      { label: "Pitchers", a: A?.box?.pitPts, b: B?.box?.pitPts, shade: true },
-      ...(opt?.[first] && opt?.[second] ? [
-        { label: "Optimal", a: opt[first].optimal, b: opt[second].optimal, shade: false, sep: true },
-        { label: "Left on Bench", a: opt[first].bench, b: opt[second].bench, shade: false },
-      ] : []),
-    ]
-    : [
-      { label: "Hitters", a: dayA?.totals?.hitters?.starterPoints, b: dayB?.totals?.hitters?.starterPoints, shade: true },
-      { label: "Pitchers", a: dayA?.totals?.pitchers?.starterPoints, b: dayB?.totals?.pitchers?.starterPoints, shade: true },
-      { label: "Total", a: dayA?.totals?.starterPoints, b: dayB?.totals?.starterPoints, shade: true, sep: true },
-    ];
-  // median-game leagues end the week summary with each side's game against the league median.
-  const med = mode === "week" ? pointsMedianRow(d.result?.median) : null;
-  const medianRow = med ? { value: med.value, a: first === "a" ? med.a : med.b, b: first === "a" ? med.b : med.a } : null;
+  const { rows: summaryRows, median: medianRow } = pointsSummary(d, first, day);
   const summary = <Summary firstName={aName} secondName={bName} rows={summaryRows} desk={desk} median={medianRow} />;
 
   if (desk) {

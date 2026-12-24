@@ -13,7 +13,7 @@ import { isPublicRoom } from "./publicRooms";
 import { effectiveSideOptions, toiletBowlFormatOf, TOILET_BOWL_RULE } from "./bracket";
 import { draftOrderBasisOf, DRAFT_ORDER_BASIS_LABELS } from "./draftOrderBasis";
 import { resolveCalendar, keyDates, phaseOn, tradesReopenOn, calendarOptsOf, PHASE_LABELS, type KeyDate } from "./calendar";
-import { orderAllCats, pointValuesBySide } from "./categoryOrder";
+import { orderAllCats, pointValueRows, pointValuesBySide } from "./categoryOrder";
 import { resolveContractAutomation } from "./contractAutomation";
 import { contractModeOn, contractRuleSentences, resolveContracts, keptSlotWords, keptFloatShareLabel, keptStaticRaiseLabel } from "./contractMode";
 import { keptModel } from "./keeperSalaryCap";
@@ -24,7 +24,7 @@ import { guillotineOn, guillotineIpSentence, resolveGuillotine } from "./guillot
 import { injuryTypesOf } from "./injuryTags";
 import { keeperRuleSentences, keeperCountLine, keeperCutKind } from "./keeperCost";
 import { keyDateUses } from "./leagueType";
-import { enforcementLines, enforcementSentence, resolveLegalityEnforcement } from "./legalityEnforcement";
+import { ENFORCEMENT_HELP, enforcementLines, enforcementSentence, resolveLegalityEnforcement } from "./legalityEnforcement";
 import { LINEUP_HIDDEN_TEXT, LINEUP_VISIBILITY_LABELS, lineupsHidden } from "./lineupVisibility";
 import { fmtMoney } from "./money";
 import { fmtIp } from "./numberFormats";
@@ -40,7 +40,7 @@ import { resolveRules, minorsCapsText, lineupRuleWords, longRoundLockLine, locks
 import { applySeasonPlan, planOpenOn, planUnit } from "./seasonPlan";
 import { capRuleRows, draftRuleRows, perTeamDues, prizeText, multiTeamOn, MULTI_TEAM_TEXT, reserveRuleText, enforcementInPlay, naRuleText, taxiRuleText, mlbTeamMaxText, MINORS_LOCK_TEXT } from "./rulesSummary";
 import { medianGameOn, medianModeOf, minGamePointsOf, zeroZeroOf, resolveExcludeGames, hasExclusions, MEDIAN_MODE_LABELS, bonusStatsOf, bonusRuleText } from "./scoringExtras";
-import { scoringContext, isLowerBetter, isPitcherStat, isPointsFormat, statShort } from "./scoringFormats";
+import { scoringContext, isLowerBetter, isPitcherStat, isPointsFormat, statName, statShort } from "./scoringFormats";
 import { resolveSeasonMode } from "./seasonMode";
 import { SETTINGS_HELP } from "./settingsHelp";
 import { SCORING_VALUE_LABEL } from "./setup";
@@ -61,6 +61,8 @@ export interface RuleBookRow {
   full: string;
   /** Quiet words the value runs on with, by layout. */
   tail?: { short?: string; full?: string };
+  /** A shorter value yet, for the desktop Rules tab's narrow cells, where `full` is a line or a click away. */
+  brief?: string;
   /** A plainer short value for the hosted phone only (spec H4). Today's pages and the app API keep reading `short`. */
   plain?: string;
 }
@@ -70,7 +72,12 @@ export interface RuleBookSection { key: string; title: string; desc: string; not
 export type RuleBookSlotTone = "hit" | "pit" | "bench" | "minors" | "il";
 export interface RuleBookSlot { label: string; count: number; tone: RuleBookSlotTone }
 
+/** One scored stat by name: "K", "Strikeouts", and which way wins or what it is worth. */
+export interface RuleBookStat { label: string; name: string; lower: boolean; /** Its points with a sign, in a points league; null in a category league. */ points: string | null }
+
 export interface RuleBookScoring extends RuleBookSection {
+  /** The same stats with their names, for a table: the categories, or in a points league every stat that scores. */
+  stats: { hitting: RuleBookStat[]; pitching: RuleBookStat[] };
   /** Category labels, hitting and pitching, in the league's order. */
   hitting: string[];
   pitching: string[];
@@ -96,6 +103,20 @@ export interface RuleBookRosters extends RuleBookSection {
   minors: number;
   il: number;
   il60: number;
+  /** Every spot on a roster, reserves included. */
+  total: number;
+  /** Illegal Roster Enforcement one problem to a row, then what happens to any other; the one row in `rows` says the same in a sentence. */
+  enforcement: RuleBookRow[];
+}
+
+/** The Transactions rows a manager looks up together. */
+export type RuleBookMoveGroup = "waivers" | "adds" | "trades" | "offseason";
+const MOVE_GROUPS: readonly { key: RuleBookMoveGroup; title: string }[] = [{ key: "waivers", title: "Waivers" }, { key: "adds", title: "Adds" }, { key: "trades", title: "Trades" }, { key: "offseason", title: "Offseason" }];
+export interface RuleBookTransactions extends RuleBookSection {
+  /** The same rows by what they are about; a group with no rows is left out, and a draft and hold league has none. */
+  groups: { key: RuleBookMoveGroup; title: string; rows: RuleBookRow[] }[];
+  /** The rows in no group: who can join, several teams per manager. */
+  other: RuleBookRow[];
 }
 
 export interface RuleBook {
@@ -107,7 +128,7 @@ export interface RuleBook {
   scoring: RuleBookScoring;
   rosters: RuleBookRosters;
   cap: RuleBookSection | null;
-  transactions: RuleBookSection;
+  transactions: RuleBookTransactions;
   playoffs: RuleBookSection;
   keepers: RuleBookSection | null;
   draft: RuleBookSection | null;
@@ -195,6 +216,9 @@ function scoringSection(ctx: Ctx): RuleBookScoring {
   // Only the stats that score (pointValuesBySide: a stat worth 0 is left out), hitting then pitching, each in the one stat order.
   const { hitting: hitPoints, pitching: pitPoints } = pointValuesBySide(scoring.weights, sctx);
   const pointRows = rowsOf([hitPoints && row("Hitting Points", hitPoints), pitPoints && row("Pitching Points", pitPoints)]);
+  const statRows = (pitcher: boolean): RuleBookStat[] => (catsFormat
+    ? cats.filter((c) => isPitcherStat(c, sctx) === pitcher).map((c) => ({ label: lab(c), name: statName(c, sctx), lower: isLowerBetter(c, sctx), points: null }))
+    : pointValueRows(scoring.weights, sctx).filter((r) => isPitcherStat(r.key, sctx) === pitcher).map((r) => ({ label: r.label, name: statName(r.key, sctx), lower: false, points: r.points })));
   const { short: lineupShort, text: lineupText } = lineupRuleWords(rules, s);
   const moveUnit = rules.lineups.cadence === "weekly" ? "week" : "period";
   // Scoring extras: the league median game, excluded games and dates, stat caps by position.
@@ -242,6 +266,7 @@ function scoringSection(ctx: Ctx): RuleBookScoring {
     desc: `${format}.${catsFormat && cats.length ? ` ${cats.length} categories. ${mostCats ? (opponentsPerPeriodOf(s) > 1 ? "Each game, the team that wins more categories wins the matchup." : "Each week, the team that wins more categories wins the matchup.") : rotoSeason ? ROTO_SCORING_SENTENCE : "Each week, every category is one win, loss or tie."}` : ""}`,
     hitting: cats.filter((c) => !isPitcherStat(c, sctx)).map(lab),
     pitching: cats.filter((c) => isPitcherStat(c, sctx)).map(lab),
+    stats: { hitting: statRows(false), pitching: statRows(true) },
     points: hitPoints || pitPoints ? row(SETTINGS_HELP.pointsPerStat.label, [hitPoints && `Hitting: ${hitPoints}`, pitPoints && `Pitching: ${pitPoints}`].filter(Boolean).join(". ")) : null,
     pointRows,
     lowerWins: lower.length > 0 ? `Lower wins: ${lower.join(", ")}.` : null,
@@ -345,22 +370,26 @@ function rostersSection({ input, s, rules }: Ctx): RuleBookRosters {
   const illegalMoves = legalEnf.allowIllegal ? "Allowed; the enforcement above applies" : "Refused";
   const spot = (label: string, count: number, tone: RuleBookSlotTone): RuleBookSlot[] => (count > 0 ? [{ label, count, tone }] : []);
   return {
-    key: "rosters", title: "Rosters", starters, hitters, bench, minors, il, il60,
+    key: "rosters", title: "Rosters", starters, hitters, bench, minors, il, il60, total: spots.all,
+    enforcement: enforced.length ? [
+      ...enforced.map((l) => row(l.label, l.modeLabel, l.mode === "points_penalty" ? `${ENFORCEMENT_HELP[l.mode]} The points penalty is ${legalEnf.penaltyPoints} points per day.` : ENFORCEMENT_HELP[l.mode])),
+      row("Any Other Illegal Roster", "Notice only", "The manager gets a notice. Nothing else happens."),
+    ] : [row(SETTINGS_HELP.illegalRosterMode.label, enforceShort, enforceText)],
     desc: spots.starters ? `${rosterSpotsLine(spots)}. ${spots.all} roster spots in all.${poolShortText ? ` ${poolShortText}.` : ""}` : "Roster spots are not set yet.",
     note: starters ? `${starters} start · ${bench} bench${minors ? ` · ${minors} minors` : ""}${il ? ` · ${il} IL` : ""}${poolShortText ? ` · ${poolShortText}` : ""}` : poolShortText ?? null,
     slots: starters > 0 ? [...lineupKeys.map((k): RuleBookSlot => ({ label: k, count: n(k), tone: isPitcherSlot(k) ? "pit" : "hit" })), ...spot("BN", bench, "bench"), ...spot("MiLB", minors, "minors"), ...spot("IL", il, "il"), ...spot("IL60", il60, "il"), ...spot("RES", resSpots, "bench")] : [],
     rows: rowsOf([
-      il > 0 && row("IL Spots", ilShort, ilText),
+      il > 0 && { ...row("IL Spots", ilShort, ilText), brief: `${il}, ${IL_QUALIFIES_LABELS[rules.roster.il.qualifies].replace(/^Any/, "any")}` },
       il60 > 0 && row("60-Day IL Spots", `${il60}, for players on the MLB 60-day IL only`, `${il60}. ${SETTINGS_HELP.slotIl60.help}`),
       injuryText && row(SETTINGS_HELP.injuryTypes.label, injuryText, `The commissioner can tag a player: ${injuryText}.`),
       customText && row(SETTINGS_HELP.customSlots.label, customText, `Starting spots set by the commissioner: ${customText}.`),
       naSpots > 0 && row("NA Spots", `${naSpots}. ${naText.short}. They do not score`, `${naSpots} NA spot${naSpots === 1 ? "" : "s"}. ${naText.full}`),
       taxiSpots > 0 && row("Taxi Spots", `${taxiSpots}. ${taxiText}`, `${taxiSpots} taxi spot${taxiSpots === 1 ? "" : "s"}. ${taxiText}`),
-      minors > 0 && row("Minors Spots", minorsShort, minorsText),
+      minors > 0 && { ...row("Minors Spots", minorsShort, minorsText), brief: `${minors}, ${mr.rule === "prospect" ? "prospect flag only" : `under ${mr.abMax} AB or ${mr.ipMax} IP`}` },
       minors > 0 && mr.locked && row(SETTINGS_HELP.minorsLocked.label, "Locked until he graduates", MINORS_LOCK_TEXT),
       resSpots > 0 && row(SETTINGS_HELP.slotReserve.label, `${resSpots}. Any player. They do not score`, `${resSpots} Reserve spot${resSpots === 1 ? "" : "s"}. ${SETTINGS_HELP.slotReserve.help}`),
       !isDefaultReserveRoster(reserveRoster) && row(SETTINGS_HELP.reserveRoster.label, reserveRosterText, `${reserveRosterText}. ${RESERVE_ROSTER_RULE}${benchIsReserve(reserveRoster) ? " The Active Roster is the lineup, and no lineup move or automatic lineup may put it over the Active Roster Cap." : ""}`),
-      (il + il60 + minors + naSpots + taxiSpots) > 0 && row(SETTINGS_HELP.reserveSpotRule.label, reserveRule.short, reserveRule.full),
+      (il + il60 + minors + naSpots + taxiSpots) > 0 && { ...row(SETTINGS_HELP.reserveSpotRule.label, reserveRule.short, reserveRule.full), brief: "Must qualify to get in" },
       lineupsHidden(rules) && row(SETTINGS_HELP.lineupVisibility.label, LINEUP_VISIBILITY_LABELS.own, `${LINEUP_VISIBILITY_LABELS.own}. ${LINEUP_HIDDEN_TEXT}`),
       rookiesShort && row("Rookies", rookiesShort, rookiesText),
       rules.roster.mlbTeamMax > 0 && row(SETTINGS_HELP.mlbTeamMax.label, String(rules.roster.mlbTeamMax), `${mlbTeamMaxText(rules.roster.mlbTeamMax)}. Adds, claims, trades and draft picks past it are refused; a team a real MLB trade puts over keeps scoring and is flagged in the morning roster check.`),
@@ -368,7 +397,7 @@ function rostersSection({ input, s, rules }: Ctx): RuleBookRosters {
       minActive.length > 0 && row(SETTINGS_HELP.minStarters.label, minActiveText, `Each lineup should start ${minActive.map(([k, v]) => `${v} ${k}`).join(", ")} when it locks. A short lineup is flagged by the morning roster check, and Illegal Roster Enforcement says what follows.`),
       poolShortText && row("Player Pool", poolShortText, poolText ?? poolShortText),
       copies > 1 && row(SETTINGS_HELP.copiesOfPlayer.label, String(copies), `${copiesRuleText(copies)}.`),
-      row("Offseason Rosters", offShort, offText),
+      { ...row("Offseason Rosters", offShort, offText), ...(off.expandedMax > 0 ? {} : { brief: "Same size" }) },
       columnsText && row("Roster Columns", columnsText, `Team rosters carry extra columns: ${columnsText}.`),
       row(SETTINGS_HELP.twoWayPlayers.label, TWO_WAY_LABELS[rules.roster.twoWay], TWO_WAY_RULE_TEXT[rules.roster.twoWay]),
       { ...row(SETTINGS_HELP.illegalRosterMode.label, enforceShort, enforceText), plain: enforcePlain },
@@ -388,7 +417,8 @@ function capSection({ s, teamName }: Ctx): RuleBookSection | null {
   };
 }
 
-function moveRows({ input, s, rules, cal, teamCount }: Ctx): RuleBookRow[] {
+/** Every Transactions row in the order the tab lists them, each with the group it belongs to. */
+function moveRows({ input, s, rules, cal, teamCount }: Ctx): { group: RuleBookMoveGroup; row: RuleBookRow }[] {
   const ws = resolveWaiverSettings(s, "dynasty");
   // Votes to Veto as the vote runs it: never more than the managers outside a two-team deal can cast.
   const stored = resolveReviewPolicy(s);
@@ -438,62 +468,70 @@ function moveRows({ input, s, rules, cal, teamCount }: Ctx): RuleBookRow[] {
   const modeName = (m: string) => (m === "season" ? "Season Mode" : "Offseason Mode");
   const addsClosedNow = !!sm && !sm.addsOpen;
   const reopenText = sm && !sm.offseasonTrades ? "trades reopen when Season Mode starts" : `trades reopen ${fmtShort(tradesReopenOn(cal))}`;
-  return rowsOf([
-    sm && row(SETTINGS_HELP.seasonMode.label, `${modeName(sm.mode)}${sm.changesOn ? ` until ${fmtShort(sm.changesOn)}` : ""}`, `${modeName(sm.mode)}${sm.changesOn ? ` until ${fmtLong(sm.changesOn)}` : ""}. ${sm.mode === "season" ? "Every roster rule applies." : "Roster rules are paused."}`),
-    sm && row(SETTINGS_HELP.offseasonAdds.label, sm.offseasonAdds ? "Open" : "Closed", sm.offseasonAdds ? "Teams can add free agents and make waiver claims in Offseason Mode." : "Nobody adds free agents or makes waiver claims in Offseason Mode. Drafts still fill rosters."),
-    sm && row(SETTINGS_HELP.offseasonTrades.label, sm.offseasonTrades ? "Open" : "Closed", sm.offseasonTrades ? "Teams can trade in Offseason Mode. Roster limits do not apply to the deal." : "Nobody trades in Offseason Mode."),
-    row(SETTINGS_HELP.waiverMode.label, waiverShort, waiverText),
-    usesFaab(ws) && row(capRoomBids ? "Waiver Bids" : "FAAB Bids", faabBidShort(ws.minBid), faabBidRuleText(ws.minBid)),
-    usesFaab(ws) && row(capRoomBids ? "Bid Ties" : "FAAB Ties", bidTieShort(ws.bidTieBreak, capRoomBids), bidTieText(ws.bidTieBreak, capRoomBids)),
-    usesFaab(ws) && ws.winnerPays !== "bid" && row(SETTINGS_HELP.waiverWinnerPays.label, WAIVER_WINNER_PAYS_LABELS[ws.winnerPays], winnerPaysText(ws.winnerPays, capRoomBids)),
-    usesFaab(ws) && ws.groupOrder !== "bid" && row(SETTINGS_HELP.claimGroupOrder.label, GROUP_ORDER_LABELS[ws.groupOrder], groupOrderText(ws.groupOrder)),
-    faabByFinishApplies(s, input.league.kind) && row(SETTINGS_HELP.faabByFinish.label, faabByFinishPreview(resolveFaabByFinish(s), teamCount, faabBudgetOf(s)) ?? "", faabByFinishRuleText(s, teamCount) ?? ""),
-    row(SETTINGS_HELP.postDropDays.label, dropShort, dropText),
-    { ...row(SETTINGS_HELP.playersNotOnWaivers.label, faShort, faText), ...(addsClosedNow ? { tail: { short: " · closed in the offseason", full: " · closed in Offseason Mode" } } : {}) },
-    splitSystems(ws) && row(SETTINGS_HELP.freeAgentSystem.label, WAIVER_MODE_LABELS[claimSystemOf(ws, "free_agents")] + (claimSystemOf(ws, "free_agents") === "faab" && bidLimitOf(s) !== "cap_room" ? `, $${faabBudgetOf(s)}` : ""), `Claims on free agents go by this system. Players on waivers go by the waiver mode, and each run decides them first.${claimSystemOf(ws, "free_agents") === "rolling" ? ` ${ROLLING_RULE_TEXT}` : ""}`),
-    openPickupsOn(ws) && row(SETTINGS_HELP.openPickups.label, `After the ${DAY_SHORT[ws.openAfterRunDay]} run`, openPickupsRuleText(ws) ?? ""),
-    ws.pendingVisibleTo !== "own" && row(SETTINGS_HELP.pendingClaimsVisibleTo.label, PENDING_CLAIM_VIEWER_LABELS[ws.pendingVisibleTo]),
-    highBidsShown(ws) && row(SETTINGS_HELP.showHighBids.label, "On", "Every manager sees the highest pending bid on a player and the team that made it."),
-    ws.blockInjured !== "off" && row(SETTINGS_HELP.blockInjuredClaims.label, INJURED_CLAIM_BLOCK_LABELS[ws.blockInjured]),
-    ws.blockMinors !== "off" && row(SETTINGS_HELP.blockMinorClaims.label, MINORS_CLAIM_BLOCK_LABELS[ws.blockMinors], ws.blockMinors === "eligible" ? "A player who fits this league's Minors spot cannot be added or claimed, a called-up rookie included." : "A player in the minor leagues right now cannot be added or claimed."),
-    ws.preventChurn && ws.postDropDays > 0 && row(SETTINGS_HELP.preventWaiverChurn.label, "On", "A player added or claimed and then dropped in the same scoring period skips the post-drop hold."),
-    ws.requireDrop && row(SETTINGS_HELP.forceDropWithClaim.label, "On", "Every add or claim names a player to drop, even with an open roster spot."),
-    ws.requireAdd && row(SETTINGS_HELP.forceClaimWithDrop.label, "On", ws.requireDrop ? "Every move is a one-for-one swap, so roster sizes stay put. A team can drop alone only when adds are closed or its roster needs fixing." : "A drop comes with an add or a claim, unless adds are closed or the team's roster needs fixing."),
+  const under = (group: RuleBookMoveGroup, r: RuleBookRow | false | null | undefined | "" | 0) => (r ? [{ group, row: r }] : []);
+  return [
+    under("offseason", sm && { brief: modeName(sm.mode), ...row(SETTINGS_HELP.seasonMode.label, `${modeName(sm.mode)}${sm.changesOn ? ` until ${fmtShort(sm.changesOn)}` : ""}`, `${modeName(sm.mode)}${sm.changesOn ? ` until ${fmtLong(sm.changesOn)}` : ""}. ${sm.mode === "season" ? "Every roster rule applies." : "Roster rules are paused."}`) }),
+    under("offseason", sm && row(SETTINGS_HELP.offseasonAdds.label, sm.offseasonAdds ? "Open" : "Closed", sm.offseasonAdds ? "Teams can add free agents and make waiver claims in Offseason Mode." : "Nobody adds free agents or makes waiver claims in Offseason Mode. Drafts still fill rosters.")),
+    under("offseason", sm && row(SETTINGS_HELP.offseasonTrades.label, sm.offseasonTrades ? "Open" : "Closed", sm.offseasonTrades ? "Teams can trade in Offseason Mode. Roster limits do not apply to the deal." : "Nobody trades in Offseason Mode.")),
+    under("waivers", row(SETTINGS_HELP.waiverMode.label, waiverShort, waiverText)),
+    under("waivers", usesFaab(ws) && row(capRoomBids ? "Waiver Bids" : "FAAB Bids", faabBidShort(ws.minBid), faabBidRuleText(ws.minBid))),
+    under("waivers", usesFaab(ws) && row(capRoomBids ? "Bid Ties" : "FAAB Ties", bidTieShort(ws.bidTieBreak, capRoomBids), bidTieText(ws.bidTieBreak, capRoomBids))),
+    under("waivers", usesFaab(ws) && ws.winnerPays !== "bid" && row(SETTINGS_HELP.waiverWinnerPays.label, WAIVER_WINNER_PAYS_LABELS[ws.winnerPays], winnerPaysText(ws.winnerPays, capRoomBids))),
+    under("waivers", usesFaab(ws) && ws.groupOrder !== "bid" && row(SETTINGS_HELP.claimGroupOrder.label, GROUP_ORDER_LABELS[ws.groupOrder], groupOrderText(ws.groupOrder))),
+    under("waivers", faabByFinishApplies(s, input.league.kind) && row(SETTINGS_HELP.faabByFinish.label, faabByFinishPreview(resolveFaabByFinish(s), teamCount, faabBudgetOf(s)) ?? "", faabByFinishRuleText(s, teamCount) ?? "")),
+    under("waivers", { ...row(SETTINGS_HELP.postDropDays.label, dropShort, dropText), brief: ws.postDropDays > 0 ? `${ws.postDropDays} day${ws.postDropDays === 1 ? "" : "s"}` : "None" }),
+    under("adds", { ...row(SETTINGS_HELP.playersNotOnWaivers.label, faShort, faText), ...(addsClosedNow ? { tail: { short: " · closed in the offseason", full: " · closed in Offseason Mode" } } : {}) }),
+    under("adds", splitSystems(ws) && row(SETTINGS_HELP.freeAgentSystem.label, WAIVER_MODE_LABELS[claimSystemOf(ws, "free_agents")] + (claimSystemOf(ws, "free_agents") === "faab" && bidLimitOf(s) !== "cap_room" ? `, $${faabBudgetOf(s)}` : ""), `Claims on free agents go by this system. Players on waivers go by the waiver mode, and each run decides them first.${claimSystemOf(ws, "free_agents") === "rolling" ? ` ${ROLLING_RULE_TEXT}` : ""}`)),
+    under("adds", openPickupsOn(ws) && row(SETTINGS_HELP.openPickups.label, `After the ${DAY_SHORT[ws.openAfterRunDay]} run`, openPickupsRuleText(ws) ?? "")),
+    under("waivers", ws.pendingVisibleTo !== "own" && row(SETTINGS_HELP.pendingClaimsVisibleTo.label, PENDING_CLAIM_VIEWER_LABELS[ws.pendingVisibleTo])),
+    under("waivers", highBidsShown(ws) && row(SETTINGS_HELP.showHighBids.label, "On", "Every manager sees the highest pending bid on a player and the team that made it.")),
+    under("adds", ws.blockInjured !== "off" && row(SETTINGS_HELP.blockInjuredClaims.label, INJURED_CLAIM_BLOCK_LABELS[ws.blockInjured])),
+    under("adds", ws.blockMinors !== "off" && row(SETTINGS_HELP.blockMinorClaims.label, MINORS_CLAIM_BLOCK_LABELS[ws.blockMinors], ws.blockMinors === "eligible" ? "A player who fits this league's Minors spot cannot be added or claimed, a called-up rookie included." : "A player in the minor leagues right now cannot be added or claimed.")),
+    under("waivers", ws.preventChurn && ws.postDropDays > 0 && row(SETTINGS_HELP.preventWaiverChurn.label, "On", "A player added or claimed and then dropped in the same scoring period skips the post-drop hold.")),
+    under("adds", ws.requireDrop && row(SETTINGS_HELP.forceDropWithClaim.label, "On", "Every add or claim names a player to drop, even with an open roster spot.")),
+    under("adds", ws.requireAdd && row(SETTINGS_HELP.forceClaimWithDrop.label, "On", ws.requireDrop ? "Every move is a one-for-one swap, so roster sizes stay put. A team can drop alone only when adds are closed or its roster needs fixing." : "A drop comes with an add or a claim, unless adds are closed or the team's roster needs fixing.")),
     // The per-period limits are named for the league's scoring period: "Adds per Day".
-    tx.weeklyLimit > 0 ? { ...row(addsLabel, String(tx.weeklyLimit)), ...(mondayWeek ? { tail: { full: " · Monday to Sunday" } } : {}) } : row(addsLabel, "No limit"),
-    row("Adds per Season", tx.seasonLimit > 0 ? String(tx.seasonLimit) : "No limit"),
-    tradeAddsOn(s) && row(SETTINGS_HELP.tradeAdds.label, "On", "A trade can carry some of a team's adds for this season or next."),
-    limit(periodLimitLabel("faAddsPerWeek", period), tx.faWeeklyLimit),
-    limit(SETTINGS_HELP.faAddsPerSeason.label, tx.faSeasonLimit),
-    limit(periodLimitLabel("claimsPerWeek", period), tx.claimWeeklyLimit),
-    limit(SETTINGS_HELP.claimsPerSeason.label, tx.claimSeasonLimit),
-    row(SETTINGS_HELP.tradeReview.label, tradeShort, tradeText),
-    row(SETTINGS_HELP.offerExpiry.label, expiry),
-    row(SETTINGS_HELP.tradesPerSeason.label, perSeason),
-    perPair && row(SETTINGS_HELP.tradesPerPair.label, perPair),
-    row(SETTINGS_HELP.reversalWindow.label, reversal, reversalText),
-    row(SETTINGS_HELP.pickHorizon.label, pickYears > 0 ? `${pickYears} season${pickYears === 1 ? "" : "s"} ahead` : "Coming draft only"),
-    row(SETTINGS_HELP.pickConditions.label, condText.charAt(0).toUpperCase() + condText.slice(1)),
-    { ...row("Trade Deadline", fmtShort(cal.tradeDeadline), fmtLong(cal.tradeDeadline)), tail: { short: ` · ${reopenText}`, full: ` · ${reopenText}` } },
-  ]);
+    under("adds", tx.weeklyLimit > 0 ? { ...row(addsLabel, String(tx.weeklyLimit)), ...(mondayWeek ? { tail: { full: " · Monday to Sunday" } } : {}) } : row(addsLabel, "No limit")),
+    under("adds", row("Adds per Season", tx.seasonLimit > 0 ? String(tx.seasonLimit) : "No limit")),
+    under("adds", tradeAddsOn(s) && row(SETTINGS_HELP.tradeAdds.label, "On", "A trade can carry some of a team's adds for this season or next.")),
+    under("adds", limit(periodLimitLabel("faAddsPerWeek", period), tx.faWeeklyLimit)),
+    under("adds", limit(SETTINGS_HELP.faAddsPerSeason.label, tx.faSeasonLimit)),
+    under("waivers", limit(periodLimitLabel("claimsPerWeek", period), tx.claimWeeklyLimit)),
+    under("waivers", limit(SETTINGS_HELP.claimsPerSeason.label, tx.claimSeasonLimit)),
+    under("trades", row(SETTINGS_HELP.tradeReview.label, tradeShort, tradeText)),
+    under("trades", row(SETTINGS_HELP.offerExpiry.label, expiry)),
+    under("trades", row(SETTINGS_HELP.tradesPerSeason.label, perSeason)),
+    under("trades", perPair && row(SETTINGS_HELP.tradesPerPair.label, perPair)),
+    under("trades", row(SETTINGS_HELP.reversalWindow.label, reversal, reversalText)),
+    under("trades", { ...row(SETTINGS_HELP.pickHorizon.label, pickYears > 0 ? `${pickYears} season${pickYears === 1 ? "" : "s"} ahead` : "Coming draft only"), ...(pickYears > 0 ? { brief: `${pickYears} ahead` } : {}) }),
+    under("trades", { ...row(SETTINGS_HELP.pickConditions.label, condText.charAt(0).toUpperCase() + condText.slice(1)), ...(conds.length > 1 ? { brief: `${conds.length} kinds` } : {}) }),
+    under("trades", { ...row("Trade Deadline", fmtShort(cal.tradeDeadline), fmtLong(cal.tradeDeadline)), tail: { short: ` · ${reopenText}`, full: ` · ${reopenText}` } }),
+  ].flat();
 }
 
-function transactionsSection(ctx: Ctx): RuleBookSection {
+function transactionsSection(ctx: Ctx): RuleBookTransactions {
   const { input, s, cal } = ctx;
   const { visibility } = input.league;
   // Best ball leagues: draft and hold, so there are no waiver or trade rules to list.
   const draftAndHold = bestBallLeagueOn(s);
   const capsText = bestBallCapsText(s);
   const openJoin = s.membership?.openJoin !== false;
+  const moves = draftAndHold ? [] : moveRows(ctx);
+  const rollover = resolveContractAutomation(s).autoRollover && row(SETTINGS_HELP.autoRollover.label, `Automatic, ${fmtShort(cal.rollover)}`, `The league rolls over to next season on its own on ${fmtLong(cal.rollover)}.`);
+  const other = rowsOf([
+    visibility !== "sample" && row("League Visibility", !openJoin ? `${visibility === "public" ? "Public" : "Private"}, claim link only` : visibility === "public" ? "Public" : "Private, invite link only", visibilityLine(visibility as any, openJoin)),
+    // Multiple teams per manager and the scheduled rollover, only when on.
+    multiTeamOn(s) && row(SETTINGS_HELP.multiTeamManagers.label, "On", MULTI_TEAM_TEXT),
+  ]);
+  const byGroup = (key: RuleBookMoveGroup) => rowsOf([...moves.filter((m) => m.group === key).map((m) => m.row), key === "offseason" && !draftAndHold && rollover]);
   return {
     key: "transactions", title: "Transactions", note: null, desc: draftAndHold ? "Draft and hold." : "Waivers and trades.",
     rows: rowsOf([
-      ...(draftAndHold ? [row("Moves", bestBallRulesLine(s)), capsText && row("Draft Caps", capsText.short, capsText.full)] : moveRows(ctx)),
-      visibility !== "sample" && row("League Visibility", !openJoin ? `${visibility === "public" ? "Public" : "Private"}, claim link only` : visibility === "public" ? "Public" : "Private, invite link only", visibilityLine(visibility as any, openJoin)),
-      // Multiple teams per manager and the scheduled rollover, only when on.
-      multiTeamOn(s) && row(SETTINGS_HELP.multiTeamManagers.label, "On", MULTI_TEAM_TEXT),
-      resolveContractAutomation(s).autoRollover && row(SETTINGS_HELP.autoRollover.label, `Automatic, ${fmtShort(cal.rollover)}`, `The league rolls over to next season on its own on ${fmtLong(cal.rollover)}.`),
+      ...(draftAndHold ? [row("Moves", bestBallRulesLine(s)), capsText && row("Draft Caps", capsText.short, capsText.full)] : moves.map((m) => m.row)),
+      ...other, rollover,
     ]),
+    groups: MOVE_GROUPS.map((g) => ({ ...g, rows: byGroup(g.key) })).filter((g) => g.rows.length > 0),
+    other,
   };
 }
 
@@ -612,7 +650,7 @@ function duesSection({ s, teamName }: Ctx): RuleBookSection | null {
     key: "dues", title: "Dues and Payouts", note: duesAmt > 0 ? `${fmtMoney(duesAmt)} per team` : null,
     desc: [duesAmt > 0 ? `${fmtMoney(duesAmt)} per team.` : duesTeams.length ? "Dues set team by team." : "", prizes.length ? `${prizes.length} prize${prizes.length === 1 ? "" : "s"}.` : ""].filter(Boolean).join(" "),
     rows: rowsOf([
-      duesAmt > 0 && row(SETTINGS_HELP.duesPerTeam.label, `${fmtMoney(duesAmt)} per team${s.dues?.note ? `. ${String(s.dues.note)}` : ""}${duesHeldRule(s) ? `. ${duesHeldRule(s)}.` : ""}`),
+      duesAmt > 0 && { ...row(SETTINGS_HELP.duesPerTeam.label, `${fmtMoney(duesAmt)} per team${s.dues?.note ? `. ${String(s.dues.note)}` : ""}${duesHeldRule(s) ? `. ${duesHeldRule(s)}.` : ""}`), brief: fmtMoney(duesAmt) },
       payoutText && row(PAYOUTS_LABEL, payoutText.charAt(0).toUpperCase() + payoutText.slice(1)),
       duesTeams.length > 0 && row("Team Amounts", duesTeams.map(([id, amt]) => `${teamName(id)} ${fmtMoney(amt)}`).join(", ")),
       ...prizes.map((p) => { const t = prizeText(p, sctx); return row(p.name, `${t.amount}. ${t.who}.`); }),

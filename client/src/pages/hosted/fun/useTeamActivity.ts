@@ -23,11 +23,15 @@ export function useTeamActivity(leagueId: string) {
     moves: (fid: string) => a?.moves?.[fid] ?? 0,
     /** "FAAB" in a bidding league ("Cap Room" in a contract league), "Waiver" in a priority league, null when the league has no claim order. */
     waiverLabel: w ? waiverColumnLabel(w.kind, w.limit) : null,
+    /** The column's number itself, for sorting. */
+    waiverValue: (fid: string): number | null => w?.byTeam?.[fid] ?? null,
     waiverText: (fid: string) => {
       const v = w?.byTeam?.[fid];
       if (v == null) return "-";
       return w!.kind === "faab" ? fmtMoney(v) : String(v);
     },
+    /** What each team has left to bid, in a bidding league; null anywhere else. */
+    faabLeft: w?.kind === "faab" ? { byTeam: w.byTeam, limit: w.limit } : null,
     waiverNote: w ? (w.kind === "faab" ? bidLeftNote(w.limit) : "Waiver is the claim order a run uses now; 1 claims first.") : "",
   };
 }

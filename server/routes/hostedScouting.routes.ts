@@ -41,7 +41,7 @@ router.get("/api/hosted/leagues/:id/fun/hot", isAuthenticated, async (req: any, 
     const m = await memberOrReply(req, res);
     if (!m) return;
     if (!isDynasty(m.league)) return res.status(400).json({ error: "Who is hot is for dynasty leagues" });
-    res.json(await hotFor(db as any, m.league as any));
+    res.json(await hotFor(db as any, m.league as any, { tables: String(req.query.tables ?? "") === "1" }));
   } catch (err: any) { replyFailed(res, err, "[hot] failed:", `Who is hot did not load: ${String(err?.message ?? err).slice(0, 160)}`); }
 });
 

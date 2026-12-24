@@ -338,10 +338,10 @@ function ClaimsByDate({ ctx, data, ws, fname, pad, pending, onTeam }: { ctx: Pan
 }
 
 /** How many teams went for a player, and on hover, focus or a tap, which teams and what each bid. */
-function Bidders({ contest: { bidders }, player, fname }: { contest: ClaimContest; player: string; fname: (id: string) => string }) {
-  const count = `${bidders.length} ${bidders.some((b) => b.bid != null) ? "Bid" : "Claim"}${bidders.length === 1 ? "" : "s"}`;
+export function Bidders({ contest: { bidders }, player, fname, teams = false }: { contest: ClaimContest; player: string; fname: (id: string) => string; /** "2 Teams Bid", as the Waivers screen says it. */ teams?: boolean }) {
+  const count = teams ? `${bidders.length} Team${bidders.length === 1 ? "" : "s"} ${bidders.some((b) => b.bid != null) ? "Bid" : "Claimed"}` : `${bidders.length} ${bidders.some((b) => b.bid != null) ? "Bid" : "Claim"}${bidders.length === 1 ? "" : "s"}`;
   return (
-    <span className="shrink-0 text-[12px] text-muted-foreground">
+    <span className={teams ? "shrink-0 text-[13px] font-semibold text-primary" : "shrink-0 text-[12px] text-muted-foreground"}>
       <HoverPop trigger={count} label={`${count} for ${player}`}>
         <div className="grid grid-cols-[auto_auto_auto] items-baseline gap-x-4 gap-y-1">
           {bidders.map((b) => (

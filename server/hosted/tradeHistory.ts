@@ -27,6 +27,8 @@ import { siteName } from "../../league-site/identity";
  *    decision, so the summary from before it never shows as current.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { players } from "../../shared/models/players";
+import { posList } from "../../shared/hosted/playerPositions";
 import type { HostedDb } from "./core/db";
 import { tableExists } from "./schemaProbe";
 import { clockNow } from "../lib/clock";
@@ -640,6 +642,14 @@ async function storedFor(db: HostedDb, league: any, now: () => number): Promise<
     reads.delete(read);
     if (!reads.size && storedReads.get(id) === reads) storedReads.delete(id);
   }
+}
+
+/** Each traded player's positions and club today, by player id, for the desktop's trade cards. Read beside the summary, never stored in it. */
+export async function tradedPlayers(db: HostedDb, summary: TradeSummaryPayload): Promise<Record<string, { pos: string | null; team: string | null }>> {
+  const ids = Array.from(new Set(summary.trades.flatMap((t) => t.sides.flatMap((s) => s.assets.map((a) => a.playerId))).filter((x): x is string => !!x)));
+  if (!ids.length) return {};
+  const rows = await db.select({ id: players.id, positions: players.positions, team: players.team }).from(players).where(inArray(players.id, ids));
+  return Object.fromEntries(rows.map((r) => [r.id, { pos: posList(r.positions).join("/") || null, team: r.team ?? null }]));
 }
 
 export type TradeSummaryRead =

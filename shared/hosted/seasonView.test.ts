@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { seasonAwardItems } from "./seasonView";
+import type { HistoryStandingRow } from "./historyShapes";
 import { seasonSource, standingsFromArchive, type SeasonSource } from "./archivedSeason";
 import { currentSeasonLabel, defaultSeasonView, pastSeasonChoices, seasonHasDetail, placeholderShowsPast, seasonTabs, seasonPlayedH2H, seasonShowsMatchups, SEASON_TABS, NO_SEASON_STATES, SEASON_SOURCE_LABEL, SEASON_SOURCE_NOTE, liveSeasonText, defaultHubSeason, parseSeasonYear, missingSeasonViews, seasonGapNote, SEASON_GAP_REASON, seasonScope, seasonStrip, seasonMarks, SEASON_MARKS, recordSeasonPicker, recordsAwards, ALL_TIME_LABEL, THIS_SEASON_AWARDS, type SeasonViewFacts, type RecordSeasonList } from "./seasonView";
 import { awardRows } from "./seasonAwards";
@@ -296,4 +298,12 @@ test("recordsAwards: a past season's, this season's, or All Time's pick", () => 
   assert.equal(recordsAwards(null, { ...RECORD_LIST, live: null, seasons: [{ season: 2022, detail: ["matchups"], inProgress: true }] }), null);
   assert.deepEqual(recordsAwards(2024, RECORD_LIST), { season: 2024, title: "2024 Awards" });
   assert.deepEqual(recordsAwards(2026, RECORD_LIST), { season: undefined, title: THIS_SEASON_AWARDS });
+});
+
+test("the desktop Final's awards: the podium's first two and Best Record with their value, Top Week before the Toilet Bowl", () => {
+  const rows = [{ teamKey: "t1", name: "Aces", franchiseId: "A" }, { teamKey: "t2", name: "Bats", franchiseId: null }] as unknown as HistoryStandingRow[];
+  const awards = awardRows({ champion: "A", championName: "Aces", runnerUp: null, runnerUpName: "Bats", bestRecord: "A", bestRecordName: "Aces", mostPoints: "A", mostPointsName: "Aces", toiletBowlLoser: null, toiletBowlLoserName: "Gone" }, "final");
+  const best = [{ key: "best", label: "Most Categories in a Week", name: "Bats", franchiseId: null, value: "10 cats", week: 7, season: 2025, detail: null }] as unknown as RecordLine[];
+  const items = seasonAwardItems(awards, best, rows, (r) => `${r.teamKey} value`, () => null);
+  assert.deepEqual(items.map((i) => [i.key, i.value, i.week]), [["champion", "t1 value", null], ["runnerUp", "t2 value", null], ["bestRecord", "t1 value", null], ["mostPoints", null, null], ["topWeek", "10 cats", 7], ["toiletBowl", null, null]]);
 });

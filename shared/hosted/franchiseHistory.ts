@@ -21,7 +21,7 @@ import { aliasKey, managerEditKey, NAMED_MANAGER, type HistoryAliases, type Mana
 import { recordLine } from "./pastStandings";
 import { cleanGuid, cleanNick, type HistoryKind, type HistoryStandingRow, type HistoryStandings } from "./historyShapes";
 import { bracketEntrants, placeTitle } from "./playoffBracket";
-import { pairRecords, slimResult, titleCounts, type PairFinal, type PairMeeting } from "./recordBook";
+import { pairRecords, pairTotals, slimResult, titleCounts, type PairFinal, type PairMeeting, type PairTotals } from "./recordBook";
 import { wltPct, type WLT } from "./scheduleCompare";
 import { seasonPctText } from "./seasonStandings";
 import { SEASON_FINISH_NOTE, seasonPlayedH2H } from "./seasonView";
@@ -70,6 +70,23 @@ export function seasonPlaces(s: ArchivedSeasonRow, current: readonly { id: strin
     while (usedPlaces.has(next)) next++;
     place(next, id, keys.lineKeys[i], l.name);
   });
+  return out;
+}
+
+/** Where each team of a season's standings finished (seasonPlaces), by its row's team key, for the Final column of that
+ *  season's standings. A row finds its archive line by franchise id, else by name; one with no line is left out. */
+export function standingPlaces(archive: ArchivedSeasonRow, rows: readonly Pick<HistoryStandingRow, "teamKey" | "franchiseId" | "name">[]): Record<string, number> {
+  const places = seasonPlaces(archive, []);
+  if (!places.size) return {};
+  const { lines, lineKeys } = seasonKeys(archive.standings, []);
+  const nameOf = (s: unknown) => String(s ?? "").trim().toLowerCase();
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    const byId = r.franchiseId ? lines.findIndex((l) => l.franchiseId === r.franchiseId) : -1;
+    const at = byId >= 0 ? byId : lines.findIndex((l) => nameOf(l.name) === nameOf(r.name));
+    const place = at >= 0 && lineKeys[at] ? places.get(lineKeys[at]!) : undefined;
+    if (place != null) out[r.teamKey] = place;
+  }
   return out;
 }
 
@@ -188,6 +205,9 @@ export interface FranchiseRow {
   /** Mean place over the seasons with a known place, to the tenth; null with none. */
   avg: number | null;
   placedSeasons: number;
+  /** Its place in every season with a known one, newest first (the desktop's Finish Dots and Finish Grid, Dec 24 2026).
+   *  A synced league's list, and one read before then, has none. */
+  finishes?: { season: number; place: number }[];
 }
 
 export type SeasonAwardChip = "bestRecord" | "mostPoints";
@@ -241,6 +261,8 @@ export interface RivalLine {
   record: WLT; pct: string; playoff: WLT; last: PairMeeting | null;
   /** Every meeting, newest first. */
   meetings: PairMeeting[];
+  /** The categories or points of those meetings added up (pairTotals); absent on a card read before Dec 24 2026. */
+  totals?: PairTotals;
 }
 export interface FranchiseCardResponse {
   team: FranchiseRow;
@@ -574,6 +596,7 @@ export function franchiseHistoryOf(input: FranchiseHistoryInput): FranchiseHisto
       best, bestCount: best == null ? 0 : placedLines.filter((l) => l.place === best).length,
       avg: placedLines.length ? Math.round((placedLines.reduce((t, l) => t + l.place!, 0) / placedLines.length) * 10) / 10 : null,
       placedSeasons: placedLines.length,
+      finishes: placedLines.map((l) => ({ season: l.season, place: l.place! })),
     };
   });
   return {
@@ -771,12 +794,56 @@ export function franchiseCard(h: FranchiseHistory, raw: string): FranchiseCardRe
   if (!key || !team) return null;
   const rowOf = new Map(h.teams.map((t) => [t.key, t] as [string, FranchiseRow]));
   const seasons = h.seasons[key] ?? [];
+  const totals = pairTotals(h.finals, key);
   const rivals: RivalLine[] = pairRecords(h.finals, key, null, (opp) => rowOf.get(opp)?.name ?? h.names[opp] ?? "Team").map((r) => {
     const row = rowOf.get(r.opp);
-    return { key: r.opp, franchiseId: row?.franchiseId ?? null, name: r.name, card: !!row, record: r.all, pct: pctOf(r.all), playoff: r.playoff, last: r.last, meetings: [...r.meetings].reverse() };
+    return { key: r.opp, franchiseId: row?.franchiseId ?? null, name: r.name, card: !!row, record: r.all, pct: pctOf(r.all), playoff: r.playoff, last: r.last, meetings: [...r.meetings].reverse(), totals: totals.get(r.opp) };
   });
   return {
     team, titleSeasons: [...(h.titles[key] ?? [])].sort((a, b) => b - a), seasons, rivals,
     noGames: seasons.filter((l) => l.h2h === true && !l.games).map((l) => l.season).sort((a, b) => a - b),
   };
+}
+
+/** The last place on Finish Dots' line: the lowest finish of any row, so every team's dots share one scale; null when
+ *  no finish is known. */
+export function finishScale(rows: readonly FranchiseRow[]): number | null {
+  const last = Math.max(0, ...rows.flatMap((r) => (r.finishes ?? []).map((f) => f.place)));
+  return last > 0 ? last : null;
+}
+
+/** One of the Franchise Card's Trophy Counts: what was won, and the years, newest first. */
+export interface TrophyCount { key: "titles" | "runnerUp" | "third"; label: string; years: number[] }
+
+/** Titles, runner-up seasons and third places in the books, each with its years. */
+export function trophyCounts(c: Pick<FranchiseCardResponse, "titleSeasons" | "seasons">): TrophyCount[] {
+  const years = (won: (l: FranchiseSeasonLine) => boolean) => c.seasons.filter(won).map((l) => l.season).sort((a, b) => b - a);
+  return [
+    { key: "titles", label: "Titles", years: [...c.titleSeasons].sort((a, b) => b - a) },
+    { key: "runnerUp", label: "Runner-Up", years: years((l) => l.result === SEASON_RESULT_LABEL.runnerUp) },
+    { key: "third", label: "Third Place", years: years((l) => l.place === 3) },
+  ];
+}
+
+/** A rival's lead or deficit for Ahead or Behind: categories (or points) won less lost, to the tenth; the games won less
+ *  lost when no totals came with the card. */
+export function rivalMargin(r: Pick<RivalLine, "record" | "totals">): number {
+  return r.totals ? Math.round((r.totals.mine - r.totals.theirs) * 10) / 10 : r.record.w - r.record.l;
+}
+
+/** The win pct against a rival over the categories played, else over the games. */
+export const rivalPctText = (r: Pick<RivalLine, "pct" | "totals">): string => (r.totals?.kind === "categories" ? pctOf({ w: r.totals.mine, l: r.totals.theirs, t: r.totals.ties }) : r.pct);
+
+/** A season's result, with a third place in the standings named where nothing else is known of the season's end. */
+export const seasonResultOf = (l: Pick<FranchiseSeasonLine, "result" | "place">): string | null => l.result ?? (l.place === 3 ? placeTitle(3) : null);
+
+/** What a rival's scores add up to: "40-12-2" in categories (recordLine), "512.4-488.1" in points; null without totals. */
+export function rivalTotalsText(r: Pick<RivalLine, "totals">): string | null {
+  const t = r.totals;
+  return !t ? null : t.kind === "points" ? `${t.mine.toFixed(1)}-${t.theirs.toFixed(1)}` : recordLine(t.mine, t.theirs, t.ties);
+}
+
+/** One meeting's score, the card's side first: "15-1", or "102.0-98.5" in points. */
+export function meetingScore(m: Pick<PairMeeting, "mine" | "theirs">): string {
+  return Number.isInteger(m.mine) && Number.isInteger(m.theirs) ? `${m.mine}-${m.theirs}` : `${m.mine.toFixed(1)}-${m.theirs.toFixed(1)}`;
 }

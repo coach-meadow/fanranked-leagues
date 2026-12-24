@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareDraftHistory, draftFacts, draftIdOf, draftPickLabel, draftPositions, importedDraftDetail, importedDraftId, importedDraftSeason, inferDraftOrder, seasonOfDraft, type DraftHistoryRow } from "./draftHistory";
+import { compareDraftHistory, draftFacts, draftIdOf, draftPickLabel, draftPicksByPosition, draftPicksByRound, draftPicksBySide, draftPositions, draftTeamPicks, importedDraftDetail, importedDraftId, importedDraftSeason, inferDraftOrder, seasonOfDraft, type DraftHistoryPick, type DraftHistoryRow } from "./draftHistory";
 import { franchiseForPick } from "./draftMath";
 import type { HistoryDraft, HistoryDraftPick } from "./historyShapes";
 
@@ -61,4 +61,25 @@ test("newest first, and the positions in the site's order", () => {
   const list = [row({ id: "a", season: 2025 }), row({ id: "b", season: 2026, at: "2026-03-01" }), row({ id: "c", season: 2026, at: "2026-07-01" })];
   assert.deepEqual(list.sort(compareDraftHistory).map((d) => d.id), ["c", "b", "a"]);
   assert.deepEqual(draftPositions([{ positions: ["SP"] }, { positions: ["SS", "2B"] }, { positions: ["C"] }]), ["C", "2B", "SS", "SP"]);
+});
+
+const pick = (overall: number, team: number, positions: string[], cost: number | null = null) => ({ overall, round: Math.ceil(overall / 2), slot: ((overall - 1) % 2) + 1, team, name: `P${overall}`, positions, club: null, cost }) as unknown as DraftHistoryPick;
+const overalls = (l: readonly DraftHistoryPick[]) => l.map((p) => p.overall);
+
+test("a draft's picks by round, by position, and by hitters and pitchers", () => {
+  const picks = [pick(1, 0, ["OF"]), pick(2, 1, ["SP"]), pick(3, 1, ["SS", "2B"]), pick(4, 0, [])];
+  const d = { draft: row(), picks };
+  assert.deepEqual(draftPicksByRound(d).map((g) => [g.label, overalls(g.picks)]), [["Round 1", [1, 2]], ["Round 2", [3, 4]]]);
+  assert.deepEqual(draftPicksByRound(d, [picks[3]]).map((g) => g.label), ["Round 2"], "a round no pick is in stays out");
+  assert.deepEqual(draftPicksByPosition(picks).map((g) => [g.label, overalls(g.picks)]), [["SS", [3]], ["OF", [1]], ["SP", [2]]]);
+  const { hitters, pitchers } = draftPicksBySide(picks);
+  assert.deepEqual([overalls(hitters), overalls(pitchers)], [[1, 3, 4], [2]]);
+  assert.deepEqual(overalls(draftTeamPicks(d, 1)), [2, 3], "in the order it picked");
+});
+
+test("an auction's sales group twenty at a time, and a team's list starts with its dearest", () => {
+  const picks = Array.from({ length: 25 }, (_, i) => pick(i + 1, i % 2, ["OF"], i === 4 ? 50 : 1));
+  const d = { draft: row({ auction: true, rounds: 0 }), picks };
+  assert.deepEqual(draftPicksByRound(d).map((g) => [g.label, g.picks.length]), [["Picks 1 to 20", 20], ["Picks 21 to 25", 5]]);
+  assert.deepEqual(overalls(draftTeamPicks(d, 0)).slice(0, 2), [5, 1]);
 });

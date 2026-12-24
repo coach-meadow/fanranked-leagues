@@ -709,6 +709,11 @@ export function statShort(key: string, ctx?: ScoringContext | null): string {
   return STAT_BY_KEY.get(key)?.short ?? key;
 }
 
+/** What a key stands for in words ("Quality Starts"): the catalog's name, a custom category's own label, or the key. */
+export function statName(key: string, ctx?: ScoringContext | null): string {
+  return ctx?.custom.get(key)?.def.label ?? STAT_BY_KEY.get(key)?.name ?? key;
+}
+
 /** The head-to-head formats: they play weekly matchups. Season points ("points") and rotisserie ("roto_5x5") have
  *  none. The one list of them; a league's settings go through isH2HLeague.
  */

@@ -18,6 +18,13 @@ export const useInbox = (leagueId: string) => useQuery<{ items: InboxItem[] }>({
 /** The empty inbox's line for a league with trades, claims and lineups; a format without them passes its own. */
 export const INBOX_EMPTY_LINE = "Trade offers, claims, IL news, lock warnings and recaps land here as they happen.";
 
+/** Settings' one line on the inbox: how many notices, and the newest one's day. */
+export function inboxLine(items: InboxItem[]): string {
+  if (items.length === 0) return "Nothing yet";
+  const newest = items.reduce((t, n) => (new Date(n.at) > new Date(t) ? n.at : t), items[0].at);
+  return `${items.length} notice${items.length === 1 ? "" : "s"}, newest ${fmtWhenEt(newest, { month: "short", day: "numeric" })}`;
+}
+
 export function InboxPanel({ leagueId, compact = false, emptyLine = INBOX_EMPTY_LINE }: { leagueId: string; compact?: boolean; emptyLine?: string }) {
   const q = useInbox(leagueId);
   const pad = compact ? "px-4" : "px-6";
@@ -52,7 +59,7 @@ const whenCame = (at: string) => (etDate(new Date(at).getTime()) === etDate(Date
  * The desktop inbox: a tab for each kind of notice the list holds, newest first, a green
  * dot on what arrived since this browser last opened it. Mark All Read clears the dots at once; closing does too.
  */
-export function InboxDeskSheet({ leagueId, seen, onRead, onClose }: { leagueId: string; seen: number; onRead: () => void; onClose: () => void }) {
+export function InboxDeskSheet({ leagueId, emptyLine = INBOX_EMPTY_LINE, seen, onRead, onClose }: { leagueId: string; /** The line for an empty list; a side game says its own. */ emptyLine?: string; seen: number; /** Marks everything read; absent where the sheet only lists (Settings). */ onRead?: () => void; onClose: () => void }) {
   const q = useInbox(leagueId);
   const [picked, setPicked] = useState<"all" | InboxKind>("all");
   const items = q.data?.items ?? [];
@@ -62,9 +69,9 @@ export function InboxDeskSheet({ leagueId, seen, onRead, onClose }: { leagueId: 
   const shown = active === "all" ? items : items.filter((n) => inboxKind(n.kind) === active);
   return (
     <FrameSheet title="Notifications" wide="lg" onClose={onClose}
-      right={items.length === 0 ? undefined : items.some(isNew) ? <button type="button" onClick={onRead} className={`text-[12px] font-semibold text-white hover:underline ${FOCUS}`}>Mark All Read</button> : <span className="text-[12px] text-muted-foreground">All Read</span>}
+      right={items.length === 0 || !onRead ? undefined : items.some(isNew) ? <button type="button" onClick={onRead} className={`text-[12px] font-semibold text-white hover:underline ${FOCUS}`}>Mark All Read</button> : <span className="text-[12px] text-muted-foreground">All Read</span>}
       tabs={items.length > 0 ? <FrameTabs items={tabs} active={active} onChange={setPicked} label="Kind of notice" /> : undefined}>
-      {q.isLoading ? <Loading pad="px-5" /> : q.error ? <LoadError pad="px-5" error={q.error} retry={() => q.refetch()} /> : items.length === 0 ? <EmptyState title="Nothing Yet" line={INBOX_EMPTY_LINE} /> : shown.map((n) => {
+      {q.isLoading ? <Loading pad="px-5" /> : q.error ? <LoadError pad="px-5" error={q.error} retry={() => q.refetch()} /> : items.length === 0 ? <EmptyState title="Nothing Yet" line={emptyLine} /> : shown.map((n) => {
         const cls = `${SHEET_ROW} !items-start`;
         const body = (<>
           <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isNew(n) ? "bg-primary" : ""}`}>{isNew(n) && <span className="sr-only">New</span>}</span>

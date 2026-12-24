@@ -33,9 +33,14 @@ export const orderAllCats = (cats: string[], sctx?: ScoringContext | null) => [.
  * Dec 4 2026): one line in stored key order mixed the sides and printed batter and pitcher strikeouts both as "K".
  */
 export function pointValuesBySide(weights: Readonly<Record<string, number>> | null | undefined, sctx?: ScoringContext | null): { hitting: string; pitching: string } {
+  const rows = pointValueRows(weights, sctx);
+  const side = (pitching: boolean) => rows.filter((r) => isPitcherStat(r.key, sctx) === pitching).map((r) => `${r.label} ${r.points}`).join(", ");
+  return { hitting: side(false), pitching: side(true) };
+}
+
+/** Every stat a points league scores, in the one stat order, with its label and its signed value. */
+export function pointValueRows(weights: Readonly<Record<string, number>> | null | undefined, sctx?: ScoringContext | null): { key: string; label: string; points: string }[] {
   const w = weights && typeof weights === "object" ? weights : {};
   const signed = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? `+${n}` : String(v); };
-  const keys = orderAllCats(scoredWeightKeys(w), sctx);
-  const side = (pitching: boolean) => keys.filter((k) => isPitcherStat(k, sctx) === pitching).map((k) => `${statShort(k, sctx)} ${signed(w[k])}`).join(", ");
-  return { hitting: side(false), pitching: side(true) };
+  return orderAllCats(scoredWeightKeys(w), sctx).map((key) => ({ key, label: statShort(key, sctx), points: signed(w[key]) }));
 }

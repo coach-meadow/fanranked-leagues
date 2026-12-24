@@ -13,10 +13,14 @@ export { weekResults };
 import { catLabel, isPitchCat, orderAllCats } from "./rosterRow";
 import { useLeagueScoring } from "./leagueScoring";
 
-export type BoxSize = "desk" | "phone";
+/** "wide": the desktop season week's boxes, taller, with a readable label; they share the column (`fill`). */
+/** "strip": a hosted league's desktop strips, the squares sharing a column at least nine wide. */
+export type BoxSize = "desk" | "strip" | "phone" | "wide";
 const DIM: Record<BoxSize, { w: number; h: number; gap: number; label: number; font: number }> = {
   desk: { w: 18, h: 10, gap: 3, label: 24, font: 8 },
+  strip: { w: 18, h: 10, gap: 3, label: 24, font: 11 },
   phone: { w: 28, h: 12, gap: 4, label: 24, font: 9 },
+  wide: { w: 23, h: 11, gap: 3, label: 24, font: 11 },
 };
 const WON = "hsl(var(--secondary))";
 const LOST = "hsl(var(--primary))";
@@ -31,13 +35,13 @@ export function splitCats(categories: string[], sctx?: ScoringContext | null): {
 /** The strip's width in px, so a grid column can be sized to it. */
 export function boxesWidth(categories: string[], size: BoxSize = "desk", sctx?: ScoringContext | null): number {
   const { hit, pit } = splitCats(categories, sctx);
-  const n = Math.max(hit.length, pit.length);
+  const n = Math.max(hit.length, pit.length, size === "strip" ? 9 : 0);
   const d = DIM[size];
   return d.label + 6 + n * d.w + Math.max(0, n - 1) * d.gap;
 }
 
 function LineLabel({ text, size, onNavy = false }: { text: string; size: BoxSize; onNavy?: boolean }) {
-  return <span className={`shrink-0 text-[9px] font-bold ${onNavy ? "text-secondary-foreground/60" : "text-muted-foreground"}`} style={{ width: DIM[size].label }}>{text}</span>;
+  return <span className={`shrink-0 ${size === "wide" || size === "strip" ? "text-[11px]" : "text-[9px]"} font-bold ${onNavy ? "text-secondary-foreground/60" : "text-muted-foreground"}`} style={{ width: DIM[size].label }}>{text}</span>;
 }
 
 /** On the navy phone hero (the synced look's Matchups hero, slice M13 Nov 23 2026): the left team white, the right

@@ -607,6 +607,8 @@ export function tradeWinner(lines: TradeLine[]): { win: TradeLine | null; edge: 
 }
 /** A team's Lifetime Trade Balance row: trades made, nets summed in both modes, and trades won and lost. */
 export interface TradeBalance { owner: string; trades: number; team: number; total: number; won: number; lost: number }
+/** A balance's net in the mode, to the tenth. */
+export const balanceNet = (b: Pick<TradeBalance, "team" | "total">, mode: Mode): number => Math.round((mode === "team" ? b.team : b.total) * 10) / 10;
 /** `all` is every trade in view with its lines in the mode, newest first (Every Trade, Oct 14 2026). With a team
  *  filter, `trades`, `notable`, `early` and `all` hold that team's trades; `balances` keep every team's. */
 export interface TradeHistoryView<T> { trades: T[]; notable: NotableTrade<T>[]; balances: TradeBalance[]; early: T[]; all: NotableTrade<T>[] }

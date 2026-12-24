@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { BracketGame, BracketJson } from "./playoffBracket";
 import { orderEntrants, pairOrdered } from "./bracket";
-import { bracketTree, type TreeInput, type TreeMatchup } from "./bracketTree";
+import { bracketTree, playedBracketTree, playoffDates, projectedRounds, type TreeInput, type TreeMatchup } from "./bracketTree";
 
 const field = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i + 1}`, i + 1]));
 const g = (a: number, b: number | null, won?: "a" | "b", startsOn = "2026-08-31", endsOn = "2026-09-06"): TreeMatchup => ({
@@ -60,4 +61,45 @@ test("orderEntrants and pairOrdered: the one pairing rule the engine and the dra
   assert.deepEqual(seeds(false), [[1, 5], [2, 3]]);
   assert.deepEqual(seeds(true, left.slice(0, 3)), [[1, null], [3, 5]]);
   assert.deepEqual(seeds(false, left.slice(0, 3)), [[1, 5], [3, null]]);
+});
+
+test("playoffDates: the last week, each round with who plays in it, and the champion's day", () => {
+  const lines = (o: Parameters<typeof playoffDates>[0]) => playoffDates(o).map((x) => `${x.date} ${x.label}: ${x.sub}`);
+  assert.deepEqual(lines({ config: { teams: 6 }, startsOn: "2026-08-31", lastWeek: { label: "Week 22", endsOn: "2026-08-30" }, seasonEnd: "2026-09-28" }), [
+    "2026-08-30 Week 22 Ends: Seeds lock",
+    "2026-08-31 Round 1: 4 v 5 and 3 v 6",
+    "2026-09-07 Semifinals: Seeds 1 and 2 and the Round 1 winners",
+    "2026-09-14 Championship: Semifinal winners",
+    "2026-09-20 Champion: Season ends Sep 28",
+  ]);
+  assert.deepEqual(lines({ config: { teams: 4, roundWeeks: [1, 2] }, startsOn: "2026-09-07" }), [
+    "2026-09-07 Semifinals: 1 v 4 and 2 v 3", "2026-09-14 Championship: Semifinal winners", "2026-09-27 Champion: The title is decided",
+  ]);
+});
+
+test("playoffDates: a drawn round keeps its stored days, and no first day means no dates", () => {
+  const rounds = [{ round: 1, matchups: [g(1, 4, undefined, "2026-09-08", "2026-09-15"), g(2, 3, undefined, "2026-09-08", "2026-09-15")] }];
+  assert.deepEqual(playoffDates({ config: { teams: 4 }, startsOn: "2026-09-07", rounds }).map((x) => x.date), ["2026-09-08", "2026-09-16", "2026-09-22"]);
+  assert.deepEqual(playoffDates({ config: { teams: 4 }, startsOn: null }), []);
+});
+
+test("a past season's bracket as a tree: a bye holds its team's place, placement games stay out", () => {
+  const side = (k: string, seed: number, won: boolean) => ({ teamKey: k, name: k, franchiseId: k, seed, score: won ? "6" : "4", won }) as unknown as BracketGame["a"];
+  const game = (a: string, b: string, kind: BracketGame["kind"] = "bracket") => ({ week: 1, kind, label: null, tie: false, a: side(a, 1, true), b: side(b, 2, false) }) as unknown as BracketGame;
+  const rounds = [
+    { label: "Semifinals", weeks: [23], games: [game("B", "C")], byes: [{ teamKey: "A", name: "A", seed: 1 }], consolation: [] },
+    { label: "Championship", weeks: [24], games: [game("A", "B"), game("C", "D", "placement" as BracketGame["kind"])], byes: [], consolation: [] },
+  ] as unknown as BracketJson["rounds"];
+  const tree = playedBracketTree({ rounds });
+  assert.deepEqual(tree.map((r) => r.games.length), [2, 1]);
+  assert.deepEqual(tree[1].games[0].feeders.map((i) => tree[0].games[i].game!.franchiseA), ["A", "B"], "the bye sits over the game, as the final lists them");
+  assert.equal(tree[0].games.find((g) => g.game!.franchiseA === "A")!.game!.game, null);
+});
+
+test("projectedRounds: today's standings as a first round, 1 against the last seed, with its week", () => {
+  const p = projectedRounds(["t1", "t2", "t3", "t4"], { teams: 4 }, "2026-08-31");
+  assert.deepEqual(p.seeds, { t1: 1, t2: 2, t3: 3, t4: 4 });
+  const rounds = bracketTree({ ...p, config: { teams: 4 } });
+  assert.deepEqual(rounds[0].games.map((x) => `${side(x.a)}-${side(x.b)}`), ["t1-t4", "t2-t3"]);
+  assert.deepEqual([rounds[0].startsOn, rounds[0].endsOn], ["2026-08-31", "2026-09-06"]);
 });

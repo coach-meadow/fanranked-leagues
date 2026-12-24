@@ -23,7 +23,7 @@ import { isAuthenticated } from "../auth/middleware";
 import { commissionerOrReply, memberOrReply, refuse, replyFailed } from "./hostedMember";
 import { isSample } from "../hosted/leagueViewer";
 import { hostedWriteLimiter } from "../hosted/rateLimit";
-import { tradeHistory, tradeReportFor, reportTradeId, loadHistory, pickReview, savePickOverride, buildingAnswer, readTradeSummary, type TradeSummaryPayload } from "../hosted/tradeHistory";
+import { tradeHistory, tradeReportFor, reportTradeId, loadHistory, pickReview, savePickOverride, buildingAnswer, readTradeSummary, tradedPlayers, type TradeSummaryPayload } from "../hosted/tradeHistory";
 import type { BuildingAnswer } from "@shared/hosted/tradeSummaryCache";
 import { isPickKey, type PickOverride } from "@shared/hosted/tradeHistoryLedger";
 import { loadTeamLogState, queueTeamLog, runTeamLogTick } from "../hosted/teamLog";
@@ -32,7 +32,7 @@ import { teamLogAnswer, teamLogAvailable, type TeamLogAnswer } from "@shared/hos
 const router = Router();
 const writeLimiter = hostedWriteLimiter();
 
-export type TradeHistorySummaryResponse = TradeSummaryPayload & { refreshing: boolean; myFranchiseId: string | null; isCommissioner: boolean };
+export type TradeHistorySummaryResponse = TradeSummaryPayload & { players: Record<string, { pos: string | null; team: string | null }>; refreshing: boolean; myFranchiseId: string | null; isCommissioner: boolean };
 export type TradeHistoryBuildingResponse = BuildingAnswer;
 
 router.get("/api/hosted/leagues/:id/trade-history", isAuthenticated, async (req: any, res) => {
@@ -41,7 +41,7 @@ router.get("/api/hosted/leagues/:id/trade-history", isAuthenticated, async (req:
     if (!m) return;
     const r = await readTradeSummary(db as any, m.league);
     if (r.kind === "building") { const body: TradeHistoryBuildingResponse = r.building; return res.status(202).json(body); }
-    const body: TradeHistorySummaryResponse = { ...r.summary, refreshing: r.refreshing, myFranchiseId: m.mine?.id ?? null, isCommissioner: m.isCommissioner && !isSample(m.league) };
+    const body: TradeHistorySummaryResponse = { ...r.summary, players: await tradedPlayers(db as any, r.summary), refreshing: r.refreshing, myFranchiseId: m.mine?.id ?? null, isCommissioner: m.isCommissioner && !isSample(m.league) };
     res.json(body);
   } catch (err) { replyFailed(res, err, "[trade-history] summary:", "Failed to load the league's trade history"); }
 });

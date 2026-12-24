@@ -16,6 +16,7 @@ import type { SeasonSource } from "./archivedSeason";
 import { andList } from "../words";
 import type { AwardRow } from "./seasonAwards";
 import type { RecordLine, RecordLineKey } from "./recordBook";
+import type { HistoryStandingRow } from "./historyShapes";
 
 /** League states with no season under way (hosted_leagues.state: setup, predraft, drafting, in_season, offseason).
  *  A running draft (drafting) is the season starting, so it opens on the league's own season. The offseason state
@@ -163,6 +164,9 @@ export let SEASON_SOURCE_LABEL: Record<SeasonSource, string> = { here: `Played o
 /** A past season's source as the Season Viewer's facts line says it. */
 export let SEASON_SOURCE_NOTE: Record<SeasonSource, string> = { here: `Played on ${siteName()}.`, yahoo: "Imported from Yahoo.", fantrax: "Imported from Fantrax.", espn: "Imported from ESPN.", pasted: "Standings pasted in by the commissioner." }; onNameChange(() => { SEASON_SOURCE_NOTE = { here: `Played on ${siteName()}.`, yahoo: "Imported from Yahoo.", fantrax: "Imported from Fantrax.", espn: "Imported from ESPN.", pasted: "Standings pasted in by the commissioner." }; });
 
+/** The same as the desktop's Seasons table prints it in its Source column. */
+export let SEASON_SOURCE_SHORT: Record<SeasonSource, string> = { here: `${siteName()}`, yahoo: "Yahoo", fantrax: "Fantrax", espn: "ESPN", pasted: "Pasted In" }; onNameChange(() => { SEASON_SOURCE_SHORT = { here: `${siteName()}`, yahoo: "Yahoo", fantrax: "Fantrax", espn: "ESPN", pasted: "Pasted In" }; });
+
 /** The views a past season can hold beyond Final and Standings, as Final's "Not stored" line words them (tab order). */
 export type GapView = "matchups" | "draft" | "moves" | "rosters";
 const GAP_VIEWS: readonly GapView[] = ["matchups", "draft", "moves", "rosters"];
@@ -220,6 +224,36 @@ export function seasonStrip(awards: readonly AwardRow[], lines: readonly RecordL
   }
   const best = lines.find((l) => l.key === "best");
   if (best?.name) out.push({ key: "topWeek", label: "Top Week", name: best.name, franchiseId: best.franchiseId, value: best.value, week: best.week ?? null });
+  return out;
+}
+
+/** One row of the desktop Final's Season Awards rail: the award, its team and what it won it with. */
+export interface SeasonAwardItem { key: AwardRow["key"] | "topWeek"; label: string; name: string; franchiseId: string | null; value: string | null; week: number | null }
+
+const RAIL_AWARDS: readonly AwardRow["key"][] = ["champion", "runnerUp", "bestRecord", "mostPoints", "toiletBowl"];
+
+/**
+ * The desktop Final's Season Awards: Champion, Runner-Up, Best Record, Most Points, Top Week and
+ * Toilet Bowl Loser, each with its number where the season's standings hold one. The first three show the team's value
+ * in the standings (`valueOf`, its record or its points); Most Points shows what `pointsOf` finds, points or category
+ * wins, and names the team alone when the season kept neither. Third place and below stay on the podium and the standings.
+ */
+export function seasonAwardItems(awards: readonly AwardRow[], lines: readonly RecordLine[], rows: readonly HistoryStandingRow[], valueOf: (r: HistoryStandingRow) => string, pointsOf: (r: HistoryStandingRow) => string | null): SeasonAwardItem[] {
+  const row = (a: AwardRow) => rows.find((r) => !!a.franchiseId && r.franchiseId === a.franchiseId) ?? rows.find((r) => r.name === a.name);
+  const out: SeasonAwardItem[] = [];
+  for (const key of RAIL_AWARDS) {
+    const a = awards.find((r) => r.key === key);
+    if (!a?.name) continue;
+    const r = row(a);
+    const value = !r || key === "toiletBowl" ? null : key === "mostPoints" ? pointsOf(r) : valueOf(r);
+    out.push({ key, label: a.label, name: a.name, franchiseId: a.franchiseId, value, week: null });
+  }
+  const best = lines.find((l) => l.key === "best");
+  if (best?.name) {
+    const item: SeasonAwardItem = { key: "topWeek", label: "Top Week", name: best.name, franchiseId: best.franchiseId, value: best.value, week: best.week ?? null };
+    const at = out.findIndex((i) => i.key === "toiletBowl");
+    out.splice(at < 0 ? out.length : at, 0, item);
+  }
   return out;
 }
 

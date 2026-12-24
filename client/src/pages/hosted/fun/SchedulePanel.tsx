@@ -73,11 +73,11 @@ export function SchedulePanel({ ctx, compact = false }: { ctx: PanelCtx; compact
  * League Settings sheet itself (BuildScheduleSheet, POST /schedule), opened from the card. The caller shows it only to
  * a viewer the league read calls commissioner, the same flag the schedule routes check.
  */
-export function BuildScheduleButton({ ctx, rows, label = "Build Schedule" }: { ctx: PanelCtx; rows: readonly Matchup[]; label?: string }) {
+export function BuildScheduleButton({ ctx, rows, label = "Build Schedule", solid = false }: { ctx: PanelCtx; rows: readonly Matchup[]; label?: string; solid?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <SmallButton variant="outline" className="text-foreground" onClick={() => setOpen(true)}>{label}</SmallButton>
+      <SmallButton {...(solid ? {} : { variant: "outline" as const, className: "text-foreground" })} onClick={() => setOpen(true)}>{label}</SmallButton>
       {open && <BuildScheduleSheet ctx={ctx} rows={rows} onClose={() => setOpen(false)} />}
     </>
   );

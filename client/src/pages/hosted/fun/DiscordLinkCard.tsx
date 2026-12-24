@@ -47,14 +47,14 @@ function DiscordMark({ className = "" }: { className?: string }) {
   );
 }
 
-export function DiscordLinkCard({ frame = "settings", leagueId, isCommissioner = false }: { /** "a": My Team A's card beside the inbox button (myTeamA.css `.dc`). */ frame?: "settings" | "rail" | "a"; leagueId: string; isCommissioner?: boolean }) {
+export function DiscordLinkCard({ frame = "settings", leagueId, isCommissioner = false }: { /** "a": My Team A's card beside the inbox button (myTeamA.css `.dc`). */ frame?: "settings" | "rail" | "a" | /** One row of the league's desktop My Team Settings. */ "desk"; leagueId: string; isCommissioner?: boolean }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const key = `/api/hosted/leagues/${leagueId}/fun/discord/mine`;
   const mine = useQuery<Mine>({ queryKey: [key], staleTime: 60_000 });
   const refresh = () => { qc.invalidateQueries({ queryKey: [key] }); qc.invalidateQueries({ queryKey: ["/api/discord/me"] }); };
   useDiscordLinkResult(refresh);
-  const onLeagueTab = useLeagueFrame() !== null;
+  const onLeagueTab = useLeagueFrame() !== null && frame !== "desk";
   if (!mine.data?.enabled || inDiscordActivity()) return null;
   const { server, link, inServer } = mine.data;
   const commish = isCommissioner || mine.data.isCommissioner;
@@ -137,6 +137,15 @@ export function DiscordLinkCard({ frame = "settings", leagueId, isCommissioner =
           <span className="q">{lines.map((l, i) => <span key={i}>{i > 0 ? " " : ""}{l}</span>)}</span>
           {closed}
         </div>
+        {action}
+      </div>
+    );
+  }
+  if (frame === "desk") {
+    return (
+      <div className="flex items-center gap-4 border-b border-border/70 px-5 py-2.5 text-[13px]" data-testid="discord-link-card">
+        <b className="w-[136px] shrink-0 font-semibold">{title}</b>
+        <div className="min-w-0 flex-1 text-muted-foreground">{lines.map((l, i) => <span key={i}>{i > 0 ? " " : ""}{l}</span>)}{closed}</div>
         {action}
       </div>
     );

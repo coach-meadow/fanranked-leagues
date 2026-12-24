@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { standingsStarted } from "@shared/hosted/standings";
+import { isPointsFormat } from "@shared/hosted/scoringFormats";
 import { scheduleScoreLegend } from "@shared/hosted/seasonSchedule";
 import { Avatar, fmtPts, fmtRecord, LoadError, RECORD_LEGEND } from "./AppShell";
 import { BRACKET_INFO } from "./bracketView";
@@ -13,7 +14,7 @@ import { CommishNotes } from "./CommishDecisions";
 import { Card, CardHead, DeskTable, ViewTabs, type Col } from "./DesktopShell";
 import { CUT_ROW, KeyMark, MY_ROW, useFramePad } from "./leagueFrame";
 import { gbText } from "./leagueHooks";
-import { BracketPanel, CategoryStandings, SeasonSchedule } from "./lazyParts";
+import { BracketPanel, CategoryStandings, MyCategoriesCard, PointsStandings, RotoStandings, SeasonSchedule, WeekPointsCard } from "./lazyParts";
 import { pctText } from "./rosterRow";
 import { wltText } from "./ScoringExtras";
 import { StandingsSkeleton } from "./Skeletons";
@@ -59,7 +60,7 @@ export function StandingsTeam({ id, name, logo, mine, size = 40, onTeam }: { id?
 export const placeNumber = (n: ReactNode, lit = true) => <span className={`font-display text-[20px] leading-none ${lit ? "text-primary" : "text-muted-foreground"}`}>{n}</span>;
 
 /** What the marks in the table mean, for the "i". */
-export function StandingsInfo({ s, cutSpots = 0, divs, bench, ta }: { s: any; /** the table's green rule; none drawn, none explained */ cutSpots?: number; divs: LeagueStandingsProps["divs"]; bench: boolean; ta: LeagueStandingsProps["ta"] }) {
+export function StandingsInfo({ s, cutSpots = 0, divs, bench, ta, views = false }: { /** The desktop card's own views for roto and season points. */ views?: boolean; s: any; /** the table's green rule; none drawn, none explained */ cutSpots?: number; divs: LeagueStandingsProps["divs"]; bench: boolean; ta: LeagueStandingsProps["ta"] }) {
   const h2h = s?.kind === "h2h";
   return (<>
     {cutSpots > 0 && <KeyMark className="h-0.5 w-[18px] bg-primary">Playoff Line, {cutSpots} Teams</KeyMark>}
@@ -67,7 +68,8 @@ export function StandingsInfo({ s, cutSpots = 0, divs, bench, ta }: { s: any; /*
     {h2h && <span>The newest week is on the right.</span>}
     {divs && <span>{divs.note}</span>}
     {h2h ? <span>{RECORD_LEGEND}{s.tiebreakerLine ? ` ${s.tiebreakerLine}` : ""}{s.median ? " The record includes a game against the league median each week." : ""}</span>
-      : s?.kind === "roto" ? <span>Classic roto: best in a category earns N points, worst earns 1; ties split.</span> : null}
+      : s?.kind === "roto" ? <><span>Classic roto: best in a category earns N points, worst earns 1; ties split.</span>{views && <><KeyMark style={{ background: "#1C3155" }}>Hitting Points</KeyMark><KeyMark style={{ background: "#3F7F22" }}>Pitching Points</KeyMark><span>In By Category, green is a top-three spot.</span></>}</> : null}
+    {views && (s?.kind === "roto" || s?.kind === "points") && <span>{s.kind === "roto" ? "This Week is the places gained or lost since the standings a week ago." : "Last Week is what a team added in the latest week on record."}</span>}
     {bench && <span>Optimal is the best legal lineup each day; Bench Pts is what it would have added.</span>}
     <span>Moves are adds, drops, claims and trades this season. {ta.waiverNote}</span>
     <CommishNotes notes={s?.notes} />
@@ -122,10 +124,12 @@ function StandingsTable({ d, myFranchiseId, divs, ta, bench, cutSpots, weekCount
 export function LeagueStandingsCard({ league, d, myFranchiseId, isCommissioner, divs, ta, bench, odds, weekCount, view, onView, onTeam, onMatchup }: LeagueStandingsProps) {
   const pad = useFramePad();
   const pointsFormat = league.settings?.scoring?.format === "h2h_points";
-  const shown: StandingsView = view === "cats" && pointsFormat ? "standings" : view;
+  // A league that scores by points has no categories to show, week to week or over the season.
+  const noCats = isPointsFormat(String(league.settings?.scoring?.format ?? ""));
+  const shown: StandingsView = view === "cats" && noCats ? "standings" : view;
   const cutSpots = !divs && d.standings?.kind === "h2h" && odds.ready ? odds.spots : 0;
   const info: Record<StandingsView, ReactNode> = {
-    standings: <StandingsInfo s={d.standings} cutSpots={cutSpots} divs={divs} bench={bench.ready} ta={ta} />,
+    standings: <StandingsInfo s={d.standings} cutSpots={cutSpots} divs={divs} bench={bench.ready} ta={ta} views={!divs} />,
     cats: (<>
       <span>Pts is the team's roto points in these categories: in each one the best team earns a point for every team in the league, the worst earns 1, and ties split.</span>
       <span>Totals are the season's numbers, Points what each category pays and Ranks the place in it. Sort by a category for best first, again for worst first.</span>
@@ -134,15 +138,22 @@ export function LeagueStandingsCard({ league, d, myFranchiseId, isCommissioner, 
     schedule: <span>{scheduleScoreLegend(league.settings)}</span>,
     playoffs: <span>{BRACKET_INFO}</span>,
   };
-  return (
+  // The leagues with no weekly matchup read their standings in views of their own.
+  const kind = divs ? null : d.standings?.kind;
+  const own = { leagueId: league.id, d, myFranchiseId, ta, onTeam };
+  return (<>
     <Card>
-      <CardHead title="Standings" info={info[shown]} right={<ViewTabs<StandingsView> items={[{ key: "standings", label: "Standings" }, ...(!pointsFormat ? [{ key: "cats" as const, label: "Categories" }] : []), { key: "schedule", label: "Schedule" }, { key: "playoffs", label: "Playoffs" }]} active={shown} onChange={onView} />} />
+      <CardHead title="Standings" info={info[shown]} right={<ViewTabs<StandingsView> items={[{ key: "standings", label: "Standings" }, ...(!noCats ? [{ key: "cats" as const, label: "Categories" }] : []), { key: "schedule", label: "Schedule" }, { key: "playoffs", label: "Playoffs" }]} active={shown} onChange={onView} />} />
       {shown === "standings" && (d.standingsQ?.isLoading ? <StandingsSkeleton pad={pad} rows={d.ctx.franchises.length || 10} rowH={61} />
         : d.standingsQ?.error ? <LoadError pad={pad} error={d.standingsQ.error} retry={() => d.standingsQ.refetch()} />
+        : kind === "roto" ? <RotoStandings {...own} />
+        : kind === "points" ? <PointsStandings {...own} bench={bench} />
         : <StandingsTable d={d} myFranchiseId={myFranchiseId} divs={divs} ta={ta} bench={bench} cutSpots={cutSpots} weekCount={weekCount} pointsFormat={pointsFormat} onTeam={onTeam} />)}
       {shown === "cats" && <CategoryStandings leagueId={league.id} d={d} myFranchiseId={myFranchiseId} playoffTeams={Number(league.settings?.playoffs?.teams ?? 0)} onTeam={onTeam} />}
       {shown === "schedule" && <SeasonSchedule d={d} myFranchiseId={myFranchiseId} onTeam={onTeam} onOpen={onMatchup} />}
-      {shown === "playoffs" && <BracketPanel ctx={{ leagueId: league.id, isCommissioner, seasonYear: league.seasonYear }} fname={d.fname} live={d.live} frame="card" team={bracketTeamOf(d)} myFranchiseId={myFranchiseId} />}
+      {shown === "playoffs" && <BracketPanel league={league} ctx={{ leagueId: league.id, isCommissioner, seasonYear: league.seasonYear }} fname={d.fname} live={d.live} frame="card" team={bracketTeamOf(d)} myFranchiseId={myFranchiseId} />}
     </Card>
-  );
+    {kind === "roto" && myFranchiseId && <MyCategoriesCard leagueId={league.id} d={d} myFranchiseId={myFranchiseId} />}
+    {kind === "points" && <WeekPointsCard leagueId={league.id} d={d} myFranchiseId={myFranchiseId} onTeam={onTeam} />}
+  </>);
 }

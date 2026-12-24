@@ -27,7 +27,7 @@ export function useLineupGrades(leagueId: string, franchiseId: string | null, en
   return useQuery<any>({ queryKey: [gradesKey(leagueId, franchiseId)], staleTime: 5 * 60_000, enabled });
 }
 
-const pct = (e: number | null | undefined) => (e == null ? "-" : `${Math.round(e)}%`);
+export const pct = (e: number | null | undefined) => (e == null ? "-" : `${Math.round(e)}%`);
 /** The day strip's tint: the darker, the closer to the best lineup. */
 const dayTint = (e: number | null) => (e == null ? "bg-muted" : e >= 97 ? "bg-primary" : e >= 90 ? "bg-primary/45" : e >= 80 ? "bg-amber-500/55" : "bg-destructive/25 ring-1 ring-inset ring-destructive");
 /** A categories league reads the miss in its own categories (the server's `stats`); a points league reads the box line. */
@@ -161,7 +161,7 @@ function GradeBars({ leagueId, franchiseId, onAll }: { leagueId: string; franchi
   );
 }
 
-function MissLine({ p, tag }: { p: any; tag: string }) {
+export function MissLine({ p, tag }: { p: any; tag: string }) {
   const sctx = useLeagueScoring();
   return (
     <div className="mt-2">

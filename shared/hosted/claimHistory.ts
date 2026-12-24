@@ -8,7 +8,7 @@ import { etDate } from "./etTime";
 import { CLAIM_CANCELLED, CLAIM_HISTORY_LIMIT } from "./waivers";
 
 /** A decided claim as the card draws it. */
-export interface DecidedClaim { id: string; franchiseId: string; playerId: string; status: string; bid?: unknown; note?: string | null; resolvedAt?: string | null; createdAt?: string | null }
+export interface DecidedClaim { id: string; franchiseId: string; playerId: string; status: string; bid?: unknown; /** Who left the roster for him. */ dropPlayerId?: string | null; note?: string | null; resolvedAt?: string | null; createdAt?: string | null }
 
 /** A row of the league's move ledger as GET /transactions sends it, as far as a claim reads it. */
 export interface ClaimLedgerRow {
@@ -43,7 +43,7 @@ export function leagueClaimHistory(i: { claims: readonly DecidedClaim[]; ledger:
     for (const r of rows) {
       if (r.franchiseId === i.mine) continue;
       const at = won(r) ? r.executedAt! : lost(r) ? lostAt(r, wins) : null;
-      if (at) others.push({ id: r.id, franchiseId: r.franchiseId!, playerId: r.payload!.playerId!, status: won(r) ? "won" : "lost", bid: r.payload!.bid, note: r.status === "reversed" ? "reversed" : null, resolvedAt: at, createdAt: r.createdAt });
+      if (at) others.push({ id: r.id, franchiseId: r.franchiseId!, playerId: r.payload!.playerId!, status: won(r) ? "won" : "lost", bid: r.payload!.bid, dropPlayerId: r.payload!.dropPlayerId ?? null, note: r.status === "reversed" ? "reversed" : null, resolvedAt: at, createdAt: r.createdAt });
     }
   }
   const at = (c: DecidedClaim) => c.resolvedAt ?? c.createdAt ?? "";
@@ -52,6 +52,16 @@ export function leagueClaimHistory(i: { claims: readonly DecidedClaim[]; ledger:
   return [...own, ...others]
     .sort((a, b) => at(b).localeCompare(at(a)) || a.playerId.localeCompare(b.playerId) || rank(a) - rank(b) || Number(b.bid ?? 0) - Number(a.bid ?? 0))
     .slice(0, CLAIM_HISTORY_LIMIT);
+}
+
+/**
+ * The Waivers screen's rows: one a player given out, whose bidders open from it. A claim that lost sits
+ * on its own row only where no winner's row in the list already names it.
+ */
+export function claimResults<T extends DecidedClaim>(claims: readonly T[], contests: readonly ClaimContest[]): T[] {
+  const winners = new Set(claims.filter((c) => c.status === "won").map((c) => c.id));
+  const named = new Set(contests.filter((c) => c.ids.some((id) => winners.has(id))).flatMap((c) => c.ids));
+  return claims.filter((c) => c.status === "won" || !named.has(c.id));
 }
 
 /** The claims under their days, each day once, in the order they came. Days are Eastern, as every waiver run is. */

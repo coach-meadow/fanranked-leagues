@@ -12,11 +12,11 @@ import { Sheet } from "./Sheet";
 
 export function FrameSheet({ title, info, right, tabs, foot, wide = "lg", onClose, children }: {
   title: string; info?: ReactNode; right?: ReactNode; /** Under the head, above the scrolling rows. */ tabs?: ReactNode; foot?: ReactNode;
-  /** "md" (480px, a list of names), "lg" (576px). */ wide?: "md" | "lg"; onClose: () => void; children: ReactNode;
+  /** "md" (480px, a list of names), "lg" (576px), "xl": two columns (the Invite and Welcome sheets), which scroll as a whole. */ wide?: "md" | "lg" | "xl"; onClose: () => void; children: ReactNode;
 }) {
   return (
     <LeagueFrameProvider value="navy">
-      <Sheet title={title} onClose={onClose} wide={wide === "lg" ? "lg" : false} head={
+      <Sheet title={title} onClose={onClose} wide={wide === "md" ? false : wide} head={
         <CardHead title={title} info={info} right={<>
           {right}
           <button type="button" data-sheet-close onClick={onClose} aria-label="Close" className={`flex h-8 w-8 items-center justify-center rounded-md text-white ${FOCUS}`}><X className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden /></button>
@@ -24,7 +24,7 @@ export function FrameSheet({ title, info, right, tabs, foot, wide = "lg", onClos
       }>
         <div className="-mx-5 -mb-5 -mt-5 text-[13px]">
           {tabs}
-          <div className="max-h-[min(640px,62dvh)] overflow-y-auto">{children}</div>
+          {wide === "xl" ? children : <div className="max-h-[min(640px,62dvh)] overflow-y-auto">{children}</div>}
           {foot && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-5 py-2.5 text-[12px] text-muted-foreground">{foot}</div>}
         </div>
       </Sheet>

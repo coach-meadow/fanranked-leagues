@@ -24,11 +24,16 @@ export interface HotRow {
 }
 /** The hottest hitters and the hottest pitchers, each list ranked on its own. */
 export interface HotSplit { hitters: HotRow[]; pitchers: HotRow[] }
-export interface HotResult { window: string; line: string; rostered: HotRow[]; free: HotRow[]; split: { rostered: HotSplit; free: HotSplit } }
+/** A player on the full screen's tables: his seven-day value in every category of his side, in `cats` order, with H/AB or IP ahead of them. */
+export interface HotTableRow { id: string; name: string; team: string; positions: string[]; ownerId: string | null; owner: string | null; hits: number | null; ab: number | null; ip: number | null; line: (number | null)[] }
+export interface HotTables { cats: { hitters: string[]; pitchers: string[] }; rostered: { hitters: HotTableRow[]; pitchers: HotTableRow[] }; free: { hitters: HotTableRow[]; pitchers: HotTableRow[] } }
+export interface HotResult { window: string; line: string; rostered: HotRow[]; free: HotRow[]; split: { rostered: HotSplit; free: HotSplit }; /** Only where asked for (`tables`). */ tables?: HotTables }
 
 /** How many of each the split lists hold, and how many categories a seven-day line names. */
 export const HOT_PER_SIDE = 6;
 const LINE_STATS = 4;
+/** How deep the full screen's tables go, hitters and pitchers each. */
+export const HOT_TABLE_ROWS = 15;
 /** One ranked list as its hitters and its pitchers, the best `n` of each. */
 export const hotSplit = (rows: readonly HotRow[], n = HOT_PER_SIDE): HotSplit => ({
   hitters: rows.filter((r) => r.slot === "H").slice(0, n), pitchers: rows.filter((r) => r.slot === "P").slice(0, n),
@@ -39,7 +44,7 @@ const MIN_IP = 4;
 /** Categories that never explain why a player is hot: a zero here is not a feat. */
 const NO_WHY = new Set(["L", "BS", "CS", "K_B", "BB_P", "ER", "H_P", "HR_P"]);
 
-export async function hotFor(db: HostedDb, league: any, opts: { limit?: number } = {}): Promise<HotResult> {
+export async function hotFor(db: HostedDb, league: any, opts: { limit?: number; tables?: boolean } = {}): Promise<HotResult> {
   const limit = opts.limit ?? 12;
   const game = gameFor(league);
   const leaguePool = resolvePool(league.settings);
@@ -52,9 +57,12 @@ export async function hotFor(db: HostedDb, league: any, opts: { limit?: number }
   const fname = new Map<string, string>(franchises.map((f: any) => [f.id, f.name]));
   const owner = new Map<string, string>(rosters.map((r: any) => [r.playerId, r.franchiseId]));
   const rostered: HotRow[] = [], free: HotRow[] = [];
+  const sideCats = { H: [] as string[], P: [] as string[] };
+  const full = new Map<HotRow, Pick<HotTableRow, "hits" | "ab" | "ip" | "line">>();
   for (const slot of ["H", "P"] as const) {
     const src: any[] = (slot === "H" ? lines?.hitters : lines?.pitchers) ?? [];
     const cats = catsAll.filter((c) => isPitcherStat(c, sctx) === (slot === "P"));
+    sideCats[slot] = cats;
     if (!cats.length || !src.length) continue;
     const rows = src.map((l) => {
       const stats: Record<string, any> = l.stats ?? {};
@@ -85,9 +93,16 @@ export async function hotFor(db: HostedDb, league: any, opts: { limit?: number }
       // A free agent outside the league's pool is nobody's pickup here.
       if (!fid && !playerInLeaguePool(row, leaguePool, poolMovesOf(league.settings))) continue;
       (fid ? rostered : free).push(row);
+      if (opts.tables) {
+        const n = (v: unknown) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+        full.set(row, { hits: slot === "H" ? n(r.l.stats?.hits) : null, ab: slot === "H" ? n(r.l.stats?.ab) : null, ip: slot === "P" ? r.ip : null, line: cats.map((c) => r.line[c] ?? null) });
+      }
     }
   }
   const by = (a: HotRow, b: HotRow) => b.score - a.score || (a.rank ?? 1e9) - (b.rank ?? 1e9);
   rostered.sort(by); free.sort(by);
-  return { window: "7", line: "Production over the last seven days, scored in this league's categories.", rostered: rostered.slice(0, limit), free: free.slice(0, limit), split: { rostered: hotSplit(rostered), free: hotSplit(free) } };
+  const tableRows = (rows: HotRow[]) => rows.map((r): HotTableRow => ({ id: r.id, name: r.name, team: r.team, positions: r.positions, ownerId: r.ownerId, owner: r.owner, ...full.get(r)! }));
+  const tableOf = (rows: HotRow[]) => { const s = hotSplit(rows, HOT_TABLE_ROWS); return { hitters: tableRows(s.hitters), pitchers: tableRows(s.pitchers) }; };
+  const tables: HotTables | undefined = opts.tables ? { cats: { hitters: sideCats.H, pitchers: sideCats.P }, rostered: tableOf(rostered), free: tableOf(free) } : undefined;
+  return { window: "7", line: "Production over the last seven days, scored in this league's categories.", rostered: rostered.slice(0, limit), free: free.slice(0, limit), split: { rostered: hotSplit(rostered), free: hotSplit(free) }, ...(tables ? { tables } : {}) };
 }

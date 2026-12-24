@@ -29,6 +29,9 @@ export function lineupEfficiency(actual: number, optimal: number): number | null
   return Math.round(Math.max(0, Math.min(1, actual / optimal)) * 1000) / 10;
 }
 
+/** What the best lineup had over the seated one. */
+export const leftOnBench = (r: { actual: number; optimal: number }): number => Math.max(0, r.optimal - r.actual);
+
 /** A line minus another, key by key (a starter's day taken out of the week). */
 export function subtractLine(a: StatLine, b: StatLine): StatLine {
   return sumStatLines([a, Object.fromEntries(Object.entries(b).map(([k, v]) => [k, -v]))]);
@@ -164,6 +167,8 @@ export function lineupGradeColumns(kind: "categories" | "points", costs: boolean
 
 /** How a grade is made, in one sentence. */
 export const LINEUP_GRADE_HOW = "Each finished day, we rebuild every team's best lineup with hindsight from the players it could start that day, keeping the position rules.";
+/** What the bars on the Lineup Grades screen count, a categories league having no points of its own. */
+export const gradeBarNote = (kind: "categories" | "points"): string => `The whole bar is the best lineup's points${kind === "points" ? "" : ", counted with standard points weights"}. The gray end is what sat.`;
 /** What the Lineup Grade card's percentages are, behind its "i". */
 export const LINEUP_GRADE_READS = "The grade is how much of that lineup's production yours had. 100% means you started the best one. A dash is a day with nothing to grade.";
 

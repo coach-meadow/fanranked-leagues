@@ -16,6 +16,7 @@ import { faabMinBidProblem, resolveWaiverSettings } from "../../shared/hosted/wa
 import {
   SETUP_SECTIONS, SCORING_VALUE_LABEL, isH2h, slotLine, teamCountRange, teamsRangeProblem, rostersPlanOf, carryOverStepOf, carryOverStepLine, carryOverOpenLine, carryOverOpenLabel,
   CARRY_OVER_STEP_LABELS, openSeasonProblem, type OpenSeasonFacts, type LeagueTypeChoice, type RostersPlan, type SetupPayload,
+  rulesAreSet,
 } from "../../shared/hosted/setup";
 import { defaultScheduleWindows } from "./seasonPlan";
 import { scheduleWeekCount } from "./missingSchedule";
@@ -252,7 +253,7 @@ export async function setupChecklist(db: HostedDb, league: any, franchises: Fran
   // A fun format (WP10 10.7): its settings are set at creation, so the list is the seats and the draft, both on the Draft tab.
   const fun = !isSeasonKind(league.kind);
 
-  const settingsDone = s.setup?.via === "wizard" || !!s.importedFrom || (!!s.roster?.slots && !!s.scoring?.format);
+  const settingsDone = rulesAreSet(s);
   const slots = s.roster?.slots ?? null;
   if (!fun) items.push({ key: "settings", label: "Scoring, Rosters and Transactions", done: settingsDone, href: "?tab=settings&settings=league&group=scoring",
     detail: settingsDone ? `${(SCORING_VALUE_LABEL as any)[format] ?? format}${slots ? ` · ${slotLine(slots)}` : ""}` : "Pick the scoring format and roster spots on Settings." });

@@ -9,7 +9,7 @@ import { siteName } from "../../../../../league-site/identity";
  * with the logo beside it, and for a public room its draft box (seats and clock
  * from `roomWelcome`) and the alerts a best ball draft has.
  */
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Camera, X } from "lucide-react";
 import { trackWelcomeDone } from "@/lib/analytics";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,11 +20,18 @@ import { SwitchRow } from "@/components/ui/switch-row";
 import { invalidateLeague } from "./leagueKeys";
 import { TEAM_NAME_MAX, NAME_MIN } from "@shared/hosted/names";
 import type { RoomWelcome } from "@shared/hosted/publicRooms";
-import { BigButton, fmtMoney } from "./AppShell";
+import { BigButton, SmallButton, fmtMoney } from "./AppShell";
 import { Sheet, inputCls } from "./Sheet";
-import { squareBlob, uploadImage } from "./TeamSettings";
+import { cleanAbbrev, squareBlob, uploadImage } from "./teamSettingsState";
+import { ColorPicks, DESK_INPUT, DeskField, ImageRow, TeamCircle } from "./deskForm";
+import { FrameSheet } from "./FrameSheet";
+import { FrameBand, InfoPop } from "./leagueFrame";
+import { Switch } from "@/components/ui/switch";
+import { titleCase } from "@shared/hosted/titleCase";
 import { draftLine } from "./DraftPanel";
 import { DEFAULT_PREFS } from "@shared/hosted/notifyDefaults";
+import { bestBallLeagueOn } from "@shared/hosted/bestBallLeague";
+import { lineupStep, lineupStepCadence } from "@shared/hosted/join";
 import { isPickKind } from "@shared/hosted/funRules";
 import { leagueTabFacts } from "./leagueTabs";
 import { teamInitials } from "./teamInitials";
@@ -39,7 +46,7 @@ function SeatBar({ filled, seats }: { filled: number; seats: number }) {
   );
 }
 
-export function WelcomeSheet({ meta, onClose, onTeam }: { meta: any; onClose: () => void; onTeam?: () => void }) {
+export function WelcomeSheet({ meta, onClose, onTeam, desk = false }: { /** The season league's desktop page: your team on the left, your next step and notifications on the right. */ desk?: boolean;  meta: any; onClose: () => void; onTeam?: () => void }) {
   const { league, franchises, myFranchiseId } = meta;
   const room: RoomWelcome | null = meta.roomWelcome ?? null;
   const mine = (franchises ?? []).find((f: any) => f.id === myFranchiseId) ?? null;
@@ -50,6 +57,7 @@ export function WelcomeSheet({ meta, onClose, onTeam }: { meta: any; onClose: ()
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState<string>(mine?.name ?? "");
   const [abbrev, setAbbrev] = useState<string>(mine?.abbrev ?? "");
+  const [color, setColor] = useState<string | null>(mine?.color ?? null);
   // The draft reminder used to ride on League Email: a member who turned that off sees it off (notifyPrefs.prefsOf).
   const [draftReminder, setDraftReminder] = useState<boolean>(prefs.draftReminder ?? (prefs.leagueEmail === false ? false : DEFAULT_PREFS.draftReminder));
   const [lineupAlerts, setLineupAlerts] = useState(prefs.lineupAlerts !== false);
@@ -79,6 +87,7 @@ export function WelcomeSheet({ meta, onClose, onTeam }: { meta: any; onClose: ()
     setBusy(true);
     try {
       if (mine && name.trim().length >= NAME_MIN && (name.trim() !== mine.name || abbrev !== (mine.abbrev ?? ""))) await apiRequest("PUT", `/api/hosted/leagues/${league.id}/fun/team`, { name: name.trim(), abbrev });
+      if (mine && color !== (mine.color ?? null)) await apiRequest("PUT", `/api/hosted/leagues/${league.id}/fun/team/color`, { color });
       const prefPatch = room
         ? (roomAlerts ? { draftReminder, email: { draft: draftSet }, ...(room.slowDraft ? { slowClockEmail: clockEmail } : {}) } : null)
         : { draftReminder, lineupAlerts, ilAlerts };
@@ -103,6 +112,57 @@ export function WelcomeSheet({ meta, onClose, onTeam }: { meta: any; onClose: ()
   const lead = room
     ? "Your seat is saved. Set up your team now, or come back to it any time from Settings."
     : preseason ? "The league is still being set up. Here is your seat; the rest fills in as the commissioner finishes." : "Here is your seat. Everything here is on the Settings tab too.";
+  const { data: dues } = useQuery<{ rows?: { franchiseId: string; status: string }[] }>({ queryKey: [`/api/hosted/leagues/${league.id}/dues`], enabled: desk && !room && !!meta.dues && !!mine, retry: false });
+  if (desk && !room) {
+    const paid = dues?.rows?.some((r) => r.franchiseId === mine?.id && r.status === "paid") ?? false;
+    const lineup = lineupStep(lineupStepCadence(league.settings));
+    const lineupWords = [lineup.title, lineup.detail] as const;
+    // With the season on, the next step is the lineup, unless the league sets every team's best one for it.
+    const playing = league.state === "in_season" && !bestBallLeagueOn(league.settings);
+    const draftWords = draftStep ? draftStep.detail : draftLine(meta.draft, league.state, league.kind);
+    const guild = league.discord?.guild?.status === "connected" ? league.discord.guild : null;
+    const link = "shrink-0 text-[12px] font-semibold text-primary hover:underline disabled:opacity-50";
+    const step = (title: string, line: ReactNode, act?: ReactNode, testId?: string) => <div data-testid={testId} className="flex items-center gap-3.5 border-b border-border/70 px-5 py-2.5 text-[13px]"><div className="min-w-0 flex-1"><b className="font-semibold">{title}</b><div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{line}</div></div>{act}</div>;
+    const sw = (label: string, hint: string, on: boolean, set: (v: boolean) => void) => <div className="flex items-center gap-3 border-b border-border/70 px-5 py-2 text-[13px] last:border-b-0"><span className="flex min-w-0 flex-1 items-center gap-2">{label}<InfoPop label={`About ${label}`}>{hint}</InfoPop></span><Switch data-no-touch-target aria-label={label} checked={on} onCheckedChange={set} /></div>;
+    return (
+      <FrameSheet title={`Welcome to ${league.name}`} onClose={onClose} wide="xl">
+        <div className={mine ? "grid grid-cols-2" : ""}>
+          {mine && (
+            <div className="border-r border-border">
+              <FrameBand>Your Team</FrameBand>
+              <div className="space-y-3.5 px-5 py-3.5">
+                <ImageRow circle={<TeamCircle size={52} initials={teamInitials(name || mine.name)} logo={mine.logoUrl ?? null} color={color} />} has={!!mine.logoUrl} busy={logoBusy} onPick={(f) => void pickLogo(f)} />
+                <div>
+                  <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-3">
+                    <DeskField label="Team Name"><input value={name} maxLength={TEAM_NAME_MAX} onChange={(e) => setName(e.target.value)} className={DESK_INPUT} /></DeskField>
+                    <DeskField label="Abbreviation"><input value={abbrev} maxLength={4} onChange={(e) => setAbbrev(cleanAbbrev(e.target.value))} className={DESK_INPUT} /></DeskField>
+                  </div>
+                  <div className="mt-1.5 text-[12px] text-muted-foreground">2 to 4 letters, shown on the draft board.</div>
+                </div>
+                <div><div className="mb-2 text-[12px] font-semibold text-muted-foreground">Team Color</div><ColorPicks shown={color} onPick={setColor} onMove={setColor} /></div>
+              </div>
+            </div>
+          )}
+          <div className="min-w-0">
+            <FrameBand>Your Next Step</FrameBand>
+            {keeperStep && step(titleCase(keeperStep.title), `${keeperStep.detail}${leagueTabFacts(league).frontOfficeHome ? " Declare them on the Front Office tab." : ""}`, undefined, "welcome-next-step")}
+            {!noDraft && playing && step(...lineupWords, onTeam ? <button type="button" data-no-touch-target className={link} disabled={busy} onClick={() => void done()}>Go</button> : undefined)}
+            {!noDraft && !playing && step(draftStep ? titleCase(draftStep.title) : "Your Draft", `${draftWords}${preseason && meta.draft?.draftAt ? " You get a reminder one hour before it starts." : ""}`)}
+            {meta.dues && step("League Dues", `${fmtMoney(meta.dues.amount)} per team${meta.dues.held ? `, ${meta.dues.held.charAt(0).toLowerCase()}${meta.dues.held.slice(1)}` : ""}.${paid ? "" : ` ${meta.dues.howToPay ?? ""}`}`, paid ? <b className="shrink-0 font-semibold">Paid</b> : meta.dues.partnerUrl ? <a href={meta.dues.partnerUrl} target="_blank" rel="noopener noreferrer" className={link}>{meta.dues.payLabel}</a> : undefined)}
+            {guild && step("League Discord", <>The league talks in {guild.guildName ?? "its server"}. Connect your Discord and {siteName()} seats you there.{guild.inviteUrl && <> <a href={guild.inviteUrl} target="_blank" rel="noopener" className="font-semibold text-primary hover:underline">Just open the server</a></>}</>, <button type="button" data-no-touch-target className={link} disabled={busy} onClick={() => void connectDiscord()}>Connect</button>)}
+            <FrameBand>Notifications</FrameBand>
+            {!noDraft && sw("Draft Starts in 1 Hour", `${emails ? "An email" : "An alert"} one hour before the draft, with a link to the draft room.`, draftReminder, setDraftReminder)}
+            {sw("Lineup Check Before Lock", "When a starter is hurt, idle, or a spot is open.", lineupAlerts, setLineupAlerts)}
+            {sw("Injured List Alerts", "When one of your players lands on the IL.", ilAlerts, setIlAlerts)}
+          </div>
+        </div>
+        <div className="flex items-center gap-4 border-t border-border px-5 py-3.5">
+          <SmallButton variant="outline" onClick={onClose}>Later</SmallButton>
+          <SmallButton className="ml-auto" onClick={done} disabled={busy}>{busy ? "Saving" : onTeam ? "Save and go to My Team" : "Done"}</SmallButton>
+        </div>
+      </FrameSheet>
+    );
+  }
   const head = (
     <div className="relative bg-secondary px-5 pb-6 pt-5 text-secondary-foreground sm:px-7">
       <button type="button" data-sheet-close onClick={onClose} className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-md border border-white/25" aria-label="Close"><X className="h-4 w-4" /></button>

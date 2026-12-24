@@ -1,7 +1,7 @@
 /** The League tab's Waivers card (shared/hosted/claimHistory.ts). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claimContests, claimDays, leagueClaimHistory, type ClaimLedgerRow, type ContestLedgerRow, type DecidedClaim } from "./claimHistory";
+import { claimContests, claimDays, claimResults, leagueClaimHistory, type ClaimLedgerRow, type ContestLedgerRow, type DecidedClaim } from "./claimHistory";
 
 const IN = "2026-04-15T02:00:00.000Z", RUN = "2026-04-15T07:00:00.000Z";
 const row = (id: string, franchiseId: string, o: Partial<ClaimLedgerRow> = {}, payload: ClaimLedgerRow["payload"] = {}): ClaimLedgerRow => ({ id, kind: "waiver", status: "executed", franchiseId, createdAt: IN, executedAt: RUN, payload: { playerId: "p1", bid: 24, ...payload }, ...o });
@@ -81,4 +81,11 @@ test("in a locked week the winner joins later and the losers still count against
 test("a team with two claims on one player counts once, and a claim no bid decided carries no amount", () => {
   assert.deepEqual(contest([row("w", "a"), { ...lostRow("l1", "b", 3), updatedAt: RUN }, { ...lostRow("l2", "b", 7), updatedAt: RUN }]), [["w,l1,l2", "a won 24, b lost 7"]]);
   assert.deepEqual(claimContests([row("w", "a")], () => false)[0].bidders, [{ franchiseId: "a", status: "won", bid: null }]);
+});
+
+test("results: one row a player given out, and a losing claim only where no winner's row names it", () => {
+  const rows = [own({ id: "w", status: "won" }), own({ id: "mine" }), own({ id: "alone", playerId: "p2" })];
+  assert.deepEqual(claimResults(rows, [{ ids: ["w", "mine"], bidders: [] }]).map((c) => c.id), ["w", "alone"]);
+  // The winner is not in what the viewer may read: his own lost claim stays.
+  assert.deepEqual(claimResults(rows.slice(1), [{ ids: ["w", "mine"], bidders: [] }]).map((c) => c.id), ["mine", "alone"]);
 });

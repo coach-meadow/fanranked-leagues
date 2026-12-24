@@ -137,6 +137,10 @@ export function categoryTies(result: MatchupResultLike | null | undefined): numb
   return result?.kind === "h2h_categories" ? Number(result.ties ?? 0) : 0;
 }
 
+/** How many of these categories a side won (a result's `perCategory`, or the live board's leads). */
+export const categoriesWon = (rows: readonly { cat: string; winner?: string | null }[], cats: readonly string[], side: MatchupSide): number =>
+  rows.filter((r) => r.winner === side && cats.includes(r.cat)).length;
+
 /**
  * The side that reads on the left: the viewer in the viewer's matchup, else the leader, else schedule order ("a").
  * A franchise id may be missing (an imported past-season team with no FanRanked franchise); a bye reads "a".

@@ -26,7 +26,7 @@ import { leagueTypeLabelOf } from "../../shared/hosted/leagueType";
 import { isPublicRoom, roomTemplateOf, roomClosedAt, roomPaceLine, roomDraftPlan, roomDraftStart, roomRuleCards, houseTeamsOf, roomFillDeadline, ROOM_DRAFT_ROUNDS, ROOM_TEMPLATES, ROOM_WHEN_FULL, type RoomRuleCards, type RoomTemplate } from "../../shared/hosted/publicRooms";
 import { isFootballKind, leaguePathFor } from "../../shared/hosted/funRules";
 import { outsideRules } from "../../shared/hosted/outsideRules";
-import { importedHandleOf, joinableTeams, previousManagerOf, seatAnswer, type PreviousManager, type SeatRefusal } from "../../shared/hosted/join";
+import { importedHandleOf, joinableTeams, lineupStep, lineupStepCadence, previousManagerOf, seatAnswer, type PreviousManager, type SeatRefusal } from "../../shared/hosted/join";
 import { providerName } from "../../shared/hosted/oldHost";
 import { draftOptionsOf } from "../../shared/hosted/draftMath";
 import { titleCase } from "../../shared/hosted/titleCase";
@@ -169,7 +169,7 @@ function inviteStepsRaw(input: InviteStepsInput): InviteStep[] {
   const bestBall = input.bestBall ? bestBallInviteLines(input.bestBall) : null;
   if (input.state === "in_season") {
     if (bestBall) out.push({ key: "lineup", title: "Your Best Lineup Is Set for You", detail: bestBall.lineup, at: null });
-    else out.push({ key: "lineup", title: `Set Your Lineup`, detail: input.lineupCadence === "weekly" ? "The week's lineup locks at its first pitch." : "Tonight's lineup locks at first pitch.", at: null });
+    else out.push({ key: "lineup", ...lineupStep(input.lineupCadence), at: null });
     return out;
   }
   // A league before its first draft has no roster to keep from, so it gets no keeper step here.
@@ -302,7 +302,7 @@ export async function invitePreview(db: HostedDb, league: League, opts: { userId
     const line = draftRuleLine({ type: dr.type, format, rounds: dr.rounds, thirdRoundReversal: dr.thirdRoundReversal, pickClockSeconds: dr.pickClockSeconds, options: draftOptionsOf(dr) as any, bidding, commissionerSet: !isPublicRoom(s) });
     if (line) { draftLine = { ...line, value: titleCase(line.value) }; rules.push(draftLine); }
   }
-  const cadence: "daily" | "weekly" = s.rules?.lineups?.cadence === "weekly" || s.rules?.lineups?.cadence === "period" ? "weekly" : "daily";
+  const cadence = lineupStepCadence(s);
   const roomTemplate = roomTemplateOf(s);
   // A first season: nobody has a player yet and the draft has not run, so there is nothing to keep until next year.
   const firstSeason = draftKind && dr?.status !== "complete" && Array.from(counts.values()).every((c) => c.n === 0);

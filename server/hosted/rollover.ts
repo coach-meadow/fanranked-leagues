@@ -206,7 +206,7 @@ export async function standingsSnapshot(db: HostedDb, league: SeasonLeague, opts
   for (const id of houseTeamsOf(league.settings, await roomStartupDrafts(db, league))) points.delete(id);
   // An archive read (final) is a season that is over: its awards read final even while the league row says in season.
   const { awards, state } = seasonAwardsFrom({ ranked, played: source === "standings", points, playoffs, leagueState: opts.final ? ARCHIVED_LEAGUE_STATE : league.state, name });
-  return { standings, awards, state, name };
+  return { standings, awards, state, name, points };
 }
 
 /** A season's awards as standingsSnapshot builds them (seasonAwardsFrom). */

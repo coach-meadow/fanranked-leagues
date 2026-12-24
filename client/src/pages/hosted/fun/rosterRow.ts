@@ -36,6 +36,13 @@ export function pitcherLine(b: Box): string {
   return parts.join(", ");
 }
 
+/** A whole week's line: every stat with its count, where a day's line above names a decision once and stops at three. */
+export function wholeWeekLine(b: Box, pitcher: boolean): string {
+  const counts = (keys: [keyof Box, string][]) => keys.filter(([k]) => n(b[k]) > 0).map(([k, word]) => (n(b[k]) === 1 ? (pitcher || k === "HR" ? word : `1 ${word}`) : `${n(b[k])} ${word}`));
+  if (!pitcher) return [`${n(b.H)}-${n(b.AB)}`, ...counts([["HR", "HR"], ["RBI", "RBI"], ["R", "R"], ["SB", "SB"], ["BB", "BB"]])].join(", ");
+  return [`${fmtIp(b.IP)} IP`, `${n(b.ER)} ER`, `${n(b.K_P)} K`, ...counts([["W", "W"], ["L", "L"], ["SV", "SV"], ["HLD", "HLD"], ["QS", "QS"]])].join(", ");
+}
+
 /**
  * The first stat cell on a roster row: hits for at bats, or
  * innings, the way Yahoo leads its line; a dash pair until the player has

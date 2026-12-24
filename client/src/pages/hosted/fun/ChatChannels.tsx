@@ -51,17 +51,19 @@ function FeedLine({ line }: { line: SystemLine }) {
     </div>
   );
 }
-const renderFeedLine = (m: SystemLine): ReactNode => <FeedLine line={m} />;
+export const renderFeedLine = (m: SystemLine): ReactNode => <FeedLine line={m} />;
 
 /**
  * The channel the link names (`?tab=chat&channel=trade-talk`), so a link or a notice can open one and Back steps out
  * of it. Leaving the chat takes it off the link, so another tab's link does not carry it.
  */
-export function useChannelParam() {
-  const param = useUrlParam("channel");
+export const useChannelParam = () => useChatParam("channel");
+/** The same for any of the chat's own marks on the link (`?tab=chat&chat=threads`, ChatDesk.tsx). */
+export function useChatParam(name: string) {
+  const param = useUrlParam(name);
   useEffect(() => () => {
-    try { const url = urlWithParam("channel", null); if (url != null) window.history.replaceState(window.history.state, "", url); } catch { /* no window */ }
-  }, []);
+    try { const url = urlWithParam(name, null); if (url != null) window.history.replaceState(window.history.state, "", url); } catch { /* no window */ }
+  }, [name]);
   return param;
 }
 

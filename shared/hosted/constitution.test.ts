@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveConstitution, validateConstitution, nextConstitution, diffLines } from "./constitution";
+import { resolveConstitution, validateConstitution, nextConstitution, diffLines, articlePoint, constitutionArticles } from "./constitution";
 
 test("constitution: resolve, validate, version bumps with history, line diff", () => {
   const empty = resolveConstitution({});
@@ -24,4 +24,19 @@ test("constitutionReadersLine: the Rules tab's line, moved from ConstitutionPane
   const { constitutionReadersLine } = await import("./constitution");
   assert.equal(constitutionReadersLine(4, 10, true), "4 of 10 managers have read it · you have");
   assert.equal(constitutionReadersLine(1, 0, false), "1 of 1 manager have read it");
+});
+
+test("articlePoint: an article's first sentence, never cut at an abbreviation or a price", () => {
+  assert.equal(articlePoint("Claims run at 3:00 a.m. Eastern. Highest bid wins."), "Claims run at 3:00 a.m. Eastern");
+  assert.equal(articlePoint("Each add costs $1.50 all year. No refunds."), "Each add costs $1.50 all year");
+  assert.equal(articlePoint("No period here"), "No period here");
+});
+
+test("constitutionArticles: numbered paragraphs read as articles, any other text does not", () => {
+  const read = constitutionArticles("Our League\n\n1. Trades. Any two teams can deal. Votes run a day.\nNo collusion.\n2. Dues. Pay by May 1.")!;
+  assert.equal(read.intro, "Our League");
+  assert.deepEqual(read.articles.map((a) => [a.n, a.title, a.point]), [[1, "Trades", "Any two teams can deal"], [2, "Dues", "Pay by May 1"]]);
+  assert.match(read.articles[0].body, /No collusion\.$/);
+  assert.equal(constitutionArticles("Be nice.\nHave fun."), null);
+  assert.equal(constitutionArticles("1. Only one. It is not a list."), null);
 });

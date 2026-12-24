@@ -187,6 +187,14 @@ export function bracketLabelText(label: string): string {
   return titleCase(label);
 }
 
+/** A past round over one of its games: "Semifinal, Week 23"; the last round reads "Final", and a round played over
+ *  more than one week names them all. */
+export function playedRoundText(r: Pick<BracketRound, "label" | "weeks">): string {
+  const name = r.label === "Championship" ? "Final" : r.label.replace(/s$/, "");
+  if (!r.weeks.length) return name;
+  return `${name}, ${r.weeks.length > 1 ? `Weeks ${r.weeks[0]} to ${r.weeks[r.weeks.length - 1]}` : `Week ${r.weeks[0]}`}`;
+}
+
 /**
  * The line under a past season's bracket: the field, what its scores are by the season's scoring (`format`, the
  * season's stored HistoryStandings.format: points in a points league, categories won in a categories one), and the tint.

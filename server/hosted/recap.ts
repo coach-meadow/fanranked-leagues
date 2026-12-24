@@ -48,7 +48,7 @@ import { winnerOf, weekLeader, type LeaderGame, matchupScores, matchupMarks, mar
 import { recordLine } from "../../shared/hosted/pastStandings";
 import { cleanAliases } from "../../shared/hosted/historyEdits";
 import { historyFinals, type HistoryFinal } from "../../shared/hosted/archivedSeason";
-import { archivedSeasonAwards, type SeasonAwardsResponse, type TeamOfTheWeek } from "../../shared/hosted/seasonAwards";
+import { mostPointsWords, archivedSeasonAwards, type SeasonAwardsResponse, type TeamOfTheWeek } from "../../shared/hosted/seasonAwards";
 import { seasonScope } from "../../shared/hosted/seasonView";
 import type { HistoryKind } from "../../shared/hosted/historyShapes";
 import { teamManagersOf, teamNameMap } from "./rows";
@@ -417,7 +417,8 @@ export async function seasonAwards(db: HostedDb, league: any, opts: { season?: n
   const names = snap.name;
   const finals = await db.select(await matchupColumns(db)).from(hostedMatchups).where(and(await matchupScope(db, league), eq(hostedMatchups.status, "final"))).orderBy(asc(hostedMatchups.week));
   const weekly = weeklyTops(finals, (id) => names.get(id) ?? "Team", bookScoring(league).lower);
-  return { season: league.seasonYear, state: snap.state, awards: opts.asPlayed ? snap.awards : seasonAwardsAsDecided(snap.awards, league, Number(league.seasonYear)), standings: snap.standings, weekly };
+  const mostPointsText = snap.awards.mostPoints ? mostPointsWords(bookScoring(league).format, snap.points.get(snap.awards.mostPoints)) : undefined;
+  return { season: league.seasonYear, state: snap.state, awards: opts.asPlayed ? snap.awards : seasonAwardsAsDecided(snap.awards, league, Number(league.seasonYear)), standings: snap.standings, weekly, ...(mostPointsText ? { mostPointsText } : {}) };
 }
 
 /** One past season's awards, standings and team of the week, read through pastSeasonRead. */
@@ -427,7 +428,9 @@ async function pastSeasonAwards(db: HostedDb, league: any, season: number, asPla
   const weekly = weeklyTops(finals, nm, bookScoring(league).lower);
   const rows: any[] = Array.isArray(d.archive?.standings) ? d.archive.standings : [];
   const standings = rows.map(({ rank, franchiseId, name, line }) => ({ rank, franchiseId, name, line }));
-  return { season, state, awards, standings, weekly };
+  const most = awards.mostPoints ? d.standings?.rows?.find((r: { franchiseId?: string | null }) => r.franchiseId === awards.mostPoints) : null;
+  const mostPointsText = mostPointsWords(d.standings?.format, most?.pointsFor);
+  return { season, state, awards, standings, weekly, ...(mostPointsText ? { mostPointsText } : {}) };
 }
 
 /** Each scored week's Team of the Week (weekLeader), in week order: the top score, or in a categories league the team

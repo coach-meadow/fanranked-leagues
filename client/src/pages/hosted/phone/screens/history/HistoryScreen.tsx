@@ -70,7 +70,7 @@ export function HistoryScreen({ ctx }: HostedScreenProps) {
       <>
         {tabs}
         <div className="bg-background pb-6">
-          <FranchiseCard key={route.team} leagueId={ctx.leagueId} teamKey={route.team} myFranchiseId={ctx.myFranchiseId} flogo={flogo} compact onTeam={ctx.openTeam}
+          <FranchiseCard key={route.team} leagueId={ctx.leagueId} teamKey={route.team} myFranchiseId={ctx.myFranchiseId} flogo={flogo} onTeam={ctx.openTeam}
             onBack={() => backInHub(setRoute, "historyTeam", { team: null })} onRival={(k) => { setRoute({ team: k }, { push: true, state: deeperInHub("historyTeam") }); scrollTop(); }}
             onSeason={onSeason} onMeeting={(season, week) => { setRoute({ view: "seasons", season, part: "matchups", week }, { push: true }); scrollTop(); }}
             onTrades={(fid) => { setRoute({ view: "trades", team: fid }, { push: true }); scrollTop(); }} />

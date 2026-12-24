@@ -61,31 +61,50 @@ const head = (title: string, right?: React.ReactNode, compact = false) => (
 );
 const link = (label: string, onClick: () => void) => <button type="button" onClick={onClick} className="text-[12px] font-semibold text-primary">{label}</button>;
 
-/** "Trade deadline Sep 20 · 11 days", the four nearest dates still ahead. */
+function KeyDatesStrip({ dates }: { dates: { key: string; label: string; date: string; daysAway: number }[] }) {
+  const items = [...(dates[0].daysAway === 0 ? [] : [{ key: "now", label: "Today", date: etToday(), now: true }]), ...dates.map((k) => ({ key: k.key, label: k.label, date: k.date, now: k.daysAway === 0 }))];
+  return (
+    <div className="mb-4 overflow-x-auto rounded-[10px] border border-secondary bg-background" data-testid="key-dates">
+      <ul className="relative flex min-w-max justify-between gap-x-6 px-6 pb-2.5 pt-[11px] text-[12.5px]">
+        <li aria-hidden className="absolute left-6 right-6 top-[15px] h-0.5 bg-border" />
+        {items.map((k) => (
+          <li key={k.key} className="relative whitespace-nowrap pt-[13px] leading-snug text-muted-foreground">
+            <i aria-hidden className={`absolute left-0 top-0 h-2.5 w-2.5 rounded-full ring-[3px] ring-background ${k.now ? "bg-primary" : "bg-secondary dark:bg-[#7F97BF]"}`} />
+            <b className="text-foreground">{fmtIsoMonthDay(k.date)}</b> {k.label}{k.now && k.key !== "now" ? ", Today" : ""}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The dates still ahead: a strip on the desktop League tab; on the phone the next three, "Trade deadline Sep 20 · 11 days". */
 export function KeyDatesLine({ league, compact = false }: { league: any; compact?: boolean }) {
   const uses = keyDateUses(league);
   const cal = resolveCalendar(league.calendar, league.seasonYear, league.mode === "postseason" ? "postseason" : "season", calendarOptsOf(uses));
-  const list = keyDates(cal, etToday(), uses).filter((k) => !k.past).slice(0, compact ? 3 : 4);
+  const list = keyDates(cal, etToday(), uses).filter((k) => !k.past);
   if (!list.length) return null;
+  // The desktop League tab's strip: today and the dates ahead on one thin line.
+  if (!compact) return <KeyDatesStrip dates={list.slice(0, 6)} />;
   return (
-    <div className={compact ? "flex flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 py-2.5 text-[12px] text-muted-foreground" : "flex flex-wrap gap-x-6 gap-y-1 px-1 pb-3 text-[12px] text-muted-foreground"}>
-      {list.map((k) => <span key={k.key}><span className="font-semibold text-foreground">{k.label}</span> {fmtDay(k.date)} <span className="font-semibold text-primary">· {k.daysAway === 0 ? "today" : `${k.daysAway} day${k.daysAway === 1 ? "" : "s"}`}</span></span>)}
+    <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 py-2.5 text-[12px] text-muted-foreground">
+      {list.slice(0, 3).map((k) => <span key={k.key}><span className="font-semibold text-foreground">{k.label}</span> {fmtDay(k.date)} <span className="font-semibold text-primary">· {k.daysAway === 0 ? "today" : `${k.daysAway} day${k.daysAway === 1 ? "" : "s"}`}</span></span>)}
     </div>
   );
 }
 
 /** A week's matchups with the live results folded in, and whether any is live and whether all are final. */
-function weekRows(d: any, week: number) {
+export function weekRows(d: any, week: number) {
   const liveById = new Map<string, any>(((d.live?.week === week ? d.live.matchups : null) ?? []).map((x: any) => [x.id, x]));
   const rows: any[] = d.matchups.filter((m: any) => m.week === week).map((m: any) => { const lv = liveById.get(m.id); return m.status === "final" || !lv?.result ? m : { ...m, result: lv.result, live: true }; });
   return { rows, anyLive: rows.some((m: any) => m.live), allFinal: rows.length > 0 && rows.every((m: any) => m.status === "final") };
 }
 
 /** "Final", "In Progress" or "Ahead", the week card's status beside its title. */
-const weekStatus = (w: { anyLive: boolean; allFinal: boolean }) => (w.allFinal ? "Final" : w.anyLive ? "In Progress" : "Ahead");
+export const weekStatus = (w: { anyLive: boolean; allFinal: boolean }) => (w.allFinal ? "Final" : w.anyLive ? "In Progress" : "Ahead");
 
 /** Several opponents a period: what stands in for the rows not drawn, the week's game count (with a viewer's own games under it). */
-function TrimmedNote({ draw }: { draw: { rows: any[]; total: number; trimmed: boolean } }) {
+export function TrimmedNote({ draw }: { draw: { rows: any[]; total: number; trimmed: boolean } }) {
   const line = trimmedWeekLine(draw);
   const pad = useFramePad();
   return line ? <div className={`${pad} py-2 text-[12px] text-muted-foreground`}>{line}</div> : null;
@@ -198,7 +217,8 @@ function NoteUnder({ note, children }: { note: string; children: React.ReactNode
  * League tab, which hands it the same slice of `d` it reads: `rows` (each team's record, in standings
  * order), `fname`, `flogo` and `standings.kind`.
  */
-export function MatchupRows({ d, rows, myFranchiseId, onOpen, categories, pointsFormat, allFinal, after, leaderRows, tieNote = false, noteOf, boxesOf }: { d: any; rows: any[]; /** The whole week when `rows` is only the viewer's games, so Team of the Week still reads the league. */ leaderRows?: any[]; myFranchiseId: string | null; onOpen: (matchupId: string) => void; categories: string[]; pointsFormat: boolean; allFinal: boolean; after?: React.ReactNode;
+export function MatchupRows({ d, rows, myFranchiseId, onOpen, categories, pointsFormat, allFinal, after, leaderRows, picked, tieNote = false, noteOf, boxesOf }: { d: any; rows: any[]; /** The whole week when `rows` is only the viewer's games, so Team of the Week still reads the league. */ leaderRows?: any[]; myFranchiseId: string | null; onOpen: (matchupId: string) => void; categories: string[]; pointsFormat: boolean; allFinal: boolean; after?: React.ReactNode;
+  /** The desktop Matchups tab: the matchup shown above the list, ringed. */ picked?: string | null;
   /** The synced league look (slice B5, Nov 22 2026): the tied categories ("1 tie") under a matchup's boxes, as its approved board. */ tieNote?: boolean;
   /** The synced league look's Matchups tab (slice M9, Nov 23 2026): a line under a matchup's boxes (or its "vs"), in
    *  place of the tie count, such as Frank's "Projected 10-7-1 · 58%". Null for a matchup draws what it draws without it. */ noteOf?: (matchupId: string) => string | null;
@@ -209,6 +229,9 @@ export function MatchupRows({ d, rows, myFranchiseId, onOpen, categories, points
   // The synced league look (slice A1, Nov 22 2026) marks a team by name and manager, no circle; hosted leagues keep the circle.
   const { marks, managerOf } = useTeamMarks();
   const circles = marks === "avatar";
+  // In a hosted league's frame the squares share the column and their Hit and Pit labels read at 11px.
+  const framed = useLeagueFrame() != null, strip = framed && circles;
+  const navy = framed ? "text-secondary dark:text-foreground" : "text-secondary";
   // Category leagues show every category as a box between the scores, hitting over pitching,
   // with the labels once above the list. Points leagues keep the plain "vs".
   const useBoxes = !pointsFormat && categories.length > 0;
@@ -218,7 +241,7 @@ export function MatchupRows({ d, rows, myFranchiseId, onOpen, categories, points
   const ava = circles ? " 36px" : "";
   // A points week with notes (the synced look's Frank lines) widens the "vs" column to hold the line under it.
   const vsW = noteOf ? 150 : 20;
-  const grid = useBoxes ? `minmax(0,1fr)${ava} 56px ${boxesWidth(categories, "desk", sctx)}px 56px${ava} minmax(0,1fr) 32px` : `minmax(0,1fr)${ava} 56px ${vsW}px 56px${ava} minmax(0,1fr)`;
+  const grid = useBoxes ? `minmax(0,1fr)${ava} 56px ${boxesWidth(categories, strip ? "strip" : "desk", sctx)}px 56px${ava} minmax(0,1fr) 32px` : `minmax(0,1fr)${ava} 56px ${vsW}px 56px${ava} minmax(0,1fr)`;
   const rankOf = new Map<string, number>(d.rows.map((r: any, i: number) => [r.franchiseId, i + 1]));
   const recOf = new Map<string, any>(d.rows.map((r: any) => [r.franchiseId, r]));
   // Team of the Week: most categories led league-wide, or the top score in points.
@@ -235,12 +258,12 @@ export function MatchupRows({ d, rows, myFranchiseId, onOpen, categories, points
     }
     return (
       <div className={`min-w-0 ${right ? "text-right" : "text-left"}`}>
-        <div className={`text-[13px] leading-4 [overflow-wrap:anywhere] ${fid === myFranchiseId ? "font-bold" : "font-medium"} ${right ? "text-secondary" : "text-primary"}`}>{d.fname(fid)}</div>{/* right=true is the LEFT column: the leader, navy */}
+        <div className={`text-[13px] leading-4 [overflow-wrap:anywhere] ${fid === myFranchiseId ? "font-bold" : "font-medium"} ${right ? navy : "text-primary"}`}>{d.fname(fid)}</div>{/* right=true is the LEFT column: the leader, navy */}
         <div className="text-[11px] text-muted-foreground">{record}</div>
       </div>
     );
   };
-  const num = (m: any, s: "a" | "b", left = s === "a") => <span className={`font-display text-[26px] leading-none tabular-nums ${left ? "text-secondary" : "text-primary"}`}>{m.franchiseB ? bigScore(m.result, s) : ""}</span>;
+  const num = (m: any, s: "a" | "b", left = s === "a") => <span className={`font-display text-[26px] leading-none tabular-nums ${left ? navy : "text-primary"}`}>{m.franchiseB ? bigScore(m.result, s) : ""}</span>;
   return (
     <>
       {rows.map((m: any) => {
@@ -253,12 +276,12 @@ export function MatchupRows({ d, rows, myFranchiseId, onOpen, categories, points
         const note = noteOf ? noteOf(String(m.id)) : null;
         const boxResult = m.result ?? (boxesOf ? boxesOf(String(m.id)) : null);
         const middle = useBoxes && m.franchiseB
-          ? (note ? <NoteUnder note={note}><CatBoxes result={boxResult} categories={categories} flip={flip} /></NoteUnder> : tieNote ? <TiedUnder result={boxResult} categories={categories} flip={flip} /> : <CatBoxes result={boxResult} categories={categories} flip={flip} />)
+          ? (note ? <NoteUnder note={note}><CatBoxes result={boxResult} categories={categories} flip={flip} /></NoteUnder> : tieNote ? <TiedUnder result={boxResult} categories={categories} flip={flip} /> : <CatBoxes result={boxResult} categories={categories} flip={flip} {...(strip ? { size: "strip" as const, fill: true } : {})} />)
           : (note && m.franchiseB ? <NoteUnder note={note}><span className="text-center text-[11px] text-muted-foreground">vs</span></NoteUnder> : <span className="text-center text-[11px] text-muted-foreground">{m.franchiseB ? "vs" : ""}</span>);
         return (
           <div key={m.id}>
           <div role="button" tabIndex={0} onClick={() => m.franchiseB && onOpen(m.id)} onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && m.franchiseB) { e.preventDefault(); onOpen(m.id); } }}
-            className={`grid cursor-pointer items-center gap-2.5 ${open ? "" : "border-b border-border/70"} ${pad} py-2.5 hover:bg-primary/[0.05] ${mine ? "bg-primary/[0.08]" : ""}`} style={{ gridTemplateColumns: grid }}>
+            className={`grid cursor-pointer items-center gap-2.5 ${open ? "" : "border-b border-border/70"} ${pad} py-2.5 hover:bg-primary/[0.05] ${mine ? "bg-primary/[0.08]" : ""}${picked === m.id ? " ring-1 ring-inset ring-primary/40" : ""}`} style={{ gridTemplateColumns: grid }}>
             {side(L, true)}
             {circles && <Avatar text={teamInitials(d.fname(L))} src={d.flogo(L)} size={36} title={d.fname(L)} teamId={L} />}
             <span className="text-right">{num(m, ls, true)}</span>

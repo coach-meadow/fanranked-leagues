@@ -103,6 +103,9 @@ export function seatsLine(franchises: { userId: string | null }[]): string {
   return `${claimed} of ${franchises.length} ${franchises.length === 1 ? "team" : "teams"} claimed`;
 }
 
+/** The same count as a card's head prints it: "8 of 9 Teams Claimed". */
+export const seatsTitle = (franchises: { userId: string | null }[]): string => seatsLine(franchises).replace(/teams?/, (w) => w[0].toUpperCase() + w.slice(1)).replace("claimed", "Claimed");
+
 /**
  * How recently a manager was on FanRanked: "week" inside 7 days, "month" inside 30,
  * "older" past that, "never" with no sign-in on record.

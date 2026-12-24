@@ -2,48 +2,28 @@
  * Side games (dynasty build plan 7.8): weekly pick-em and the prospect
  * bracket, on the Chat tab of every league kind above the board.
  */
-import { useEffect, useState } from "react";
 import { fmtDay } from "./AppShell";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
-import { BRACKET_HOW, PICKEM_NONE_OPEN, PICKEM_TOP_QUESTION, SIDE_GAMES_OFF_LINE, bracketRoundName, pairingsFor, roundsFor, type Bracket } from "@shared/hosted/sideGames";
+import { BRACKET_HOW, PICKEM_NONE_OPEN, PICKEM_TOP_QUESTION, SIDE_GAMES_OFF_LINE, bracketRoundName, pairingsFor } from "@shared/hosted/sideGames";
 import { Section, SmallButton, BigButton } from "./AppShell";
-import { inputCls, errMsg } from "./Sheet";
-
-type Pickem = { on: false } | { on: true; mode: "h2h" | "top"; open: { key: string; label: string; locksOn: string; matchups?: { id: string; a: { id: string; name: string }; b: { id: string; name: string } }[]; teams?: { id: string; name: string }[] } | null; mine: any; entered: number; standings: { userId: string; team: string; points: number; of: number; weeks: number }[]; settledWeeks: number; last: any };
-type BracketView = { on: false } | { on: true; /** The viewer may start, close or clear it (the league owner, COMM-1). */ canRun?: boolean; bracket: Bracket | null; candidates?: number; top?: any[]; entriesOpen?: boolean; entries?: number; mine?: { picks: Record<string, string[]> } | null; pairs?: { pair: number; a: string; b: string; votesA: number; votesB: number; mine: string | null }[]; standings?: { userId: string; team: string; points: number; max: number }[]; roundName?: string };
+import { inputCls } from "./Sheet";
+import { useBracketPicks, usePickemPicks, useSideGames, type BracketView, type Pickem, type SideGameCall } from "./sideGamesState";
 
 export function SideGamesPanel({ leagueId, isCommissioner, userId, compact = false }: { leagueId: string; isCommissioner: boolean; userId: string | null; compact?: boolean }) {
-  const base = `/api/hosted/leagues/${leagueId}/fun/side-games`;
-  const pk = useQuery<Pickem>({ queryKey: [`${base}/pickem`] });
-  const br = useQuery<BracketView>({ queryKey: [`${base}/bracket`] });
-  const qc = useQueryClient();
-  const { toast } = useToast();
-  const [busy, setBusy] = useState(false);
+  const { pk, br, busy, call } = useSideGames(leagueId);
   const pad = compact ? "px-4" : "px-6";
-  const refresh = () => { qc.invalidateQueries({ queryKey: [`${base}/pickem`] }); qc.invalidateQueries({ queryKey: [`${base}/bracket`] }); };
-  const call = async (path: string, body: any, done: string, method = "POST") => {
-    setBusy(true);
-    try { await apiRequest(method, `${base}/${path}`, body); toast({ title: done }); refresh(); }
-    catch (e) { toast({ title: "Not saved", description: errMsg(e), variant: "destructive" }); }
-    finally { setBusy(false); }
-  };
-  if (pk.data && !pk.data.on) return <><Section label="Side Games" /><div className={`${pad} py-3 text-[12px] text-muted-foreground`}>{SIDE_GAMES_OFF_LINE}</div></>;
+  if (pk && !pk.on) return <><Section label="Side Games" /><div className={`${pad} py-3 text-[12px] text-muted-foreground`}>{SIDE_GAMES_OFF_LINE}</div></>;
   return (
     <>
       <Section label="Weekly Pick-Em" />
-      {pk.data?.on && <PickemBlock v={pk.data} pad={pad} busy={busy} onSave={(key, picks) => call("pickem", { key, picks }, "Picks saved")} />}
+      {pk?.on && <PickemBlock v={pk} pad={pad} busy={busy} onSave={(key, picks) => call("pickem", { key, picks }, "Picks saved")} />}
       <Section label="Prospect Bracket" />
-      {br.data?.on && <BracketBlock v={br.data} pad={pad} busy={busy} isCommissioner={isCommissioner && br.data.canRun !== false} userId={userId} compact={compact} call={call} />}
+      {br?.on && <BracketBlock v={br} pad={pad} busy={busy} isCommissioner={isCommissioner && br.canRun !== false} userId={userId} compact={compact} call={call} />}
     </>
   );
 }
 
 function PickemBlock({ v, pad, busy, onSave }: { v: Extract<Pickem, { on: true }>; pad: string; busy: boolean; onSave: (key: string, picks: any) => void }) {
-  const [winners, setWinners] = useState<Record<string, "a" | "b">>({});
-  const [top, setTop] = useState<string>("");
-  useEffect(() => { setWinners(v.mine?.winners ?? {}); setTop(v.mine?.top ?? ""); }, [v.open?.key, JSON.stringify(v.mine ?? null)]);
+  const { winners, setWinners, top, setTop } = usePickemPicks(v);
   return (
     <div className={`${pad} flex flex-col gap-2 py-2 text-[13px]`}>
       {v.open ? (
@@ -75,10 +55,9 @@ function PickemBlock({ v, pad, busy, onSave }: { v: Extract<Pickem, { on: true }
   );
 }
 
-function BracketBlock({ v, pad, busy, isCommissioner, userId, compact, call }: { v: Extract<BracketView, { on: true }>; pad: string; busy: boolean; isCommissioner: boolean; userId: string | null; compact: boolean; call: (path: string, body: any, done: string, method?: string) => Promise<void> }) {
+function BracketBlock({ v, pad, busy, isCommissioner, userId, compact, call }: { v: Extract<BracketView, { on: true }>; pad: string; busy: boolean; isCommissioner: boolean; userId: string | null; compact: boolean; call: SideGameCall }) {
   const b = v.bracket;
-  const [picks, setPicks] = useState<Record<string, string[]>>({});
-  useEffect(() => { setPicks(v.mine?.picks ?? {}); }, [JSON.stringify(v.mine ?? null), b?.openedAt]);
+  const { picks, setPick, rounds, complete } = useBracketPicks(b, v.mine);
   const Btn = compact ? BigButton : SmallButton;
   if (!b) {
     return (
@@ -96,14 +75,6 @@ function BracketBlock({ v, pad, busy, isCommissioner, userId, compact, call }: {
   }
   const nameOf = (id: string) => b.seeds.find((s) => s.id === id)?.name ?? id;
   const seedOf = (id: string) => { const i = b.seeds.findIndex((s) => s.id === id); return i < 0 ? "" : ""; };
-  const rounds = roundsFor(b.size);
-  const setPick = (r: number, i: number, id: string) => {
-    const next: Record<string, string[]> = { ...picks };
-    const arr = [...(next[`r${r}`] ?? [])]; arr[i] = id; next[`r${r}`] = arr;
-    for (let k = r + 1; k <= rounds; k++) delete next[`r${k}`];
-    setPicks(next);
-  };
-  const complete = Array.from({ length: rounds }, (_, k) => k + 1).every((r) => (picks[`r${r}`] ?? []).filter(Boolean).length === b.size / Math.pow(2, r));
   return (
     <div className={`${pad} flex flex-col gap-2 py-2 text-[13px]`}>
       <div className="text-[12px] text-muted-foreground">{b.champion ? `Champion: ${nameOf(b.champion)}.` : `${v.roundName}: the league is voting.`} {v.entries} {v.entries === 1 ? "entry" : "entries"}.</div>

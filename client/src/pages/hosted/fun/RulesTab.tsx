@@ -16,6 +16,9 @@ import { etToday } from "./AppShell";
 import { ConstitutionPanel } from "./ConstitutionPanel";
 import { ConstitutionEditor, ConstitutionReview, ConstitutionStaleBanner, type ConstitutionData } from "./ConstitutionEditor";
 import { CommishDecisions } from "./CommishDecisions";
+import { RulesDesk } from "./RulesDesk";
+import { Card } from "./DesktopShell";
+import { LeagueFrameProvider, useLeagueFrame } from "./leagueFrame";
 
 const fmtShort = (iso: string) => fmtIsoDay(iso);
 const fmtLong = (iso: string) => fmtIsoDay(iso, true);
@@ -125,6 +128,7 @@ function rowValue(r: RuleBookRow, compact: boolean): ReactNode {
 
 export function RulesTab({ meta, compact }: { meta: any; compact: boolean }) {
   const { league, franchises, isCommissioner } = meta;
+  const framed = useLeagueFrame() != null;
   // The next draft's options: linear order, clock by round, days off, reserve draft, sealed bids.
   const nextDraft: any = Array.isArray(meta.drafts) ? meta.drafts.find((d: any) => d.status !== "complete") ?? null : null;
   const draftQ = useQuery<any>({ queryKey: [`/api/hosted/drafts/${nextDraft?.id}`], enabled: !!nextDraft?.id, staleTime: 5 * 60_000, retry: false });
@@ -137,11 +141,18 @@ export function RulesTab({ meta, compact }: { meta: any; compact: boolean }) {
   const commishConstitution = isCommissioner && constitutionQ.data?.commish ? constitutionQ.data : null;
   if (constitutionView && commishConstitution) {
     const close = () => { setConstitutionView(null); window.scrollTo({ top: 0 }); };
-    return constitutionView === "review"
+    const view = constitutionView === "review"
       ? <ConstitutionReview league={league} data={commishConstitution} onClose={close} />
       : <ConstitutionEditor league={league} franchises={franchises ?? []} book={ruleBook({ ...bookInput, isCommissioner: false })} data={commishConstitution} onClose={close} onReview={() => setConstitutionView("review")} />;
+    // It has a page style of its own, so it keeps the plain card on a framed page.
+    return framed ? <LeagueFrameProvider value={null}><Card>{view}</Card></LeagueFrameProvider> : view;
   }
   const openEditor = commishConstitution?.commish?.offered ? () => { setConstitutionView("edit"); window.scrollTo({ top: 0 }); } : undefined;
+  // On a league page's navy frame the desktop tab is a card per section; every other place it draws keeps this layout.
+  if (framed && !compact) {
+    const review = () => { setConstitutionView("review"); window.scrollTo({ top: 0 }); };
+    return <RulesDesk meta={meta} book={book} today={bookInput.today} onOpenEditor={openEditor} banner={commishConstitution && <ConstitutionStaleBanner data={commishConstitution} onReview={review} />} />;
+  }
   const { scoring, rosters } = book;
   const { hitting: hit, pitching: pit, lowerWins } = scoring;
   const { starters, hitters, bench, minors, il, il60, slots } = rosters;

@@ -46,6 +46,7 @@ import { SAMPLES_PATH } from "@/lib/siteSamples";
 import { isSyncedInviteToken } from "@/lib/inviteToken";
 import { JoinCodeForm, JoinCodePopover } from "../JoinCodeForm";
 import { InviteRules } from "./InviteRules";
+import { JoinDesk } from "./JoinDesk";
 import { useHostedPhoneLook } from "../phone/useHostedPhoneLook";
 import { joinRuleRows, lineupTile } from "../outside/joinRows";
 import { teamInitials } from "./teamInitials";
@@ -154,6 +155,8 @@ export default function JoinLeague({ claim = false }: { claim?: boolean; params?
   const listChosen = pinned?.id ?? (!mine && canJoin && chosen && (!signedOut || seatChoice) ? chosen.id : null);
   const list = data.draftKind && !data.room ? inviteTeamList(members, { choosing, chosenId: listChosen }) : null;
   const previousOf = (id: string): PreviousManager | null => members.find((m: any) => m.id === id)?.previousManager ?? null;
+  // A season league's desktop page draws in the league's navy frame; every other format keeps its own look.
+  const desk = !isMobile && isDyn && !!list;
   const leaguePage = league.path ?? `/leagues/fun/${league.number ?? league.id}`;
 
   /** `press`: the one made before signing in, with the team and name chosen then; otherwise what is on the page now. */
@@ -248,7 +251,12 @@ export default function JoinLeague({ claim = false }: { claim?: boolean; params?
     </div>
   ) : null;
   // The team the reader would take, with whose it was on the old host and its roster.
-  const teamCard = (t: Seat) => (
+  const teamCard = (t: Seat) => desk ? (
+    <div className="flex items-center gap-3.5" data-testid="join-your-team">
+      <Avatar text={teamInitials(t.name)} src={t.logoUrl} size={52} />
+      <div className="min-w-0"><b className="block font-display text-[28px] font-normal leading-none text-secondary dark:text-foreground [overflow-wrap:anywhere]">{t.name}</b><div className="mt-1 text-[12px] text-muted-foreground">{inviteSeatLine({ previousManager: previousOf(t.id), rosterCount: t.rosterCount, keepers: t.keepers })}</div></div>
+    </div>
+  ) : (
     <div className="flex items-center gap-2.5" data-testid="join-your-team">
       <Avatar text={teamInitials(t.name)} src={t.logoUrl} size={44} muted />
       <div className="min-w-0"><b className="[overflow-wrap:anywhere]">{t.name}</b><div className="text-[12px] text-muted-foreground">{inviteSeatLine({ previousManager: previousOf(t.id), rosterCount: t.rosterCount, keepers: t.keepers })}</div></div>
@@ -446,6 +454,29 @@ export default function JoinLeague({ claim = false }: { claim?: boolean; params?
         {action && <div className="sticky bottom-0 z-10 border-t border-border bg-background px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-2.5">{action}</div>}
         {signInDialog}
       </Shell>
+    );
+  }
+
+  if (desk && list) {
+    return (
+      <div className="flex min-h-screen flex-col bg-card text-[13px]">
+        <Header />
+        <main className="mx-auto my-8 w-full max-w-[1176px] flex-1 px-4 xl:px-0">
+          <JoinDesk
+            inviter={commissioner.name} league={{ name: league.name, logoUrl: league.logoUrl ?? null }} sub={subLine}
+            facts={[dues ? `${fmtMoney(dues.amount)} Dues${dues.held ? `, ${dues.held}` : ""}` : "Free to Play", draftChip, full ? "League Is Full" : `${seatsLeft} Team${seatsLeft === 1 ? "" : "s"} Open`].filter((f): f is string => !!f)}
+            prize={gpOn ? <Link href={CONTEST_JOIN.path} className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-amber-800 no-underline hover:underline dark:text-amber-300" data-testid="join-grand-prize"><TrophyIcon size={13} />{data.grandPrize.line}</Link> : null}
+            notice={draft?.startFailed && !steps?.length ? <div className="mt-1 text-[12px] text-muted-foreground" data-testid="join-draft-failed">Draft needs a new time from the commissioner.</div> : null}
+            note={note?.body ? { title: `Note from ${note.byName ?? commissioner.name}`, body: note.body, when: note.at ? fmtDay(note.at) : "" } : null}
+            list={list} logoOf={(id) => members.find((m: any) => m.id === id)?.logoUrl ?? null} onChoose={setPick}
+            seatTitle={seatTitle} seat={seatBlock} action={action} steps={stepsBlock}
+            discord={data.discord ? <>The league talks in <b>{data.discord.guildName ?? "its Discord server"}</b>. <a href={data.discord.inviteUrl} target="_blank" rel="noopener" className="font-semibold text-primary underline">Join the server</a>, then connect your Discord under My Team to take your seat.</> : null}
+            trust={trust} rules={data.ruleSections?.length ? data.ruleSections : null} tiles={tilesBlock}
+          />
+        </main>
+        <Footer />
+        {signInDialog}
+      </div>
     );
   }
 

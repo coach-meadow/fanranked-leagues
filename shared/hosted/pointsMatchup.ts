@@ -167,3 +167,19 @@ export function lessLeftOut(side: ReadonlyMap<string, StatLine>, left: readonly 
   }
   return { side: out, tally };
 }
+
+/** One team's week: its score, and the hitter and pitcher points in it once its matchup's box score is read. */
+export interface WeekScore { franchiseId: string; total: number; hit: number | null; pit: number | null; /** The bar's share of the week's best score, 0 to 1. */ share: number; /** The hitters' share of the bar, 0 to 1. */ hitShare: number }
+
+/** Every score of a points week, best first. `splitOf` gives a side's box score
+ *  points; a side without them keeps its total alone. A bye and a matchup with no result have no score.
+ */
+export function weekScores<M extends { franchiseA: string; franchiseB?: string | null; result?: any }>(matchups: readonly M[], splitOf: (m: M, side: "a" | "b") => { hit: number; pit: number } | null): WeekScore[] {
+  const rows = matchups.filter((m) => m.franchiseB && m.result?.kind === "h2h_points").flatMap((m) => (["a", "b"] as const).map((side) => {
+    const split = splitOf(m, side);
+    return { franchiseId: (side === "a" ? m.franchiseA : m.franchiseB) as string, total: Number(m.result[side] ?? 0), hit: split?.hit ?? null, pit: split?.pit ?? null };
+  })).sort((x, y) => y.total - x.total);
+  const best = rows[0]?.total ?? 0;
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  return rows.map((r) => ({ ...r, share: best > 0 ? clamp(r.total / best) : 0, hitShare: r.hit != null && r.pit != null && r.hit + r.pit > 0 ? clamp(r.hit / (r.hit + r.pit)) : 0 }));
+}

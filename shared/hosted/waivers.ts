@@ -338,6 +338,9 @@ export function faabBudgetOf(settings: unknown): number {
   return Number((settings as { faab?: { budget?: unknown } | null } | null | undefined)?.faab?.budget ?? FAAB_BUDGET_DEFAULT);
 }
 
+/** What a team has used of its season budget: the budget less what is left, so FAAB it traded away or was docked counts. */
+export const faabUsed = (budget: number, left: number): number => Math.max(0, budget - left);
+
 export function validateWaiverSettings(v: unknown): string | null {
   if (v == null) return null;
   if (typeof v !== "object" || Array.isArray(v)) return "waivers must be an object";

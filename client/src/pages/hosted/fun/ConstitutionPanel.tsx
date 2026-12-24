@@ -11,6 +11,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { SmallButton, Section, BigButton, SheetActions } from "./AppShell";
 import { Sheet, Field, inputCls, errMsg, when } from "./Sheet";
 import { constitutionReadersLine, constitutionSignersLine } from "@shared/hosted/constitution";
+import { useConstitutionMarks } from "./constitutionMarks";
+import { ConstitutionDesk } from "./ConstitutionDesk";
 import { ArticleList, printConstitution, type ConstitutionData } from "./ConstitutionEditor";
 
 const day = (iso: string | null | undefined) => when(iso, { month: "short", day: "numeric", year: "numeric" });
@@ -18,7 +20,7 @@ const day = (iso: string | null | undefined) => when(iso, { month: "short", day:
 /** The Rules tab's section shell (RulesTab.tsx). When given, the panel lays itself out the tab's way. */
 export type SectionRender = (p: { title: string; desc?: ReactNode; note?: ReactNode; children: ReactNode }) => ReactNode;
 
-export function ConstitutionPanel({ leagueId, leagueName, isCommissioner, compact = false, section, onOpenEditor }: { leagueId: string; leagueName?: string; isCommissioner: boolean; compact?: boolean; section?: SectionRender; onOpenEditor?: () => void }) {
+export function ConstitutionPanel({ leagueId, leagueName, isCommissioner, compact = false, desk = false, section, onOpenEditor }: { leagueId: string; leagueName?: string; isCommissioner: boolean; compact?: boolean; /** The league page's navy frame: a card with a line per article. */ desk?: boolean; section?: SectionRender; onOpenEditor?: () => void }) {
   const key = `/api/hosted/leagues/${leagueId}/constitution`;
   const { data } = useQuery<any>({ queryKey: [key] });
   const qc = useQueryClient();
@@ -39,6 +41,14 @@ export function ConstitutionPanel({ leagueId, leagueName, isCommissioner, compac
       {viewing != null && <VersionSheet leagueId={leagueId} version={viewing} onClose={() => setViewing(null)} />}
     </>
   );
+  if (desk) {
+    return (
+      <>
+        <ConstitutionDesk data={data as ConstitutionData} leagueId={leagueId} leagueName={leagueName ?? "League"} isCommissioner={isCommissioner} onEdit={() => setEditing(true)} onOpenEditor={onOpenEditor} onView={setViewing} />
+        {sheets}
+      </>
+    );
+  }
   // Written from League Settings: numbered articles, and a signature where the league asks for one.
   if (section && data.fromSettings && data.articles) {
     return (
@@ -200,25 +210,13 @@ function VersionSheet({ leagueId, version, onClose }: { leagueId: string; versio
 function ArticlesSection({ data, leagueId, leagueName, compact, section, isCommissioner, onOpenEditor, onView }: {
   data: ConstitutionData; leagueId: string; leagueName: string; compact: boolean; section: SectionRender; isCommissioner: boolean; onOpenEditor?: () => void; onView: (v: number) => void;
 }) {
-  const key = `/api/hosted/leagues/${leagueId}/constitution`;
-  const qc = useQueryClient();
-  const { toast } = useToast();
-  const [first, setFirst] = useState("");
-  const [last, setLast] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { first, setFirst, last, setLast, busy, ack, signIt } = useConstitutionMarks(leagueId);
   const cur = data.current!;
   const articles = data.articles ?? [];
   const sign = data.requireSign;
   const done = sign ? !!data.mySignature : data.acked;
   const line = sign ? constitutionSignersLine(data.signed, data.managers ?? 0, done) : constitutionReadersLine(data.acks, data.readers, data.acked);
   const versionLine = `Version ${cur.version} · ${day(cur.at)} · ${articles.length} articles`;
-  const ack = async () => { try { await apiRequest("POST", `${key}/ack`, {}); qc.invalidateQueries({ queryKey: [key] }); } catch (e) { toast({ title: "Not marked", description: errMsg(e), variant: "destructive" }); } };
-  const signIt = async () => {
-    setBusy(true);
-    try { await apiRequest("POST", `${key}/sign`, { first, last }); qc.invalidateQueries({ queryKey: [key] }); }
-    catch (e) { toast({ title: "Not signed", description: errMsg(e), variant: "destructive" }); }
-    finally { setBusy(false); }
-  };
   const act = sign ? (
     data.mySignature
       ? <div className="signed">Signed by {data.mySignature.first} {data.mySignature.last}, {day(data.mySignature.at)}.</div>

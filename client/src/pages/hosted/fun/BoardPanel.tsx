@@ -51,7 +51,8 @@ export function PollBar({ poll, compact = false, onVote }: { poll: any; compact?
   );
 }
 
-export function ComposeSheet({ leagueId, queryKey, onClose }: { leagueId: string; queryKey: string; onClose: () => void }) {
+/** A new thread being written, with its optional poll: the fields, and the one post. */
+export function useNewThread(leagueId: string, queryKey: string, onDone: () => void) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [title, setTitle] = useState("");
@@ -67,35 +68,45 @@ export function ComposeSheet({ leagueId, queryKey, onClose }: { leagueId: string
     try {
       const poll = withPoll ? { question, options: options.filter((o) => o.trim()), multi, closesAt: closes ? new Date(closes).toISOString() : null } : undefined;
       await apiRequest("POST", `/api/hosted/leagues/${leagueId}/board`, { title, body, poll });
-      toast({ title: "Posted" }); qc.invalidateQueries({ queryKey: [queryKey] }); onClose();
+      toast({ title: "Posted" }); qc.invalidateQueries({ queryKey: [queryKey] }); onDone();
     } catch (e) { toast({ title: "Not posted", description: errMsg(e), variant: "destructive" }); }
     finally { setBusy(false); }
   };
+  const ready = !busy && !((!title.trim() && !(withPoll && question.trim())) || (!body.trim() && !withPoll));
+  const fields = (
+    <div className="grid gap-3">
+      <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={inputCls} placeholder="Trade deadline thoughts" /></Field>
+      <Field label="Post"><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={4000} className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" /></Field>
+      <Toggle label="Add a poll" checked={withPoll} onChange={setWithPoll} />
+      {withPoll && (
+        <div className="grid gap-2 rounded-md border border-border p-3">
+          <Field label="Question"><input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={120} className={inputCls} /></Field>
+          {options.map((o, i) => <input key={i} value={o} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} maxLength={80} placeholder={`Option ${i + 1}`} className={inputCls} />)}
+          <div className="flex gap-2">{options.length < 8 && <SmallButton variant="outline" onClick={() => setOptions([...options, ""])}>Add Option</SmallButton>}{options.length > 2 && <SmallButton variant="outline" onClick={() => setOptions(options.slice(0, -1))}>Remove Last</SmallButton>}</div>
+          <Toggle label="Members may pick more than one" checked={multi} onChange={setMulti} />
+          <Field label="Closes (Optional)"><input type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} className={inputCls} /></Field>
+        </div>
+      )}
+    </div>
+  );
+  return { fields, post, busy, ready };
+}
+
+export function ComposeSheet({ leagueId, queryKey, onClose }: { leagueId: string; queryKey: string; onClose: () => void }) {
+  const { fields, post, busy, ready } = useNewThread(leagueId, queryKey, onClose);
   return (
     <Sheet title="New Thread" onClose={onClose} wide>
-      <div className="grid gap-3">
-        <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={inputCls} placeholder="Trade deadline thoughts" /></Field>
-        <Field label="Post"><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={4000} className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" /></Field>
-        <Toggle label="Add a poll" checked={withPoll} onChange={setWithPoll} />
-        {withPoll && (
-          <div className="grid gap-2 rounded-md border border-border p-3">
-            <Field label="Question"><input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={120} className={inputCls} /></Field>
-            {options.map((o, i) => <input key={i} value={o} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} maxLength={80} placeholder={`Option ${i + 1}`} className={inputCls} />)}
-            <div className="flex gap-2">{options.length < 8 && <SmallButton variant="outline" onClick={() => setOptions([...options, ""])}>Add Option</SmallButton>}{options.length > 2 && <SmallButton variant="outline" onClick={() => setOptions(options.slice(0, -1))}>Remove Last</SmallButton>}</div>
-            <Toggle label="Members may pick more than one" checked={multi} onChange={setMulti} />
-            <Field label="Closes (Optional)"><input type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} className={inputCls} /></Field>
-          </div>
-        )}
-      </div>
+      {fields}
       <SheetActions>
         <BigButton variant="outline" onClick={onClose}>Cancel</BigButton>
-        <BigButton onClick={post} disabled={busy || (!title.trim() && !(withPoll && question.trim())) || (!body.trim() && !withPoll)}>{busy ? "Posting" : "Post"}</BigButton>
+        <BigButton onClick={post} disabled={!ready}>{busy ? "Posting" : "Post"}</BigButton>
       </SheetActions>
     </Sheet>
   );
 }
 
-export function ThreadSheet({ leagueId, postId, listKey, isCommissioner, userId, onClose }: { leagueId: string; postId: string; listKey: string; isCommissioner: boolean; userId: string | null; onClose: () => void }) {
+/** One open thread: its read, a reply being written, and the moves on it (vote, pin, remove, reply). */
+export function useThread(leagueId: string, postId: string, listKey: string) {
   const key = `/api/hosted/leagues/${leagueId}/board/${postId}`;
   const { data } = useQuery<any>({ queryKey: [key], refetchInterval: 30_000 });
   const qc = useQueryClient();
@@ -105,6 +116,11 @@ export function ThreadSheet({ leagueId, postId, listKey, isCommissioner, userId,
   const refresh = () => { qc.invalidateQueries({ queryKey: [key] }); qc.invalidateQueries({ queryKey: [listKey] }); };
   const act = async (method: "POST" | "DELETE", path: string, body: any, ok?: string) => { try { await apiRequest(method, path, body); if (ok) toast({ title: ok }); refresh(); return true; } catch (e) { toast({ title: "Not done", description: errMsg(e), variant: "destructive" }); return false; } };
   const send = async () => { if (!text.trim()) return; setBusy(true); if (await act("POST", `${key}/reply`, { body: text })) setText(""); setBusy(false); };
+  return { key, data, text, setText, busy, act, send };
+}
+
+export function ThreadSheet({ leagueId, postId, listKey, isCommissioner, userId, onClose }: { leagueId: string; postId: string; listKey: string; isCommissioner: boolean; userId: string | null; onClose: () => void }) {
+  const { key, data, text, setText, busy, act, send } = useThread(leagueId, postId, listKey);
   if (!data) return <Sheet title="Thread" onClose={onClose} wide><div className="py-3 text-[13px] text-muted-foreground">Loading.</div></Sheet>;
   const canRemove = (uid: string) => isCommissioner || uid === userId;
   return (

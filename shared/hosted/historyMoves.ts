@@ -28,6 +28,8 @@ export interface MoveCardData {
   teamName?: string | null;
   added: MoveAssetData[];
   dropped: MoveAssetData[];
+  /** What a claim paid. Omitted when the host kept no bid. */
+  bid?: number;
   /** The trade shape only. */
   sides?: MoveSideData[];
   /** Franchises the move belongs to: trader and tradee for a trade (nulls dropped), else [franchiseId] or []. */
@@ -95,6 +97,7 @@ export function toMoveCard(m: HistoryMove, season: number): MoveCardData {
     dropped: m.players.filter((p) => p.move === "drop").map((p) => asset(p, whereTo(p.to.type))),
     franchiseIds: m.franchiseId ? [m.franchiseId] : [],
     tradeId,
+    ...(m.bid != null ? { bid: m.bid } : {}),
   };
 }
 
