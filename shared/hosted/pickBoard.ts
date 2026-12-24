@@ -153,39 +153,14 @@ export const pickNumber = (c: { round: number; slot: number }, teams: number): n
 export const pickIsKept = (marks: readonly { round: number; originalId: string }[], c: { round: number; originalId: string }): boolean =>
   marks.some((m) => m.round === c.round && m.originalId === c.originalId);
 
-/** A pick value as the grid prints it, one decimal so a column lines up: "22.0". */
-export const pickValueText = (value: number): string => value.toFixed(1);
+/** What the grid's numbers and short names mean, behind its "i". */
+export const PICKS_HELD_KEY = "Each number is a pick: the round, then the place in it. A short name next to a pick is the team it came from.";
 
-/** One pick in a team's row of the League tab's Draft Picks grid: whose pick it was first, and its trade value. */
-export interface PickGridCell { round: number; slot: number; originalId: string; traded: boolean; used: boolean; value: number | null }
-/** One team's row: the picks it holds by round, how many are unused, and what those add up to. */
-export interface PickGridRow { franchiseId: string; rounds: PickGridCell[][]; count: number; total: number }
-
-/**
- * The League tab's Draft Picks grid: a row per team, a column per round,
- * each pick with its value. A round's picks run richest first; teams run by total value, richest first, then in the order
- * they pick. The total counts every unused pick of the season, the rounds past `rounds` too.
- */
-export function pickGrid(board: SeasonBoard, picks: readonly { season: number; round: number; originalFranchiseId: string; value?: number | null }[], teamIds: readonly string[], rounds: number): PickGridRow[] {
-  const cells = board.cells.map((c) => ({ ownerId: c.ownerId, cell: { round: c.round, slot: c.slot, originalId: c.originalId, traded: c.traded, used: c.used, value: pickValueOf(picks, board.season, c.round, c.originalId) } }));
-  const seat = new Map(board.order.map((id, i) => [id, i]));
-  return teamIds.map((franchiseId) => {
-    const held = cells.filter((c) => c.ownerId === franchiseId).map((c) => c.cell);
-    const unused = held.filter((c) => !c.used);
-    return {
-      franchiseId,
-      rounds: Array.from({ length: rounds }, (_, i) => held.filter((c) => c.round === i + 1).sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.slot - b.slot)),
-      count: unused.length,
-      total: Math.round(unused.reduce((n, c) => n + (c.value ?? 0), 0) * 10) / 10,
-    };
-  }).sort((a, b) => b.total - a.total || (seat.get(a.franchiseId) ?? 1e9) - (seat.get(b.franchiseId) ?? 1e9));
-}
-
-/** One team's picks by round, each with its number in the draft: what a pick grid with no values draws. */
+/** One team's picks by round, each with its number in the draft: what the Draft Picks grid draws. */
 export interface PicksHeldRow { franchiseId: string; rounds: PickCell[][] }
 
 /**
- * The phone's Draft Picks grid: a row per team in the order they
+ * The Draft Picks grid, desktop and phone: a row per team in the order they
  * pick, then any team the order leaves out, a column per round, each round's picks earliest first.
  */
 export function picksHeld(board: SeasonBoard, teamIds: readonly string[], rounds: number): PicksHeldRow[] {

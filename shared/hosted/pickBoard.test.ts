@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hostOrderOf, orderNote, pickCardOrder, pickGrid, pickValueOf, pickIsKept, pickNumber, picksHeld, withOrderFrom, type SeasonBoard } from "./pickBoard";
+import { hostOrderOf, orderNote, pickCardOrder, pickValueOf, pickIsKept, pickNumber, picksHeld, withOrderFrom, type SeasonBoard } from "./pickBoard";
 
 test("pickCardOrder: the viewer's team first, then draft position, then name", () => {
   const frs = [{ id: "a", name: "Zed", draftPosition: 2 }, { id: "b", name: "Bee", draftPosition: 1 }, { id: "c", name: "Cee", draftPosition: null }, { id: "d", name: "Dee", draftPosition: 3 }];
@@ -54,21 +54,6 @@ test("orderNote: a set order that came over from the host says so; one set here 
   assert.equal(withOrderFrom(board(2028, ["a", "b"], "standings"), settings, teams).orderFrom, undefined);
   assert.equal(orderNote("standings", "worst_first", "Fantrax"), "Order not set yet: worst record picks first.");
   assert.equal(orderNote("set", null), "Draft order set by the commissioner.");
-});
-
-test("pickGrid: a row per team by total value, each round's picks richest first, used picks out of the total", () => {
-  const cell = (round: number, slot: number, originalId: string, ownerId: string, used = false) => ({ round, slot, label: "", ownerId, originalId, traded: ownerId !== originalId, used });
-  const board: SeasonBoard = { season: 2027, rounds: 3, order: ["a", "b", "c"], orderSource: "standings", counts: {}, cells: [
-    cell(1, 1, "a", "b"), cell(1, 2, "b", "b"), cell(1, 3, "c", "c", true), cell(2, 1, "a", "a"), cell(2, 2, "b", "b"), cell(3, 3, "c", "c"),
-  ] };
-  const val = (round: number, originalFranchiseId: string, value: number | null, season = 2027) => ({ season, round, originalFranchiseId, value });
-  const picks = [val(1, "a", 21.6), val(1, "b", 20.1), val(1, "c", 19), val(2, "a", 12), val(2, "b", null), val(3, "c", 4.2), val(1, "a", 99, 2028)];
-  const rows = pickGrid(board, picks, ["c", "a", "b"], 2);
-  assert.deepEqual(rows.map((r) => [r.franchiseId, r.total, r.count]), [["b", 41.7, 3], ["a", 12, 1], ["c", 4.2, 1]], "c's used first is out of its total and its folded third is in");
-  assert.deepEqual(rows[0].rounds.map((l) => l.map((c) => [c.originalId, c.traded, c.value])), [[["a", true, 21.6], ["b", false, 20.1]], [["b", false, null]]]);
-  assert.deepEqual(rows[1].rounds.map((l) => l.length), [0, 1], "a traded its first away");
-  assert.equal(rows[2].rounds[0][0].used, true);
-  assert.deepEqual(pickGrid(board, [], ["c", "b", "a"], 1).map((r) => r.franchiseId), ["a", "b", "c"], "no values: the order they pick");
 });
 
 test("picksHeld: a row per team in pick order, each round's picks earliest first, teams outside the order last", () => {

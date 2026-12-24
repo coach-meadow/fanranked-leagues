@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { franchiseAbbr } from "@shared/hosted/franchiseColors";
 import { ordinal } from "@shared/hosted/ordinal";
 import type { PicksKeeperPayload } from "@shared/hosted/keeperBoards";
-import { boardRounds, boardsWithPicks, noPicksNote, orderNote, picksHeld, pickIsKept, type SeasonBoard } from "@shared/hosted/pickBoard";
+import { boardRounds, boardsWithPicks, noPicksNote, orderNote, PICKS_HELD_KEY, picksHeld, pickIsKept, type SeasonBoard } from "@shared/hosted/pickBoard";
 import { PENDING_CONDITIONS_TITLE, pendingConditionRest } from "@shared/hosted/pickConditions";
 import { KeeperTag } from "@/components/leagues/picks/PickChipGrid";
 import { Card, CardHead } from "../DesktopShell";
@@ -44,7 +44,7 @@ export function PhoneDraftPicks({ leagueId, franchises, myFranchiseId, isCommiss
   return (
     <Card>
       <CardHead title="Draft Picks"
-        info={<><span>Each number is a pick: the round, then the place in it. A short name under a pick is the team it came from.</span><span>{orderNote(board.orderSource, q.data.basis, board.orderFrom)}</span></>}
+        info={<><span>{PICKS_HELD_KEY}</span><span>{orderNote(board.orderSource, q.data.basis, board.orderFrom)}</span></>}
         right={boards.length > 1
           ? <select value={board.season} onChange={(e) => setSeason(Number(e.target.value))} aria-label="Season" className="h-8 rounded-md border border-border bg-background px-2 text-[13px] font-semibold">{boards.map((b) => <option key={b.season} value={b.season}>{b.season}</option>)}</select>
           : <span className="text-[12px] tabular-nums text-muted-foreground">{board.season}</span>} />

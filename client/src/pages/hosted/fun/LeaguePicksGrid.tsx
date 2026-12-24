@@ -1,13 +1,13 @@
 /**
- * The desktop League tab's Draft Picks card: a row per team, richest in
- * picks first, a column per round, every pick with its trade value and, on a traded one, the short name of the team it
- * came from. In a league whose keepers cost a round each round's head carries its Round Value and a pick a keeper will
- * use its Keeper tag. The phone, the Front Office and the dynasty tab keep PicksBoard. The rows are shared/hosted/pickBoard.ts pickGrid.
+ * The desktop League tab's Draft Picks card: a row per team in the
+ * order they pick, a column per round, every pick by its number (1.03) and, on a traded one, the short name of the team it
+ * came from. No values. In a league whose keepers cost a round, a pick a keeper will use carries its
+ * Keeper tag. The Front Office and the dynasty tab keep PicksBoard. The rows are shared/hosted/pickBoard.ts picksHeld.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { franchiseAbbr } from "@shared/hosted/franchiseColors";
-import { boardRounds, boardsWithPicks, noPicksNote, orderNote, pickGrid, pickIsKept, pickValueText, type PickGridCell, type SeasonBoard } from "@shared/hosted/pickBoard";
+import { boardRounds, boardsWithPicks, noPicksNote, orderNote, PICKS_HELD_KEY, picksHeld, pickIsKept, type PickCell, type SeasonBoard } from "@shared/hosted/pickBoard";
 import { PENDING_CONDITIONS_TITLE, pendingConditionRest } from "@shared/hosted/pickConditions";
 import type { PicksKeeperPayload } from "@shared/hosted/keeperBoards";
 import { ordinal } from "@shared/hosted/ordinal";
@@ -20,7 +20,7 @@ import { CardBand, TeamMark } from "./leagueTeamParts";
 
 interface Team { id: string; name: string; abbrev?: string | null; logoUrl?: string | null }
 
-export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommissioner = false, roundValues = false, onTeam }: { leagueId: string; franchises: Team[]; myFranchiseId: string | null; isCommissioner?: boolean; /** A league whose keepers cost a round: Round Value on each round and the Keeper tags. */ roundValues?: boolean; onTeam?: (fid: string) => void }) {
+export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommissioner = false, roundValues = false, onTeam }: { leagueId: string; franchises: Team[]; myFranchiseId: string | null; isCommissioner?: boolean; /** A league whose keepers cost a round marks the picks a keeper will use. */ roundValues?: boolean; onTeam?: (fid: string) => void }) {
   const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/values`], staleTime: 5 * 60_000 });
   const kq = useQuery<PicksKeeperPayload>({ queryKey: [`/api/hosted/leagues/${leagueId}/keeper-outlook?view=picks`], enabled: roundValues, staleTime: 5 * 60_000 });
   const conds = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/conditions`], staleTime: 60_000 });
@@ -40,22 +40,23 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
   const keep = kq.data?.available ? kq.data : null;
   const marks = keep && keep.season === board.season ? keep.marks : [];
   const rounds = boardRounds(board, marks.map((m) => m.round));
-  const rows = pickGrid(board, data.picks ?? [], teams.map((f) => f.id), rounds);
+  const rows = picksHeld(board, teams.map((f) => f.id), rounds);
   const pending: any[] = (conds.data?.items ?? []).filter((c: any) => !c.resolved);
   const tight = frame === "open";
   const cellX = tight ? "px-1.5" : "px-2.5";
+  const roundX = (i: number) => (i === rounds - 1 ? `${FRAME_CELL[frame].last} ${cellX.replace("px", "pl")}` : cellX);
   // In a card the team's name stays in view while a long draft's rounds scroll under it, on a solid ground of its own.
   const stick = tight ? "" : "sticky left-0 z-[1] bg-background";
   const over = (tint: string) => !tight && <span aria-hidden className={`absolute inset-0 ${tint}`} />;
 
-  const pick = (c: PickGridCell) => {
+  const pick = (c: PickCell) => {
     const t = team(c.originalId);
     const kept = !c.used && pickIsKept(marks, c);
     return (
       <span key={`${c.round}.${c.slot}`} title={`${board.season} ${ordinal(c.round)} round, ${c.traded ? `from ${fname(c.originalId)}` : "own pick"}${c.used ? ", used" : ""}`} className={`flex items-center justify-end gap-1.5 leading-[19px] ${c.used ? "text-muted-foreground line-through" : ""}`}>
         {kept && <span className="text-muted-foreground"><KeeperTag /></span>}
         {c.traded && <span className="text-[12px] font-normal text-muted-foreground">{t ? franchiseAbbr(t.name, t.abbrev) : "Traded"}</span>}
-        <b className="font-semibold">{c.value != null ? pickValueText(c.value) : "Own"}</b>
+        <b className="font-semibold">{c.label}</b>
       </span>
     );
   };
@@ -64,10 +65,8 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
     <div data-testid="league-picks-grid">
       <CardHead title="Draft Picks"
         info={<>
-          <span>Each number is that pick's trade value, on the scale the trade tools use, from where it is projected to fall. Total Value adds up every unused pick of the season.</span>
-          <span>A short name beside a value is the team a traded pick came from.</span>
+          <span>{PICKS_HELD_KEY}</span>
           <span>{orderNote(board.orderSource, data.basis, board.orderFrom)}{data.source === "draft_position" ? " No standings yet, so team slots stand in for the order." : ""} The commissioner can flip the order under Settings &gt; Offseason &gt; Projected Draft Order.</span>
-          {keep && <span data-testid="picks-keeper-note">{keep.note}</span>}
         </>}
         right={boards.length > 1
           ? <select value={board.season} onChange={(e) => setSeason(Number(e.target.value))} aria-label="Season" className="h-8 rounded-md border border-border bg-background px-2 text-[13px] font-semibold text-foreground">{boards.map((b) => <option key={b.season} value={b.season}>{b.season}</option>)}</select>
@@ -78,9 +77,8 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
             <tr>
               <th scope="col" className={`${stick} ${th} ${FRAME_CELL[frame].first} ${cellX.replace("px", "pr")} text-left ${tight ? "" : "!bg-background"}`}>{over("bg-muted/60")}<span className="relative">Team</span></th>
               {Array.from({ length: rounds }, (_, i) => (
-                <th key={i} scope="col" className={`${th} ${cellX} text-right`}>{ordinal(i + 1)}{keep?.labels[i] && <span className="block text-[11px] font-normal">{keep.labels[i]}</span>}</th>
+                <th key={i} scope="col" style={{ width: `${70 / rounds}%` }} className={`${th} ${roundX(i)} text-right`}>{ordinal(i + 1)}</th>
               ))}
-              <th scope="col" className={`${th} ${FRAME_CELL[frame].last} ${cellX.replace("px", "pl")} text-right`}>Total Value</th>
             </tr>
           </thead>
           <tbody>
@@ -93,8 +91,7 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
                     {over(mine ? "bg-primary/10" : i % 2 ? "bg-card" : "")}
                     <span className="relative block min-w-[120px]"><TeamMark id={r.franchiseId} name={fname(r.franchiseId)} logo={logo(r.franchiseId)} size={tight ? 22 : 26} onTeam={onTeam} /></span>
                   </td>
-                  {r.rounds.map((list, k) => <td key={k} className={`${td} ${cellX} whitespace-nowrap text-right tabular-nums`}>{list.length ? list.map(pick) : <span className="text-muted-foreground" aria-label="no pick">-</span>}</td>)}
-                  <td className={`${td} ${FRAME_CELL[frame].last} ${cellX.replace("px", "pl")} whitespace-nowrap text-right tabular-nums`}><b className="font-semibold">{pickValueText(r.total)}</b></td>
+                  {r.rounds.map((list, k) => <td key={k} className={`${td} ${roundX(k)} whitespace-nowrap text-right tabular-nums`}>{list.length ? list.map(pick) : <span className="text-muted-foreground" aria-label="no pick">-</span>}</td>)}
                 </tr>
               );
             })}
