@@ -1,68 +1,59 @@
 /**
- * Prospects:
- * the league's rostered prospects in staff board order, one row each, numbered by prospect rank.
- * Free agents are not listed; every free prospect, with Add, is on the Players board under Minors.
- * Desktop draws the desktop table; the phone and the 380 rail draw the phone grid with the season line and the
- * owner left out.
+ * Prospects (hardening plan 5.3): the League tab's card and My Team's Farm System card, both on the /fun/prospects read,
+ * by prospect rank.
  */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TeamBadge } from "@/components/ui/team-badge";
-import { posList, Loading, LoadError, EmptyState } from "./AppShell";
+import { FOCUS, posList, Loading, LoadError, EmptyState } from "./AppShell";
 import { PlayerName } from "./PlayerCard";
-import { DeskTable, Card, CardHead } from "./DesktopShell";
-import { StandingsGrid } from "./StandingsGrid";
+import { DeskTable, Card, CardHead, type Col } from "./DesktopShell";
+import { MY_ROW, Segmented, useFramePad, useLeagueFrame } from "./leagueFrame";
+import { RankNum, TeamTag, type TeamLinks } from "./teamRows";
 
-export function ProspectsPanel({ leagueId, compact = false, onBoard, limit }: { leagueId: string; compact?: boolean; onBoard?: () => void; /** The desktop League page module: the top few by the staff board. */ limit?: number }) {
-  const key = `/api/hosted/leagues/${leagueId}/fun/prospects`;
-  const q = useQuery<any>({ queryKey: [key], staleTime: 10 * 60_000 });
-  const pad = compact ? "px-4" : "px-6";
-  if (q.isLoading) return <Loading pad={pad} />;
-  if (q.error) return <LoadError pad={pad} error={q.error} retry={() => q.refetch()} />;
-  const all: any[] = q.data?.rostered ?? [];
-  const rows = all.slice(0, limit ?? Infinity);
-  if (rows.length === 0) return <EmptyState title="No Prospects Here" line="Nobody has a prospect rostered yet." />;
-  const name = (r: any) => <span className="whitespace-nowrap font-semibold text-primary"><PlayerName id={r.id} name={r.name} /></span>;
-  const levelChip = (r: any) => {
-    const l: string | null = r.level;
-    if (!l) return <span className="text-muted-foreground">-</span>;
-    return <span className={`inline-block min-w-[26px] rounded-full px-1.5 py-0.5 text-center text-[10.5px] font-bold leading-none ${l === "MLB" ? "bg-foreground text-background" : "bg-primary/10 text-primary"}`}>{l}</span>;
-  };
-  const rank = (r: any) => <span className="font-display text-[20px] leading-none tabular-nums">{r.rank ?? "-"}</span>;
-  const age = (r: any) => <span className="font-display text-[17px] leading-none tabular-nums">{r.age != null ? Number(r.age).toFixed(1) : "-"}</span>;
-  const owner = (r: any) => <span className="block text-[12px] leading-tight text-muted-foreground [overflow-wrap:anywhere]">{r.owner}</span>;
-  const footer = (
-    <>
-      Rank is the player's spot on the staff prospect board{compact ? "" : "; the line is the latest season at the player's highest level"}.
-      {all.length > rows.length && <> Showing {rows.length} of {all.length}.</>}
-      {onBoard && <> <button type="button" onClick={onBoard} className="text-left font-semibold text-primary underline-offset-2 hover:underline">Every prospect, with Add, is on the Players board under Minors.</button></>}
-    </>
-  );
-  if (compact) {
-    return (
-      <StandingsGrid cols="26px minmax(0,1fr) 40px 42px" pad={pad}
-        head={[{ label: "Rk" }, { label: "Player" }, { label: "Age", align: "right" }, { label: <span className="block text-center">Lvl</span> }]}
-        rows={rows.map((r) => ({ key: r.id, cells: [
-          <span key="rk">{rank(r)}</span>,
-          <span key="pl" className="min-w-0 py-2"><span className="block text-[13px]">{name(r)}</span><span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">{r.team && <TeamBadge team={r.team} />}{posList(r.positions).join(", ")}</span></span>,
-          <span key="age" className="text-right">{age(r)}</span>,
-          <span key="lvl" className="text-center">{levelChip(r)}</span>,
-        ] }))}
-        note={footer} />
-    );
-  }
+const TOP = { main: 10, rail: 6 };
+
+/**
+ * The League tab's Prospects card: the league's rostered prospects in staff board
+ * order, or the viewer's own. My Team reads the whole list, so it shows his best wherever they rank. Free agents are not
+ * listed; every free prospect, with Add, is on the Players board under Minors. The side rail leaves out
+ * the season line and the owner.
+ */
+export function ProspectsCard({ leagueId, myFranchiseId, logoOf, onTeam, onBoard }: TeamLinks & { leagueId: string; myFranchiseId: string | null; onBoard: () => void }) {
+  const rail = useLeagueFrame() === "open";
+  const pad = useFramePad();
+  const [scope, setScope] = useState<"all" | "mine">("all");
+  const q = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/prospects`], staleTime: 10 * 60_000 });
+  const rostered: any[] = q.data?.rostered ?? [];
+  const all = scope === "mine" ? rostered.filter((r) => r.ownerId === myFranchiseId) : rostered;
+  const rows = all.slice(0, rail ? TOP.rail : TOP.main);
+  const cols: Col[] = [
+    { key: "rk", label: "Rank", width: "52px" }, { key: "pl", label: "Player" }, { key: "age", label: "Age", align: "r" }, { key: "lvl", label: "Level" },
+    ...(rail ? [] : [{ key: "line", label: "Line" }, { key: "own", label: "Team" }]),
+  ];
   return (
-    <DeskTable
-      cols={[{ key: "rk", label: "Rank", align: "r", width: "56px" }, { key: "pl", label: "Player" }, { key: "age", label: "Age", align: "r" }, { key: "eta", label: "ETA", align: "r" }, { key: "lvl", label: "Lvl" }, { key: "line", label: "Line" }, { key: "own", label: "Owner" }]}
-      rows={rows.map((r) => ({ key: r.id, cells: {
-        rk: rank(r),
-        pl: <span className="flex items-center gap-1.5">{name(r)}{r.team && <TeamBadge team={r.team} />}<span className="text-[11px] text-muted-foreground">{posList(r.positions).join(", ")}</span></span>,
-        age: age(r),
-        eta: r.eta ?? "-",
-        lvl: levelChip(r),
-        line: <span className="text-[12px] tabular-nums">{r.milb?.line ?? ""}</span>,
-        own: owner(r),
-      } }))}
-      footer={footer} />
+    <Card>
+      <CardHead title="Prospects"
+        info={<><span>Rank is the player's spot on the staff prospect board. Only players on a roster are listed.</span>{!rail && <span>Line is the latest season at the player's highest level.</span>}{all.length > rows.length && <span>Showing {rows.length} of {all.length}. Every free prospect, with Add, is on the Players board under Minors.</span>}</>}
+        right={<>
+          {myFranchiseId && <Segmented items={[{ key: "all", label: "All" }, { key: "mine", label: "My Team" }]} active={scope} onChange={setScope} label="Whose prospects" />}
+          <button type="button" onClick={onBoard} className={`rounded-sm text-[12px] font-semibold text-primary hover:underline ${FOCUS}`}>All Prospects <span aria-hidden>›</span></button>
+        </>} />
+      {q.isLoading ? <Loading pad={pad} /> : q.error ? <LoadError pad={pad} error={q.error} retry={() => q.refetch()} />
+        : rows.length === 0 ? <EmptyState title="No Prospects Here" line={scope === "mine" ? "Your team has no prospects rostered yet." : "Nobody has a prospect rostered yet."} /> : (
+          <DeskTable cols={cols} rows={rows.map((r) => ({
+            key: r.id, className: scope === "all" && r.ownerId === myFranchiseId ? MY_ROW : "",
+            cells: {
+              rk: <RankNum n={r.rank ?? "-"} />,
+              pl: <span className="flex items-center gap-1.5"><PlayerName id={r.id} name={r.name} noTouchTarget className="whitespace-nowrap font-semibold text-primary" /><span className="text-[11.5px] font-normal text-muted-foreground">{posList(r.positions).join(", ")}</span>{r.team && <TeamBadge team={r.team} />}</span>,
+              age: r.age != null ? Number(r.age).toFixed(1) : "-",
+              lvl: <b>{r.level ?? "-"}</b>,
+              line: <span className="font-normal tabular-nums">{r.milb?.line || "-"}</span>,
+              own: <TeamTag id={r.ownerId} name={r.owner} size={22} logoOf={logoOf} onTeam={onTeam} />,
+            },
+          }))} />
+        )}
+    </Card>
   );
 }
 

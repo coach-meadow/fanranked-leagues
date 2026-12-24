@@ -11,6 +11,8 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { SmallButton, BigButton, SheetActions, fmtMoney, Loading } from "./AppShell";
 import { Sheet, Field, Select, inputCls, errMsg } from "./Sheet";
+import { MY_ROW, useFramePad, useLeagueFrame } from "./leagueFrame";
+import { TeamTag } from "./teamRows";
 import type { PanelCtx } from "./TradesPanel";
 import { CONTRACT_VALUE_TOGGLE } from "@shared/hosted/keeperOutlook";
 import { bookSeasonNote } from "@shared/hosted/capWhatIf";
@@ -40,10 +42,12 @@ const cell = (unit: string, n: number | null | undefined) => (n == null ? "-" : 
 
 export function CapBooks({ ctx, compact = false }: { ctx: PanelCtx; compact?: boolean }) {
   const { data, isLoading, error } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/cap-books`] });
-  const [open, setOpen] = useState<string | null>(ctx.myFranchiseId);
+  // On the League tab the card's "i" carries the notes (CapSheetCard) and every team starts closed.
+  const framed = useLeagueFrame() != null;
+  const [open, setOpen] = useState<string | null>(framed ? null : ctx.myFranchiseId);
   const [whatIf, setWhatIf] = useState(false);
   const [showValues, setShowValues] = useFrankValuesToggle();
-  const pad = compact ? "px-4" : "px-6";
+  const pad = useFramePad(compact ? "px-4" : "px-6");
   if (isLoading) return <Loading pad={pad} />;
   if (error || !data) return <div className={`${pad} py-3 text-sm text-muted-foreground`}>{errMsg(error) || "The books did not load."}</div>;
   const unit: string = data.capUnit ?? "$";
@@ -56,7 +60,7 @@ export function CapBooks({ ctx, compact = false }: { ctx: PanelCtx; compact?: bo
         {(ctx.myFranchiseId || ctx.isCommissioner) && <SmallButton variant="outline" onClick={() => setWhatIf(true)}>What If</SmallButton>}
         {data.values?.on && <ValuesSwitch show={showValues} onChange={setShowValues} />}
       </div>
-      <div className={`${pad} pb-2 text-[12px] text-muted-foreground`}>{data.note}</div>
+      {!framed && <div className={`${pad} pb-2 text-[12px] text-muted-foreground`}>{data.note}</div>}
 
       <div className={`grid border-b border-border/70 bg-card ${pad} py-1.5 text-[11px] font-bold text-muted-foreground`} style={{ gridTemplateColumns: cols }}>
         <span>League</span>{seasons.map((s) => <span key={s} className="text-right">{s}</span>)}
@@ -72,8 +76,8 @@ export function CapBooks({ ctx, compact = false }: { ctx: PanelCtx; compact?: bo
       </div>
       {(data.teams ?? []).map((t: any, i: number) => (
         <div key={t.franchiseId}>
-          <button type="button" onClick={() => setOpen(open === t.franchiseId ? null : t.franchiseId)} className={`grid min-h-[44px] w-full items-center border-b border-border/70 ${pad} py-2 text-left text-sm ${i % 2 === 1 ? "bg-card" : ""}`} style={{ gridTemplateColumns: cols }}>
-            <span className={`min-w-0 break-words ${t.franchiseId === ctx.myFranchiseId ? "font-bold text-primary" : "font-semibold"}`}>{t.name}</span>
+          <button type="button" onClick={() => setOpen(open === t.franchiseId ? null : t.franchiseId)} className={`grid min-h-[44px] w-full items-center border-b border-border/70 ${pad} py-2 text-left text-sm ${framed && t.franchiseId === ctx.myFranchiseId ? MY_ROW : i % 2 === 1 ? "bg-card" : ""}`} style={{ gridTemplateColumns: cols }}>
+            {framed ? <TeamTag id={t.franchiseId} name={t.name} logoOf={(id) => ctx.franchises.find((f) => f.id === id)?.logoUrl ?? null} className="text-[13px]" /> : <span className={`min-w-0 break-words ${t.franchiseId === ctx.myFranchiseId ? "font-bold text-primary" : "font-semibold"}`}>{t.name}</span>}
             {t.seasons.map((s: any) => (
               <span key={s.season} className={`text-right tabular-nums ${s.over ? "font-bold text-destructive" : ""}`}>{fmtMoney(s.room, unit)}<span className="block text-[10px] font-normal text-muted-foreground">{bookSeasonNote(s, unit)}</span></span>
             ))}
@@ -93,7 +97,7 @@ export function CapBooks({ ctx, compact = false }: { ctx: PanelCtx; compact?: bo
           )}
         </div>
       ))}
-      {values && data.values.note && <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>{data.values.note}</div>}
+      {!framed && values && data.values.note && <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>{data.values.note}</div>}
       {whatIf && <WhatIfSheet ctx={ctx} books={data} onClose={() => setWhatIf(false)} />}
     </div>
   );

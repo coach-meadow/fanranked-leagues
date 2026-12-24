@@ -4,12 +4,25 @@
  * may report or block a line is shared/hosted/chatSafety.ts. Draft room chat keeps its own five reactions
  * (draftReactions.ts).
  */
+import { isTeamManager, type ManagedTeam } from "./coManagers";
 
 /**
  * The name a member's chat lines, board posts and reports go out under, in league chat and the draft room alike: the
  * acting team's, "Commissioner" for a commissioner with no team, else none.
  */
 export const chatAuthorName = (m: { mine?: { name: string } | null; isCommissioner?: boolean }): string | null => m.mine?.name ?? (m.isCommissioner ? "Commissioner" : null);
+
+/**
+ * The author's team here: their only one, or, for a manager who runs several, the one the line was signed with. Null
+ * for anyone with no team: a commissioner without one, a manager who left, or a Discord member with no linked
+ * FanRanked account (`discord:<id>`). A linked Discord member who runs several teams speaks as themselves
+ * (server/discord/chatIn.ts signs the line with their own name), so their line names no team.
+ */
+export function authorTeam(row: { userId: string; displayName?: string | null }, franchises: readonly (ManagedTeam & { id: string; name?: string | null })[]): string | null {
+  const theirs = franchises.filter((f) => isTeamManager(f, row.userId)); // the owner's or a co-manager's line
+  if (theirs.length <= 1) return theirs[0]?.id ?? null;
+  return theirs.find((f) => f.name === row.displayName)?.id ?? null;
+}
 
 /** The longest message: the website's box stops here and the server cuts anything longer. */
 export const CHAT_MAX = 500;

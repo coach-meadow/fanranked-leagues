@@ -6,7 +6,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getSampleMode } from "@/lib/sampleMode";
 import { invalidateLeague } from "./leagueKeys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Section, fmtMove, SmallButton } from "./AppShell";
+import { Avatar, Section, fmtMove, SmallButton } from "./AppShell";
+import { Card, CardHead } from "./DesktopShell";
+import { FrameTabs, MY_ROW, useFramePad, useLeagueFrame } from "./leagueFrame";
+import { PlayerName } from "./PlayerCard";
+import { teamInitials } from "./teamInitials";
 import { RANK_TREND_MIN_DAYS, rankTrendRows } from "@shared/hosted/rankTrend";
 import { ChevronDown, Settings, X } from "lucide-react";
 import { TeamBadge } from "@/components/ui/team-badge";
@@ -89,13 +93,16 @@ export function LiveAgo({ at }: { at: string | null | undefined }) {
   return <span className="font-normal text-muted-foreground">· updated {m < 1 ? "just now" : `${m}m ago`}</span>;
 }
 
-export function LeagueStrip({ meta, tab, desktop, part = "all", hideNote = false, collapsed = false }: { /** The League tab draws the note in its own card. */ hideNote?: boolean; /** Phone Players tab: the note folds to one row that opens in place. */ collapsed?: boolean; meta: { league: { id: string; state: string }; isCommissioner: boolean; note?: NoteMeta; history?: HistoryEntry[]; liveNow?: boolean; live?: LiveMeta }; tab: string; desktop?: boolean; part?: "all" | "top" | "feeds" }) {
+export function LeagueStrip({ meta, tab, desktop, part = "all", hideNote = false, collapsed = false, onTeam }: { /** The League tab's Activity card: a team's name opens that team. */ onTeam?: (id: string) => void; /** The League tab draws the note in its own card. */ hideNote?: boolean; /** Phone Players tab: the note folds to one row that opens in place. */ collapsed?: boolean; meta: { league: { id: string; state: string }; isCommissioner: boolean; note?: NoteMeta; history?: HistoryEntry[]; liveNow?: boolean; live?: LiveMeta }; tab: string; desktop?: boolean; part?: "all" | "top" | "feeds" }) {
   const { league } = meta;
   const pad = desktop ? "px-6" : "px-4";
   const wrap = desktop ? "mt-4 rounded-lg border border-border bg-background" : "";
   const [noteDismissed, dismissNote] = useNoteDismissal(league.id, meta.note);
   const showNote = part !== "feeds" && !hideNote && !!meta.note?.body && !noteDismissed;
   const games = liveGamesLine(meta, league.state);
+  // On the desktop League tab the feeds are one card with tabs; every other page keeps the stack below.
+  const framed = useLeagueFrame() !== null;
+  if (framed && desktop && part === "feeds") return <ActivityCard leagueId={league.id} franchises={(meta as any).franchises ?? []} mine={(meta as any).myFranchiseId ?? null} isCommissioner={meta.isCommissioner} history={meta.history ?? []} onTeam={onTeam} />;
   return (
     <>
       {/* Speed pass: every league screen draws the strip, so the loading bar lives here. */}
@@ -347,7 +354,7 @@ function AuditTrail({ leagueId, pad }: { leagueId: string; pad: string }) {
   );
 }
 
-export function Spark({ ranks, n }: { ranks: (number | null)[]; n: number }) {
+export function Spark({ ranks, n, tone = "text-primary" }: { ranks: (number | null)[]; n: number; /** The line's color, a text class. */ tone?: string }) {
   const pts = ranks.map((r, i) => (r == null ? null : [i, r] as [number, number])).filter(Boolean) as [number, number][];
   if (pts.length < 2) return <svg width="72" height="18" />;
   const w = 72, h = 18, maxI = Math.max(1, ranks.length - 1), maxR = Math.max(2, n);
@@ -357,8 +364,8 @@ export function Spark({ ranks, n }: { ranks: (number | null)[]; n: number }) {
   const last = pts[pts.length - 1];
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-primary" />
-      <circle cx={x(last[0])} cy={y(last[1])} r="1.8" className="fill-primary" />
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" className={tone} />
+      <circle cx={x(last[0])} cy={y(last[1])} r="1.8" className={tone === "text-primary" ? "fill-primary" : `fill-current ${tone}`} />
     </svg>
   );
 }
@@ -386,5 +393,142 @@ function Trend({ leagueId, franchises, mine, pad }: { leagueId: string; franchis
         ))}
       </div>
     </>
+  );
+}
+
+// ── The League tab's Activity card ──────────────────────────────────────────
+
+type ActivityTab = "trend" | "injuries" | "log";
+const ACTIVITY_PAGE = 8;
+const TREND_TOP = 6;
+type ActivityTeam = { id: string; name: string; logoUrl?: string | null };
+
+/** Rank Trend, Injuries and Log behind tabs. The same reads as the stacked feeds; every line of them is under one tab. */
+function ActivityCard({ leagueId, franchises, mine, isCommissioner, history, onTeam }: { leagueId: string; franchises: ActivityTeam[]; mine: string | null; isCommissioner: boolean; history: HistoryEntry[]; onTeam?: (id: string) => void }) {
+  const base = `/api/hosted/leagues/${leagueId}/fun`;
+  const trend = useQuery<{ dates: string[]; series: Record<string, (number | null)[]> }>({ queryKey: [`${base}/trend`] });
+  const feed = useQuery<{ items: ActivityFeedItem[] }>({ queryKey: [`${base}/activity`] });
+  const [picked, setPicked] = useState<ActivityTab | null>(null);
+  const days = trend.data?.dates.length ?? 0;
+  const hasTrend = trend.isLoading || days >= RANK_TREND_MIN_DAYS;
+  const tab = picked ?? (hasTrend ? "trend" : "log");
+  const items = feed.data?.items ?? [];
+  const injuries = items.filter((it) => it.view?.type === "il");
+  const rest = items.filter((it) => it.view?.type !== "il");
+  const pad = useFramePad();
+  const loading = <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading.</div>;
+  return (
+    <Card>
+      <CardHead title="Activity" info={days >= RANK_TREND_MIN_DAYS ? <span>Rank Trend draws each team's place in the standings over the last {days} snapshots. The arrow is how many places it moved in about a week.</span> : undefined} />
+      <div id="league-activity" className="text-[13px]">
+        <FrameTabs label="Activity" active={tab} onChange={setPicked}
+          items={[...(hasTrend ? [{ key: "trend" as const, label: "Rank Trend" }] : []), { key: "injuries", label: "Injuries" }, { key: "log", label: "Log" }]} />
+        {tab === "trend" && (trend.isLoading ? loading : <TrendRows rows={rankTrendRows(franchises, trend.data?.series ?? {})} teams={franchises} mine={mine} pad={pad} onTeam={onTeam} />)}
+        {tab === "injuries" && (feed.isLoading ? loading : <Paged key="injuries" items={injuries} pad={pad} empty="Nobody has come off the injured list lately.">{(it) => <InjuryRow it={it} />}</Paged>)}
+        {tab === "log" && (
+          <>
+            <CorrectionsLine leagueId={leagueId} pad={pad} />
+            {isCommissioner && <AuditLine leagueId={leagueId} pad={pad} />}
+            {history.length > 0 && <OpenLine label="Champions" note={`${history.length} season${history.length === 1 ? "" : "s"}`} pad={pad}>{history.slice().reverse().map((h) => <LogLine key={h.seasonYear} when={String(h.standings[0]?.total ?? "")}><b className="font-semibold">{h.seasonYear}</b> {h.standings[0]?.name ?? "No winner"}</LogLine>)}</OpenLine>}
+            {feed.isLoading ? loading : <Paged key="log" items={rest} pad={pad} empty={items.length ? "" : "Nothing has happened yet. Roster moves, trades and joins land here."}>{(it) => <LogLine when={fmtWhen(it.at)}>{it.text}</LogLine>}</Paged>}
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function TrendRows({ rows, teams, mine, pad, onTeam }: { rows: ReturnType<typeof rankTrendRows>; teams: ActivityTeam[]; mine: string | null; pad: string; onTeam?: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {(all ? rows : rows.slice(0, TREND_TOP)).map((r) => {
+        const up = r.delta != null && r.delta > 0, down = r.delta != null && r.delta < 0;
+        return (
+          <div key={r.id} className={`flex items-center gap-2.5 border-b border-border/70 py-[7px] last:border-b-0 ${r.id === mine ? `${MY_ROW} ${pad === "px-0" ? "px-2" : pad}` : pad}`}>
+            <span className="w-4 font-display text-[20px] leading-none text-primary">{r.last ?? "-"}</span>
+            <Avatar text={teamInitials(r.name)} src={teams.find((t) => t.id === r.id)?.logoUrl} size={24} textSize={9} teamId={r.id} />
+            <span className="min-w-0 flex-1 font-semibold leading-tight text-primary">{onTeam ? <button type="button" data-no-touch-target="" onClick={() => onTeam(r.id)} className="text-left hover:underline">{r.name}</button> : r.name}</span>
+            <Spark ranks={r.ranks} n={teams.length} tone={up ? "text-primary" : down ? "text-destructive" : "text-muted-foreground/60"} />
+            <span className={`w-8 text-right font-semibold tabular-nums ${up ? "text-primary" : down ? "text-destructive" : "text-muted-foreground"}`}>{r.delta == null ? "" : fmtMove(r.delta, "=")}</span>
+          </div>
+        );
+      })}
+      {rows.length > TREND_TOP && <div className={`${pad} border-t border-border/70 py-2`}><button type="button" onClick={() => setAll(!all)} className="text-[12px] font-semibold text-primary hover:underline">{all ? `Top ${TREND_TOP}` : `All ${rows.length} Teams`} <span aria-hidden>{all ? "‹" : "›"}</span></button></div>}
+    </>
+  );
+}
+
+const ROW = "flex items-center gap-2.5 border-b border-border/70 py-[7px]";
+
+function InjuryRow({ it }: { it: ActivityFeedItem }) {
+  if (it.view?.type !== "il") return null;
+  const { player: p, team } = it.view;
+  return (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-1.5"><span className="whitespace-nowrap font-semibold text-primary">{p.playerId ? <PlayerName id={p.playerId} name={p.name} noTouchTarget /> : p.name}</span>{p.pos && <span className="text-[12px] text-muted-foreground">{p.pos}</span>}{p.mlbTeam && <TeamBadge team={p.mlbTeam} />}</span>
+        <span className="block text-[12px] text-muted-foreground">{activityBadge(it.view)}{team ? `, ${team}` : ""}</span>
+      </span>
+      <span className="shrink-0 text-[12px] text-muted-foreground">{fmtWhen(it.at)}</span>
+    </>
+  );
+}
+
+function LogLine({ children, when }: { children: React.ReactNode; when: string }) {
+  return <><span className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">{children}</span><span className="shrink-0 self-start text-[12px] tabular-nums text-muted-foreground">{when}</span></>;
+}
+
+/** Rows a page at a time, newest first. */
+function Paged({ items, pad, empty, children }: { items: ActivityFeedItem[]; pad: string; empty: string; children: (it: ActivityFeedItem) => React.ReactNode }) {
+  const [start, setStart] = useState(0);
+  if (!items.length) return empty ? <div className={`${pad} py-3 text-muted-foreground`}>{empty}</div> : null;
+  const from = Math.min(start, items.length - 1);
+  const shown = items.slice(from, from + ACTIVITY_PAGE);
+  return (
+    <>
+      {shown.map((it, i) => <div key={from + i} className={`${ROW} ${pad} last:border-b-0`}>{children(it)}</div>)}
+      {items.length > ACTIVITY_PAGE && (
+        <div className={`${pad} flex items-center justify-between gap-2 border-t border-border/70 py-1.5`}>
+          <SmallButton size="xs" variant="ghost" className="-ml-2" disabled={from === 0} onClick={() => setStart(Math.max(0, from - ACTIVITY_PAGE))}>Newer</SmallButton>
+          <span className="text-[12px] tabular-nums text-muted-foreground">{from + 1} to {from + shown.length} of {items.length}</span>
+          <SmallButton size="xs" variant="ghost" className="-mr-2" disabled={from + shown.length >= items.length} onClick={() => setStart(from + ACTIVITY_PAGE)}>Older</SmallButton>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A line that opens its own list in place. The children are its rows; a long list scrolls. */
+function OpenLine({ label, note, pad, children }: { label: string; note: string; pad: string; children: React.ReactNode[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-b border-border/70">
+      <div className={`flex items-center gap-2.5 py-[9px] ${pad}`}>
+        <span className="flex-1 font-semibold">{label}</span>
+        <span className="text-[12px] text-muted-foreground">{note}</span>
+        <button type="button" aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${label}`} onClick={() => setOpen(!open)} className="text-[12px] font-semibold text-primary hover:underline">{open ? "Close" : "Open"}</button>
+      </div>
+      {open && <div className="max-h-[320px] overflow-y-auto border-t border-border/70 bg-muted/40">{children.map((c, i) => <div key={i} className={`${ROW} ${pad === "px-0" ? "px-2" : pad} last:border-b-0`}>{c}</div>)}</div>}
+    </div>
+  );
+}
+
+function CorrectionsLine({ leagueId, pad }: { leagueId: string; pad: string }) {
+  const rows = useQuery<{ rows: { gameDate: string; playerName: string; stat: string; from: number; to: number }[] }>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/corrections`] }).data?.rows ?? [];
+  return (
+    <OpenLine label="Scoring Corrections" note={rows.length ? `${rows.length} in 3 weeks` : "None"} pad={pad}>
+      {rows.length ? rows.map((r, i) => <LogLine key={i} when={r.gameDate.slice(5)}>{r.playerName} <span className="text-muted-foreground">{r.stat} {r.from} to </span><b className="font-semibold tabular-nums">{r.to}</b></LogLine>)
+        : [<span key="none" className="text-muted-foreground">No stat corrections for this league's players in the last three weeks. MLB corrections apply automatically and land here when they do.</span>]}
+    </OpenLine>
+  );
+}
+
+function AuditLine({ leagueId, pad }: { leagueId: string; pad: string }) {
+  const rows = (useQuery<{ rows: { at: string; actor: string; action: string; text: string }[] }>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/audit`] }).data?.rows ?? []).filter((r) => r.action !== "settings_before");
+  return (
+    <OpenLine label="Commissioner Log" note={`${rows.length} action${rows.length === 1 ? "" : "s"}`} pad={pad}>
+      {rows.length ? rows.map((r, i) => <LogLine key={i} when={fmtWhen(r.at)}>{r.text} <span className="text-muted-foreground">{r.actor}</span></LogLine>) : [<span key="none" className="text-muted-foreground">No commissioner actions yet.</span>]}
+    </OpenLine>
   );
 }

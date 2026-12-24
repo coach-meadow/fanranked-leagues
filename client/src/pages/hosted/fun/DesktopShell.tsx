@@ -26,6 +26,7 @@ import { MY_LEAGUES_HREF } from "@/lib/leagueFormats";
 import { PageH1Text } from "@/lib/siteHeading";
 import { TabTag } from "@/components/leagues/TabTag";
 import { GoProLink } from "@/components/pro/GoProLink";
+import { FRAME_CARD, FRAME_CELL, FRAME_HEAD, FRAME_TH, FrameHeadProvider, InfoPop, Segmented, useInFrameHead, useLeagueFrame } from "./leagueFrame";
 import { CARD_EDGE, TeamLine, useTeamMarks } from "@/components/leagues/look/kit";
 
 /** The site footer sits under every league page; `footer={false}` opts a screen out. */
@@ -195,14 +196,28 @@ export const CARD_CLIP_CLS = CARD_CLS.replace("overflow-hidden", "overflow-clip"
 
 /** `style`: a card that takes its own fill (the team card on a team color). */
 export function Card({ children, className = "", style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
-  return <div className={`${CARD_CLS} ${className}`} style={style}>{children}</div>;
+  const frame = useLeagueFrame();
+  return <div className={`${frame ? FRAME_CARD[frame] : CARD_CLS} ${className}`} style={style}>{children}</div>;
 }
 
 /** The one desktop card header: the module title in the display face, Title Case, a rule
- *  under it, and on the right at most view tabs plus one link or one button. Every format's cards use it.
+ *  under it, and on the right at most view tabs plus one link or one button. Every format's cards use it. `info`: what
+ *  the module's marks mean, behind an "i" beside the title. On the League tab the head follows the column's frame.
  */
-export function CardHead({ title, right, pad = "px-6" }: { title: ReactNode; right?: ReactNode; pad?: string }) {
-  return <div className={`flex min-h-12 items-center justify-between gap-4 border-b border-border ${pad}`}><span className="py-3 font-display text-[22px] leading-none">{title}</span>{right}</div>;
+export function CardHead({ title, right, pad = "px-6", info }: { title: ReactNode; right?: ReactNode; pad?: string; info?: ReactNode }) {
+  const frame = useLeagueFrame();
+  const tip = info ? <InfoPop>{info}</InfoPop> : null;
+  if (frame) {
+    return (
+      <FrameHeadProvider value>
+        <div className={`flex flex-wrap items-center gap-x-3.5 gap-y-1.5 ${FRAME_HEAD[frame]}`}>
+          <span className="mr-auto inline-flex items-center gap-2"><span className={`font-display text-[24px] leading-none ${frame === "open" ? "text-secondary dark:text-foreground" : ""}`}>{title}</span>{tip}</span>
+          {right}
+        </div>
+      </FrameHeadProvider>
+    );
+  }
+  return <div className={`flex min-h-12 items-center justify-between gap-4 border-b border-border ${pad}`}>{tip ? <span className="inline-flex items-center gap-2"><span className="py-3 font-display text-[22px] leading-none">{title}</span>{tip}</span> : <span className="py-3 font-display text-[22px] leading-none">{title}</span>}{right}</div>;
 }
 
 /**
@@ -260,6 +275,8 @@ export function DeskStepper({ label, onPrev, onNext, prevIntent, nextIntent }: {
 }
 
 export function ViewTabs<T extends string>({ items, active, onChange }: { items: { key: T; label: string }[]; active: T; onChange?: (k: T) => void }) {
+  const segmented = useInFrameHead();
+  if (segmented) return <Segmented items={items} active={active} onChange={onChange} />;
   return (
     <div className="flex">
       {items.map((t) => (
@@ -297,11 +314,15 @@ export function DeskTable({ groups, cols, rows = [], sections, footer, titleCase
   /** Rows in named groups: each group opens with a band holding its name over the first two columns and the other columns' labels beside it, in place of the one header. Omitted, the table draws exactly as before. */ sections?: DeskSection[]; footer?: ReactNode;
   /** The headers in Title Case as written, bold, never uppercase or letter-spaced (AGENTS.md; the synced league look, Nov 3 2026). */ titleCaseHeads?: boolean;
   /** Sortable headers (the synced league look's Start/Sit, Nov 4 2026): every column but those marked `noSort` becomes a button, the sorted one carries an arrow and a band down its cells. Both omitted, the table draws exactly as before. */ sort?: DeskSort | null; onSort?: (key: string) => void }) {
-  const headCase = titleCaseHeads ? "font-bold" : "font-semibold uppercase tracking-wide";
+  // On the League tab a table takes its column's frame: Title Case heads, the frame's side padding, flush first and last cells.
+  const frame = useLeagueFrame();
+  const edge = (i: number) => (frame ? `${i === 0 ? `${FRAME_CELL[frame].first} ` : ""}${i === cols.length - 1 ? `${FRAME_CELL[frame].last} ` : ""}` : "");
+  const footPad = frame === "open" ? "px-0" : frame ? "px-5" : "px-6";
+  const headCase = titleCaseHeads || frame ? "font-bold" : "font-semibold uppercase tracking-wide";
   const drawRow = (r: DeskRow, i: number) => (
     <Fragment key={r.key}>
     <tr className={`${i % 2 ? "bg-card" : ""} ${r.dim ? "opacity-45" : ""} ${r.className ?? ""}`}>
-      {cols.map((c) => <td key={c.key} className={`whitespace-nowrap border-b border-border/70 px-2.5 ${sections ? "py-2" : "py-2.5"} text-[13px] ${c.align === "r" ? "text-right tabular-nums" : ""} ${c.sep ? "border-l border-border/70" : ""}${onSort && !c.noSort && sort?.key === c.key ? " bg-muted/60" : ""}`}>{r.cells[c.key] ?? ""}</td>)}
+      {cols.map((c, ci) => <td key={c.key} className={`${edge(ci)}whitespace-nowrap border-b border-border/70 px-2.5 ${sections ? "py-2" : "py-2.5"} text-[13px] ${c.align === "r" ? "text-right tabular-nums" : ""} ${c.sep ? "border-l border-border/70" : ""}${onSort && !c.noSort && sort?.key === c.key ? " bg-muted/60" : ""}`}>{r.cells[c.key] ?? ""}</td>)}
     </tr>
     {r.after && <tr><td colSpan={cols.length} className="p-0">{r.after}</td></tr>}
     </Fragment>
@@ -314,14 +335,14 @@ export function DeskTable({ groups, cols, rows = [], sections, footer, titleCase
           {sections.map((sec) => (
             <tbody key={sec.label}>
               <tr className="bg-muted">
-                <th scope="colgroup" colSpan={2} className="whitespace-nowrap border-b border-border py-1.5 pl-6 pr-2.5 text-left font-display text-[18px] font-normal leading-6">{sec.label}</th>
-                {cols.slice(2).map((c) => <th key={c.key} scope="col" className={`whitespace-nowrap border-b border-border px-2.5 py-1.5 text-[11px] font-bold text-foreground/70 ${c.align === "r" ? "text-right" : "text-left"}`}>{c.label}</th>)}
+                <th scope="colgroup" colSpan={2} className={`whitespace-nowrap border-b border-border py-1.5 ${frame ? FRAME_CELL[frame].first : "pl-6"} pr-2.5 text-left font-display text-[18px] font-normal leading-6`}>{sec.label}</th>
+                {cols.slice(2).map((c, k) => <th key={c.key} scope="col" className={`${edge(k + 2)}whitespace-nowrap border-b border-border px-2.5 py-1.5 text-[11px] font-bold text-foreground/70 ${c.align === "r" ? "text-right" : "text-left"}`}>{c.label}</th>)}
               </tr>
               {sec.rows.map(drawRow)}
             </tbody>
           ))}
         </table>
-        {footer && <div className="px-6 py-2.5 text-[11px] text-muted-foreground">{footer}</div>}
+        {footer && <div className={`${footPad} py-2.5 text-[11px] text-muted-foreground`}>{footer}</div>}
       </div>
     );
   }
@@ -335,10 +356,10 @@ export function DeskTable({ groups, cols, rows = [], sections, footer, titleCase
             </tr>
           )}
           <tr>
-            {cols.map((c) => {
+            {cols.map((c, ci) => {
               const sortable = !!onSort && !c.noSort;
               const on = sortable && sort?.key === c.key;
-              return <th key={c.key} style={c.width ? { width: c.width } : undefined} aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined} className={`whitespace-nowrap border-b border-border ${on ? "bg-muted" : "bg-card"} px-2.5 py-2 text-[11px] ${headCase} text-muted-foreground ${c.align === "r" ? "text-right" : "text-left"} ${c.sep ? "border-l border-border/70" : ""}`}>{sortable ? <button type="button" onClick={() => onSort!(c.key)} className={`font-bold ${on ? "text-foreground" : ""}`}>{c.label}{on ? (sort!.dir === "asc" ? " ▲" : " ▼") : ""}</button> : c.label}</th>;
+              return <th key={c.key} style={c.width ? { width: c.width } : undefined} aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined} className={`${edge(ci)}whitespace-nowrap border-b ${frame ? `${FRAME_TH[frame]} px-2.5 py-2 text-[12px] ${headCase}` : `border-border ${on ? "bg-muted" : "bg-card"} px-2.5 py-2 text-[11px] ${headCase} text-muted-foreground`} ${c.align === "r" ? "text-right" : "text-left"} ${c.sep ? "border-l border-border/70" : ""}`}>{sortable ? <button type="button" onClick={() => onSort!(c.key)} className={`font-bold ${on ? "text-foreground" : ""}`}>{c.label}{on ? (sort!.dir === "asc" ? " ▲" : " ▼") : ""}</button> : c.label}</th>;
             })}
           </tr>
         </thead>
@@ -346,7 +367,7 @@ export function DeskTable({ groups, cols, rows = [], sections, footer, titleCase
           {rows.map(drawRow)}
         </tbody>
       </table>
-      {footer && <div className="px-6 py-2.5 text-[11px] text-muted-foreground">{footer}</div>}
+      {footer && <div className={`${footPad} py-2.5 text-[11px] text-muted-foreground`}>{footer}</div>}
     </div>
   );
 }

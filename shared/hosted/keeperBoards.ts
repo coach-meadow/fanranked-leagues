@@ -107,20 +107,24 @@ export interface MarketBest {
   franchiseId: string; team: string; mine: boolean; player: string | null; amount: string; tone: "pos" | "neg" | null;
   /** The keeper himself, for a full player row: id, full name, positions, club and age. */
   playerId: string | null; fullName: string | null; positions: string[]; club: string | null; age: number | null;
+  /** The number behind `amount`, for a bar to scale; null for a team that keeps nobody. */
+  worth?: number | null;
 }
 export interface KeeperMarket {
   /** "2027 · 12 teams · $260 each · Keeper deadline Mar 1". */
   head: string;
   tiles: MarketTile[];
+  /** Value Kept over the players kept; null while nobody is kept. */
+  average?: { label: string; value: string } | null;
   /** Cap leagues: each team's cap room next season after its kept salary, high to low. */
-  capRoom: { title: string; sub: string; bars: MarketBar[]; min: number; max: number; summary: string } | null;
+  capRoom: { title: string; sub: string; /** What the room is, without the words on the drawing's colors. */ basis?: string; bars: MarketBar[]; min: number; max: number; summary: string } | null;
   /** Pick leagues: the rounds each team's keepers take, seated the way the draft seats them. */
   rounds: { title: string; sub: string; rows: { franchiseId: string; name: string; mine: boolean; rounds: string; moved: string | null }[] } | null;
   inflation: { title: string; body: string } | null;
   /** Your team first, then the best keeps. `more` is the link to every team when the card shows the first four.
    *  `byValue`: every row best first, yours in its place; `top`: the first MARKET_BEST_ROWS - 1 of those, yours in
    *  place of the last when it ranks lower (the hosted phone's card, Dec 3 2026). */
-  best: { title: string; rows: MarketBest[]; more: string | null; byValue: MarketBest[]; top: MarketBest[] } | null;
+  best: { title: string; /** What each amount is: "2027 Proj $" or "2027 Keeper Surplus". */ amountHead?: string; rows: MarketBest[]; more: string | null; byValue: MarketBest[]; top: MarketBest[] } | null;
   note: string | null;
 }
 
@@ -174,9 +178,10 @@ export function keeperMarket(x: KeeperMarketInput): KeeperMarket {
     const caps = Array.from(new Set(figures.map((f) => f.t.team.capNext).filter(finite)));
     const me = bars.find((b) => b.mine);
     const first = bars[0], last = bars[bars.length - 1];
+    const basis = caps.length === 1 ? `${fmtMoney(caps[0], u)} cap less kept salary.` : "Each team's cap less its kept salary.";
     capRoom = {
-      title: `${n} Cap Room by Team`,
-      sub: `${caps.length === 1 ? `${fmtMoney(caps[0], u)} cap less kept salary.` : "Each team's cap less its kept salary."}${me ? " Your team in blue." : ""}`,
+      title: `${n} Cap Room by Team`, basis,
+      sub: `${basis}${me ? " Your team in blue." : ""}`,
       bars, min: Math.min(0, ...bars.map((b) => b.amount)), max: Math.max(0, ...caps, ...bars.map((b) => b.amount)),
       summary: `Cap room by team after keepers, from ${first.name} ${first.label} down to ${last.name} ${last.label}${me ? `; ${me.name} has ${me.label}` : ""}.`,
     };
@@ -195,7 +200,7 @@ export function keeperMarket(x: KeeperMarketInput): KeeperMarket {
         key: amount,
         row: {
           franchiseId: f.t.franchiseId, team: f.t.name, mine: f.t.mine, player: b ? shortNameOf(b.name) : null, amount: b?.next ? (priced ? b.next.surplusLabel ?? "-" : b.next.valueLabel) : "", tone: priced ? b?.next?.tone ?? null : null,
-          playerId: b?.playerId ?? null, fullName: b?.name ?? null, positions: b?.positions ?? [], club: b?.club ?? null, age: b?.age ?? null,
+          playerId: b?.playerId ?? null, fullName: b?.name ?? null, positions: b?.positions ?? [], club: b?.club ?? null, age: b?.age ?? null, worth: amount,
         } as MarketBest,
       };
     });
@@ -205,12 +210,13 @@ export function keeperMarket(x: KeeperMarketInput): KeeperMarket {
     const firstRows = byValue.slice(0, MARKET_BEST_ROWS - 1);
     const mineRow = byValue.find((row) => row.mine);
     const top = !mineRow || firstRows.includes(mineRow) ? firstRows : [...byValue.filter((row) => !row.mine).slice(0, MARKET_BEST_ROWS - 2), mineRow];
-    best = { title: "Best Keeper on Each Team", rows, more: rows.length > MARKET_BEST_ROWS ? `All ${nTeams} Teams` : null, byValue, top };
+    best = { title: "Best Keeper on Each Team", amountHead: `${n} ${priced ? "Keeper Surplus" : "Proj $"}`, rows, more: rows.length > MARKET_BEST_ROWS ? `All ${nTeams} Teams` : null, byValue, top };
   }
   const head = [String(n), plural(nTeams, "team"), x.auction ? `${fmtMoney(x.auction.budget, u)} each` : null, x.deadline ? `Keeper deadline ${fmtIsoMonthDay(x.deadline)}` : null].filter(Boolean).join(" · ");
   const note = x.hidden ? `Each team's keepers stay hidden until the keeper deadline${x.deadline ? `, ${fmtIsoMonthDay(x.deadline)}` : ""}, so the card shows league totals only.`
     : !kept ? "No keepers marked yet. The totals fill in as teams mark their keepers." : null;
-  return { head, tiles, capRoom, rounds, inflation, best, note };
+  const average = kept ? { label: "Average Keeper", value: fmtMoney(cents(value / kept), u) } : null;
+  return { head, tiles, average, capRoom, rounds, inflation, best, note };
 }
 
 // The keeper side of a trade ────────────────────────────
@@ -540,6 +546,8 @@ export interface PowerPanel {
   /** What a screen reader hears: each team's value and rank, in order. */
   summary: string;
 }
+/** A team's seasons added up: its place by the total, and each season it is made of. */
+export interface PowerTotal { franchiseId: string; name: string; mine: boolean; rank: number; amount: number; label: string; cells: (PowerCell & { /** The season's value in whole dollars, no unit ("262"). */ short: string })[] }
 export interface DynastyPower {
   /** "Frank's value of each roster, 2027 to 2029 · 12 teams". */
   head: string;
@@ -551,6 +559,10 @@ export interface DynastyPower {
   heads: { team: string; seasons: string[] };
   /** Every team in next season's order. */
   rows: { franchiseId: string; name: string; mine: boolean; cells: PowerCell[] }[];
+  /** The three-year total: every team by its seasons added up, high to low; `max` is the
+   *  largest total.
+   */
+  totals?: { max: number; rows: PowerTotal[] };
   /** "Your team ranks 9th in 2027, 6th in 2028 and 3rd in 2029."; null for a viewer without a team. */
   mine: string | null;
   /** "Team A leads in 2027 and 2028; Team B leads in 2029." */
@@ -594,6 +606,11 @@ export function dynastyPower(x: { baseSeason: number; teams: readonly PowerTeamI
     const bars = rows.map((r) => ({ ...r.cells[i], franchiseId: r.franchiseId, name: r.name, mine: r.mine })).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
     return { season, title: String(season), bars, summary: `${season}, Frank's value by team: ${bars.map((b) => `${b.name} ${b.label} (${b.rankLabel})`).join(", ")}.` };
   });
+  const sums = rows.map((r) => ({ r, amount: cents(r.cells.reduce((a, c) => a + c.amount, 0)) }));
+  const totalRows: PowerTotal[] = sums.map(({ r, amount }) => ({
+    franchiseId: r.franchiseId, name: r.name, mine: r.mine, amount, label: fmtMoney(Math.round(amount), u), rank: 1 + sums.filter((o) => o.amount > amount).length,
+    cells: r.cells.map((c) => ({ ...c, short: Math.round(c.amount).toLocaleString("en-US") })),
+  })).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
   const empty = !x.teams.some((t) => t.players.some((p) => seasons.some((s) => dollarsAt(p.frank, s) != null)));
   const me = rows.find((r) => r.mine);
   const groups: { who: string[]; seasons: number[] }[] = [];
@@ -612,6 +629,7 @@ export function dynastyPower(x: { baseSeason: number; teams: readonly PowerTeamI
     seasons, panels, max: niceMax(Math.max(0, ...totals.flatMap((o) => o.amounts))),
     heads: { team: "Team", seasons: seasons.map((s) => `${s} Value`) },
     rows,
+    totals: { max: Math.max(0, ...totalRows.map((t) => t.amount)), rows: totalRows },
     mine: me && !empty ? `Your team ranks ${andList(me.cells.map((c) => `${c.rankLabel} in ${c.season}`))}.` : null,
     lead, note, empty,
   };

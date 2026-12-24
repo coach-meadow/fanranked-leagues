@@ -1,18 +1,20 @@
 /** The whole season on one screen (hardening plan 4.4): every week for every team, byes, playoff rounds, final scores. */
 import { Section, fmtDay } from "./AppShell";
+import { useFramePad, useLeagueFrame } from "./leagueFrame";
+import { WeekPages } from "./ScheduleCard";
 import { playoffRoundLabel } from "./numbers";
 import { scoreText } from "@shared/hosted/bracket";
 import { opponentsPerPeriodOf } from "@shared/hosted/standings";
 import { NO_SCHEDULE_LINE, rowsToDraw, scheduleScoreLegend, trimmedWeekLine } from "@shared/hosted/seasonSchedule";
 
-type D = { matchups: any[]; fname: (id: string) => string; ctx?: { settings?: any } };
+type D = { matchups: any[]; live?: any; fname: (id: string) => string; flogo?: (id: string) => string | null | undefined; ctx?: { settings?: any } };
 
-export function SeasonSchedule({ d, myFranchiseId, compact = false, onTeam, upcoming }: { d: D; myFranchiseId: string | null; compact?: boolean; onTeam?: (id: string) => void; /** The desktop League rail: only the next few weeks still to be played. */ upcoming?: number }) {
-  const pad = compact ? "px-4" : "px-6";
-  const allWeeks = Array.from(new Set(d.matchups.map((m: any) => Number(m.week)))).sort((a, b) => a - b);
-  const open = allWeeks.filter((w) => d.matchups.some((m: any) => Number(m.week) === w && m.status !== "final"));
-  const weeks = upcoming ? (open.length ? open : allWeeks.slice(-1)).slice(0, upcoming) : allWeeks;
+export function SeasonSchedule({ d, myFranchiseId, compact = false, onTeam, onOpen }: { d: D; myFranchiseId: string | null; compact?: boolean; onTeam?: (id: string) => void; /** The League tab: opens a matchup. */ onOpen?: (id: string, week: number) => void }) {
+  const tab = useLeagueFrame() != null;
+  const pad = useFramePad(compact ? "px-4" : "px-6");
+  const weeks = Array.from(new Set(d.matchups.map((m: any) => Number(m.week)))).sort((a, b) => a - b);
   if (weeks.length === 0) return <div className={`${pad} py-4 text-[13px] text-muted-foreground`}>{NO_SCHEDULE_LINE}</div>;
+  if (tab) return <WeekPages d={d} myFranchiseId={myFranchiseId} onTeam={onTeam} onOpen={onOpen} />;
   const perPeriod = opponentsPerPeriodOf(d.ctx?.settings);
   const name = (id: string | null) => {
     if (!id) return <span className="text-muted-foreground">Bye</span>;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sideTotals, categoryTies, leftSide, matchupOrder, periodLetter, periodRecord, weekLetter, weekResults } from "./matchupOrder";
+import { sideTotals, categoryTies, leftSide, matchupOrder, periodLetter, periodRecord, weekLetter, weekResults, opponentRecords } from "./matchupOrder";
 
 const cats = (wins: number, losses: number, ties = 0) => ({ kind: "h2h_categories", wins, losses, ties });
 const pts = (a: number, b: number) => ({ kind: "h2h_points", a, b });
@@ -81,4 +81,23 @@ test("periodLetter: one game reads weekLetter's letter, several read games won a
   assert.equal(periodLetter([{ franchiseA: "x", franchiseB: "me", result: pts(1, 9) }, { franchiseA: "me", franchiseB: null, result: { kind: "bye" } }], "me"), "W");
   assert.equal(periodLetter([g("a", null)], "me"), null);
   assert.equal(periodLetter([g("a", pts(9, 1))], "other"), null);
+});
+
+test("opponentRecords: finished games by opponent, read from the team's side, best first, with the season's total", () => {
+  const g = (a: string, b: string | null, result: any, status = "final") => ({ franchiseA: a, franchiseB: b, status, result });
+  const season = [
+    g("me", "x", cats(10, 6, 2)), g("x", "me", cats(12, 5, 1)), // 10-6-2 then 5-12-1
+    g("y", "me", cats(4, 13, 1)), g("me", "y", cats(9, 9, 0)),
+    g("me", "z", cats(5, 2, 0), "scheduled"), g("me", null, { kind: "bye" }), g("x", "y", cats(18, 0, 0)),
+    g("me", "x", { ...cats(0, 0, 0), notCounted: true }),
+  ];
+  const { opponents, total } = opponentRecords(season, "me");
+  assert.deepEqual(opponents.map((o) => [o.opponentId, o.games, o.categories]), [
+    ["y", { w: 1, l: 0, t: 1 }, { w: 22, l: 13, t: 1 }],
+    ["x", { w: 1, l: 1, t: 0 }, { w: 15, l: 18, t: 3 }],
+  ]);
+  assert.deepEqual(total, { w: 2, l: 1, t: 1 });
+  const points = opponentRecords([g("me", "x", pts(90, 100)), g("x", "me", pts(80.5, 120)), g("y", "me", pts(10, 95))], "me").opponents;
+  assert.deepEqual(points.map((o) => [o.opponentId, o.games, o.pointsFor, o.pointsAgainst]), [["y", { w: 1, l: 0, t: 0 }, 95, 10], ["x", { w: 1, l: 1, t: 0 }, 210, 180.5]]);
+  assert.deepEqual(opponentRecords([], "me"), { opponents: [], total: { w: 0, l: 0, t: 0 } });
 });

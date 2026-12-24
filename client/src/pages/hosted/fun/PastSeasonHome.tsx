@@ -14,6 +14,7 @@ import { bestCategoryValue } from "@shared/hosted/scoringFormats";
 import { ChevronRight } from "lucide-react";
 import { Avatar, LoadError, Section, Segmented, SeasonBody } from "./AppShell";
 import { CardHead, DeskTable, ViewTabs } from "./DesktopShell";
+import { MY_ROW, useFramePad, useFrameRowPad, useLeagueFrame } from "./leagueFrame";
 import { CatBoxes, boxesWidth, ResultDots } from "./CatBoxes";
 import { PhoneStandingsList, StandingsLogo } from "./StandingsGrid";
 import { catLabel, isPitchCat, orderAllCats } from "./rosterRow";
@@ -308,7 +309,11 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
   const sctx = useLeagueScoring();
   const st: HistoryStandings | null = q.data?.standings ?? null;
   const [view, setView] = useState<string>("season");
-  const pad = compact ? "px-4" : "px-6";
+  // On the League tab the card reads like the live standings beside it: pictures at full size, places in
+  // the display face, and every note behind the "i".
+  const framed = useLeagueFrame() != null;
+  const listPad = useFrameRowPad(compact ? "px-4" : "px-6");
+  const pad = useFramePad(compact ? "px-4" : "px-6");
   const rows: HistoryStandingRow[] = useMemo(() => st?.rows ?? [], [st]);
   // Season-points leagues rank by points; head-to-head points leagues rank by record with points for beside it.
   const points = st?.format === "points";
@@ -332,7 +337,11 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
   const mine = (r: { franchiseId: string | null }) => !!r.franchiseId && r.franchiseId === myFranchiseId;
   const best = (c: string) => bestCategoryValue(c.toUpperCase(), rows.map((r) => r.stats[c]), sctx);
   const title = `${season} Standings`;
-  const teamCell = (r: HistoryStandingRow) => {
+  const teamCell = (r: HistoryStandingRow, size = 40) => {
+    if (framed) {
+      const face = <span className="flex items-center gap-2.5"><Avatar text={initialsOf(r.name)} src={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={size} title={r.name} teamId={r.franchiseId ?? undefined} /><span className="leading-tight"><span className={`font-semibold ${r.franchiseId ? "text-primary" : ""}`}>{r.name}</span>{(r.manager || mine(r)) && <span className="block pt-0.5 text-[12px] font-normal text-muted-foreground">{[r.manager, mine(r) ? "You" : null].filter(Boolean).join(", ")}</span>}</span></span>;
+      return r.franchiseId && onTeam ? <button type="button" onClick={() => onTeam(r.franchiseId!)} className="text-left">{face}</button> : face;
+    }
     const inner = <span className="flex items-center gap-2"><StandingsLogo name={r.name} logo={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={24} /><span className="block min-w-0"><span className={`block text-[13px] leading-[1.15] ${mine(r) ? "font-bold text-primary" : "font-semibold"}`}>{r.name}{mine(r) && <span className="ml-1.5 text-[11px] font-bold text-primary">You</span>}</span>{r.manager && <span className="block text-[11px] text-muted-foreground">{r.manager}</span>}</span></span>;
     return r.franchiseId && onTeam ? <button type="button" onClick={() => onTeam(r.franchiseId!)} className="text-left">{inner}</button> : inner;
   };
@@ -354,26 +363,31 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
     value: standingValueText(r, points, fmtCatValue),
     onClick: r.franchiseId && onTeam ? () => onTeam(r.franchiseId!) : undefined,
   }; };
-  const deskRow = (l: StandingLine, rank: number) => { const r = l.row; return { key: r.teamKey, className: mine(r) ? "bg-primary/[0.08]" : undefined, cells: { n: <span className="text-muted-foreground">{rank}</span>, team: teamCell(r), rec: <b>{standingValueText(r, points, fmtCatValue)}</b>, pf: <span className="tabular-nums text-muted-foreground">{fmtCatValue(r.pointsFor)}</span>, pct: <span className="tabular-nums">{l.pct}</span>, gb: <span className="tabular-nums text-muted-foreground">{l.gb}</span>, seed: <span className="tabular-nums text-muted-foreground">{l.seed ?? "-"}</span>, moves: movesCell(l) } }; };
+  const deskRow = (l: StandingLine, rank: number) => { const r = l.row; return { key: r.teamKey, className: mine(r) ? (framed ? MY_ROW : "bg-primary/[0.08]") : undefined, cells: { n: framed ? <span className="font-display text-[20px] leading-none text-primary">{rank}</span> : <span className="text-muted-foreground">{rank}</span>, team: teamCell(r, divs ? 32 : 40), rec: <b>{standingValueText(r, points, fmtCatValue)}</b>, pf: <span className="tabular-nums text-muted-foreground">{fmtCatValue(r.pointsFor)}</span>, pct: <span className="tabular-nums">{l.pct}</span>, gb: <span className="tabular-nums text-muted-foreground">{l.gb}</span>, seed: <span className="tabular-nums text-muted-foreground">{l.seed ?? "-"}</span>, moves: movesCell(l) } }; };
   const body = view === "cats" && hasCats ? (
-    <TotalsTable rows={season_rows} cats={cats} best={best} mine={mine} pad={pad} teamCell={teamCell} />
+    <TotalsTable rows={season_rows} cats={cats} best={best} mine={mine} pad={pad} teamCell={(r) => teamCell(r, 24)} />
   ) : view === "playoffs" && bracket ? (
     <PastBracket bracket={bracket} format={st?.format} myFranchiseId={myFranchiseId} compact={compact} />
   ) : view === "season" ? (
     compact ? (
       // The same phone standings as the live season.
-      <PhoneStandingsList pad={pad} band={[...(points ? [] : ["Pct", "GB"]), "Moves"]} valueLabel={points ? "Points" : "Record"}
+      <PhoneStandingsList pad={listPad} band={[...(points ? [] : ["Pct", "GB"]), "Moves"]} valueLabel={points ? "Points" : "Record"}
         {...(divs ? { groups: divs.groups.map((g) => ({ label: g.label, rows: g.lines.map((l) => phoneRow(l, placeOf(l))) })) } : { rows: lines.map((l, i) => phoneRow(l, i + 1)) })}
-        note={<>{divs ? `${divs.note} ` : ""}{footerLine} Dots under the record are the last five regular-season weeks.<CommishNotes notes={q.data?.notes} /></>} />
+        note={framed ? undefined : <>{divs ? `${divs.note} ` : ""}{footerLine} Dots under the record are the last five regular-season weeks.<CommishNotes notes={q.data?.notes} /></>} />
     ) : (
-      <DeskTable cols={[{ key: "n", label: "#", align: "r", width: "40px" }, { key: "team", label: "Team" }, { key: "rec", label: points ? "Points" : "Record", align: "r", sep: true }, ...(h2hPoints ? [{ key: "pf", label: "PF", align: "r" as const }] : []), { key: "pct", label: "Pct", align: "r" }, { key: "gb", label: "GB", align: "r" }, { key: "seed", label: "Seed", align: "r" }, { key: "moves", label: "Moves", align: "r", sep: true }]}
+      <DeskTable cols={[{ key: "n", label: "#", align: framed ? "l" : "r", width: framed ? "44px" : "40px" }, { key: "team", label: "Team" }, { key: "rec", label: points ? "Points" : "Record", align: "r", sep: !framed }, ...(h2hPoints ? [{ key: "pf", label: "PF", align: "r" as const }] : []), { key: "pct", label: "Pct", align: "r" }, { key: "gb", label: "GB", align: "r" }, { key: "seed", label: "Seed", align: "r" }, { key: "moves", label: "Moves", align: "r", sep: !framed }]}
         {...(divs ? { sections: divs.groups.map((g) => ({ label: g.label, rows: g.lines.map((l) => deskRow(l, placeOf(l))) })) } : { rows: lines.map((l, i) => deskRow(l, i + 1)) })}
-        footer={<>{divs && <span className="mb-1 block">{divs.note}</span>}{footerLine}<CommishNotes notes={q.data?.notes} /></>} />
+        footer={framed ? undefined : <>{divs && <span className="mb-1 block">{divs.note}</span>}{footerLine}<CommishNotes notes={q.data?.notes} /></>} />
     )
   ) : null;
+  const info = view === "cats" ? <span>Season totals in each category; the leader in each column is marked.</span>
+    : view === "playoffs" && bracket ? <span>{bracketNote(bracket, st?.format)}</span>
+    : <>{divs && <span>{divs.note}</span>}<span>{footerLine}</span>{compact && !points && <span>Dots are the last five regular-season weeks.</span>}<CommishNotes notes={q.data?.notes} /></>;
   return (
     <>
-      {compact ? (
+      {framed ? (
+        <CardHead title={title} info={rows.length > 0 ? info : undefined} right={tabs.length > 1 ? <ViewTabs items={tabs} active={view} onChange={setView} /> : undefined} />
+      ) : compact ? (
         <>
           <Section label={title} />
           {tabs.length > 1 && <div className={`${pad} pb-1 pt-2`}><select value={view} onChange={(e) => setView(e.target.value)} className={`${inputCls} h-8 w-auto text-[12px]`}>{tabs.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></div>}
@@ -391,7 +405,8 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
  *  under the round they belong to. The bracket is the season summary's (buildBracket on the server); `format` is the
  *  season's stored scoring, which says what the scores are. */
 export function PastBracket({ bracket, format, myFranchiseId, compact }: { bracket: BracketJson; format: string | null | undefined; myFranchiseId: string | null; compact: boolean }) {
-  const pad = compact ? "px-4" : "px-6";
+  const framed = useLeagueFrame() != null;
+  const pad = useFramePad(compact ? "px-4" : "px-6");
   const team = (t: BracketGame["a"], tie: boolean) => (
     <div className={`flex items-center gap-2 px-2.5 py-1.5 ${t.won ? "bg-primary/[0.08]" : ""}`}>
       <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{t.seed ?? ""}</span>
@@ -428,7 +443,7 @@ export function PastBracket({ bracket, format, myFranchiseId, compact }: { brack
     <div className={`${pad} py-3`}>
       {champ && <div className="mb-3 text-[13px]"><span className="font-display text-[18px] leading-none">{champ.name}</span><span className="ml-2 text-muted-foreground">won the title{bracket.runnerUp ? ` over ${bracket.rounds[bracket.rounds.length - 1]?.games.flatMap((g) => [g.a, g.b]).find((t) => t.teamKey === bracket.runnerUp)?.name ?? "the runner-up"}` : ""}.</span></div>}
       <div className={compact ? "flex flex-col gap-4" : "flex gap-4 overflow-x-auto"}>{bracket.rounds.map(round)}</div>
-      <div className="pt-3 text-[11px] text-muted-foreground">{bracketNote(bracket, format)}</div>
+      {!framed && <div className="pt-3 text-[11px] text-muted-foreground">{bracketNote(bracket, format)}</div>}
     </div>
   );
 }
@@ -437,6 +452,7 @@ const TD = "border-b border-border/70 px-2 py-2 text-[13px]";
 
 function TotalsTable({ rows, cats, best, mine, pad, teamCell }: { rows: HistoryStandingRow[]; cats: string[]; best: (c: string) => number | null; mine: (r: HistoryStandingRow) => boolean; pad: string; teamCell: (r: HistoryStandingRow) => ReactNode }) {
   const sctx = useLeagueScoring();
+  const framed = useLeagueFrame() != null;
   const hit = cats.filter((c) => !isPitchCat(c, sctx)), pit = cats.filter((c) => isPitchCat(c, sctx));
   const cell = (r: HistoryStandingRow, c: string) => { const v = r.stats[c]; const top = v != null && v === best(c); return <td key={c} className={`${TD} whitespace-nowrap text-right tabular-nums ${top ? "font-bold text-primary" : ""}`}>{fmtCatValue(v, c)}</td>; };
   return (
@@ -448,7 +464,7 @@ function TotalsTable({ rows, cats, best, mine, pad, teamCell }: { rows: HistoryS
         </thead>
         <tbody>{rows.map((r) => <tr key={r.teamKey} className={mine(r) ? "bg-primary/[0.08]" : ""}><td className={`${TD} ${pad.replace("px-", "pl-")} whitespace-nowrap`}>{teamCell(r)}</td>{[...hit, ...pit].map((c) => cell(r, c))}</tr>)}</tbody>
       </table>
-      <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>Season totals in each category; the leader in each column is marked.</div>
+      {!framed && <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>Season totals in each category; the leader in each column is marked.</div>}
     </div>
   );
 }

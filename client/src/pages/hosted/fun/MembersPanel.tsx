@@ -1,7 +1,7 @@
 import { siteName } from "../../../../../league-site/identity";
 /** Commissioner tools: co-commissioners, unassign (keep seat), remove, hand the league to another manager, and the team count while the league
  *  is still being set up (on-ramp PRD, Sep 24 2026). Phone + desktop. */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { errMsg } from "@/lib/errMsg";
@@ -13,6 +13,7 @@ import { inputCls } from "./Sheet";
 import { InfoTip } from "./InfoTip";
 import { TEAM_COUNT_LOCK_NOTE } from "@shared/hosted/settingsHelp";
 import { teamCountRange } from "@shared/hosted/setup";
+import { InfoPop, useFramePad } from "./leagueFrame";
 import { usePopover } from "./usePopover";
 import { timeAgo } from "@/components/player/shared";
 import { trackInviteSent } from "@/lib/analytics";
@@ -125,13 +126,13 @@ export function useMembershipSettings(leagueId: string, kind: string) {
  * Co-commissioners who own no team here: no seat row carries them, so they are listed under the seats, and
  * the league owner removes them. Nothing when there are none.
  */
-export function TeamlessCoCommissioners({ leagueId, kind, rows, isOwner, pad = "px-4" }: { leagueId: string; kind: string; rows?: TeamlessCo[] | null; isOwner: boolean; pad?: string }) {
+export function TeamlessCoCommissioners({ leagueId, kind, rows, isOwner, pad = "px-4", desk = false }: { leagueId: string; kind: string; rows?: TeamlessCo[] | null; isOwner: boolean; pad?: string; /** The desktop card: the note sits behind the info button. */ desk?: boolean }) {
   const removeCo = useRemoveTeamlessCo(leagueId, kind);
   if (!rows?.length) return null;
   return (
-    <div className={`border-b border-border/70 ${pad} py-2.5 text-sm`}>
-      <div className="font-semibold">{TEAMLESS_CO_COPY.heading}</div>
-      <div className="text-[11px] text-muted-foreground">{TEAMLESS_CO_COPY.note}</div>
+    <div className={`border-b border-border/70 ${pad} py-2.5 ${desk ? "text-[13px]" : "text-sm"}`}>
+      <div className="font-semibold">{TEAMLESS_CO_COPY.heading}{desk && <span className="ml-1.5 inline-block align-middle"><InfoPop label="Who this lists">{TEAMLESS_CO_COPY.note}</InfoPop></span>}</div>
+      {!desk && <div className="text-[11px] text-muted-foreground">{TEAMLESS_CO_COPY.note}</div>}
       {rows.map((r) => (
         <div key={r.userId} className="mt-2 flex items-center justify-between gap-2">
           <span className="min-w-0 [overflow-wrap:anywhere]">{r.name}</span>
@@ -142,26 +143,77 @@ export function TeamlessCoCommissioners({ leagueId, kind, rows, isOwner, pad = "
   );
 }
 
-export function MembersPanel({ leagueId, leagueName, kind, franchises, commissionerUserId, coCommissioners, isOwner, compact = false, state, teamCount, userId, multiTeam, settingsOnly = false, discordEnabled = true, keeperStatus = null, emailOff, teamRange, teamlessCo, multiSwitchElsewhere = false }: { /** The hosted phone draws Multiple Teams per Manager as its own switch; the open seats to assign still show here. */ multiSwitchElsewhere?: boolean; leagueId: string; /** The words Send Link shares say the league's name (claimShareText). */ leagueName?: string; kind: string; franchises: F[]; commissionerUserId?: string; coCommissioners: string[]; isOwner: boolean; /** meta.teamlessCoCommissioners: co-commissioners who own no team here, listed under the seats. */ teamlessCo?: TeamlessCo[] | null; compact?: boolean; /** With `teamCount`, shows the team count control while the league is in setup. */ state?: string; teamCount?: number; /** The viewer, so a co-commissioner can step down from their own row. */ userId?: string | null; /** Multiple teams per manager: passing it shows the setting and the assign control. */ multiTeam?: boolean; /** Desktop: the MembersTable lists the rows, so this renders only the settings and, with multiple teams on, the open seats to assign. */ settingsOnly?: boolean; /** meta.league.discord.enabled; false skips the Discord status query. Callers that leave it out keep the old behaviour (the server answers enabled: false). */ discordEnabled?: boolean; keeperStatus?: KeeperStatus | null; /** League Emails Off (settings.membership.emailOff); passing it shows the switch. */ emailOff?: boolean; /** The team counts the league may pick; its kind's range when left out. */ teamRange?: { min: number; max: number } }) {
-  // Discord: the commissioner sees who has linked and taken a seat in the league server.
-  const discordQ = useQuery<{ enabled: boolean; members: { franchiseId: string; linked: boolean; inServer: boolean | null }[] }>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/discord/members`], enabled: isOwner && discordEnabled && !settingsOnly, staleTime: 60_000 });
-  const discordByFid = new Map<string, { linked: boolean; inServer: boolean | null }>((discordQ.data?.enabled ? discordQ.data.members : []).map((x: { franchiseId: string; linked: boolean; inServer: boolean | null }) => [x.franchiseId, x]));
+/** Everyone running a team, as [user id, the name of a team they run]: who an open team can be handed to. */
+export const seatedManagers = (franchises: readonly { userId: string | null; name: string }[]): [string, string][] =>
+  Array.from(new Map(franchises.filter((f) => f.userId).map((f) => [f.userId as string, f.name] as [string, string])).entries());
+
+/** Multiple teams per manager: seat an existing member on an open team. */
+export function AssignSeat({ leagueId, kind, f, managers }: { leagueId: string; kind: string; f: { id: string; name: string }; managers: [string, string][] }) {
+  const { act } = useSeatActions(leagueId, kind);
+  const [to, setTo] = useState("");
+  return (
+    <div className="flex items-center gap-2">
+      <select value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} h-8 min-w-0 flex-1`} aria-label={`Assign ${f.name} to a manager`}>
+        <option value="">Choose Manager</option>
+        {managers.map(([u, name]) => <option key={u} value={u}>{name}</option>)}
+      </select>
+      <SmallButton variant="outline" onClick={() => act(`${f.name} assigned`, () => apiRequest("POST", `/api/hosted/leagues/${leagueId}/fun/franchises/${f.id}/assign`, { userId: to }))} disabled={!to}>Assign</SmallButton>
+    </div>
+  );
+}
+
+/**
+ * The league-wide member settings under the seats: the team count while the league is in setup, League Emails Off and
+ * Multiple Teams per Manager. `desk`: the desktop card, which keeps each explanation behind an "i".
+ */
+export function MembersSettings({ leagueId, kind, state, teamCount, teams, teamRange, emailOff, multiTeam, desk = false }: { leagueId: string; kind: string; state?: string; teamCount: number | null; teams: number; teamRange?: { min: number; max: number }; emailOff?: boolean; multiTeam?: boolean; desk?: boolean }) {
   const { act } = useSeatActions(leagueId, kind);
   const draftKind = kind === "dynasty" || kind === "long_ball" || kind === "playoff_draft";
   const canResize = draftKind && teamCount != null && (state === "setup" || state === "predraft");
-  const [count, setCount] = useState(String(teamCount ?? franchises.length));
+  const [count, setCount] = useState(String(teamCount ?? teams));
   const countRange = teamRange ?? teamCountRange(kind);
   const saveCount = () => act("Teams saved", () => apiRequest("POST", `/api/hosted/leagues/${leagueId}/fun/team-count`, { teamCount: Number(count) }));
-  // Multiple teams per manager: the setting, and seating an existing member on an open team.
-  const managers = Array.from(new Map(franchises.filter((f) => f.userId).map((f) => [f.userId as string, f.name] as [string, string])).entries());
-  const [assignTo, setAssignTo] = useState<Record<string, string>>({});
   // The Multiple Teams per Manager row is a label for its checkbox (W028), so the (i) inside only opens its tip.
   const multiId = useId();
   const { toggleEmailOff, toggleMulti } = useMembershipSettings(leagueId, kind);
   const emails = useSiteEmails();
+  const framePad = useFramePad();
+  const pad = desk ? framePad : "px-4";
+  const size = desk ? "text-[13px]" : "text-sm";
+  const hint = (text: string) => (desk ? <span className="ml-1.5 inline-block align-middle"><InfoPop label="What this setting does">{text}</InfoPop></span> : <span className="block text-[11px] text-muted-foreground">{text}</span>);
+  return (
+    <>
+      {canResize && (
+        <div className={`flex flex-wrap items-center gap-2 border-b border-border/70 ${pad} py-2.5 ${size}`}>
+          <span className="min-w-0 flex-1"><span className="font-semibold">Teams</span>{hint(`${TEAM_COUNT_LOCK_NOTE} Teams with a manager stay.`)}</span>
+          <input type="number" inputMode="numeric" min={countRange.min} max={countRange.max} value={count} onChange={(e) => setCount(e.target.value)} className={`${inputCls} !w-20`} aria-label="Team count" />
+          <SmallButton variant="outline" onClick={saveCount} disabled={Number(count) === teamCount}>Save</SmallButton>
+        </div>
+      )}
+      {emails && emailOff !== undefined && (
+        <label className={`flex items-center gap-2 border-b border-border/70 ${pad} py-2.5 ${size}`}>
+          <span className="min-w-0 flex-1"><span className="font-semibold">League Emails Off</span>{hint(LEAGUE_EMAILS_OFF_HINT)}</span>
+          <input type="checkbox" checked={emailOff} onChange={(e) => toggleEmailOff(e.target.checked)} className="h-5 w-5 accent-[hsl(var(--primary))]" aria-label="League Emails Off" />
+        </label>
+      )}
+      {multiTeam !== undefined && (
+        <label htmlFor={multiId} className={`flex items-center gap-2 border-b border-border/70 ${pad} py-2.5 ${size}`}>
+          <span className="min-w-0 flex-1"><span className="font-semibold">Multiple Teams per Manager</span>{!desk && <InfoTip k="multiTeamManagers" />}{hint(MULTI_TEAM_HINT)}</span>
+          <input id={multiId} type="checkbox" checked={!!multiTeam} onChange={(e) => toggleMulti(e.target.checked)} className="h-5 w-5 accent-[hsl(var(--primary))]" aria-label="Multiple Teams per Manager" />
+        </label>
+      )}
+    </>
+  );
+}
+
+export function MembersPanel({ leagueId, leagueName, kind, franchises, commissionerUserId, coCommissioners, isOwner, compact = false, state, teamCount, userId, multiTeam, settingsOnly = false, discordEnabled = true, keeperStatus = null, emailOff, teamRange, teamlessCo, multiSwitchElsewhere = false }: { /** The hosted phone draws Multiple Teams per Manager as its own switch; the open seats to assign still show here. */ multiSwitchElsewhere?: boolean; leagueId: string; /** The words Send Link shares say the league's name (claimShareText). */ leagueName?: string; kind: string; franchises: F[]; commissionerUserId?: string; coCommissioners: string[]; isOwner: boolean; /** meta.teamlessCoCommissioners: co-commissioners who own no team here, listed under the seats. */ teamlessCo?: TeamlessCo[] | null; compact?: boolean; /** With `teamCount`, shows the team count control while the league is in setup. */ state?: string; teamCount?: number; /** The viewer, so a co-commissioner can step down from their own row. */ userId?: string | null; /** Multiple teams per manager: passing it shows the setting and the assign control. */ multiTeam?: boolean; /** Desktop: the MembersTable lists the rows, so this renders only the settings and, with multiple teams on, the open seats to assign. */ settingsOnly?: boolean; /** meta.league.discord.enabled; false skips the Discord status query. Callers that leave it out keep the old behaviour (the server answers enabled: false). */ discordEnabled?: boolean; keeperStatus?: KeeperStatus | null; /** League Emails Off (settings.membership.emailOff); passing it shows the switch. */ emailOff?: boolean; /** The team counts the league may pick; its kind's range when left out. */ teamRange?: { min: number; max: number } }) {
+  // Discord: the commissioner sees who has linked and taken a seat in the league server.
+  const discordQ = useQuery<{ enabled: boolean; members: { franchiseId: string; linked: boolean; inServer: boolean | null }[] }>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/discord/members`], enabled: isOwner && discordEnabled && !settingsOnly, staleTime: 60_000 });
+  const discordByFid = new Map<string, { linked: boolean; inServer: boolean | null }>((discordQ.data?.enabled ? discordQ.data.members : []).map((x: { franchiseId: string; linked: boolean; inServer: boolean | null }) => [x.franchiseId, x]));
+  // Multiple teams per manager: the setting, and seating an existing member on an open team.
+  const managers = seatedManagers(franchises);
   const sendLink = useSendClaimLink(leagueName);
   const health = memberHealth(franchises, !!keeperStatus);
-  const assign = (f: F) => { const u = assignTo[f.id]; if (u) act(`${f.name} assigned`, () => apiRequest("POST", `/api/hosted/leagues/${leagueId}/fun/franchises/${f.id}/assign`, { userId: u })); };
   return (
     <div className={compact ? "" : "px-2"}>
       {/* League Health on top, then one card per seat with the team,
@@ -202,39 +254,13 @@ export function MembersPanel({ leagueId, leagueName, kind, franchises, commissio
               {f.userId && !isCommish && <div className="relative shrink-0 self-start"><SeatMenu you={f.userId === userId} f={f} leagueId={leagueId} kind={kind} isOwner={isOwner} commissionerUserId={commissionerUserId ?? null} coCommissioners={coCommissioners} /></div>}
               {f.open && f.claimToken && !settingsOnly && <button type="button" onClick={() => sendLink(f)} className={`shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-[12px] font-bold text-primary ${FOCUS}`}>Send Link</button>}
             </div>
-            {multiTeam && f.open && managers.length > 0 && (
-              <div className="mt-2 flex items-center gap-2">
-                <select value={assignTo[f.id] ?? ""} onChange={(e) => setAssignTo({ ...assignTo, [f.id]: e.target.value })} className={`${inputCls} h-8 min-w-0 flex-1`} aria-label={`Assign ${f.name} to a manager`}>
-                  <option value="">Choose Manager</option>
-                  {managers.map(([u, name]) => <option key={u} value={u}>{name}</option>)}
-                </select>
-                <SmallButton variant="outline" onClick={() => assign(f)} disabled={!assignTo[f.id]}>Assign</SmallButton>
-              </div>
-            )}
+            {multiTeam && f.open && managers.length > 0 && <div className="mt-2"><AssignSeat leagueId={leagueId} kind={kind} f={f} managers={managers} /></div>}
           </div>
         );
       })}
       </div>
       {!settingsOnly && <TeamlessCoCommissioners leagueId={leagueId} kind={kind} rows={teamlessCo} isOwner={isOwner} />}
-      {canResize && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-4 py-2.5 text-sm">
-          <span className="min-w-0 flex-1"><span className="font-semibold">Teams</span><span className="block text-[11px] text-muted-foreground">{`${TEAM_COUNT_LOCK_NOTE} Teams with a manager stay.`}</span></span>
-          <input type="number" inputMode="numeric" min={countRange.min} max={countRange.max} value={count} onChange={(e) => setCount(e.target.value)} className={`${inputCls} !w-20`} aria-label="Team count" />
-          <SmallButton variant="outline" onClick={saveCount} disabled={Number(count) === teamCount}>Save</SmallButton>
-        </div>
-      )}
-      {emails && emailOff !== undefined && !settingsOnly && (
-        <label className="flex items-center gap-2 border-b border-border/70 px-4 py-2.5 text-sm">
-          <span className="min-w-0 flex-1"><span className="font-semibold">League Emails Off</span><span className="block text-[11px] text-muted-foreground">{LEAGUE_EMAILS_OFF_HINT}</span></span>
-          <input type="checkbox" checked={emailOff} onChange={(e) => toggleEmailOff(e.target.checked)} className="h-5 w-5 accent-[hsl(var(--primary))]" aria-label="League Emails Off" />
-        </label>
-      )}
-      {multiTeam !== undefined && !multiSwitchElsewhere && (
-        <label htmlFor={multiId} className="flex items-center gap-2 border-b border-border/70 px-4 py-2.5 text-sm">
-          <span className="min-w-0 flex-1"><span className="font-semibold">Multiple Teams per Manager</span><InfoTip k="multiTeamManagers" /><span className="block text-[11px] text-muted-foreground">{MULTI_TEAM_HINT}</span></span>
-          <input id={multiId} type="checkbox" checked={!!multiTeam} onChange={(e) => toggleMulti(e.target.checked)} className="h-5 w-5 accent-[hsl(var(--primary))]" aria-label="Multiple Teams per Manager" />
-        </label>
-      )}
+      <MembersSettings leagueId={leagueId} kind={kind} state={state} teamCount={teamCount ?? null} teams={franchises.length} teamRange={teamRange} emailOff={settingsOnly ? undefined : emailOff} multiTeam={multiSwitchElsewhere ? undefined : multiTeam} />
     </div>
   );
 }
@@ -244,9 +270,10 @@ export function MembersPanel({ leagueId, leagueName, kind, franchises, commissio
  * come from ids (the league's commissioner and co-commissioner lists), never the chip labels. Shared by the desktop MembersTable and the phone
  * MembersPanel rows. The menu sits in the row's trailing cell so it moves with the row; it flips above near the bottom of the window and closes on scroll.
  */
-export function SeatMenu({ you, f, leagueId, kind, isOwner, commissionerUserId, coCommissioners }: { you: boolean; f: F; leagueId: string; kind: string; isOwner: boolean; commissionerUserId: string | null; coCommissioners: string[] }) {
+export function SeatMenu({ you, f, leagueId, kind, isOwner, commissionerUserId, coCommissioners, float = false }: { /** The menu sits on the window, so a card or table that clips its corners never cuts it (it closes on scroll either way). */ float?: boolean; you: boolean; f: F; leagueId: string; kind: string; isOwner: boolean; commissionerUserId: string | null; coCommissioners: string[] }) {
   const pop = usePopover();
   const [up, setUp] = useState(false);
+  const [at, setAt] = useState<CSSProperties>();
   const { unassign, remove, co, stepDown, transfer } = useSeatActions(leagueId, kind);
   const { open: isOpen, close } = pop;
   useEffect(() => {
@@ -266,9 +293,12 @@ export function SeatMenu({ you, f, leagueId, kind, isOwner, commissionerUserId, 
     const el = pop.triggerRef.current;
     if (el && !isOpen) {
       // Flip above when the menu would pass the window's bottom or the members card's bottom.
-      const card = el.closest("[data-members-card]")?.getBoundingClientRect();
+      const card = float ? null : el.closest("[data-members-card]")?.getBoundingClientRect();
       const floor = Math.min(window.innerHeight, card ? card.bottom : Infinity);
-      setUp(el.getBoundingClientRect().bottom + 4 + items.length * 34 + 16 > floor);
+      const r = el.getBoundingClientRect();
+      const above = r.bottom + 4 + items.length * 34 + 16 > floor;
+      setUp(above);
+      if (float) setAt({ right: document.documentElement.clientWidth - r.right, ...(above ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
     }
     pop.toggle();
   };
@@ -278,7 +308,7 @@ export function SeatMenu({ you, f, leagueId, kind, isOwner, commissionerUserId, 
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
       </button>
       {isOpen && (
-        <div ref={pop.panelRef} role="menu" tabIndex={-1} aria-label={`Manage ${f.name}`} className={`absolute right-0 z-50 w-56 rounded-lg border border-border bg-background p-1 text-[13px] shadow-lg outline-none ${up ? "bottom-full mb-1" : "top-full mt-1"}`}>
+        <div ref={pop.panelRef} role="menu" tabIndex={-1} aria-label={`Manage ${f.name}`} style={float ? at : undefined} className={`${float ? "fixed text-left font-normal" : `absolute right-0 ${up ? "bottom-full mb-1" : "top-full mt-1"}`} z-50 w-56 rounded-lg border border-border bg-background p-1 text-[13px] shadow-lg outline-none`}>
           {items.map((it, i) => (
             <button key={it.label} type="button" role="menuitem" data-autofocus={i === 0 ? true : undefined} onClick={() => { close(false); it.run(); }}
               className={`block w-full rounded-[5px] px-2.5 py-[7px] text-left hover:bg-muted ${FOCUS} ${it.danger ? "text-destructive" : "text-foreground"} ${it.rule ? "mt-1 border-t border-border/60" : ""}`}>

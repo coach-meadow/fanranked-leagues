@@ -66,12 +66,10 @@ export function mySeasonRows(d: Pick<D, "matchups" | "live" | "rows">, myFranchi
   return { rows, wins, losses, ties, rankOf };
 }
 
-export function MySeason({ d, myFranchiseId, onTeam, onWeek, recent, onAll }: { d: D; myFranchiseId: string; onTeam?: (id: string) => void; onWeek?: (week: number) => void; /** The desktop League rail: the last few weeks through next week, not the whole season. */ recent?: number; onAll?: () => void }) {
+export function MySeason({ d, myFranchiseId, onTeam, onWeek }: { d: D; myFranchiseId: string; onTeam?: (id: string) => void; onWeek?: (week: number) => void }) {
   const { rows, wins, losses, ties, rankOf } = mySeasonRows(d, myFranchiseId);
   if (rows.length === 0) return <div className="px-4 py-4 text-[13px] text-muted-foreground">{NO_SCHEDULE_LINE}</div>;
   const liveRow = rows.find((r) => r.live);
-  const cur = Math.max(0, rows.findIndex((r) => !r.done) < 0 ? rows.length - 1 : rows.findIndex((r) => !r.done));
-  const shown = recent ? rows.slice(Math.max(0, cur - recent + 1), cur + 2) : rows;
   const tile = (res: "W" | "L" | "T") => (
     <span className={`inline-flex h-[26px] w-[26px] items-center justify-center rounded-md text-[12px] font-bold ${res === "W" ? "bg-primary/10 text-primary" : res === "L" ? "bg-secondary/10 text-secondary" : "bg-muted text-muted-foreground"}`}>{res}</span>
   );
@@ -81,7 +79,7 @@ export function MySeason({ d, myFranchiseId, onTeam, onWeek, recent, onAll }: { 
         <span className="font-display text-[20px] leading-none">My Season</span>
         <span className="text-[11px] text-muted-foreground">{wins}-{losses}-{ties}{liveRow ? ` · week ${liveRow.w} live` : ""}</span>
       </div>
-      {shown.map(({ w, first, m, opp, s, done, res, started, live, multi }) => {
+      {rows.map(({ w, first, m, opp, s, done, res, started, live, multi }) => {
         const round = first?.playoffRound ? Number(first.playoffRound) : 0;
         const label = round ? `P${round}` : `W${w}`;
         if (multi && m) {
@@ -133,7 +131,6 @@ export function MySeason({ d, myFranchiseId, onTeam, onWeek, recent, onAll }: { 
         );
       })}
       <div className="px-4 py-2 text-[11px] text-muted-foreground">Scores read from your side. Tap a week for every matchup that week.</div>
-      {recent && onAll && shown.length < rows.length && <button type="button" onClick={onAll} className="block w-full px-4 py-2 text-left text-[12px] font-semibold text-primary hover:underline">All {rows.length} Weeks <span aria-hidden>›</span></button>}
     </div>
   );
 }

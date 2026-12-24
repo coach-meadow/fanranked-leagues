@@ -85,7 +85,7 @@ function DuesScreen({ ctx }: { ctx: HostedScreenCtx }) {
     return (
       <>
         {data && rows.length > 0 && <HostedRoot><div className="pad" style={{ paddingTop: 10 }}><Button variant="out" full onClick={() => setManage(false)}>Done Managing Dues</Button></div></HostedRoot>}
-        <div className="bg-background pb-4"><DuesPanel ctx={pctx} compact /></div>
+        <div className="bg-background pb-4"><DuesPanel ctx={pctx} /></div>
       </>
     );
   }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSeasonSummary, draftRoundCell, historyGlance, type HistorySeasonRow, type SeasonDetailParts } from "./historyParts";
+import { buildSeasonSummary, championRows, draftRoundCell, finishSeries, historyGlance, type HistorySeasonRow, type SeasonDetailParts } from "./historyParts";
 import type { TitleCount } from "./recordBook";
 import { buildBracket, bracketToJson, podiumOf } from "./playoffBracket";
 import { pastStandingLines } from "./seasonStandings";
@@ -211,4 +211,16 @@ test("draftRoundCell: a pick shows its round; an auction sale with no round says
   assert.equal(draftRoundCell(null, true), "Auction");
   assert.equal(draftRoundCell(0, false), "-", "no round and no auction: a dash, not 0");
   assert.equal(draftRoundCell(undefined, false), "-");
+});
+
+test("championRows: finished seasons in the list's order, the champion linked only while the team is here", () => {
+  const seasons = [{ ...seasonRow(2026, null), inProgress: true }, seasonRow(2025, pod("Aces", "f1", "Jamie", "80-50-10")), seasonRow(2024, pod("Bats", "f2", null, null)), seasonRow(2023, null)];
+  const rows = championRows({ seasons }, ["f1"]);
+  assert.deepEqual(rows.map((r) => [r.season, r.champion?.name ?? null, r.champion?.franchiseId ?? null, r.champion?.sub ?? null]), [[2025, "Aces", "f1", "Jamie · 80-50-10"], [2024, "Bats", null, ""], [2023, null, null, null]]);
+});
+
+test("finishSeries: oldest first, a season without one kept as a gap, null with none; the scale reaches the lowest place", () => {
+  const row = (season: number, teams: number, myFinish: number | null): HistorySeasonRow => ({ ...seasonRow(season, null), teams, myFinish });
+  assert.deepEqual(finishSeries({ seasons: [row(2025, 10, 9), row(2024, 10, null), row(2023, 10, 11)] }), { points: [{ season: 2023, finish: 11 }, { season: 2024, finish: null }, { season: 2025, finish: 9 }], last: 11 });
+  assert.equal(finishSeries({ seasons: [row(2025, 10, null)] }), null);
 });

@@ -12,12 +12,9 @@ services:
     # A new version goes out when the host presses Deploy, never in the middle of their draft.
     autoDeployTrigger: "off"
     envVars:
-      # Render asks for these three. Each comes from the host's own Supabase project (README.md).
-      - key: DATABASE_URL
-        sync: false
-      - key: SUPABASE_SECRET_KEY
-        sync: false
-      - key: SUPABASE_PUBLISHABLE_KEY
+      # Render asks for this one: the site key, or the three values from the host's own Supabase project, one after
+      # another (README.md).
+      - key: SITE_KEY
         sync: false
       # Render makes these two, 256 random bits each, and keeps them. The first encrypts what the site saves: losing it
       # loses the saved Discord and email keys.

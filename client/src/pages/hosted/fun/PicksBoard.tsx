@@ -53,6 +53,18 @@ export function usePickSettle(leagueId: string) {
   };
 }
 
+/** The commissioner's three answers to one waiting condition; nothing for a swap right, which has no condition to settle. */
+export function PickSettleButtons({ c, settle }: { c: { pickId: string; index: number }; settle: ReturnType<typeof usePickSettle> }) {
+  if (!(c.index >= 0)) return null;
+  return (
+    <span className="flex gap-1">
+      <SmallButton size="xs" variant="outline" onClick={() => settle(c.pickId, c.index, "met")}>Landed</SmallButton>
+      <SmallButton size="xs" variant="outline" onClick={() => settle(c.pickId, c.index, "unmet")}>Did Not</SmallButton>
+      <SmallButton size="xs" variant="ghost" onClick={() => settle(c.pickId, c.index, "clear")}>Clear</SmallButton>
+    </span>
+  );
+}
+
 /** Board or By Team. The Board is what he looks for first; the last choice is remembered per browser and league. */
 export function usePicksView(leagueId: string): ["team" | "board", (v: "team" | "board") => void] {
   const viewKey = `fr:picks-view:${leagueId}`;
@@ -142,13 +154,7 @@ export function PicksBoard({ leagueId, franchises, myFranchiseId, compact = fals
   };
   /** The conditions on traded picks still waiting on a result, and the commissioner's say on one. */
   const pending: any[] = (conds.data?.items ?? []).filter((c: any) => !c.resolved);
-  const settleButtons = (c: any) => isCommissioner && c.index >= 0 && (
-    <span className="flex gap-1">
-      <SmallButton size="xs" variant="outline" onClick={() => settle(c.pickId, c.index, "met")}>Landed</SmallButton>
-      <SmallButton size="xs" variant="outline" onClick={() => settle(c.pickId, c.index, "unmet")}>Did Not</SmallButton>
-      <SmallButton size="xs" variant="ghost" onClick={() => settle(c.pickId, c.index, "clear")}>Clear</SmallButton>
-    </span>
-  );
+  const settleButtons = (c: any) => isCommissioner && <PickSettleButtons c={c} settle={settle} />;
 
   // Phone: no sideways grid and no color key to decode. By Round lists each round's picks with the holder and
   // where a traded pick came from, written out; By Team opens your team and folds the others to one line each.

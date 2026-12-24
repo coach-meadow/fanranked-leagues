@@ -28,7 +28,7 @@ import { resolveCalendar } from "../../shared/hosted/calendar";
 import { bestBallPeriods } from "../../shared/hosted/bestBallLeague";
 import { isDynasty } from "./fun/dynastyShell";
 import { eligiblePositionsFor } from "./eligibility";
-import { playerNamesFor } from "./transactions";
+import { playerNamesFor, playerRowsFor, type PlayerRow } from "./transactions";
 import { optimalPointsOn, optimalSide, leagueScoringRead, exclusionKey, settingsOn, zeroZeroOf, type OptimalSide } from "../../shared/hosted/scoringExtras";
 
 /** Applies to a points league that seats a lineup each game day. A weekly-roster league without day seats gets nothing. */
@@ -404,7 +404,7 @@ async function computeLineupGrades(db: HostedDb, league: any, franchiseIds: stri
 }
 
 /** `stats`: in a categories league, the line in the league's categories, in league order. */
-export interface MissPlayerView extends MissPlayer { name: string; positions: string[]; stats?: Record<string, number | null> }
+export interface MissPlayerView extends MissPlayer { name: string; /** His MLB club, for the badge beside his name. */ team?: string | null; positions: string[]; stats?: Record<string, number | null> }
 export interface LineupGradeView {
   applies: boolean;
   kind?: LeagueLineupGrades["kind"];
@@ -423,11 +423,11 @@ export async function lineupGradeView(db: HostedDb, league: any, franchiseIds: s
   let miss: LineupGradeView["miss"] = null;
   if (raw) {
     const ids = [raw.sat.id, raw.started.id];
-    const [names, positions] = await Promise.all([playerNamesFor(db, ids), eligiblePositionsFor(db, league, ids).catch(() => new Map<string, string[]>())]);
+    const [names, clubs, positions] = await Promise.all([playerNamesFor(db, ids), playerRowsFor(db, ids).catch((): Record<string, PlayerRow> => ({})), eligiblePositionsFor(db, league, ids).catch(() => new Map<string, string[]>())]);
     const sctx = scoringContext(league.settings);
     const cats: string[] = league.settings?.scoring?.categories ?? DEFAULT_ROTO_CATS;
     const stats = (line: StatLine) => (grades.kind === "categories" ? Object.fromEntries(cats.map((c) => [c, categoryValue(c, line, sctx)])) : undefined);
-    const view = (p: MissPlayer): MissPlayerView => ({ ...p, line: { ...p.line, IP: Number(p.line.OUTS ?? 0) / 3 + Number(p.line.IP ?? 0) }, name: names[p.id] ?? "A player", positions: positions.get(p.id) ?? [], stats: stats(p.line) });
+    const view = (p: MissPlayer): MissPlayerView => ({ ...p, line: { ...p.line, IP: Number(p.line.OUTS ?? 0) / 3 + Number(p.line.IP ?? 0) }, name: names[p.id] ?? "A player", team: clubs[p.id]?.team ?? null, positions: positions.get(p.id) ?? [], stats: stats(p.line) });
     miss = { ...raw, sat: view(raw.sat), started: view(raw.started) };
   }
   return { applies: true, kind: grades.kind, h2h: grades.h2h, costs: grades.costs, rows: grades.rows, miss };

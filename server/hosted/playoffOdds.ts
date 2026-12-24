@@ -9,14 +9,16 @@ import { and, eq } from "drizzle-orm";
 import { clockNow } from "../lib/clock";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
 import { hostedFranchises } from "../../shared/models/hostedLeagues";
-import { simulatePlayoffOdds, simsFor, strengthOf, type OddsTeam } from "@shared/hosted/playoffOdds";
+import { lastFinalWeek, simulateSeedOdds, simsFor, strengthOf, type OddsTeam } from "@shared/hosted/playoffOdds";
 import { resolveDivisions, seedOrder, opponentsPerPeriodOf } from "@shared/hosted/standings";
 import type { HostedDb } from "./core/db";
 import { h2hSeedingTable, matchupColumns, matchupScope } from "./seasonEngine";
 import { leaguePower } from "./powerRankings";
 import { onLeagueBump } from "./leagueReadCache";
 
-export interface PlayoffOddsResult { spots: number; remaining: number; perMatchup: number; basis: string; odds: { franchiseId: string; name: string; odds: number }[] }
+export interface PlayoffOddsResult { spots: number; remaining: number; perMatchup: number; basis: string;
+  /** The last regular-season week played to the end; null before one is. */ afterWeek: number | null;
+  odds: { franchiseId: string; name: string; odds: number; /** The chance of each playoff seed, the 1st first, from the same simulated seasons. */ seeds: number[] }[] }
 
 const cache = new Map<string, { at: number; value: PlayoffOddsResult }>();
 const TTL_MS = 10 * 60_000;
@@ -61,8 +63,8 @@ export async function playoffOdds(db: HostedDb, league: any, nowMs = clockNow())
   // The field the bracket will draw (playoffEngine): division winners first when the league seeds that way.
   const divisions = resolveDivisions(league.settings);
   const seed = divisions && league.settings?.playoffs?.divisionWinnersFirst ? (ranked: string[]) => seedOrder(ranked, divisions, true) : undefined;
-  const sim = simulatePlayoffOdds(teams, remaining, spots, simsFor(remaining.length, perMatchup, opponentsPerPeriodOf(league.settings)), Math.random, perMatchup, seed, table ?? undefined);
-  const value: PlayoffOddsResult = { spots, remaining: remaining.length, perMatchup, basis, odds: teams.map((t) => ({ franchiseId: t.franchiseId, name: names.get(t.franchiseId) ?? "Team", odds: sim.get(t.franchiseId) ?? 0 })).sort((a, b) => b.odds - a.odds) };
+  const sim = simulateSeedOdds(teams, remaining, spots, simsFor(remaining.length, perMatchup, opponentsPerPeriodOf(league.settings)), Math.random, perMatchup, seed, table ?? undefined);
+  const value: PlayoffOddsResult = { spots, remaining: remaining.length, perMatchup, basis, afterWeek: lastFinalWeek(all as any[]), odds: teams.map((t) => ({ franchiseId: t.franchiseId, name: names.get(t.franchiseId) ?? "Team", odds: sim.get(t.franchiseId)?.odds ?? 0, seeds: sim.get(t.franchiseId)?.seeds ?? [] })).sort((a, b) => b.odds - a.odds) };
   cache.set(league.id, { at: nowMs, value });
   return value;
 }

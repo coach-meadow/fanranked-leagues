@@ -14,6 +14,7 @@ import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
 import { runLeagueWaivers, playersOnWaivers, setWaiverOrder } from "../hosted/waiverEngine";
 import { waiversRead } from "../hosted/waiversRead";
+import { waiverContests } from "../hosted/waiverContests";
 import { isDynasty } from "../hosted/fun/dynastyShell";
 import { submitWaiverClaim, editWaiverClaim, cancelWaiverClaim, type ClaimActor, processWaivers, commissionerAdjustFaab } from "../hosted/transactionEngine";
 import { saveClaimGroups, saveClaimOrder } from "../hosted/claimGroups";
@@ -104,7 +105,11 @@ router.put("/api/hosted/leagues/:id/waivers/order", isAuthenticated, leagueActio
 })));
 
 // The Waivers list as this member reads it (server/hosted/waiversRead.ts): who sees which claim and bid is decided there.
-router.get("/api/hosted/leagues/:id/waivers", isAuthenticated, leagueAction("member", (m) => waiversRead(db as any, m)));
+router.get("/api/hosted/leagues/:id/waivers", isAuthenticated, leagueAction("member", async (m) => {
+  // Who bid on each awarded player (waiverContests.ts). The list still answers when that read fails; the column stays blank.
+  const [read, contests] = await Promise.all([waiversRead(db as any, m), waiverContests(db as any, m).catch((e) => { console.warn("[hosted-waivers] contests:", e); return undefined; })]);
+  return { ...read, contests };
+}));
 
 router.post("/api/hosted/leagues/:id/waivers/process", isAuthenticated, leagueAction("commissioner", (m, req) => {
   // Priority: explicit order, else the league's waiver mode decides (plan 2.2).

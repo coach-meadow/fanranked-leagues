@@ -42,7 +42,10 @@ import { acceptBarNote, acceptNote, calculatorHref, commentOpen, counterChangeLi
 
 type Tab = "players" | "cap" | "share";
 
-export function TradePage({ ctx, tradeId, onClose, onOpenTrade }: { ctx: PanelCtx; tradeId: string; onClose: () => void; /** Move the page to another trade (a counter). */ onOpenTrade?: (id: string) => void }) {
+/** A move a trade's row starts here (Accept, Counter, Decline, Withdraw on the League tab's Trade Offers). */
+export type TradeStart = "accept" | "counter" | "decline" | "withdraw";
+
+export function TradePage({ ctx, tradeId, start, onClose, onOpenTrade }: { ctx: PanelCtx; tradeId: string; /** The move to open with, once the page and its checks have read; a held move just shows why. */ start?: TradeStart | null; onClose: () => void; /** Move the page to another trade (a counter). */ onOpenTrade?: (id: string) => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const wide = useWideScreen("(min-width: 900px)");
@@ -169,6 +172,14 @@ export function TradePage({ ctx, tradeId, onClose, onOpenTrade }: { ctx: PanelCt
     if (commish.length) pairs.push({ label: ctx.isCommissioner ? "Commissioner" : null, btns: commish });
     if (can.flag) pairs.push({ label: null, btns: [{ key: "flag", label: FLAG_BUTTON, cls: "tx-btn tx-btn-ghost tx-btn-sm", run: () => setAsking("flag") }] });
   }
+  const started = useRef(false);
+  const ready = !!start && !!view && !preview.isLoading && !list.isLoading;
+  useEffect(() => {
+    if (!ready || started.current) return;
+    started.current = true;
+    const move = [...big, ...pairs.flatMap((p) => p.btns)].find((b) => b.key === start);
+    if (move && !move.disabled) move.run();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const note = view && facts ? (view.state === "waitingOnYou" ? acceptNote(ctx.settings, (data?.teams ?? []).filter((x: any) => x.id !== me && !x.accepted).map((x: any) => x.name)) : view.state === "countered" ? counterLine : stateNote(view, facts, { me, name: fname, settings: ctx.settings, nowMs })) : null;
   const hasMoves = big.length > 0 || pairs.length > 0;
 

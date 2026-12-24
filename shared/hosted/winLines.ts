@@ -149,6 +149,19 @@ export function winLineStatus(r: Pick<WinLineRow, "pace" | "cleared">, shares: r
   return { text: roto ? `Above ${s}th${compact ? "" : " Percentile"}` : `Clears ${s}%${compact ? "" : " Line"}`, tone: r.cleared >= 1 ? "clear" : "first" };
 }
 
+const lineWord = (share: number, roto: boolean) => (roto ? `${share}th` : `${share}%`);
+/** The line a row clears in a word, for a narrow column: "90%", "Under 50%", roto "90th". */
+export function winLineShort(r: Pick<WinLineRow, "pace" | "cleared">, shares: readonly number[], roto: boolean): string {
+  if (r.pace == null) return "No Total";
+  return r.cleared < 0 ? `Under ${lineWord(shares[0], roto)}` : lineWord(shares[r.cleared], roto);
+}
+/** "10 of 18 categories clear the 75% line" (roto: the 70th percentile line). */
+export const winLinesClearText = (rows: readonly WinLineRow[], shares: readonly number[], roto: boolean): string =>
+  `${clearingCount(rows, 1)} of ${rows.length} categories clear the ${lineWord(shares[1], roto)}${roto ? " percentile" : ""} line`;
+/** One side's count: "5 of 9 clear 75%". */
+export const winLinesHalfText = (rows: readonly WinLineRow[], shares: readonly number[], roto: boolean): string =>
+  `${clearingCount(rows, 1)} of ${rows.length} clear ${lineWord(shares[1], roto)}`;
+
 /** What the lead sentence reads from a Win Lines read. */
 export interface WinLinesWords {
   kind: "h2h" | "roto" | "none";
@@ -163,16 +176,27 @@ export interface WinLinesWords {
 
 /** The lead: how many categories clear the middle line, then the closest call, each category named by `name`. */
 export function winLinesLead(data: WinLinesWords, name: (cat: string) => string): string {
+  const closest = winLinesClosest(data, name);
+  return `${winLinesClearing(data)}${closest ? ` ${closest}` : ""}`;
+}
+
+/** How many categories the pace clears the middle line in, as a sentence. */
+function winLinesClearing(data: WinLinesWords): string {
   const roto = data.kind === "roto";
   const mid = data.shares[1];
-  const first = roto
+  return roto
     ? `You clear the ${mid}th percentile line in ${data.clearing} of ${data.rows.length} categories today.`
     : `You're on pace to clear the ${mid}% line in ${data.clearing} of ${data.rows.length} categories.`;
+}
+
+/** The closest call as a sentence, or null with none. */
+export function winLinesClosest(data: WinLinesWords, name: (cat: string) => string): string | null {
+  const roto = data.kind === "roto";
   const c = data.closest;
-  if (!c) return first;
+  if (!c) return null;
   const share = data.shares[c.lineIndex];
   const reach = roto ? `reaches the ${share}th percentile line` : `by ${longWeekday(data.week!.endsOn)} reaches the line that wins ${WIN_LINE_SHARE_WORDS[share] ?? `${share}% of weeks`}`;
-  return `${first} Your closest call is ${name(c.cat)}: ${c.more} more ${reach}.`;
+  return `Your closest call is ${name(c.cat)}: ${c.more} more ${reach}.`;
 }
 
 /** The head-to-head week line over the module: "Week 15 · Day 3 of 7". */

@@ -162,9 +162,13 @@ export function lineupGradeColumns(kind: "categories" | "points", costs: boolean
   };
 }
 
+/** How a grade is made, in one sentence. */
+export const LINEUP_GRADE_HOW = "Each finished day, we rebuild every team's best lineup with hindsight from the players it could start that day, keeping the position rules.";
+/** What the Lineup Grade card's percentages are, behind its "i". */
+export const LINEUP_GRADE_READS = "The grade is how much of that lineup's production yours had. 100% means you started the best one. A dash is a day with nothing to grade.";
+
 /** How the grades are made, ready to print under the table. */
 export function lineupGradesNote(kind: "categories" | "points", costs: boolean): string {
-  const how = "Each finished day, we rebuild every team's best lineup with hindsight from the players it could start that day, keeping the position rules.";
   const what = kind === "points" ? "Points left on the bench are what that lineup would have added." : costs ? "A category is lost on the bench when the best lineup would have won it, and a matchup is flipped when the best lineup would have won the week." : "";
-  return `${how} ${what}`.trim();
+  return `${LINEUP_GRADE_HOW} ${what}`.trim();
 }

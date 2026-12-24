@@ -8,6 +8,7 @@
  * Phone: My Team (three boxes, then every manager's schedule best to worst) or the Full Matrix with the team
  * column locked and the schedules sliding.
  * A league that counts each category also gets a Category Record | Matchup Record switch.
+ * The hosted League tab's card is ScheduleCompareCard.tsx; the desktop drawing here is the synced leagues'.
  * All-Play: each team's weekly all-play record and the luck it shows, from the same answer
  * (shared/hosted/scheduleCompare.ts allPlay), as two columns after Luck and a line on the phone's My Team.
  */
@@ -24,17 +25,17 @@ const NEXT_MINE = "!bg-[color-mix(in_srgb,hsl(var(--primary))_10%,hsl(var(--back
 
 type WLT = { w: number; l: number; t: number };
 interface Summary { franchiseId: string; actual: WLT; avg: WLT; luck: number; better: number; worse: number; /** The weekly all-play record; absent from an older cached answer. */ allPlay?: AllPlay }
-interface Data {
+export interface ScheduleData {
   applicable: boolean; mode: string | null; season: number | null; seasons: number[]; source: "live" | "imported" | null;
   weeks: number[]; teams: { id: string; name: string; manager?: string | null }[];
   cells: WLT[][]; summary: Summary[]; matchupCells?: WLT[][]; matchupSummary?: Summary[];
   /** A line under the explainer (a synced league that also plays the median), and the empty-state text when set. */
   note?: string | null; emptyNote?: string | null; myTeamKey?: string | null;
 }
-type Franchise = { id: string; name: string; manager?: string | null };
+export type Franchise = { id: string; name: string; manager?: string | null };
 
-const EMPTY = "Schedule Comparison fills in once the first week is final.";
-const LUCK_LINE = "Wins above or below each team's average record across every schedule.";
+export const EMPTY = "Schedule Comparison fills in once the first week is final.";
+export const LUCK_LINE = "Wins above or below each team's average record across every schedule.";
 // Exported for the hosted phone Schedule Comparison (phone/screens/league/TablesScreen.tsx), so both read alike.
 /** A won-lost-tied record's winning share, ties counted half. */
 export const pct = (r: WLT) => { const g = r.w + r.l + r.t; return g ? (r.w + r.t / 2) / g : 0; };
@@ -44,6 +45,15 @@ export const pctText = (p: number) => `${(p * 100).toFixed(1)}%`;
 export const firstName = (s: string | null | undefined) => { const f = String(s ?? "").trim().split(/\s+/)[0] ?? ""; return f ? f[0].toUpperCase() + f.slice(1) : ""; };
 /** Luck to one decimal with its sign ("+5.3", "-1.0"). */
 export const luckText = (v: number) => { const s = Math.round(v * 10) / 10; return `${s >= 0 ? "+" : ""}${s.toFixed(1)}`; };
+
+/** The weeks the comparison counts. */
+export const weeksText = (d: ScheduleData) => `${d.season} regular season, ${d.weeks.length} ${d.weeks.length === 1 ? "week" : "weeks"}${d.source === "imported" ? ", from the league's imported history" : ""}.`;
+/** A schedule's column name: the manager's first name; with no manager on record, that season's team name. A past season reads its own managers only, so a seat that changed hands is not labeled with today's manager.
+ */
+export function columnNames(d: ScheduleData, franchises: Franchise[]) {
+  const mgr = new Map(franchises.map((f) => [f.id, f.manager ?? null]));
+  return (t: ScheduleData["teams"][number]) => firstName(t.manager ?? (d.source === "imported" ? null : mgr.get(t.id))) || t.name;
+}
 
 /** Each row's tint: green toward its best schedule, red toward its worst, clear in the middle. */
 export function tint(p: number, min: number, max: number): string | undefined {
@@ -69,7 +79,7 @@ export function ScheduleComparePanel({ leagueId, myFranchiseId: myProp, franchis
   const next = useNextLook();
   const pick = usePick();
   const base = url ?? `/api/hosted/leagues/${leagueId}/schedule-compare`;
-  const q = useQuery<Data>({ queryKey: [`${base}${season ? `?season=${season}` : ""}`], staleTime: 5 * 60_000 });
+  const q = useQuery<ScheduleData>({ queryKey: [`${base}${season ? `?season=${season}` : ""}`], staleTime: 5 * 60_000 });
   const pad = pick(compact ? "px-4" : "px-6", "px-4 md:px-5");
   if (q.isLoading) return <div className={`flex flex-col gap-2 ${pad} py-4`}>{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>;
   const d = q.data;
@@ -83,10 +93,7 @@ export function ScheduleComparePanel({ leagueId, myFranchiseId: myProp, franchis
   const cells = useMu ? d.matchupCells! : d.cells;
   const summary = useMu ? d.matchupSummary! : d.summary;
   const n = d.teams.length;
-  const mgr = new Map(franchises.map((f) => [f.id, f.manager ?? null]));
-  // Column header: the manager's first name; with no manager on record, that season's team name.
-  // A past season reads its own managers only, so a seat that changed hands is not labeled with today's manager.
-  const colName = (t: Data["teams"][number]) => firstName(t.manager ?? (d.source === "imported" ? null : mgr.get(t.id))) || t.name;
+  const colName = columnNames(d, franchises);
   // Every row carries its all-play record once the server sends it; an older cached answer has none, so no columns.
   const allPlay = summary.length > 0 && summary.every((x) => !!x?.allPlay);
   const rows = d.teams.map((t, i) => {
@@ -103,7 +110,7 @@ export function ScheduleComparePanel({ leagueId, myFranchiseId: myProp, franchis
   ) : (
     <Segmented dense items={[{ key: "cat", label: "Category Record" }, { key: "mu", label: "Matchup Record" }]} value={kind} onChange={(k) => setKind(k as "cat" | "mu")} className="w-[260px] max-w-full" />
   ) : null;
-  const weeksLine = `${d.season} regular season, ${d.weeks.length} ${d.weeks.length === 1 ? "week" : "weeks"}${d.source === "imported" ? ", from the league's imported history" : ""}.`;
+  const weeksLine = weeksText(d);
 
   const matrix = (phone: boolean) => (
     <div className="overflow-x-auto">

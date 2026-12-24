@@ -227,7 +227,7 @@ function LineupGradeHome({ ctx }: { ctx: HostedScreenCtx }) {
 function WinLinesHome({ ctx, data }: { ctx: HostedScreenCtx; data: LeagueData }) {
   const q = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/win-lines?franchiseId=${ctx.myFranchiseId}`], staleTime: 60_000 });
   if (!q.data?.rows?.length) return null;
-  return <WinLinesPanel leagueId={ctx.leagueId} franchiseId={ctx.myFranchiseId!} fname={data.fname} compact head={<HostedRoot><SectionHead title="Win Lines" /></HostedRoot>} />;
+  return <WinLinesPanel leagueId={ctx.leagueId} franchiseId={ctx.myFranchiseId!} fname={data.fname} head={<HostedRoot><SectionHead title="Win Lines" /></HostedRoot>} />;
 }
 
 /** Dynasty Power (today's DynastyPowerCard): the first season's top five as bars to scale, you in green; the link opens

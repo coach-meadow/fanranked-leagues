@@ -19,10 +19,10 @@ test("every module sits in exactly one place, in every preset and the default", 
 
 test("the default page keeps the shipped order", () => {
   const d = defaultLeaguePage();
-  assert.deepEqual(d.zones.main, ["matchups", "grandPrize", "winLines", "standings", "tradeBlock", "recentMoves", "commissioner"]);
+  assert.deepEqual(d.zones.main, ["matchups", "grandPrize", "winLines", "standings", "tradeBlock", "recentMoves", "commissioner", "lineupGrades"]);
   assert.deepEqual(d.zones.rail, ["myTeam", "lineupGrade", "bestAvailable", "chat", "liveGames"]);
   assert.deepEqual(d.zones.wide, ["keeperMarket", "dynastyPower", "scheduleCompare"]);
-  assert.deepEqual(d.zones.moreMain, ["lineupGrades", "draft", "hot", "capSheet", "power", "picks", "leagueHistory", "members"]);
+  assert.deepEqual(d.zones.moreMain, ["draft", "hot", "capSheet", "power", "picks", "leagueHistory", "members"]);
   assert.deepEqual(d.zones.moreRail, ["waivers", "activity", "news", "dues"]);
   assert.ok(d.hidden.includes("playoffOdds"));
 });
@@ -47,12 +47,12 @@ test("normalize drops unknown ids and repeats, moves misfits home, and fills in 
 });
 
 test("a module added after the save lands after its default neighbour, first when it leads its zone, last when its neighbours moved away", () => {
-  // A layout saved before Win Lines and Lineup Grade: Win Lines goes under Matchups, Lineup Grade under My Team, and Lineup Grades on top of More About the League.
+  // A layout saved before Win Lines and Lineup Grade: Win Lines goes under Matchups, Lineup Grade under My Team, and Lineup Grades last in the main column.
   const saved = { zones: { main: ["matchups", "standings"], rail: ["chat", "myTeam", "liveGames"], moreMain: ["power", "draft"] }, hidden: LEAGUE_PAGE_MODULES.map((m) => m.id).filter((id) => !["matchups", "standings", "chat", "myTeam", "liveGames", "power", "draft", "winLines", "lineupGrade", "lineupGrades"].includes(id)) };
   const l = normalizeLeaguePage(saved);
-  assert.deepEqual(l.zones.main, ["matchups", "winLines", "standings"]);
+  assert.deepEqual(l.zones.main, ["matchups", "winLines", "standings", "lineupGrades"]);
   assert.deepEqual(l.zones.rail, ["chat", "myTeam", "lineupGrade", "liveGames"]);
-  assert.deepEqual(l.zones.moreMain, ["lineupGrades", "power", "draft"]);
+  assert.deepEqual(l.zones.moreMain, ["power", "draft"]);
   // My Team moved to main: Lineup Grade still goes to the rail, last, since nothing the default rail puts before it is there.
   const m = normalizeLeaguePage({ ...saved, zones: { ...saved.zones, main: ["myTeam", "matchups"], rail: ["chat", "liveGames"] } });
   assert.deepEqual(m.zones.rail, ["chat", "liveGames", "lineupGrade"]);

@@ -21,15 +21,18 @@ import { tradeFromUrl } from "./tabParam";
 import { fmtDay, Loading, LoadError, fmtMoney, ordinal } from "./AppShell";
 import { invalidateLeague } from "./leagueKeys";
 import { errMsg, when } from "./Sheet";
+import { useFramePad } from "./leagueFrame";
+import { RowBand } from "./teamRows";
 import { TradeFinderSheet } from "./TradeFinderSheet";
 import { TradeTable, type TradeInit } from "./TradeTable";
 import { tableInit } from "./tradeInit";
 import { staleOffer } from "./tradeCopy";
 import { useTradeDeal } from "./TradeDeal";
 import { PlayerLine, StatusChip, TeamAva, sidesOf } from "./TradeDealCard";
-import { TradePage } from "./TradePage";
+import { TradePage, type TradeStart } from "./TradePage";
+import { OfferBand, OffersFrame } from "./TradeOfferBands";
 import { cardHeading, factsFromList, marketClock, tradeView, waitsOnViewer } from "@shared/hosted/tradeFlowView";
-import { marketColumnTitles } from "@shared/hosted/tradeFlowPage";
+import { marketColumnTitles, type RowMoveKey } from "@shared/hosted/tradeFlowPage";
 
 export interface PanelCtx { leagueId: string; seasonYear: number; isCommissioner: boolean; myFranchiseId: string | null; franchises: { id: string; name: string; logoUrl?: string | null }[]; settings: any; leagueName?: string; discord?: any; api?: any; marketplace?: any; orphans?: any; owners?: { id: string; name: string; userId?: string | null }[]; visibility?: string | null; sandbox?: any; sandboxes?: any; renewal?: any; kind?: string; leagueType?: string | null; state?: string; /** The league row's updatedAt as loaded. */ updatedAt?: string | null }
 
@@ -37,7 +40,7 @@ export interface PanelCtx { leagueId: string; seasonYear: number; isCommissioner
 /** Why this manager cannot start a trade now (TRADE-1, TRADE-10): tradeEntry.ts, a module without the trade flow's styles. */
 export { useTradeEntryBlock } from "./tradeEntry";
 
-type TradesPanelProps = { ctx: PanelCtx; compact?: boolean; /** Inside the League tab Trade Block card: the card head already shows the deadline and Propose trade. */ embedded?: boolean };
+type TradesPanelProps = { ctx: PanelCtx; compact?: boolean; /** On the desktop League tab: Side by Side bands. "card" is the Trade Offers module with its own head; true sits inside the Trade Block card, whose head has the deadline and Propose Trade. */ embedded?: boolean | "card"; onTeam?: (franchiseId: string) => void };
 
 /** A best ball league never trades (TRADE-1): one closed line, and no trades query. The gate is its own component so the body's hooks always run in the same order. */
 export function TradesPanel(props: TradesPanelProps) {
@@ -81,7 +84,10 @@ export function useTradesPanel(ctx: PanelCtx) {
   // Read again whenever the link changes, so an inbox tap on an open league page opens its trade too.
   const search = useSearch();
   useEffect(() => { const id = tradeFromUrl(search); if (id) setPage(id); }, [search]);
-  const closePage = () => { setPage(null); try { const u = new URL(window.location.href); if (u.searchParams.has("trade")) { u.searchParams.delete("trade"); window.history.replaceState({}, "", u.toString()); } } catch { /* no window */ } };
+  // A row's Accept, Counter, Decline or Withdraw opens the page with that move started; its Vote and Review open the page.
+  const [start, setStart] = useState<TradeStart | null>(null);
+  const openPage = (id: string, move?: RowMoveKey) => { setStart(move && move !== "vote" && move !== "review" ? move : null); setPage(id); };
+  const closePage = () => { setPage(null); setStart(null); try { const u = new URL(window.location.href); if (u.searchParams.has("trade")) { u.searchParams.delete("trade"); window.history.replaceState({}, "", u.toString()); } } catch { /* no window */ } };
   // Hardening plan 5.4: open offers, the history, or just my team.
   const [scope, setScope] = useState<"open" | "done" | "mine">("open");
   const fname = (id: string) => ctx.franchises.find((f) => f.id === id)?.name ?? (id === "system" ? `${siteName()}` : "A team");
@@ -107,7 +113,7 @@ export function useTradesPanel(ctx: PanelCtx) {
   const isOpen = (t: any) => t.status === "offered" || t.status === "accepted";
   const involves = (t: any) => !!ctx.myFranchiseId && ((t.payload?.assets ?? []) as any[]).some((a) => a.from === ctx.myFranchiseId || a.to === ctx.myFranchiseId);
   const trades: any[] = scope === "open" ? all.filter(isOpen) : scope === "done" ? all.filter((t) => !isOpen(t)) : all.filter(involves);
-  return { qc, toast, key, data, isLoading, error, refetch, cash, picks, propose, setPropose, closePropose, finder, setFinder, busy, setBusy, page, setPage, closePage, scope, setScope, fname, pickLabel, act, seasonTag, condWord, assetLabel, tradeWindow, entryBlock, startTrade, all, isOpen, involves, trades };
+  return { qc, toast, key, data, isLoading, error, refetch, cash, picks, propose, setPropose, closePropose, finder, setFinder, busy, setBusy, page, start, openPage, closePage, scope, setScope, fname, pickLabel, act, seasonTag, condWord, assetLabel, tradeWindow, entryBlock, startTrade, all, isOpen, involves, trades };
 }
 export type TradesPanelState = ReturnType<typeof useTradesPanel>;
 
@@ -126,6 +132,9 @@ export function marketRow(ctx: PanelCtx, s: Pick<TradesPanelState, "fname">, t: 
   return { facts, view, chip: view.listChip, clock: marketClock(facts, view.state, nowMs), phoneClock: marketClock(facts, view.state, nowMs, true), answer: waitsOnViewer(view.state), heading: cardHeading(view, s.fname) };
 }
 
+/** An asset by its name in the list, until the deal loads (or if it cannot). */
+const plainAsset = (a: any, s: Pick<TradesPanelState, "assetLabel">): TradeDealAsset => ({ kind: a.kind === "player" || a.kind === "drop" ? a.kind : "pick", from: a.from, to: a.to, label: s.assetLabel(a), playerId: a.playerId, team: null } as any);
+
 /** A row's side to show under You Get / You Send: the viewer's, else the deal's first team's. */
 function rowSide(ctx: PanelCtx, deal: TradeDollars | undefined, assets: any[], s: Pick<TradesPanelState, "fname" | "assetLabel">) {
   const me = ctx.myFranchiseId;
@@ -133,9 +142,8 @@ function rowSide(ctx: PanelCtx, deal: TradeDollars | undefined, assets: any[], s
     const side = deal.teams.find((x) => x.franchiseId === me) ?? sidesOf(deal, me)[0];
     return { side: side.franchiseId, gets: side.gets, sends: side.sends };
   }
-  // Until the deal loads (or if it cannot): the names from the list.
   const side = me && assets.some((a) => a.from === me || a.to === me) ? me : (assets[0]?.to ?? null);
-  const plain = (a: any): TradeDealAsset => ({ kind: a.kind === "player" ? "player" : "pick", from: a.from, to: a.to, label: s.assetLabel(a), playerId: a.playerId, team: null } as any);
+  const plain = (a: any) => plainAsset(a, s);
   return { side, gets: assets.filter((a) => a.kind !== "drop" && a.to === side).map(plain), sends: assets.filter((a) => a.kind !== "drop" && a.from === side).map(plain) };
 }
 
@@ -159,7 +167,7 @@ export function MarketRow({ ctx, s, t, nowMs }: { ctx: PanelCtx; s: TradesPanelS
       <td className="is-left">{outside && <span className="tx-psub">{outside}gets </span>}<AssetCell list={cols.gets} /></td>
       <td className="is-left">{outside && <span className="tx-psub">{outside}sends </span>}<AssetCell list={cols.sends} /></td>
       <td className={`is-left${r.clock.red ? " tx-clock-red" : ""}`} style={{ fontSize: 12 }}>{r.clock.text}</td>
-      <td><button type="button" className={`tx-btn tx-btn-sm${r.answer ? "" : " tx-btn-ghost"}`} onClick={() => s.setPage(t.id)}>{r.answer ? "Answer" : "Open"}</button></td>
+      <td><button type="button" className={`tx-btn tx-btn-sm${r.answer ? "" : " tx-btn-ghost"}`} onClick={() => s.openPage(t.id)}>{r.answer ? "Answer" : "Open"}</button></td>
     </tr>
   );
 }
@@ -180,7 +188,7 @@ export function MarketCard({ ctx, s, t, nowMs }: { ctx: PanelCtx; s: TradesPanel
         <div className="ph-col"><div className="tx-label">{heads.gets}</div>{cols.gets.length ? cols.gets.map((a, i) => <PlayerLine key={i} a={strip(a)} small />) : <div className="tx-psub">Nothing</div>}</div>
         <div className="ph-col"><div className="tx-label">{heads.sends}</div>{cols.sends.length ? cols.sends.map((a, i) => <PlayerLine key={i} a={strip(a)} small />) : <div className="tx-psub">Nothing</div>}</div>
       </div>
-      <div style={{ padding: "10px 12px 12px" }}><button type="button" className={r.answer ? "tx-bigbtn" : "tx-bigbtn tx-bigbtn-outline"} onClick={() => s.setPage(t.id)}>{r.answer ? "Answer" : "Open"}</button></div>
+      <div style={{ padding: "10px 12px 12px" }}><button type="button" className={r.answer ? "tx-bigbtn" : "tx-bigbtn tx-bigbtn-outline"} onClick={() => s.openPage(t.id)}>{r.answer ? "Answer" : "Open"}</button></div>
     </div>
   );
 }
@@ -188,31 +196,45 @@ export function MarketCard({ ctx, s, t, nowMs }: { ctx: PanelCtx; s: TradesPanel
 /** The Open count on the segment ("Open 3"). */
 const openWord = (n: number) => (n > 0 ? `Open ${n}` : "Open");
 
-function TradesPanelBody({ ctx, compact = false, embedded = false }: TradesPanelProps) {
+function TradesPanelBody({ ctx, compact = false, embedded = false, onTeam }: TradesPanelProps) {
   const s = useTradesPanel(ctx);
   const { isLoading, error, refetch, cash, setPropose, setFinder, busy, scope, setScope, fname, act, tradeWindow, startTrade, trades, all, isOpen } = s;
   // The clock words read one moment per mount (the list refetches, and remounts, as trades change).
   const [nowMs] = useState(() => Date.now());
+  const pad = useFramePad();
   const closed = !!tradeWindow && !tradeWindow.open;
   const deadline = tradeWindow ? (tradeWindow.open ? `Trade deadline ${fmtDay(tradeWindow.deadline)}` : tradeWindowMessage(tradeWindow)) : "";
   const empty = scope === "open" ? "No open offers." : scope === "done" ? "No trade history yet." : "Your team has no trades yet.";
   const seg = [{ key: "open" as const, label: openWord(all.filter(isOpen).length) }, { key: "done" as const, label: "History" }, { key: "mine" as const, label: "My Team" }];
   const cashOwed = (cash.data?.lines ?? []).length > 0 && (
-    <div style={{ padding: compact ? "8px 12px" : "8px 20px" }}>
-      <div className="tx-label">Cash Owed</div>
+    <div style={embedded ? undefined : { padding: compact ? "8px 12px" : "8px 20px" }}>
+      {embedded ? <RowBand>Cash Owed</RowBand> : <div className="tx-label">Cash Owed</div>}
       {(cash.data.lines as any[]).map((l) => (
-        <div key={`${l.tradeId}:${l.index}:${l.from}`} className="flex min-h-9 items-center justify-between text-sm">
+        <div key={`${l.tradeId}:${l.index}:${l.from}`} className={`flex min-h-9 items-center justify-between text-sm ${embedded ? pad : ""}`}>
           <span className={l.settled ? "text-muted-foreground line-through" : ""}>{fname(l.from)} owes {fname(l.to)} ${l.amount}<span className="ml-1 text-[11px] text-muted-foreground">{when(l.at, { month: "short", day: "numeric" })}</span></span>
           {ctx.isCommissioner && <button type="button" className="text-[11px] underline" disabled={busy === l.tradeId} onClick={() => act(l.tradeId, `/api/hosted/leagues/${ctx.leagueId}/cash/settle`, { tradeId: l.tradeId, index: l.index, settled: !l.settled, back: !!l.back }, l.settled ? "Marked unpaid" : "Marked paid")}>{l.settled ? "Mark Unpaid" : "Mark Paid"}</button>}
         </div>
       ))}
     </div>
   );
+  if (embedded) {
+    return (
+      <OffersFrame card={embedded === "card"} views={seg} view={scope} onView={setScope} onFind={ctx.myFranchiseId ? () => startTrade(() => setFinder(true)) : undefined}
+        onOthers={ctx.isCommissioner ? () => setPropose(tableInit({ me: ctx.myFranchiseId, commissioner: true })) : undefined}
+        layers={<TradesPanelLayers ctx={ctx} s={s} />}>
+        {isLoading && <Loading pad={pad} />}
+        {error && <LoadError pad={pad} error={error} retry={() => refetch()} />}
+        {!isLoading && !error && trades.length === 0 && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>{empty}</div>}
+        {trades.map((t) => { const { facts, view, clock } = marketRow(ctx, s, t, nowMs); return <OfferBand key={t.id} ctx={ctx} trade={t} facts={facts} view={view} clock={clock} fname={fname} plain={(a) => plainAsset(a, s)} onTeam={onTeam} onOpen={(move) => s.openPage(t.id, move)} />; })}
+        {cashOwed}
+      </OffersFrame>
+    );
+  }
   if (compact) {
     return (
       <div className="txf tx-phone">
         <div style={{ padding: "10px 12px 2px", display: "flex", flexDirection: "column", gap: 8 }}>
-          {ctx.myFranchiseId && !embedded && <button type="button" className="tx-bigbtn" disabled={closed} onClick={() => startTrade(() => setPropose(tableInit({ me: ctx.myFranchiseId })))}>Propose Trade</button>}
+          {ctx.myFranchiseId && <button type="button" className="tx-bigbtn" disabled={closed} onClick={() => startTrade(() => setPropose(tableInit({ me: ctx.myFranchiseId })))}>Propose Trade</button>}
           {(ctx.myFranchiseId || ctx.isCommissioner) && (
             <div style={{ display: "grid", gridTemplateColumns: ctx.myFranchiseId && ctx.isCommissioner ? "1fr 1fr" : "1fr", gap: 8 }}>
               {ctx.myFranchiseId && <button type="button" className="tx-bigbtn tx-bigbtn-outline" style={{ minHeight: 44 }} onClick={() => startTrade(() => setFinder(true))}>Find a Trade</button>}
@@ -220,7 +242,7 @@ function TradesPanelBody({ ctx, compact = false, embedded = false }: TradesPanel
             </div>
           )}
           <div className="tx-segfull" role="group" aria-label="Which trades">{seg.map((it) => <button key={it.key} type="button" aria-pressed={scope === it.key} className={`tx-segfull-item${scope === it.key ? " is-active" : ""}`} onClick={() => setScope(it.key)}>{it.label}</button>)}</div>
-          {deadline && !embedded && <div className={`tx-deadline${closed ? " is-closed" : ""}`}>{deadline}</div>}
+          {deadline && <div className={`tx-deadline${closed ? " is-closed" : ""}`}>{deadline}</div>}
         </div>
         {isLoading && <Loading pad="px-4" />}
         {error && <LoadError pad="px-4" error={error} retry={() => refetch()} />}
@@ -235,11 +257,11 @@ function TradesPanelBody({ ctx, compact = false, embedded = false }: TradesPanel
     <div className="txf">
       <div className="tx-toolbar">
         <div className="tx-seg" role="group" aria-label="Which trades">{seg.map((it) => <button key={it.key} type="button" aria-pressed={scope === it.key} className={`tx-seg-item${scope === it.key ? " is-active" : ""}`} onClick={() => setScope(it.key)}>{it.label}</button>)}</div>
-        {deadline && !embedded && <span className={`tx-deadline${closed ? " is-closed" : ""}`}>{deadline}</span>}
+        {deadline && <span className={`tx-deadline${closed ? " is-closed" : ""}`}>{deadline}</span>}
         <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
           {ctx.myFranchiseId && <button type="button" className="tx-btn tx-btn-ghost" onClick={() => startTrade(() => setFinder(true))}>Find a Trade</button>}
           {ctx.isCommissioner && <button type="button" className="tx-btn tx-btn-ghost" onClick={() => setPropose(tableInit({ me: ctx.myFranchiseId, commissioner: true }))}>For Other Teams</button>}
-          {ctx.myFranchiseId && !embedded && <button type="button" className="tx-btn" disabled={closed} onClick={() => startTrade(() => setPropose(tableInit({ me: ctx.myFranchiseId })))}>Propose Trade</button>}
+          {ctx.myFranchiseId && <button type="button" className="tx-btn" disabled={closed} onClick={() => startTrade(() => setPropose(tableInit({ me: ctx.myFranchiseId })))}>Propose Trade</button>}
         </span>
       </div>
       {isLoading && <Loading pad="px-6" />}
@@ -259,11 +281,11 @@ function TradesPanelBody({ ctx, compact = false, embedded = false }: TradesPanel
 
 /** The sheets the trades list opens: Find a Trade, the trade page (every answer, vote and comment lives there) and the trade table. */
 export function TradesPanelLayers({ ctx, s }: { ctx: PanelCtx; s: TradesPanelState }) {
-  const { picks, propose, setPropose, closePropose, finder, setFinder, page, setPage, closePage } = s;
+  const { picks, propose, setPropose, closePropose, finder, setFinder, page, start, openPage, closePage } = s;
   return (
     <>
       {finder && <TradeFinderSheet ctx={ctx} onClose={() => setFinder(false)} onPick={(partner, give, get, assets) => { setFinder(false); setPropose(assets?.length ? tableInit({ me: ctx.myFranchiseId, assets: assets as any }) : tableInit({ me: ctx.myFranchiseId, partner, give, get })); }} />}
-      {page && <TradePage key={page} ctx={ctx} tradeId={page} onClose={closePage} onOpenTrade={(id) => setPage(id)} />}
+      {page && <TradePage key={page} ctx={ctx} tradeId={page} start={start} onClose={closePage} onOpenTrade={(id) => openPage(id)} />}
       {propose && <TradeTable ctx={ctx} init={propose} picks={picks.data?.picks ?? []} onClose={closePropose} />}
     </>
   );

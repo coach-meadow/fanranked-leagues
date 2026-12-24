@@ -63,6 +63,7 @@ test("categories: the bench cost a category and the week; the miss names who sat
   assert.equal(v.miss!.date, d1);
   assert.equal(v.miss!.sat.name, "Corbin Bench");
   assert.equal(v.miss!.started.name, "Jake Starter");
+  assert.deepEqual([v.miss!.sat.team, v.miss!.started.team], ["AZ", "KC"], "each man's club, for his badge");
   assert.deepEqual(v.miss!.sat.positions, ["OF"]);
   assert.equal(v.miss!.sat.line.SB, 2);
   const cost = v.miss!.cost as any;

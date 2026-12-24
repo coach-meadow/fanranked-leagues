@@ -89,6 +89,39 @@ export function periodRecord(games: PeriodGame[], teamId: string, eachCategory: 
   return out;
 }
 
+/** A team's season against one opponent: games won, lost and tied, the categories in them, and the points each side scored. */
+export interface OpponentRecord { opponentId: string; games: { w: number; l: number; t: number }; categories: { w: number; l: number; t: number }; pointsFor: number; pointsAgainst: number }
+
+/**
+ * A team's finished games added up by opponent, playoffs included, with the season's own total. Every game counts the way periodRecord counts it, so a game that does not count and a bye add
+ * nothing. Best first: by categories won less lost, in a points league by points for less against, then by games.
+ */
+export function opponentRecords(matchups: readonly (PeriodGame & { status?: string | null })[], teamId: string): { opponents: OpponentRecord[]; total: { w: number; l: number; t: number } } {
+  const byOpponent = new Map<string, PeriodGame[]>();
+  for (const m of matchups) {
+    if (m.status !== "final" || !isTeamGame(m, teamId) || periodRecord([m], teamId, false).games === 0) continue;
+    const id = (m.franchiseA === teamId ? m.franchiseB : m.franchiseA) as string;
+    byOpponent.set(id, [...(byOpponent.get(id) ?? []), m]);
+  }
+  const wlt = ({ w, l, t }: { w: number; l: number; t: number }) => ({ w, l, t });
+  const opponents = [...byOpponent.entries()].map(([opponentId, games]): OpponentRecord => {
+    const cats = periodRecord(games.filter((g) => g.result?.kind === "h2h_categories"), teamId, true);
+    let pointsFor = 0, pointsAgainst = 0;
+    for (const g of games) {
+      if (g.result?.kind !== "h2h_points") continue;
+      const s = sideTotals(g.result)!;
+      const mine: MatchupSide = g.franchiseA === teamId ? "a" : "b";
+      pointsFor += s[mine];
+      pointsAgainst += s[mine === "a" ? "b" : "a"];
+    }
+    return { opponentId, games: wlt(periodRecord(games, teamId, false)), categories: wlt(cats), pointsFor, pointsAgainst };
+  });
+  const edge = (r: OpponentRecord) => r.categories.w - r.categories.l + r.pointsFor - r.pointsAgainst;
+  opponents.sort((x, y) => edge(y) - edge(x) || (y.games.w - y.games.l) - (x.games.w - x.games.l));
+  const total = opponents.reduce((s, r) => ({ w: s.w + r.games.w, l: s.l + r.games.l, t: s.t + r.games.t }), { w: 0, l: 0, t: 0 });
+  return { opponents, total };
+}
+
 /**
  * A team's whole period as one letter (several opponents a period, Nov 6 2026): W if it won more games than it lost,
  * L if fewer, T if level. Null when none of its games has a result. One game a period gives weekLetter's letter.

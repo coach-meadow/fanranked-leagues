@@ -66,6 +66,9 @@ const schema = z.object({
   // x.y.z; anything else reads as the 1.0.0 default. Raising the minimum stops every older app.
   APP_MIN_VERSION: str,
   APP_LATEST_VERSION: str,
+  // The Android app's own pair. Unset reads as 1.0.0, never as the pair above: raising the iPhone's minimum leaves Android alone.
+  APP_ANDROID_MIN_VERSION: str,
+  APP_ANDROID_LATEST_VERSION: str,
   // Turn each on once its feature is live in production: the app hides the screen until then.
   APP_FEATURE_CHAT_SAFETY: flag,
   APP_FEATURE_ACCOUNT_DELETION: flag,
@@ -89,6 +92,11 @@ const schema = z.object({
   // Player values for self-hosted leagues (GET /api/values/v1), and what they include: "frank" for Frank's dollars,
   // "staff" for the staff board's ranks, "frank,staff" for both.
   VALUES_API: str,
+
+  // Set Up Your Own Site on /host-your-own: FanRanked's OAuth app at Supabase, which makes a database in the person's own
+  // account when they allow it (server/leagueSites/connect.ts). Off until both are set.
+  SUPABASE_OAUTH_CLIENT_ID: str,
+  SUPABASE_OAUTH_CLIENT_SECRET: str,
 
   // ── Billing (Stripe) ────────────────────────────────────────────────────
   STRIPE_SECRET_KEY: str,

@@ -41,10 +41,10 @@ export interface Lookups { players: Record<string, { positions: string[]; team: 
 export function toMove(t: any, fname: (id: string) => string, lk: Lookups, myFid: string | null): MoveModel {
   const p = t.payload ?? {};
   const names = p.names ?? {};
-  const player = (id: string | null | undefined, note?: string | null): MoveAsset | null => {
+  const player = (id: string | null | undefined, note?: string | null, how?: string, bid?: string): MoveAsset | null => {
     if (!id) return null;
     const x = lk.players[id];
-    return { key: id, kind: "player", playerId: id, name: names[id] ?? "A player", pos: x ? posText(x.positions) : null, mlb: x?.team || null, note: note ?? null };
+    return { key: id, kind: "player", playerId: id, name: names[id] ?? "A player", pos: x ? posText(x.positions) : null, mlb: x?.team || null, note: note ?? null, ...(how ? { how } : {}), ...(bid ? { bid } : {}) };
   };
   const status = t.status === "executed" ? null
     : { text: txStatusLabel(t.kind, t.status, t.review?.reason), dead: ["rejected", "expired", "reversed"].includes(t.status) };
@@ -72,15 +72,15 @@ export function toMove(t: any, fname: (id: string) => string, lk: Lookups, myFid
   const team = { teamId: fid, teamName: fid ? `${fname(fid)}${t.actedBy ? ` (by ${t.actedBy})` : ""}` : null, mine: !!myFid && fid === myFid };
   if (t.kind === "waiver") {
     // A pending claim has won nothing yet; its status chip says where it stands.
-    const add = player(p.playerId, t.status === "executed" ? `Won off Waivers${p.bid ? ` for ${fmtMoney(Number(p.bid))}` : ""}` : null);
+    const add = player(p.playerId, t.status === "executed" ? `Won off Waivers${p.bid ? ` for ${fmtMoney(Number(p.bid))}` : ""}` : null, t.status === "executed" ? `waivers${p.bid ? ` ${fmtMoney(Number(p.bid))}` : ""}` : p.bid ? `bid ${fmtMoney(Number(p.bid))}` : undefined, p.bid ? fmtMoney(Number(p.bid)) : undefined);
     const drop = player(p.dropPlayerId);
     return { ...base, ...team, kind: "claim", added: add ? [add] : [], dropped: drop ? [drop] : [] };
   }
   const commish = t.kind === "commissioner";
   // Retroactive moves name the date they count from.
   const since = commish && p.effectiveDate ? `, effective ${fmtIsoMonthDay(p.effectiveDate)}` : "";
-  const add = player(p.add, commish ? `Placed by the commissioner${since}` : "From Free Agents");
-  const drop = player(p.drop, commish ? (p.toFranchiseId ? `Moved to ${fname(p.toFranchiseId)} by the commissioner${since}` : `Removed by the commissioner${since}`) : null);
+  const add = player(p.add, commish ? `Placed by the commissioner${since}` : "From Free Agents", commish ? `placed by the commissioner${since}` : "free agents");
+  const drop = player(p.drop, commish ? (p.toFranchiseId ? `Moved to ${fname(p.toFranchiseId)} by the commissioner${since}` : `Removed by the commissioner${since}`) : null, commish ? (p.toFranchiseId ? `moved to ${fname(p.toFranchiseId)} by the commissioner${since}` : `removed by the commissioner${since}`) : undefined);
   const kind: MoveKind = ledgerMoveKind(t);
   return { ...base, ...team, kind, added: add ? [add] : [], dropped: drop ? [drop] : [] };
 }

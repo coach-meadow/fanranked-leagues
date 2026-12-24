@@ -8,6 +8,7 @@ import { categoryLabel } from "@shared/hosted/setup";
 import { fmtIsoMonthDay } from "@shared/hosted/etTime";
 import { choppingBlockHeadline, GUILLOTINE_CHAMPION_TAIL, guillotinePeriodNote, guillotineUnit, tieBrokenNote, underIpNote } from "@shared/hosted/guillotine";
 import { fmtPts, fmtStat, LoadError } from "./AppShell";
+import { MY_ROW, useFrameRowPad, useLeagueFrame } from "./leagueFrame";
 import { useLeagueScoring } from "./leagueScoring";
 
 interface Board {
@@ -26,11 +27,13 @@ const span = (a: string, b: string) => `${fmtIsoMonthDay(a)} to ${fmtIsoMonthDay
 export function ChoppingBlock({ leagueId, myFranchiseId, compact, onTeam }: { leagueId: string; myFranchiseId: string | null; compact?: boolean; onTeam?: (id: string) => void }) {
   const q = useQuery<Board>({ queryKey: [`/api/hosted/leagues/${leagueId}/guillotine`], staleTime: 60_000 });
   const sctx = useLeagueScoring();
-  if (q.isLoading) return <div className="px-4 py-6 text-[13px] text-muted-foreground">Loading the Chopping Block...</div>;
-  if (q.error) return <LoadError pad={compact ? "px-4" : "px-6"} error={q.error} retry={() => q.refetch()} />;
+  const pad = useFrameRowPad(compact ? "px-4" : "px-6");
+  const framed = useLeagueFrame() != null;
+  const headRow = framed ? "border-b border-border bg-muted/60 text-[12px] text-muted-foreground" : "border-y border-border text-[11px] text-muted-foreground";
+  if (q.isLoading) return <div className={`${pad} py-6 text-[13px] text-muted-foreground`}>Loading the Chopping Block...</div>;
+  if (q.error) return <LoadError pad={pad} error={q.error} retry={() => q.refetch()} />;
   const b = q.data;
   if (!b?.enabled) return null;
-  const pad = compact ? "px-4" : "px-6";
   const unit = guillotineUnit(b.format);
   const cats = !compact && b.live?.kind === "roto" ? b.categories ?? [] : [];
   const team = (id: string, name: string) => (
@@ -49,7 +52,7 @@ export function ChoppingBlock({ leagueId, myFranchiseId, compact, onTeam }: { le
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
             <thead>
-              <tr className="border-y border-border text-[11px] text-muted-foreground">
+              <tr className={headRow}>
                 <th className={`${pad} py-1.5 text-right font-semibold`} style={{ width: 36 }}>#</th>
                 <th className="py-1.5 text-left font-semibold">Team</th>
                 {cats.map((c) => <th key={c} className="px-2 py-1.5 text-right font-semibold">{categoryLabel(c, sctx)}</th>)}
@@ -60,7 +63,7 @@ export function ChoppingBlock({ leagueId, myFranchiseId, compact, onTeam }: { le
               {b.live.rows.map((r, i) => {
                 const block = r.franchiseId === b.live!.onTheBlock;
                 return (
-                  <tr key={r.franchiseId} className={`border-b border-border/70 ${block ? "bg-destructive/10" : ""}`}>
+                  <tr key={r.franchiseId} className={`border-b border-border/70 ${block ? "bg-destructive/10" : framed && r.franchiseId === myFranchiseId ? MY_ROW : ""}`}>
                     <td className={`${pad} py-2 text-right tabular-nums text-muted-foreground`}>{i + 1}</td>
                     <td className="py-2">
                       {team(r.franchiseId, r.name)}
@@ -79,7 +82,7 @@ export function ChoppingBlock({ leagueId, myFranchiseId, compact, onTeam }: { le
       <div className={`${pad} pb-1 pt-3 text-[13px] font-bold`}>Periods and Cuts</div>
       <table className="w-full text-[13px]">
         <thead>
-          <tr className="border-y border-border text-[11px] text-muted-foreground">
+          <tr className={headRow}>
             <th className={`${pad} py-1.5 text-left font-semibold`}>Period</th>
             <th className="py-1.5 text-left font-semibold">Dates</th>
             <th className="py-1.5 text-right font-semibold">Teams</th>

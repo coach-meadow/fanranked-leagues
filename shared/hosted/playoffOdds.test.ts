@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { simulatePlayoffOdds, strengthOf, winChance, gamesBack } from "./playoffOdds";
+import { bySeedOdds, chanceText, gamesBack, lastFinalWeek, seedColumnOdds, seedColumns, simulatePlayoffOdds, simulateSeedOdds, strengthOf, winChance, type OddsSeeding } from "./playoffOdds";
 import { mulberry32 } from "../mockDraft/rng";
 import { seedOrder } from "./standings";
 
@@ -114,4 +114,64 @@ test("SC12: with the seeding given, simulated finishes rank by winning percentag
   const h2h = new Map([["D|C", { w: 2, l: 0, t: 0 }], ["C|D", { w: 0, l: 2, t: 0 }]]);
   const t2 = level.map((r) => ({ franchiseId: r.franchiseId, w: r.w, l: r.l, t: 0, pointsFor: r.pointsFor, strength: 0.5 }));
   assert.equal(sim(t2, [], 1, 50, rng(2), 1, undefined, { rows: level, h2h, tiebreakers: ["h2h", "points_for"], draftOrder: ["C", "D"] }).get("D"), 100);
+});
+
+/** Eight teams, every pair once more to play, in two divisions. */
+function eightTeams() {
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const teams = ids.map((id, i) => ({ franchiseId: id, w: 20 - i, l: 12 + i, t: i % 3, pointsFor: 200 - i * 3, strength: 0.62 - i * 0.03 }));
+  const remaining = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => ({ a, b })));
+  const divisions = { names: ["E", "W"], assignments: { a: 0, b: 0, c: 0, d: 0, e: 1, f: 1, g: 1, h: 1 } };
+  const rows = teams.map((t, i) => ({ franchiseId: t.franchiseId, w: t.w, l: t.l, t: t.t, pct: (t.w + t.t / 2) / (t.w + t.l + t.t), pointsFor: t.pointsFor, catWins: t.w, divW: 0, divL: 0, divT: 0, division: i < 4 ? 0 : 1 }));
+  const seeding: OddsSeeding = { rows, h2h: new Map(), tiebreakers: ["h2h", "points_for"], draftOrder: ids };
+  return { ids, teams, remaining, seeding, winnersFirst: (ranked: string[]) => seedOrder(ranked, divisions, true) };
+}
+
+test("counting the seeds leaves the odds as they were, draw for draw", () => {
+  // The numbers the simulation gave before it counted seeds, with the draws it took.
+  const L = eightTeams();
+  const run = (spots: number, per: number, seed?: (r: string[]) => string[], seeding?: OddsSeeding) => {
+    const rng = mulberry32(42); let draws = 0;
+    const next = () => { draws++; return rng.next(); };
+    return [Array.from(simulatePlayoffOdds(L.teams, L.remaining, spots, 500, next, per, seed, seeding).values()), draws];
+  };
+  assert.deepEqual(run(4, 1), [[99.8, 99, 97.8, 60.4, 33.4, 9, 0.4, 0.2], 14000]);
+  assert.deepEqual(run(4, 3, undefined, L.seeding), [[99.6, 95.6, 84.2, 69.8, 35.2, 11, 4, 0.6], 42000]);
+  assert.deepEqual(run(6, 3, L.winnersFirst, L.seeding), [[100, 99.8, 99.4, 95.6, 88.8, 72.8, 26.8, 16.8], 42000]);
+});
+
+test("each team's seeds add to its odds, and each seed goes to one team, division winners first", () => {
+  const L = eightTeams();
+  const odds = simulateSeedOdds(L.teams, L.remaining, 4, 500, mulberry32(42).next, 3, L.winnersFirst, L.seeding);
+  for (const o of odds.values()) { assert.equal(o.seeds.length, 4); assert.ok(Math.abs(o.seeds.reduce((n, v) => n + v, 0) - o.odds) < 0.3); }
+  for (let k = 0; k < 4; k++) assert.ok(Math.abs(Array.from(odds.values()).reduce((n, o) => n + o.seeds[k], 0) - 100) < 0.5);
+  // Two divisions: one of the West's four always holds the 1st or the 2nd seed.
+  assert.ok(Math.abs(["e", "f", "g", "h"].reduce((n, id) => n + odds.get(id)!.seeds[0] + odds.get(id)!.seeds[1], 0) - 100) < 0.5);
+});
+
+test("a decided season is one seed at 100, and a field as big as the league still seeds everyone", () => {
+  const L = eightTeams();
+  const done = simulateSeedOdds(L.teams, [], 4, 200, mulberry32(1).next, 1, undefined, L.seeding);
+  assert.deepEqual(done.get("b"), { odds: 100, seeds: [0, 100, 0, 0] });
+  assert.deepEqual(done.get("h"), { odds: 0, seeds: [0, 0, 0, 0] });
+  const all = simulateSeedOdds(L.teams, [], 10, 200, mulberry32(1).next, 1, undefined, L.seeding);
+  assert.equal(all.get("h")!.odds, 100);
+  assert.deepEqual(all.get("h")!.seeds, [0, 0, 0, 0, 0, 0, 0, 100]);
+  assert.deepEqual(Array.from(done, ([id, o]) => ({ id, ...o })).reverse().sort(bySeedOdds).slice(0, 4).map((t) => t.id), ["a", "b", "c", "d"], "teams already in read in seed order");
+});
+
+test("the seed columns: by name to six, plain numbers past it, one column for the tail past eight", () => {
+  assert.deepEqual(seedColumns(4).map((c) => c.label), ["1st", "2nd", "3rd", "4th"]);
+  assert.deepEqual(seedColumns(8).map((c) => c.label), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+  const twelve = seedColumns(12);
+  assert.equal(twelve.at(-1)!.label, "8-12");
+  assert.equal(seedColumnOdds([0, 0, 0, 0, 0, 0, 0, 10.1, 5.2, 3, 0, 1], twelve.at(-1)!), 19.3);
+  assert.deepEqual([0, 0.3, 1, 45.5, 99.6, 100].map(chanceText), ["0", "<1", "1", "46", ">99", "100"]);
+});
+
+test("the last week played to the end leaves out a week still open and the playoffs", () => {
+  const m = (week: number, status: string, playoffRound: number | null = null) => ({ week, status, playoffRound });
+  assert.equal(lastFinalWeek([m(1, "final"), m(2, "final"), m(2, "live"), m(3, "scheduled")]), 1);
+  assert.equal(lastFinalWeek([m(1, "final"), m(2, "final"), m(3, "final", 1)]), 2);
+  assert.equal(lastFinalWeek([m(1, "scheduled")]), null);
 });

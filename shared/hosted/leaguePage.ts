@@ -47,14 +47,15 @@ export let LEAGUE_PAGE_MODULES: readonly LeaguePageModule[] = [
   { id: "tradeBlock", title: "Trade Block", blurb: "Players on the block, open offers and Propose trade.", sizes: ["main", "rail"], zone: "main" },
   { id: "recentMoves", title: "Recent Moves", blurb: "The latest adds, drops, claims and trades.", sizes: ["main", "rail"], zone: "main" },
   { id: "commissioner", title: "Commissioner", blurb: "The commissioner's note to the league. Commissioners write it here; members see it only when there is one.", sizes: ["main", "rail"], zone: "main" },
+  // Up from More About the League: the slimmer main column ended far above the side rail.
+  { id: "lineupGrades", title: "Lineup Grades", blurb: "Every team's lineup efficiency and what its bench cost this season.", sizes: ["main"], zone: "main" },
   { id: "myTeam", title: "My Team", blurb: "Your record, place, this week's score, win chance and moves used.", sizes: ["rail", "main"], zone: "rail" },
   // Lineup Grade: on the default page under My Team.
   { id: "lineupGrade", title: "Lineup Grade", blurb: "Your lineup against your best one last week and this season, and the week's biggest miss.", sizes: ["rail", "main"], zone: "rail" },
   { id: "bestAvailable", title: "Best Available", blurb: "The best free agents by $ Value with an Add button.", sizes: ["rail", "main"], zone: "rail" },
   { id: "chat", title: "League Chat", blurb: "The last three messages and a box to post.", sizes: ["rail", "main"], zone: "rail" },
   { id: "liveGames", title: "Live Games", blurb: "Today's MLB games with live scores.", sizes: ["rail"], zone: "rail" },
-  // More About the League, as it shipped, with Lineup Grades on top.
-  { id: "lineupGrades", title: "Lineup Grades", blurb: "Every team's lineup efficiency and what its bench cost this season.", sizes: ["main"], zone: "moreMain" },
+  // More About the League, as it shipped.
   // Keeper and Dynasty Values, Phase 3: leagues that keep players only; full width at the top
   // of More About the League, where its tiles, chart and side cards have the room the board drew them in.
   { id: "keeperMarket", title: "Keeper Market", blurb: "What the league keeps for next season, the money left for the auction and the inflation it makes, and each team's cap room or rounds used.", sizes: ["main", "rail"], zone: "wide" },
@@ -66,9 +67,9 @@ export let LEAGUE_PAGE_MODULES: readonly LeaguePageModule[] = [
   { id: "hot", title: "Who Is Hot", blurb: "The hottest rostered and free players over the last two weeks.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "capSheet", title: "Cap Sheet", blurb: "Every team's salaries against the cap.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "power", title: "Power Rankings", blurb: "Every team by projected finish.", sizes: ["main", "rail"], zone: "moreMain" },
-  { id: "picks", title: "Draft Picks", blurb: "Who owns every future pick.", sizes: ["main", "rail"], zone: "moreMain" },
+  { id: "picks", title: "Draft Picks", blurb: "Every team's future picks by round and what they are worth.", sizes: ["main", "rail"], zone: "moreMain" },
   // League History: one card for the league's past, where Record Book, Awards and Season History were.
-  { id: "leagueHistory", title: "League History", blurb: "The last champion and the teams with the most titles, with a link to League History.", sizes: ["main", "rail"], zone: "moreMain" },
+  { id: "leagueHistory", title: "League History", blurb: "Every season's champion, runner-up and third place, and where your team finished, with a link to League History.", sizes: ["main", "rail"], zone: "moreMain" },
   // Every member reads who runs each team (TEAM-12); the commissioner's version adds invites and seats.
   { id: "members", title: "Members", blurb: "Who runs each team. Commissioners also manage invites and seats here.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "waivers", title: "Waivers", blurb: "Pending claims and the waiver order.", sizes: ["rail", "main"], zone: "moreRail" },
@@ -100,14 +101,15 @@ export let LEAGUE_PAGE_MODULES: readonly LeaguePageModule[] = [
   { id: "tradeBlock", title: "Trade Block", blurb: "Players on the block, open offers and Propose trade.", sizes: ["main", "rail"], zone: "main" },
   { id: "recentMoves", title: "Recent Moves", blurb: "The latest adds, drops, claims and trades.", sizes: ["main", "rail"], zone: "main" },
   { id: "commissioner", title: "Commissioner", blurb: "The commissioner's note to the league. Commissioners write it here; members see it only when there is one.", sizes: ["main", "rail"], zone: "main" },
+  // Up from More About the League: the slimmer main column ended far above the side rail.
+  { id: "lineupGrades", title: "Lineup Grades", blurb: "Every team's lineup efficiency and what its bench cost this season.", sizes: ["main"], zone: "main" },
   { id: "myTeam", title: "My Team", blurb: "Your record, place, this week's score, win chance and moves used.", sizes: ["rail", "main"], zone: "rail" },
   // Lineup Grade: on the default page under My Team.
   { id: "lineupGrade", title: "Lineup Grade", blurb: "Your lineup against your best one last week and this season, and the week's biggest miss.", sizes: ["rail", "main"], zone: "rail" },
   { id: "bestAvailable", title: "Best Available", blurb: "The best free agents by $ Value with an Add button.", sizes: ["rail", "main"], zone: "rail" },
   { id: "chat", title: "League Chat", blurb: "The last three messages and a box to post.", sizes: ["rail", "main"], zone: "rail" },
   { id: "liveGames", title: "Live Games", blurb: "Today's MLB games with live scores.", sizes: ["rail"], zone: "rail" },
-  // More About the League, as it shipped, with Lineup Grades on top.
-  { id: "lineupGrades", title: "Lineup Grades", blurb: "Every team's lineup efficiency and what its bench cost this season.", sizes: ["main"], zone: "moreMain" },
+  // More About the League, as it shipped.
   // Keeper and Dynasty Values, Phase 3: leagues that keep players only; full width at the top
   // of More About the League, where its tiles, chart and side cards have the room the board drew them in.
   { id: "keeperMarket", title: "Keeper Market", blurb: "What the league keeps for next season, the money left for the auction and the inflation it makes, and each team's cap room or rounds used.", sizes: ["main", "rail"], zone: "wide" },
@@ -119,9 +121,9 @@ export let LEAGUE_PAGE_MODULES: readonly LeaguePageModule[] = [
   { id: "hot", title: "Who Is Hot", blurb: "The hottest rostered and free players over the last two weeks.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "capSheet", title: "Cap Sheet", blurb: "Every team's salaries against the cap.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "power", title: "Power Rankings", blurb: "Every team by projected finish.", sizes: ["main", "rail"], zone: "moreMain" },
-  { id: "picks", title: "Draft Picks", blurb: "Who owns every future pick.", sizes: ["main", "rail"], zone: "moreMain" },
+  { id: "picks", title: "Draft Picks", blurb: "Every team's future picks by round and what they are worth.", sizes: ["main", "rail"], zone: "moreMain" },
   // League History: one card for the league's past, where Record Book, Awards and Season History were.
-  { id: "leagueHistory", title: "League History", blurb: "The last champion and the teams with the most titles, with a link to League History.", sizes: ["main", "rail"], zone: "moreMain" },
+  { id: "leagueHistory", title: "League History", blurb: "Every season's champion, runner-up and third place, and where your team finished, with a link to League History.", sizes: ["main", "rail"], zone: "moreMain" },
   // Every member reads who runs each team (TEAM-12); the commissioner's version adds invites and seats.
   { id: "members", title: "Members", blurb: "Who runs each team. Commissioners also manage invites and seats here.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "waivers", title: "Waivers", blurb: "Pending claims and the waiver order.", sizes: ["rail", "main"], zone: "moreRail" },

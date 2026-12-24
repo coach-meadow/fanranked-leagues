@@ -11,23 +11,30 @@ import { apiRequest } from "@/lib/queryClient";
 import { SmallButton, Section, fmtDay } from "./AppShell";
 import { Card, CardHead } from "./DesktopShell";
 import { errMsg } from "./Sheet";
+import { useFramePad, useLeagueFrame } from "./leagueFrame";
+import { BracketTree, type BracketTeamLook } from "./BracketTree";
 import { MatchupSheet } from "./MatchupSheet";
-import { playoffControls, playoffRoundName, sideWon, scoreText } from "@shared/hosted/bracket";
+import { bracketOptions, playoffControls, playoffRoundName, sideOptionHint, sideWon, scoreText } from "@shared/hosted/bracket";
 import { withLive } from "./liveMatchup";
-import { bracketGroups, bracketIntro, bracketPlaceLine, bracketStatusLine } from "./bracketView";
+import { BRACKET_INFO, bracketGroups, bracketIntro, bracketPlaceLine, bracketStatusLine } from "./bracketView";
 
 type Ctx = { leagueId: string; isCommissioner: boolean; seasonYear: number };
 
-type Frame = "phone" | "desktop" | "settings";
+/** "card": inside the League tab's Standings card, with no head of its own. */
+type Frame = "phone" | "desktop" | "settings" | "card";
 
-export function BracketPanel({ ctx, fname, live, frame, controls = false }: { ctx: Ctx; fname: (id: string) => string; live?: { week: number; matchups: any[] } | null; frame: Frame; controls?: boolean }) {
+export function BracketPanel({ ctx, fname, live, frame, controls = false, team, myFranchiseId }: { ctx: Ctx; fname: (id: string) => string; live?: { week: number; matchups: any[] } | null; frame: Frame; controls?: boolean; team?: BracketTeamLook; /** The viewer's team, tinted on the League tab. */ myFranchiseId?: string | null }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const { data, error } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/playoffs`] });
   const [open, setOpen] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
-  const compact = frame !== "desktop";
-  const pad = compact ? "px-4" : "px-6";
+  const compact = frame !== "desktop" && frame !== "card";
+  const tab = useLeagueFrame();
+  const boxed = tab != null && !compact;
+  const pad = useFramePad(compact ? "px-4" : "px-6");
+  // The settings screen and the Standings card say what is missing; a card of its own draws nothing.
+  const says = frame === "settings" || frame === "card";
 
   const act = async (path: string, done: string) => {
     setBusy(true);
@@ -42,9 +49,9 @@ export function BracketPanel({ ctx, fname, live, frame, controls = false }: { ct
 
   const rounds: any[] = data?.rounds ?? [];
   const configured = Boolean(data?.configured);
-  if (error) return frame === "settings" ? <div className={`${pad} py-3 text-[13px] text-destructive`}>The bracket did not load. {errMsg(error)}</div> : null;
-  if (!data) return frame === "settings" ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading.</div> : null;
-  if (!configured && rounds.length === 0) return frame === "settings" ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No playoffs are configured. Set the playoff teams above to add a bracket.</div> : null;
+  if (error) return says ? <div className={`${pad} py-3 text-[13px] text-destructive`}>The bracket did not load. {errMsg(error)}</div> : null;
+  if (!data) return says ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading.</div> : null;
+  if (!configured && rounds.length === 0) return says ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>{frame === "settings" ? "No playoffs are configured. Set the playoff teams above to add a bracket." : "This league has no playoffs."}</div> : null;
 
   const cfg = data.config ?? {};
   const teams = Number(cfg.teams ?? 0);
@@ -72,6 +79,7 @@ export function BracketPanel({ ctx, fname, live, frame, controls = false }: { ct
           <span className="text-[12px] text-muted-foreground">{ctx.seasonYear}{data.consolationChampion ? ` · Consolation: ${fname(data.consolationChampion)}` : ""}{placeLine ? ` · ${placeLine}` : ""}</span>
         </div>
       )}
+      {boxed ? <BracketTree rounds={rounds.map((r: any) => ({ round: r.round, matchups: r.matchups.map((m: any) => withLive(live, m)) }))} config={cfg} seeds={seeds} toiletSeeds={data.toiletSeeds} fname={fname} team={team} me={myFranchiseId} stacked={tab === "open"} onOpen={setOpen} /> :
       <div className={compact ? "flex flex-col gap-4" : "overflow-x-auto"}>
         <div className={compact ? "contents" : "grid gap-4"} style={compact ? undefined : { gridTemplateColumns: `repeat(${rounds.length}, minmax(200px, 1fr))` }}>
           {rounds.map((r: any) => {
@@ -108,13 +116,22 @@ export function BracketPanel({ ctx, fname, live, frame, controls = false }: { ct
             );
           })}
         </div>
-      </div>
+      </div>}
       {open && <MatchupSheet leagueId={ctx.leagueId} matchup={open} onClose={() => setOpen(null)} />}
     </div>
   );
 
   if (frame === "phone") return <><Section label="Playoffs" />{intro}{body}</>;
   // Oct 5 2026: the Bebas card head every desktop card uses (was a 15px bold line).
-  if (frame === "desktop") return <Card><CardHead title="Playoffs" />{intro}{body}</Card>;
+  if (frame === "desktop") return <Card><CardHead title="Playoffs" info={boxed && rounds.length > 0 ? <BracketInfo config={cfg} /> : undefined} />{intro}{body}</Card>;
   return <>{intro}{controlRow}{body}</>;
+}
+
+/** What the League tab's bracket says behind the "i". */
+function BracketInfo({ config }: { config: any }) {
+  const ok = bracketOptions(Number(config?.teams ?? 0));
+  return (<>
+    <span>{BRACKET_INFO}</span>
+    {config?.reseed && ok.reseed && <span>Reseeded every round. {sideOptionHint("reseed", ok)}</span>}
+  </>);
 }

@@ -9,6 +9,7 @@ import { siteName } from "../../../../../league-site/identity";
  *   server, no link          -> Connect Discord (the OAuth round trip, then FanRanked seats them)
  *   server, linked, not in   -> Join server (guilds.join under their team name)
  *   server, linked, in       -> Your Team in Discord, with Open and Disconnect
+ * On the desktop League tab the same states and moves draw as one row (DiscordRow.tsx).
  * Two frames: "settings" (the notifications list, both sizes) and "rail". Nothing truncates: every line
  * wraps. Hidden until the site's Discord app is set up and inside the Activity.
  * The OAuth round trip comes back with ?discord=linked|denied|taken|expired|discord
@@ -21,6 +22,8 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { errMsg } from "@/lib/errMsg";
 import { SmallButton } from "./AppShell";
+import { DiscordRow } from "./DiscordRow";
+import { useLeagueFrame } from "./leagueFrame";
 import { goWithin } from "./SetupChecklist";
 import { inDiscordActivity } from "@/lib/discordActivity";
 import { useDiscordLinkResult } from "./useDiscordLinkResult";
@@ -51,6 +54,7 @@ export function DiscordLinkCard({ frame = "settings", leagueId, isCommissioner =
   const mine = useQuery<Mine>({ queryKey: [key], staleTime: 60_000 });
   const refresh = () => { qc.invalidateQueries({ queryKey: [key] }); qc.invalidateQueries({ queryKey: ["/api/discord/me"] }); };
   useDiscordLinkResult(refresh);
+  const onLeagueTab = useLeagueFrame() !== null;
   if (!mine.data?.enabled || inDiscordActivity()) return null;
   const { server, link, inServer } = mine.data;
   const commish = isCommissioner || mine.data.isCommissioner;
@@ -76,6 +80,14 @@ export function DiscordLinkCard({ frame = "settings", leagueId, isCommissioner =
     try { await apiRequest("DELETE", "/api/discord/link", {}); refresh(); toast({ title: "Discord disconnected", description: `Your account is unlinked from ${siteName()} in every league.` }); }
     catch (e) { toast({ title: "Not disconnected", description: errMsg(e), variant: "destructive" }); }
   };
+
+  if (onLeagueTab) {
+    const name = server?.guildName ?? "League Server";
+    if (!serverOn) return commish ? <DiscordRow s={{ kind: "noServer", lost: server ? serverName : null, onSetUp: () => goWithin(SETTINGS_MESSAGES) }} /> : null;
+    if (!link) return <DiscordRow s={{ kind: "notLinked", server: name, onConnect: start }} />;
+    const as = link.globalName ?? link.username;
+    return <DiscordRow s={inServer === false ? { kind: "notJoined", server: name, as, onJoin: join, dmClosed: link.dmClosed } : { kind: "in", server: name, as, url: server!.url, onDisconnect: remove, dmClosed: link.dmClosed }} />;
+  }
 
   // My Team A draws its own green button (myTeamA.css `.btn`); the other frames keep the site's SmallButton.
   const Act = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (frame === "a" ? <button type="button" className="btn" onClick={onClick}>{children}</button> : <SmallButton onClick={onClick}>{children}</SmallButton>);

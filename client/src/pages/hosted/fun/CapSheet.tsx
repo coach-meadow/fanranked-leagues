@@ -56,7 +56,7 @@ export function CapSheet({ ctx, compact = false }: { ctx: PanelCtx; compact?: bo
 export function useCapSeason(ctx: PanelCtx) {
   const [season, setSeason] = useState(ctx.seasonYear);
   const key = `/api/hosted/leagues/${ctx.leagueId}/cap-sheet?season=${season}`;
-  const { data, isLoading } = useQuery<any>({ queryKey: [key] });
+  const { data, isLoading, error, refetch } = useQuery<any>({ queryKey: [key] });
   const [editing, setEditing] = useState<any | null>(null);
   const [importingRosters, setImportingRosters] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -69,7 +69,7 @@ export function useCapSeason(ctx: PanelCtx) {
   const kept: Record<string, number> = data?.kept ?? {};
   // A season ahead of the salaries on the books is projected (capSheetPage): the note says so and each priced row is marked.
   const projectedIds = new Set<string>(data?.projectedIds ?? []);
-  return { season, setSeason, key, data, isLoading, editing, setEditing, importingRosters, setImportingRosters, generating, setGenerating, converting, setConverting, unit, sheets, leagueCap, values, kept, projectedIds };
+  return { season, setSeason, key, data, isLoading, error, refetch, editing, setEditing, importingRosters, setImportingRosters, generating, setGenerating, converting, setConverting, unit, sheets, leagueCap, values, kept, projectedIds };
 }
 
 /** The commissioner's open sheet over the cap sheet: the salary (or contract) edit, Generate, Convert, Import Rosters. */

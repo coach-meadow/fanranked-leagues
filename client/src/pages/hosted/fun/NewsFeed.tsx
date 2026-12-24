@@ -8,16 +8,21 @@ import { useState, type ReactNode } from "react";
 import { PlayerName } from "./PlayerCard";
 import { fmtIsoMonthDay } from "@shared/hosted/etTime";
 import { useQuery } from "@tanstack/react-query";
-import { Segmented } from "./AppShell";
+import { Segmented as PhoneSegmented } from "./AppShell";
 import { Card, CardHead } from "./DesktopShell";
+import { Segmented, useFramePad } from "./leagueFrame";
+import { TeamBadge } from "@/components/ui/team-badge";
 import { PlayerLine, Tag, type TagTone } from "@/components/leagues/look/kit";
 import { rosterSub } from "@/components/leagues/leagueLook/format";
-import { newsClub, newsPositions } from "../phone/screens/h4words";
+import { newsClub, newsHeadline, newsPositions } from "../phone/screens/h4words";
 
 /** Green is the only accent (ROUND2): back from the IL in green, a move up or a new club in navy, everything else grey. */
 export const NEWS_TAG_TONE: Record<string, TagTone> = { activated: "green", recalled: "navy", claimed: "navy", signed: "navy", trade: "navy" };
 /** The short tag word each news kind prints ("Back", "IL"); the synced league look reads it too. */
 export const NEWS_TAG_LABEL: Record<string, string> = { il: "IL", injury: "IL", activated: "Back", trade: "Trade", signed: "Signed", released: "Released", optioned: "Optioned", recalled: "Recalled", claimed: "Claimed", other: "Move" };
+
+/** Where the league's news comes from: under the phone's list, behind the desktop head's "i". */
+const NEWS_SOURCE_NOTE = "From MLB's transactions feed and the live injured list. Refreshes every ten minutes.";
 
 /** My Team rail: one team's players, newest first, in its own card; the card leaves the rail when there is no news. */
 export function TeamNewsCard({ leagueId, franchiseId, days, limit = 5, onMore }: { leagueId: string; franchiseId: string; days: number; limit?: number; onMore?: () => void }) {
@@ -75,19 +80,70 @@ function NewsRow({ n, pad, franchise = true }: { n: any; pad: string; franchise?
   );
 }
 
+/** What a move did to the player, the word the League tab's rows lead with at the right. */
+const NEWS_STATUS: Record<string, string> = { il: "To IL", injury: "On the IL", activated: "Activated", trade: "Traded", signed: "Signed", released: "Released", optioned: "Optioned", recalled: "Recalled", claimed: "Claimed" };
+/** How many rows the League tab's card shows before Show All. */
+const NEWS_ROWS = 7;
+
+/** Status First: the player with what happened and his fantasy team under him, the status and its date at the right. */
+function StatusRow({ n, pad }: { n: any; pad: string }) {
+  const name = n.playerName ?? "Player";
+  const club = newsClub(n), pos = newsPositions(n);
+  const { text, tone } = newsHeadline(n);
+  const status = NEWS_STATUS[n.kind] ?? "Roster Move";
+  // The status already says "Activated"; the line keeps which list he came off.
+  const detail = [n.kind === "activated" ? text.replace(/^Activated\s+/, "") : text, n.franchise].filter((x) => x && x !== status).join(", ");
+  return (
+    <div className={`flex items-start gap-3 border-b border-border/70 ${pad} py-[9px] text-[13px] last:border-b-0`} data-testid="news-row">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-1.5">
+          {n.playerId ? <PlayerName id={n.playerId} name={name} noTouchTarget className="whitespace-nowrap font-semibold text-primary hover:underline" /> : <span className="whitespace-nowrap font-semibold">{name}</span>}
+          {pos && <span className="text-[11.5px] text-muted-foreground">{pos}</span>}
+          {club && <TeamBadge team={club} />}
+        </div>
+        <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">{detail}</div>
+      </div>
+      <div className="shrink-0 whitespace-nowrap text-right">
+        <div className={`font-bold ${tone === "bad" ? "text-[#B42318] dark:text-red-400" : tone === "ok" ? "text-primary" : ""}`}>{status}</div>
+        <div className="mt-0.5 text-[12px] leading-snug tabular-nums text-muted-foreground">{fmtIsoMonthDay(n.date)}</div>
+      </div>
+    </div>
+  );
+}
+
 export function NewsFeed({ leagueId, hasTeam, compact = false }: { leagueId: string; hasTeam: boolean; compact?: boolean }) {
   const [scope, setScope] = useState<"league" | "mine">(hasTeam ? "mine" : "league");
+  const [all, setAll] = useState(false);
   const key = `/api/hosted/leagues/${leagueId}/fun/news?mine=${scope === "mine" ? 1 : 0}`;
   const { data, isLoading } = useQuery<any>({ queryKey: [key], staleTime: 5 * 60_000 });
-  const pad = compact ? "px-4" : "px-6";
+  const framePad = useFramePad();
+  const pad = compact ? "px-4" : framePad;
   const items: any[] = data?.items ?? [];
-  return (
-    <div>
-      {hasTeam && <div className={`${pad} pt-2`}><Segmented className="mx-4 mb-1 mt-2" items={[{ key: "mine", label: "My Players" }, { key: "league", label: "Whole League" }]} value={scope} onChange={setScope} /></div>}
+  const scopes: { key: "league" | "mine"; label: string }[] = [{ key: "mine", label: "My Players" }, { key: "league", label: "Whole League" }];
+  const quiet = (
+    <>
       {isLoading && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading the news.</div>}
       {!isLoading && items.length === 0 && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No news on {scope === "mine" ? "your players" : "this league's players"} in the last seven days.</div>}
+    </>
+  );
+  if (!compact) {
+    const more = items.length - NEWS_ROWS;
+    return (
+      <>
+        <CardHead title="News and Injuries" info={NEWS_SOURCE_NOTE} />
+        {hasTeam && <div className={`border-b border-border ${pad} py-2.5`}><Segmented items={scopes} active={scope} onChange={(k) => { setScope(k); setAll(false); }} label="Whose news" /></div>}
+        {quiet}
+        {(all ? items : items.slice(0, NEWS_ROWS)).map((n) => <StatusRow key={n.id} n={n} pad={pad} />)}
+        {more > 0 && <div className={`border-t border-border/70 ${pad} py-2.5`}><button type="button" onClick={() => setAll((v) => !v)} className="text-[12px] font-semibold text-primary hover:underline">{all ? "Show Fewer" : `Show All ${items.length}`}</button></div>}
+      </>
+    );
+  }
+  return (
+    <div>
+      {hasTeam && <div className={`${pad} pt-2`}><PhoneSegmented className="mx-4 mb-1 mt-2" items={scopes} value={scope} onChange={setScope} /></div>}
+      {quiet}
       {items.map((n) => <NewsRow key={n.id} n={n} pad={pad} />)}
-      {data?.updatedAt && items.length > 0 && <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>From MLB's transactions feed and the live injured list. Refreshes every ten minutes.</div>}
+      {data?.updatedAt && items.length > 0 && <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>{NEWS_SOURCE_NOTE}</div>}
     </div>
   );
 }

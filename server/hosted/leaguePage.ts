@@ -20,7 +20,7 @@ export function leaguePageOf(settings: any, userId: string): LeaguePageLayout | 
  * Save (or, with null, clear) one key of the member's prefs. The key is merged in SQL rather than the settings blob
  * written back, so a commissioner's settings edit or another member's save in the same moment is never lost.
  */
-async function setMemberPref(db: HostedDb, leagueId: string, userId: string, key: "leaguePage" | "teamRail", value: unknown | null): Promise<void> {
+export async function setMemberPref(db: HostedDb, leagueId: string, userId: string, key: "leaguePage" | "teamRail" | "showEmail", value: unknown | null): Promise<void> {
   const s = hostedLeagues.settings;
   if (value == null) {
     await (db as any).update(hostedLeagues).set({

@@ -42,7 +42,7 @@ import { h2hStandings, seasonStandings, matchupScope, matchupSeasonPatch } from 
 import { resolveDivisions, seedOrder, playoffTeamsOverProblem } from "../../shared/hosted/standings";
 import { matchupColumns } from "./seasonEngine";
 import { roundWeeksOf, MAX_WEEKS_PER_ROUND } from "@shared/hosted/scoringPeriods";
-import { bracketPlaces, lostInRounds, toiletBowlFormatOf, type ToiletBowlFormat, effectiveSideOptions, matchupSide, placementModeOf, playoffRoundOneStart, playoffDatesNote, playoffsLocked, playoffShapeChanged, bracketRoundCount, PLAYOFFS_LOCKED_LINE, type PlacementMode } from "../../shared/hosted/bracket";
+import { bracketPlaces, bracketSlots, orderEntrants, pairOrdered, lostInRounds, toiletBowlFormatOf, type ToiletBowlFormat, effectiveSideOptions, matchupSide, placementModeOf, playoffRoundOneStart, playoffDatesNote, playoffsLocked, playoffShapeChanged, bracketRoundCount, PLAYOFFS_LOCKED_LINE, type PlacementMode } from "../../shared/hosted/bracket";
 import { notifySeasonClosed } from "./notifyEvents";
 import { fieldAt, spreadOf } from "../../shared/hosted/jsonRead";
 import { requireLeague, teamNamesOf, savedCalendarOf } from "./rows";
@@ -74,21 +74,6 @@ interface AdvanceResult {
   round?: number; week?: number; startsOn?: string; endsOn?: string; matchups?: number;
   champion?: string; crowned?: boolean; runnerUp?: string | null; sidePending?: boolean;
   consolationChampion?: string; consolationMatchups?: number; toiletBowlWinner?: string; toiletBowlLoser?: string; toiletMatchups?: number; placeMatchups?: number;
-}
-
-/** Standard bracket slot order for a power-of-two field: [1] -> [1,2] ->
- *  [1,4,2,3] -> [1,8,4,5,2,7,3,6]. Adjacent pairs are round-1 matches, and
- *  pairing adjacent survivors reproduces the classic fixed bracket. */
-export function bracketSlots(fieldSize: number): number[] {
-  let size = 1;
-  while (size < fieldSize) size *= 2;
-  let slots = [1];
-  while (slots.length < size) {
-    const next: number[] = [];
-    for (const s of slots) next.push(s, 2 * slots.length + 1 - s);
-    slots = next;
-  }
-  return slots;
 }
 
 interface PlayoffConfig { teams: number; weeksPerRound: number; reseed: boolean; consolation: boolean; toiletBowl: boolean; toiletBowlFormat: ToiletBowlFormat; placement: PlacementMode; /** Weeks per round, round 1 first (custom periods, Sep 26 2026); unset rounds use weeksPerRound. */ roundWeeks?: number[] }
@@ -170,22 +155,9 @@ async function insertRound(
  *  (reseed). Shared by both brackets. An odd number left gives the best
  *  seed a bye row (franchiseB null), never a game against itself. */
 export function pairSurvivors(alive: string[], seedsObj: Record<string, number>, cfg: Pick<PlayoffConfig, "teams" | "reseed">): [string, string | null][] {
-  const pairs: [string, string | null][] = [];
-  if (cfg.reseed) {
-    const ordered = [...alive].sort((x, y) => (seedsObj[x] ?? 99) - (seedsObj[y] ?? 99));
-    if (ordered.length % 2 === 1) pairs.push([ordered.shift()!, null]);
-    for (let i = 0; i < ordered.length / 2; i++) {
-      pairs.push([ordered[i], ordered[ordered.length - 1 - i]]);
-    }
-    return pairs;
-  }
-  const slots = bracketSlots(cfg.teams);
-  const slotIndexOfSeed = new Map(slots.map((seed, idx) => [seed, idx]));
-  const ordered = [...alive].sort(
-    (x, y) => (slotIndexOfSeed.get(seedsObj[x]) ?? 99) - (slotIndexOfSeed.get(seedsObj[y]) ?? 99),
-  );
-  for (let i = 0; i < ordered.length; i += 2) pairs.push([ordered[i], ordered[i + 1] ?? null]);
-  return pairs;
+  const slotIndexOfSeed = new Map(bracketSlots(cfg.teams).map((seed, idx) => [seed, idx]));
+  const reseed = Boolean(cfg.reseed);
+  return pairOrdered(orderEntrants(alive, reseed, { seed: (id) => seedsObj[id] ?? 99, slot: (id) => slotIndexOfSeed.get(seedsObj[id]) ?? 99 }), reseed);
 }
 
 /** Seed and create round 1. Requires every regular-season matchup final. */

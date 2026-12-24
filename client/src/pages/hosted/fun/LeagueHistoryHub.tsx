@@ -20,6 +20,7 @@ import { PastPodium, PastStandings, PastMatchups, PastMovesPage, PastBracket, Pa
 import { DraftsView, RecordBook, AwardsPanel, AllTimeStandings, FranchiseCard, LeagueHistoryTab, SeasonAwardsStrip, SeasonMarks } from "./lazyParts";
 import { historyMember, useHistorySeasons, useSeasonSummary, HISTORY_VISITOR_LINE } from "./historyQueries";
 import { useIntent, seasonPartKey, type IntentProps } from "./prefetch";
+import { PhoneSeasons } from "./phoneLeague/PhoneSeasons";
 import { backInHub, deeperInHub, useHistoryRoute, type SetHistoryRoute } from "./useHistoryRoute";
 import { hubViewsFor, routePatchOfFilters, seasonViewRoute, tradeFiltersOf, type HistoryRoute, type HistoryView } from "./historyRoute";
 import type { MoveFranchise } from "./MoveCard";
@@ -184,6 +185,7 @@ function SeasonsView(p: HubProps) {
       setRoute({ season });
     }
   };
+  if (compact) return <PhoneSeasons data={d} flogo={p.flogo} teamIds={p.franchises.map((f) => f.id)} onLeague={p.onLeague} onSeason={open} intentOf={(season) => intent(seasonPartKey(leagueId, season, "summary"))} />;
   const rows = (
     <div>
       {d.live && liveRow(d.live, p.onLeague)}
@@ -191,7 +193,6 @@ function SeasonsView(p: HubProps) {
     </div>
   );
   const note = <div className="px-4 py-2 text-[11px] text-muted-foreground">{SEASON_FINISH_NOTE}</div>;
-  if (compact) return <div className="mt-2 border-t border-border/70">{rows}{note}</div>;
   return (
     <>
       {d.titles.length > 0 && titleStrip(d.titles, myFranchiseId)}

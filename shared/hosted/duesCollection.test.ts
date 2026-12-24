@@ -70,12 +70,22 @@ test("copy names who holds the money", () => {
 });
 
 test("the Dues box's row words, moved from DuesPanel.tsx", async () => {
-  const { duesStatusLabel, duesOwed, duesPaidLine } = await import("./duesCollection");
+  const { duesStatusLabel, duesOwed, duesOwingCount, duesPaidLine } = await import("./duesCollection");
   assert.deepEqual([duesStatusLabel("paid", "stripe"), duesStatusLabel("paid", null), duesStatusLabel("pending", null), duesStatusLabel("waived", null), duesStatusLabel("odd", null)], ["paid by card", "paid", "due", "waived", "odd"]);
   assert.deepEqual([duesOwed({ status: "pending", amount: "100", paidAmount: 40 }), duesOwed({ status: "paid", amount: 100, paidAmount: 100 })], [60, 0]);
   assert.equal(duesPaidLine({ paid: 4, total: 11, waived: 1 }), "4 of 10 paid");
+  assert.equal(duesOwingCount({ paid: 0, total: 3 }), 3);
 });
 
 test("duesOrder: yours first, then paid, settled and due, each by name", () => {
   assert.deepEqual(duesOrder([{ status: "pending", name: "A", mine: false }, { status: "waived", name: "W", mine: false }, { status: "paid", name: "Z", mine: false }, { status: "paid", name: "M", mine: true }, { status: "paid", name: "B", mine: false }]).map((r) => r.name), ["M", "B", "Z", "W", "A"]);
+});
+
+test("the Dues card: who owes first, then waived and refunded, then paid; the tag says what is owed or was paid", async () => {
+  const { duesDueFirst, duesTag } = await import("./duesCollection");
+  const rows = [{ name: "Paid B", status: "paid" }, { name: "Waived", status: "waived" }, { name: "Due B", status: "pending" }, { name: "Paid A", status: "paid" }, { name: "Due A", status: "pending" }];
+  assert.deepEqual(duesDueFirst(rows).map((r) => r.name), ["Due A", "Due B", "Waived", "Paid A", "Paid B"]);
+  assert.deepEqual(duesTag({ status: "pending", amount: "50.00", paidAmount: 20 }), { word: "Due", dollars: 30 });
+  assert.deepEqual(duesTag({ status: "paid", amount: "50.00", paidAmount: 50 }), { word: "Paid", dollars: 50 });
+  assert.deepEqual(duesTag({ status: "refunded", amount: "50.00" }), { word: "Refunded", dollars: null });
 });

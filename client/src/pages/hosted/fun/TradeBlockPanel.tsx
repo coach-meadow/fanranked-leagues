@@ -11,11 +11,15 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { offerMatches, type PosGroup } from "@shared/hosted/tradeBlockMatch";
-import { SmallButton, Loading, LoadError, BigButton, HIT, posList, ordinal } from "./AppShell";
+import { Avatar, SmallButton, Loading, LoadError, BigButton, HIT, posList, ordinal } from "./AppShell";
 import { Sheet, inputCls } from "./Sheet";
 import { PhonePlayerRow } from "./phoneRow";
 import { PlayerName } from "./PlayerCard";
-import { Card, CardHead } from "./DesktopShell";
+import { Card, CardHead, DeskTable, type DeskSort } from "./DesktopShell";
+import { Segmented, useFramePad, useLeagueFrame } from "./leagueFrame";
+import { TeamRow } from "./teamRows";
+import { teamInitials } from "./teamInitials";
+import { nextBlockSort, sortBlockRows } from "./tradeBlockSort";
 import { useOptimisticAction } from "./useOptimisticAction";
 import { exactKey, setTradeBlock } from "./optimistic";
 import { setPending } from "./pending";
@@ -31,15 +35,18 @@ const BAND = 4;
 const moneyDiff = (d: number) => (d > 0 ? `+$${d.toFixed(1)}` : d < 0 ? `−$${Math.abs(d).toFixed(1)}` : "$0.0");
 const posLine = (p: any) => [(p?.positions ?? []).join("/"), p?.team].filter(Boolean).join(", ");
 
-type TradeBlockProps = { leagueId: string; myFranchiseId: string | null; franchises: { id: string; name: string }[]; compact?: boolean; seasonYear?: number; isCommissioner?: boolean; settings?: any; /** When given, Offer opens the trade table right here; otherwise it hands off to the trades panel. */ ctx?: PanelCtx };
+type TradeBlockProps = { leagueId: string; myFranchiseId: string | null; franchises: { id: string; name: string }[]; compact?: boolean; seasonYear?: number; isCommissioner?: boolean; settings?: any; /** When given, Offer opens the trade table right here; otherwise it hands off to the trades panel. */ ctx?: PanelCtx; /** The League tab: a team's name opens that team. */ onTeam?: (id: string) => void; /** The phone's Trade Block screen: a row a player, sorted by team or by value. */ phone?: boolean };
 
 /** A best ball league never trades (TRADE-1): one closed line in place of the block. Its own component so the body's hooks keep their order. */
 export function TradeBlockPanel(props: TradeBlockProps) {
-  if (bestBallLeagueOn(props.ctx?.settings ?? props.settings)) return <div className={`${props.compact ? "px-4" : "px-6"} py-3 text-[13px] text-muted-foreground`}>{BEST_BALL_MOVES_CLOSED}</div>;
+  const pad = useFramePad(props.compact ? "px-4" : "px-6");
+  if (bestBallLeagueOn(props.ctx?.settings ?? props.settings)) return <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>{BEST_BALL_MOVES_CLOSED}</div>;
   return <TradeBlockBody {...props} />;
 }
 
-function TradeBlockBody({ leagueId, myFranchiseId, franchises, compact = false, ctx, settings }: TradeBlockProps) {
+function TradeBlockBody({ leagueId, myFranchiseId, franchises, compact = false, ctx, settings, onTeam, phone = false }: TradeBlockProps) {
+  // The League tab draws the block in its column's frame: a table to sort, or the rail's rows, for all teams or one.
+  const framed = useLeagueFrame() !== null;
   const { toast } = useToast();
   // TRADE-1, TRADE-10: a closed window or a locked team says why instead of opening the trade table.
   const entryBlock = useTradeEntryBlock(leagueId, ctx?.settings ?? settings, myFranchiseId);
@@ -51,17 +58,20 @@ function TradeBlockBody({ leagueId, myFranchiseId, franchises, compact = false, 
   const [open, setOpen] = useState<string | null>(null);
   const [propose, setPropose] = useState<TradeInit | null>(null);
   const fname = (id: string) => franchises.find((f) => f.id === id)?.name ?? "A team";
-  const pad = compact ? "px-4" : "px-6";
+  const pad = useFramePad(compact ? "px-4" : "px-6");
+  const [team, setTeam] = useState("all");
+  const [sort, setSort] = useState<DeskSort>(phone ? { key: "team", dir: "asc" } : { key: "dollars", dir: "desc" });
   const season: number | null = data?.season ?? null;
   const dollarsHead = season ? `${season} $` : "$";
   const byId: Record<string, any> = data?.playersById ?? {};
   const blocks: Record<string, any> = data?.blocks ?? {};
   const myBlock = myFranchiseId ? blocks[myFranchiseId] : null;
   const myPlayers: string[] = myBlock?.players ?? [];
-  const rows = Object.entries(blocks)
+  const everyone = Object.entries(blocks)
     .filter(([fid]) => fid !== myFranchiseId)
     .flatMap(([fid, b]: [string, any]) => ((b.players ?? []) as string[]).map((id) => ({ id, fid, wants: String(b.wants ?? ""), note: String(b.note ?? ""), p: byId[id] })))
     .sort((a, b) => Number(b.p?.dollars ?? -1e9) - Number(a.p?.dollars ?? -1e9) || Number(a.p?.rank ?? 1e9) - Number(b.p?.rank ?? 1e9));
+  const rows = framed ? sortBlockRows(team === "all" ? everyone : everyone.filter((r) => r.fid === team), sort, fname) : everyone;
   const myRoster: any[] = mine.data?.roster ?? [];
   const myValues: Record<string, any> = mine.data?.values ?? {};
   const weakest = data?.myWeakest as { group: PosGroup; rank: number; teams: number } | null | undefined;
@@ -77,39 +87,128 @@ function TradeBlockBody({ leagueId, myFranchiseId, franchises, compact = false, 
     setPending({ kind: "trade", partner, playerId: get });
     globalThis.dispatchEvent(new CustomEvent("fr:open-trades"));
   };
+  // What the viewer could offer for one player: their own players near his season dollars, and the way to build their own.
+  const matchPanel = (r: (typeof everyone)[number]) => {
+    const res = offerMatches({ value: r.p?.dollars ?? null }, myRoster.map((p) => ({ playerId: p.playerId, positions: p.positions ?? [], value: myValues[p.playerId]?.dollars ?? null })), { band: BAND, skip: weakest?.group ?? null, wants: r.wants });
+    const nameOf = (id: string) => myRoster.find((p) => p.playerId === id);
+    return (
+      <div className={`${framed ? (compact ? "" : "mx-5 mt-2") : compact ? "mx-4" : "mx-6"} mb-3 overflow-hidden rounded-lg border border-border bg-card`}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-secondary/[0.05] px-3.5 py-2 text-[12.5px]">
+          <span className={framed ? "font-semibold text-secondary dark:text-foreground" : "rounded bg-secondary/10 px-1.5 py-0.5 text-[11px] font-bold text-secondary"}>Only You See This</span>
+          <span>Your players within ${BAND} of <b className="font-semibold">{r.p?.name ?? "him"} ({money(r.p?.dollars)})</b></span>
+        </div>
+        {mine.isLoading && <div className="px-3.5 py-3 text-[13px] text-muted-foreground">Loading your roster.</div>}
+        {!mine.isLoading && r.p?.dollars == null && <div className="px-3.5 py-3 text-[13px] text-muted-foreground">This player has no {season ?? "season"} value yet, so there is nothing to match.</div>}
+        {!mine.isLoading && r.p?.dollars != null && res.matches.length === 0 && <div className="px-3.5 py-3 text-[13px] text-muted-foreground">Nobody on your roster is within ${BAND} of him. Build your own offer instead.</div>}
+        {res.matches.map((m) => {
+          const p = nameOf(m.playerId);
+          const rk = myValues[m.playerId]?.rank ?? null;
+          return (
+            <div key={m.playerId} className={compact ? "grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 border-b border-border/60 px-3 py-2 text-[13px] last:border-b-0" : "grid grid-cols-[minmax(0,1.35fr)_56px_72px_64px_minmax(0,1fr)_84px] items-center gap-3 border-b border-border/60 px-3.5 py-2 text-[13px] last:border-b-0"}>
+              <div className="min-w-0"><div className="font-semibold">{p?.name ?? m.playerId}</div>{!compact && <div className="text-[12px] text-muted-foreground">{posLine(p)}</div>}</div>
+              {compact ? (
+                <>
+                  <SmallButton className="row-span-2" onClick={() => offer(r.fid, m.playerId, r.id)}>Offer</SmallButton>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground"><span>{posLine(p)}</span><span className="tabular-nums">{rankText(rk)} · {money(m.value)} ({moneyDiff(m.diff)})</span>{m.fills && m.group && <span className={framed ? "font-semibold text-primary" : "rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary"}>Fills {m.group}</span>}</div>
+                </>
+              ) : (
+                <>
+                  <div className="text-right tabular-nums text-muted-foreground">{rankText(rk)}</div>
+                  <div className="text-right font-semibold tabular-nums">{money(m.value)}</div>
+                  <div className="text-right text-[12px] font-semibold tabular-nums text-muted-foreground">{moneyDiff(m.diff)}</div>
+                  <div>{m.fills && m.group && <span className={framed ? "text-[12px] font-semibold text-primary" : "whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary"}>Fills Their Need: {m.group}</span>}</div>
+                  <div className="justify-self-end"><SmallButton size="xs" onClick={() => offer(r.fid, m.playerId, r.id)}>Offer</SmallButton></div>
+                </>
+              )}
+            </div>
+          );
+        })}
+        {(res.skipped.length > 0 || !compact) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-3.5 py-2 text-[12px] text-muted-foreground">
+            <span>{res.skipped.length > 0 && weakest ? `Left out: ${res.skipped.map((m) => `${nameOf(m.playerId)?.name ?? m.playerId} (${money(m.value)})`).join(", ")}. You rank ${ordinal(weakest.rank)} of ${weakest.teams} at ${weakest.group}.` : ""}</span>
+            <button type="button" className="font-semibold text-primary hover:underline" onClick={() => buildOwn(r.fid, r.id)}>Build a Different Offer <span aria-hidden>›</span></button>
+          </div>
+        )}
+      </div>
+    );
+  };
+  const offerKey = (r: { fid: string; id: string }) => `${r.fid}:${r.id}`;
   const grid = "grid-cols-[minmax(0,1.35fr)_56px_72px_minmax(0,1.25fr)_150px]";
 
   return (
     <div>
       {myFranchiseId && (
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-secondary/[0.04] ${pad} py-2.5`}>
-          <span className="text-sm font-semibold">Your Block</span>
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-secondary/[0.04] ${phone ? "px-2" : pad} py-2.5`}>
+          <span className={`font-semibold ${phone ? "text-[13px]" : "text-sm"}`}>Your Block</span>
           {/* Oct 5 2026: on the phone and in the rail the line takes its own row under the label and button; squeezed between them it ran to four lines. */}
-          <span className={`min-w-0 text-[13px] text-muted-foreground ${compact ? "order-3 basis-full" : "flex-1"}`}>
-            {myPlayers.length ? myPlayers.map((id) => byId[id]?.name ?? id).join(", ") : "Nobody from your team is on the block."}
+          <span className={`min-w-0 text-[13px] text-muted-foreground ${phone && !myPlayers.length ? "" : compact ? "order-3 basis-full" : "flex-1"}`}>
+            {myPlayers.length ? myPlayers.map((id) => byId[id]?.name ?? id).join(", ") : phone ? "Nobody yet" : "Nobody from your team is on the block."}
             {myBlock?.wants ? <span> Wants: {myBlock.wants}</span> : null}
           </span>
-          <SmallButton className={compact ? "ml-auto" : ""} variant={myPlayers.length ? "outline" : "primary"} onClick={() => setEditing(true)}>{myPlayers.length ? "Edit My Block" : "Put Players on the Block"}</SmallButton>
+          <SmallButton className={compact ? "ml-auto" : ""} variant={framed || myPlayers.length ? "outline" : "primary"} onClick={() => setEditing(true)}>{myPlayers.length ? "Edit My Block" : "Put Players on the Block"}</SmallButton>
         </div>
+      )}
+      {framed && (
+        <label className={`flex items-center gap-2 border-b border-border ${pad} py-2 text-[12px]`}>
+          <span className="font-semibold text-muted-foreground">Team</span>
+          <select value={team} onChange={(e) => { setTeam(e.target.value); setOpen(null); }} className="h-8 min-w-0 rounded-md border border-border bg-background px-2 text-[13px] font-semibold">
+            <option value="all">All Teams</option>
+            {franchises.filter((f) => f.id !== myFranchiseId).sort((a, b) => a.name.localeCompare(b.name)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+          {phone && <span className="ml-auto"><Segmented label="Sort by" items={[{ key: "team", label: "Team" }, { key: "dollars", label: "Value" }]} active={sort.key} onChange={(key) => setSort({ key, dir: key === "team" ? "asc" : "desc" })} /></span>}
+        </label>
       )}
       {isLoading && <Loading pad={pad} />}
       {error && <LoadError pad={pad} error={error} retry={() => refetch()} />}
-      {!isLoading && !error && rows.length === 0 && <div className={`${pad} py-4 text-[13px] text-muted-foreground`}>No players on the block yet.</div>}
-      {!compact && rows.length > 0 && (
+      {!isLoading && !error && rows.length === 0 && <div className={`${pad} py-4 text-[13px] text-muted-foreground`}>{framed && team !== "all" ? `${fname(team)} has nobody on the block.` : "No players on the block yet."}</div>}
+      {framed && !compact && rows.length > 0 && (
+        <DeskTable sort={sort} onSort={(key) => setSort((s) => nextBlockSort(s, key))}
+          cols={[{ key: "player", label: "Player" }, { key: "team", label: "Team" }, { key: "wants", label: "Wants" }, { key: "dollars", label: dollarsHead, align: "r" }, ...(myFranchiseId ? [{ key: "act", label: "", align: "r" as const, noSort: true }] : [])]}
+          rows={rows.map((r) => {
+            const isOpen = open === offerKey(r);
+            return {
+              key: offerKey(r), after: isOpen ? matchPanel(r) : undefined,
+              cells: {
+                player: <span className="inline-flex items-center gap-1.5"><span className="font-semibold text-primary"><PlayerName id={r.id} name={r.p?.name ?? r.id} /></span><span className="text-[12px] text-muted-foreground">{posList(r.p?.positions).join(", ")}</span>{r.p?.team && <TeamBadge team={r.p.team} />}</span>,
+                team: onTeam ? <button type="button" onClick={() => onTeam(r.fid)} className="text-left hover:underline">{fname(r.fid)}</button> : fname(r.fid),
+                wants: <span className="block min-w-[110px] whitespace-normal">{r.wants || r.note}{r.wants && r.note ? <span className="block text-[12px] text-muted-foreground">{r.note}</span> : null}</span>,
+                dollars: <b className="font-bold">{money(r.p?.dollars)}</b>,
+                act: <SmallButton size="xs" variant={isOpen ? "navy" : "outline"} onClick={() => setOpen(isOpen ? null : offerKey(r))}>{isOpen ? "Close" : "Make Offer"}</SmallButton>,
+              },
+            };
+          })} />
+      )}
+      {!framed && !compact && rows.length > 0 && (
         <div className={`grid ${grid} gap-3.5 border-b border-border ${pad} py-2 text-[11.5px] font-semibold text-muted-foreground`}>
           <span>Player</span><span className="text-right">Rank</span><span className="text-right">{dollarsHead}</span><span>Shopped By</span><span />
         </div>
       )}
-      {rows.map((r) => {
+      {phone && rows.map((r) => {
+        const isOpen = open === offerKey(r);
+        const about = [fname(r.fid), r.wants ? `wants ${r.wants}` : r.note].filter(Boolean).join(", ");
+        return (
+          <div key={offerKey(r)} data-testid="phone-block-row">
+            <TeamRow>
+              <Avatar text={teamInitials(fname(r.fid))} src={ctx?.franchises.find((f) => f.id === r.fid)?.logoUrl} size={32} title={fname(r.fid)} teamId={r.fid} />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-1.5"><span className="font-semibold text-primary"><PlayerName id={r.id} name={r.p?.name ?? r.id} noTouchTarget /></span><span className="text-[12px] text-muted-foreground">{posList(r.p?.positions).join(", ")}</span>{r.p?.team && <TeamBadge team={r.p.team} />}</span>
+                <span className="mt-0.5 block text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{about}</span>
+              </span>
+              <b className="shrink-0 font-bold tabular-nums">{money(r.p?.dollars)}</b>
+              {myFranchiseId && <SmallButton size="xs" variant={isOpen ? "navy" : "outline"} onClick={() => setOpen(isOpen ? null : offerKey(r))}>{isOpen ? "Close" : "Offer"}</SmallButton>}
+            </TeamRow>
+            {isOpen && matchPanel(r)}
+          </div>
+        );
+      })}
+      {(!framed || compact) && !phone && rows.map((r) => {
         const isOpen = open === `${r.fid}:${r.id}`;
-        const res = isOpen ? offerMatches({ value: r.p?.dollars ?? null }, myRoster.map((p) => ({ playerId: p.playerId, positions: p.positions ?? [], value: myValues[p.playerId]?.dollars ?? null })), { band: BAND, skip: weakest?.group ?? null, wants: r.wants }) : null;
-        const nameOf = (id: string) => myRoster.find((p) => p.playerId === id);
         const toggle = myFranchiseId ? <SmallButton size={compact ? "sm" : "xs"} variant={isOpen ? "navy" : "outline"} className={compact ? "w-full" : ""} onClick={() => setOpen(isOpen ? null : `${r.fid}:${r.id}`)}>{isOpen ? "Hide Offers" : "What I Could Offer"}</SmallButton> : null;
         return (
           <div key={`${r.fid}:${r.id}`} className={`border-b border-border/70 ${isOpen ? "bg-muted/30" : ""}`}>
             {compact ? (
               <div className={`grid gap-1.5 ${pad} py-3`}>
-                <div className="flex items-baseline gap-2"><span className="font-semibold text-primary">{r.p?.name ?? r.id}</span><span className="text-[12px] text-muted-foreground">{posLine(r.p)}</span><span className="ml-auto text-right tabular-nums"><span className="text-[12px] text-muted-foreground">{rankText(r.p?.rank)} </span><b className="font-bold">{money(r.p?.dollars)}</b></span></div>
+                <div className="flex items-baseline gap-2"><span className="font-semibold text-primary">{framed ? <PlayerName id={r.id} name={r.p?.name ?? r.id} /> : r.p?.name ?? r.id}</span><span className="text-[12px] text-muted-foreground">{posLine(r.p)}</span><span className="ml-auto text-right tabular-nums"><span className="text-[12px] text-muted-foreground">{rankText(r.p?.rank)} </span><b className="font-bold">{money(r.p?.dollars)}</b></span></div>
                 <div className="text-[12px] text-muted-foreground"><span className="font-semibold text-foreground">{fname(r.fid)}</span>{r.wants ? `. Wants ${r.wants}` : ""}</div>
                 {toggle}
               </div>
@@ -122,46 +221,7 @@ function TradeBlockBody({ leagueId, myFranchiseId, franchises, compact = false, 
                 <div className="justify-self-end">{toggle}</div>
               </div>
             )}
-            {isOpen && res && (
-              <div className={`${compact ? "mx-4" : "mx-6"} mb-3 overflow-hidden rounded-lg border border-border bg-card`}>
-                <div className="flex flex-wrap items-center gap-2 border-b border-border bg-secondary/[0.05] px-3.5 py-2 text-[12.5px]">
-                  <span className="rounded bg-secondary/10 px-1.5 py-0.5 text-[11px] font-bold text-secondary">Only You See This</span>
-                  <span>Your players within ${BAND} of <b className="font-semibold">{r.p?.name ?? "him"} ({money(r.p?.dollars)})</b></span>
-                </div>
-                {mine.isLoading && <div className="px-3.5 py-3 text-[13px] text-muted-foreground">Loading your roster.</div>}
-                {!mine.isLoading && r.p?.dollars == null && <div className="px-3.5 py-3 text-[13px] text-muted-foreground">This player has no {season ?? "season"} value yet, so there is nothing to match.</div>}
-                {!mine.isLoading && r.p?.dollars != null && res.matches.length === 0 && <div className="px-3.5 py-3 text-[13px] text-muted-foreground">Nobody on your roster is within ${BAND} of him. Build your own offer instead.</div>}
-                {res.matches.map((m) => {
-                  const p = nameOf(m.playerId);
-                  const rk = myValues[m.playerId]?.rank ?? null;
-                  return (
-                    <div key={m.playerId} className={compact ? "grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 border-b border-border/60 px-3 py-2 text-[13px] last:border-b-0" : "grid grid-cols-[minmax(0,1.35fr)_56px_72px_64px_minmax(0,1fr)_84px] items-center gap-3 border-b border-border/60 px-3.5 py-2 text-[13px] last:border-b-0"}>
-                      <div className="min-w-0"><div className="font-semibold">{p?.name ?? m.playerId}</div>{!compact && <div className="text-[12px] text-muted-foreground">{posLine(p)}</div>}</div>
-                      {compact ? (
-                        <>
-                          <SmallButton className="row-span-2" onClick={() => offer(r.fid, m.playerId, r.id)}>Offer</SmallButton>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground"><span>{posLine(p)}</span><span className="tabular-nums">{rankText(rk)} · {money(m.value)} ({moneyDiff(m.diff)})</span>{m.fills && m.group && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">Fills {m.group}</span>}</div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="text-right tabular-nums text-muted-foreground">{rankText(rk)}</div>
-                          <div className="text-right font-semibold tabular-nums">{money(m.value)}</div>
-                          <div className="text-right text-[12px] font-semibold tabular-nums text-muted-foreground">{moneyDiff(m.diff)}</div>
-                          <div>{m.fills && m.group && <span className="whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">Fills Their Need: {m.group}</span>}</div>
-                          <div className="justify-self-end"><SmallButton size="xs" onClick={() => offer(r.fid, m.playerId, r.id)}>Offer</SmallButton></div>
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-                {(res.skipped.length > 0 || !compact) && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-3.5 py-2 text-[12px] text-muted-foreground">
-                    <span>{res.skipped.length > 0 && weakest ? `Left out: ${res.skipped.map((m) => `${nameOf(m.playerId)?.name ?? m.playerId} (${money(m.value)})`).join(", ")}. You rank ${ordinal(weakest.rank)} of ${weakest.teams} at ${weakest.group}.` : ""}</span>
-                    <button type="button" className="font-semibold text-primary hover:underline" onClick={() => buildOwn(r.fid, r.id)}>Build a Different Offer <span aria-hidden>›</span></button>
-                  </div>
-                )}
-              </div>
-            )}
+            {isOpen && matchPanel(r)}
           </div>
         );
       })}

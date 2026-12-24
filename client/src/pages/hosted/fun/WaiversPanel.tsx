@@ -8,7 +8,7 @@
  * a claim may carry up to two alternate drops, and the commissioner adjusts
  * a team's FAAB.
  */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { PlayerName } from "./PlayerCard";
 import { invalidateLeague } from "./leagueKeys";
@@ -17,26 +17,34 @@ import { exactKey, reorderClaims, addPendingClaim } from "./optimistic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ToolLineSlot, useToolToast, useToolUndo } from "./ToolLine";
 import { apiRequest } from "@/lib/queryClient";
-import { SmallButton, Loading, LoadError, fmtMoney, fmtWhenEt, BigButton, SheetActions, UP, DOWN } from "./AppShell";
+import { Avatar, FOCUS, posList, SmallButton, Loading, LoadError, fmtMoney, fmtWhenEt, BigButton, SheetActions, UP, DOWN } from "./AppShell";
 import { Sheet, Field, Select, inputCls, inputErrCls, smallInputCls, errMsg } from "./Sheet";
-import { bidLeftShort, bidLeftText, claimHasBid, claimsDecidedByRun, faabBudgetOf, claimPoolLabel, claimSheetMode, claimStatusLabel, faabClaimLine, highBidsInOrder, requiredDropProblem, usesFaab, waiverListOf, waiverOrderShown, waiverSystemsLine, stepClaimOrder, FREE_AGENT_NOTE, type BidLimit } from "@shared/hosted/waivers";
+import { bidLeftShort, bidLeftText, claimHasBid, claimsDecidedByRun, faabBudgetOf, claimPoolLabel, claimSheetMode, claimStatusLabel, faabClaimLine, highBidsInOrder, requiredDropProblem, usesFaab, waiverListOf, waiverOrderShown, waiverSystemsLine, splitSystems, stepClaimOrder, FREE_AGENT_NOTE, type BidLimit } from "@shared/hosted/waivers";
 import { bestBallLeagueOn, BEST_BALL_MOVES_CLOSED } from "@shared/hosted/bestBallLeague";
 import { MAX_ALT_DROPS, claimOrderOf, maxAddsCap, type ClaimGroup } from "@shared/hosted/claimGroups";
 import { SETTINGS_HELP } from "@shared/hosted/settingsHelp";
 import { livePicks, clampGroupMax } from "./groupPicks";
 import type { PanelCtx } from "./TradesPanel";
+import { FrameBand, HoverPop, InfoPop, useFramePad, useLeagueFrame } from "./leagueFrame";
+import { teamInitials } from "./teamInitials";
+import { TeamBadge } from "@/components/ui/team-badge";
+import { claimDays, leagueClaimHistory, type ClaimContest } from "@shared/hosted/claimHistory";
+import { fmtIsoMonthDay } from "@shared/hosted/etTime";
 import { claimReceipt } from "./AddFromTeam";
 import { ClaimRowActions, EditClaimSheet, droppable } from "./PendingMoves";
 import { errCode } from "@/lib/errMsg";
 import { INSTANT_NOTE, WON_NOTE, isQueuedNote } from "@shared/hosted/waivers";
 import { FAAB_ADJUST_WORDS, faabAdjustAmountOk, faabAdjustUndo, faabLeftLine, waiverTools } from "@shared/hosted/commishTools";
 
+type WaiversPanelProps = { ctx: PanelCtx; compact?: boolean; /** The League tab: a team's picture opens that team. */ onTeam?: (id: string) => void };
+
 /**
  * A best ball league makes no moves (W018): one closed line for every place the panel renders, and no waivers query.
  * The gate is its own component so the body's hooks always run in the same order.
  */
-export function WaiversPanel(props: { ctx: PanelCtx; compact?: boolean }) {
-  if (bestBallLeagueOn(props.ctx.settings)) return <div className={`${props.compact ? "px-4" : "px-6"} py-3 text-[13px] text-muted-foreground`}>{BEST_BALL_MOVES_CLOSED}</div>;
+export function WaiversPanel(props: WaiversPanelProps) {
+  const pad = useFramePad(props.compact ? "px-4" : "px-6");
+  if (bestBallLeagueOn(props.ctx.settings)) return <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>{BEST_BALL_MOVES_CLOSED}</div>;
   return <WaiversPanelBody {...props} />;
 }
 
@@ -142,22 +150,36 @@ export function useWaiversPanel(ctx: PanelCtx) {
   return { claims, qc, key, data, isLoading, error, refetch, claiming, setClaiming, ordering, setOrdering, adjusting, setAdjusting, editing, setEditing, busy, fname, ws, process, all, tools, minePending, otherPending, history, dragId, setDragId, saveOrder, moveClaim, dropOn, myGroups, altDrops, groupOf, picked, setPicked, groupName, setGroupName, groupMax, setGroupMax, togglePick, makeGroup, ungroup, setMax };
 }
 
-function WaiversPanelBody({ ctx, compact = false }: { ctx: PanelCtx; compact?: boolean }) {
+function WaiversPanelBody({ ctx, compact = false, onTeam }: WaiversPanelProps) {
   const { claims, data, isLoading, error, refetch, claiming, setClaiming, ordering, setOrdering, adjusting, setAdjusting, editing, setEditing, busy, fname, ws, process, tools, minePending, history, dragId, setDragId, moveClaim, dropOn, myGroups, altDrops, groupOf, picked, setPicked, groupName, setGroupName, groupMax, setGroupMax, togglePick, makeGroup, ungroup, setMax } = useWaiversPanel(ctx);
-  const pad = compact ? "px-4" : "px-6";
+  // The desktop League tab's frames draw what is left to bid large and the claims by date.
+  const framed = useLeagueFrame() !== null;
+  const pad = useFramePad(compact ? "px-4" : "px-6");
   // Adds and claims closed (Offseason Mode): the server's sentence stands in for the claim button, and no run is named.
   const addsClosed: string | null = data?.addsClosed ?? null;
+  const buttons = (
+    <>
+      {ctx.isCommissioner && tools.faab && <SmallButton variant="outline" onClick={() => setAdjusting(true)}>Adjust FAAB</SmallButton>}
+      {/* WAIV-20: a first-come league still holds claims on dropped and cut players, so Process Claims shows whenever one is pending. */}
+      {ctx.isCommissioner && tools.run && <SmallButton variant="outline" disabled={busy} onClick={process}>Process Claims</SmallButton>}
+      {ctx.myFranchiseId && !addsClosed && <SmallButton onClick={() => setClaiming(true)}>{ws?.mode === "continual" ? "Add a Player" : "Claim a Player"}</SmallButton>}
+    </>
+  );
   return (
     <div>
-      <div className={`flex flex-wrap items-center justify-between gap-2 ${pad} py-2`}>
-        <span className={`text-[11px] text-muted-foreground ${compact ? "basis-full" : ""}`}>{ws ? `${waiverSystemsLine(ws)}${data?.waivers?.nextRunAt ? ` · next run ${fmtWhenEt(data.waivers.nextRunAt)}` : ""}${usesFaab(ws) && data?.faabRemaining != null ? ` · ${bidLeftText(data.faabRemaining, data.bidLimit)}` : ""}` : ""}</span>
-        <span className="flex gap-1.5">
-          {ctx.isCommissioner && tools.faab && <SmallButton variant="outline" onClick={() => setAdjusting(true)}>Adjust FAAB</SmallButton>}
-          {/* WAIV-20: a first-come league still holds claims on dropped and cut players, so Process Claims shows whenever one is pending. */}
-          {ctx.isCommissioner && tools.run && <SmallButton variant="outline" disabled={busy} onClick={process}>Process Claims</SmallButton>}
-          {ctx.myFranchiseId && !addsClosed && <SmallButton onClick={() => setClaiming(true)}>{ws?.mode === "continual" ? "Add a Player" : "Claim a Player"}</SmallButton>}
-        </span>
-      </div>
+      {framed ? (
+        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 ${pad} py-3.5`}>
+          {ws && <BidLeft ws={ws} data={data} />}
+          <span className="flex flex-wrap gap-1.5">{buttons}</span>
+        </div>
+      ) : (
+        <div className={`flex flex-wrap items-center justify-between gap-2 ${pad} py-2`}>
+          <span className={`text-[11px] text-muted-foreground ${compact ? "basis-full" : ""}`}>{ws ? `${waiverSystemsLine(ws)}${data?.waivers?.nextRunAt ? ` · next run ${fmtWhenEt(data.waivers.nextRunAt)}` : ""}${usesFaab(ws) && data?.faabRemaining != null ? ` · ${bidLeftText(data.faabRemaining, data.bidLimit)}` : ""}` : ""}</span>
+          <span className="flex gap-1.5">
+            {buttons}
+          </span>
+        </div>
+      )}
       {addsClosed && <div className={`${pad} pb-2 text-[13px] text-muted-foreground`}>{addsClosed}</div>}
       {/* Open pickups after the run: where the window stands, in the server's words. */}
       {data?.waivers?.openPickups?.line && <div className={`${pad} pb-2 text-[11px] text-muted-foreground`}>{data.waivers.openPickups.line}</div>}
@@ -174,8 +196,9 @@ function WaiversPanelBody({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
       )}
       {isLoading && <Loading pad={pad} />}
       {error && <LoadError pad={pad} error={error} retry={() => refetch()} />}
-      {!isLoading && !error && claims.length === 0 && history.length === 0 && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No claims yet.</div>}
-      {minePending.length > 1 && <div className={`${pad} pb-1 text-[11px] text-muted-foreground`}>Your claims are decided in this order. Drag a row, or use the arrows. Tick two or more to group them: once a group wins its Most Adds, the rest of it is skipped.</div>}
+      {!isLoading && !error && claims.length === 0 && !framed && history.length === 0 && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No claims yet.</div>}
+      {framed && claims.length > 0 && <FrameBand className="border-t">Pending Claims{minePending.length > 1 && <InfoPop label="How your claims are decided">{ORDER_HELP}</InfoPop>}</FrameBand>}
+      {!framed && minePending.length > 1 && <div className={`${pad} pb-1 text-[11px] text-muted-foreground`}>{ORDER_HELP}</div>}
       {picked.length >= 2 && (
         <div className={`flex flex-wrap items-end gap-2 ${pad} pb-2`}>
           {/* Field wires each label to its box (W028), so the (i) never takes the label's click or name, and the two rows line up. */}
@@ -226,7 +249,7 @@ function WaiversPanelBody({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
       {/* Show Pending High Bids: the top bid on each player with a claim in, as the server read it from every team's claims. */}
       {Object.keys(data?.highBids ?? {}).length > 0 && (
         <>
-          <div className={`${pad} pb-1 pt-3 text-[11px] font-bold text-muted-foreground`}>Pending High Bids</div>
+          {framed ? <FrameBand className="border-t">Pending High Bids</FrameBand> : <div className={`${pad} pb-1 pt-3 text-[11px] font-bold text-muted-foreground`}>Pending High Bids</div>}
           {highBidsInOrder(data.highBids as Record<string, { bid: number; franchiseId: string; team: string }>).map(([id, high], i) => (
             <div key={id} className={`grid min-h-[40px] items-center gap-3 border-b border-border/70 ${pad} py-1.5 ${i % 2 === 1 ? "bg-card" : ""}`} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
               <div className="min-w-0">
@@ -238,7 +261,8 @@ function WaiversPanelBody({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
           ))}
         </>
       )}
-      {history.length > 0 && (
+      {framed && !isLoading && !error && <ClaimsByDate ctx={ctx} data={data} ws={ws} fname={fname} pad={pad} pending={claims.length > 0} onTeam={onTeam} />}
+      {!framed && history.length > 0 && (
         <>
           <div className={`${pad} pb-1 pt-3 text-[11px] font-bold text-muted-foreground`}>Claim History</div>
           <ClaimHistoryRows rows={history} data={data} ws={ws} fname={fname} pad={pad} />
@@ -249,6 +273,87 @@ function WaiversPanelBody({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
       {editing && <EditClaimSheet leagueId={ctx.leagueId} franchiseId={editing.franchiseId} claim={editing} faab={!!ws && claimHasBid(ws, editing) && editing.note !== INSTANT_NOTE} minBid={Number(ws?.minBid ?? 0)} faabLeft={editing.franchiseId === ctx.myFranchiseId ? data?.faabRemaining ?? null : null} bidLimit={data?.bidLimit} playerName={data?.playersById?.[editing.playerId]?.name ?? editing.playerId} alts={altDrops[editing.id] ?? []} onClose={() => setEditing(null)} />}
       {claiming && <ClaimSheet ctx={ctx} leagueMode={ws?.mode ?? "faab"} waivers={data?.waivers ?? null} minBid={ws?.minBid ?? 0} faab={data?.faabRemaining ?? null} bidLimit={data?.bidLimit} highBids={data?.highBids ?? null} dropRequired={!!ws?.requireDrop} onClose={() => setClaiming(false)} />}
     </div>
+  );
+}
+
+/** What the viewer's order and the tick boxes on his pending claims do. */
+const ORDER_HELP = "Your claims are decided in this order. Drag a row, or use the arrows. Tick two or more to group them: once a group wins its Most Adds, the rest of it is skipped.";
+
+/** The League tab's Waivers head: what is left to bid, large, over the next run. A league that bids nothing names its system. */
+function BidLeft({ ws, data }: { ws: any; data: any }) {
+  const left: number | null = usesFaab(ws) ? data?.faabRemaining ?? null : null;
+  const next = data?.waivers?.nextRunAt ? `Next run ${fmtWhenEt(data.waivers.nextRunAt)}` : null;
+  return (
+    <div className="min-w-0 text-[12px] text-muted-foreground">
+      <div className="flex items-baseline gap-1.5">
+        {left != null ? <><span className="font-display text-[34px] leading-none text-secondary dark:text-foreground">{fmtMoney(left)}</span>{data.bidLimit === "cap_room" ? "of cap room" : "FAAB left"}</> : <span className="text-[13px] font-semibold text-foreground">{waiverSystemsLine(ws)}</span>}
+      </div>
+      {/* A league on two systems says which decides what; on FAAB alone the number has said it. */}
+      {left != null && splitSystems(ws) && <div className="mt-1">{waiverSystemsLine(ws)}</div>}
+      {next && <div className="mt-1">{next}</div>}
+    </div>
+  );
+}
+
+const CLAIMS_SHOWN = 10;
+/** Decided claims under the day they were decided, newest first, from every team the viewer may read (claimHistory.ts). */
+function ClaimsByDate({ ctx, data, ws, fname, pad, pending, onTeam }: { ctx: PanelCtx; data: any; ws: any; fname: (id: string) => string; pad: string; pending: boolean; onTeam?: (id: string) => void }) {
+  const [all, setAll] = useState(false);
+  const ledger = useQuery<any>({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/transactions`], enabled: !ctx.isCommissioner });
+  const rows = leagueClaimHistory({ claims: data?.claims ?? [], ledger: ledger.data?.transactions ?? [], mine: ctx.myFranchiseId, isCommissioner: ctx.isCommissioner });
+  if (!rows.length) return pending || ledger.isLoading ? null : <div className={`${pad} pb-3 text-[13px] text-muted-foreground`}>No claims yet.</div>;
+  const names: Record<string, string> = Object.assign({}, ...(ledger.data?.transactions ?? []).map((t: any) => t.payload?.names ?? {}));
+  // Who bid on each player, as the server lets this viewer read it; a server that sends none leaves the column out.
+  const contests: ClaimContest[] = data?.contests ?? [];
+  const contestOf = new Map(contests.flatMap((c) => c.ids.map((id) => [id, c] as const)));
+  const team = (id: string) => {
+    const pic = <Avatar text={teamInitials(fname(id))} src={ctx.franchises.find((f) => f.id === id)?.logoUrl} size={24} textSize={9} teamId={id} title={fname(id)} />;
+    return onTeam ? <button type="button" data-no-touch-target="" aria-label={fname(id)} onClick={() => onTeam(id)} className={`rounded-full ${FOCUS}`}>{pic}</button> : pic;
+  };
+  return (
+    <div className="border-t border-border text-[13px]">
+      {claimDays(all ? rows : rows.slice(0, CLAIMS_SHOWN)).map((d) => (
+        <div key={d.day}>
+          <FrameBand>{fmtIsoMonthDay(d.day)}</FrameBand>
+          {d.claims.map((c) => {
+            const p = data?.playersById?.[c.playerId] ?? ledger.data?.players?.[c.playerId];
+            return (
+              <div key={c.id} className={`flex items-center gap-2.5 border-b border-border/70 py-[7px] ${pad}`}>
+                {team(c.franchiseId)}
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-1.5"><span className="whitespace-nowrap font-semibold text-primary"><PlayerName id={c.playerId} name={p?.name ?? names[c.playerId] ?? "A player"} noTouchTarget /></span><span className="text-[12px] text-muted-foreground">{posList(p?.positions).join(", ")}</span>{p?.team && <TeamBadge team={p.team} />}</span>
+                  {c.note && <span className="block text-[12px] text-muted-foreground">{c.note}</span>}
+                </span>
+                {contestOf.has(c.id) && <Bidders contest={contestOf.get(c.id)!} player={p?.name ?? names[c.playerId] ?? "this player"} fname={fname} />}
+                <span className={c.status === "won" ? "font-semibold text-primary" : "text-muted-foreground"}>{claimStatusLabel(c.status)}</span>
+                {ws && usesFaab(ws) && <span className="min-w-[34px] text-right font-bold tabular-nums">{claimHasBid(ws, c) && c.bid != null ? fmtMoney(Number(c.bid)) : ""}</span>}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {rows.length > CLAIMS_SHOWN && <div className={`${pad} py-2`}><button type="button" onClick={() => setAll(!all)} className={`text-[12px] font-semibold text-primary hover:underline ${FOCUS}`}>{all ? "Show Fewer" : `All ${rows.length} Claims`} <span aria-hidden>{all ? "‹" : "›"}</span></button></div>}
+    </div>
+  );
+}
+
+/** How many teams went for a player, and on hover, focus or a tap, which teams and what each bid. */
+function Bidders({ contest: { bidders }, player, fname }: { contest: ClaimContest; player: string; fname: (id: string) => string }) {
+  const count = `${bidders.length} ${bidders.some((b) => b.bid != null) ? "Bid" : "Claim"}${bidders.length === 1 ? "" : "s"}`;
+  return (
+    <span className="shrink-0 text-[12px] text-muted-foreground">
+      <HoverPop trigger={count} label={`${count} for ${player}`}>
+        <div className="grid grid-cols-[auto_auto_auto] items-baseline gap-x-4 gap-y-1">
+          {bidders.map((b) => (
+            <Fragment key={b.franchiseId}>
+              <span className={b.status === "won" ? "font-semibold" : ""}>{fname(b.franchiseId)}</span>
+              <span className={`text-[12px] ${b.status === "won" ? "font-semibold text-primary" : "text-muted-foreground"}`}>{claimStatusLabel(b.status)}</span>
+              <span className="text-right font-bold tabular-nums">{b.bid != null ? fmtMoney(b.bid) : ""}</span>
+            </Fragment>
+          ))}
+        </div>
+      </HoverPop>
+    </span>
   );
 }
 

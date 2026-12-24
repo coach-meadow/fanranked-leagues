@@ -9,7 +9,7 @@
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { leagueNoticePath } from "@shared/hosted/funRules";
-import { chatAuthorName, chatBody, chatImagePath, mentionTargets, mentionText, withReaction, isLeagueChatReaction, type ChatReactions } from "@shared/hosted/leagueChat";
+import { authorTeam, chatAuthorName, chatBody, chatImagePath, mentionTargets, mentionText, withReaction, isLeagueChatReaction, type ChatReactions } from "@shared/hosted/leagueChat";
 import { hostedLeagueChat } from "@shared/models/hostedLeagueChat";
 import { hostedFranchises, hostedLeagues, hostedNotifications } from "@shared/models/hostedLeagues";
 import { commissionerUserIds } from "@shared/hosted/commissioners";
@@ -17,7 +17,7 @@ import { assertChatClean, blockersAmong, notHidden } from "./chatSafety";
 import { channelsReady, chatScope, maySeeLine, postTarget, type ChannelReader } from "./chatChannels";
 import { assertMayPost } from "./chatSuspension";
 import { discordInBackground, mirrorChat, mirrorChatReaction } from "./discord";
-import { unmatchedAuthors } from "../discord/memberMatch";
+import { savedMatches, unmatchedAuthors } from "../discord/memberMatch";
 import { type HostedDb } from "./core/db";
 import { DraftEngineError } from "./core/errors";
 import type { Membership } from "./membership";
@@ -46,7 +46,7 @@ export interface ChatReplyTo { id: string; displayName: string | null; body: str
  * A message as the chat reads it. `reactions` and `source` only where the database has them; `channelId` (null for a
  * main channel line) and `replyToId` after migration 0125. `replyTo` is filled by withReplies.
  */
-export interface ChatRow { id: string; leagueId: string; userId: string; displayName: string | null; body: string; createdAt: Date; reactions?: ChatReactions; source?: string | null; channelId?: string | null; replyToId?: string | null; replyTo?: ChatReplyTo | null; /** Written in Discord by a member nobody has matched to a team (server/discord/memberMatch.ts). */ unmatched?: boolean }
+export interface ChatRow { id: string; leagueId: string; userId: string; displayName: string | null; body: string; createdAt: Date; reactions?: ChatReactions; source?: string | null; channelId?: string | null; replyToId?: string | null; replyTo?: ChatReplyTo | null; /** Written in Discord by a member nobody has matched to a team (server/discord/memberMatch.ts). */ unmatched?: boolean; /** The author's team, where the read was given the league's teams (withAuthorTeams); null for anyone with none. */ franchiseId?: string | null }
 
 /** How many lines one read of the website's chat returns: the newest ones. */
 export const CHAT_READ_LIMIT = 200;
@@ -54,9 +54,10 @@ export const CHAT_READ_LIMIT = 200;
 /**
  * The website's read: the newest CHAT_READ_LIMIT lines this member may see, oldest first, without the lines of anyone
  * in `hidden` (the reader's blocks), each reply carrying the line it answers. `channelId` narrows it to one channel
- * (chatChannels.ts chatScope); without one it is the whole chat, as it was before channels.
+ * (chatChannels.ts chatScope); without one it is the whole chat, as it was before channels. Read with the league's
+ * teams, each line names its author's team, so the chat can show the team's picture.
  */
-export async function leagueChatRead(db: HostedDb, m: ChannelReader, opts: { channelId?: unknown; hidden?: ReadonlySet<string> } = {}): Promise<ChatRow[]> {
+export async function leagueChatRead(db: HostedDb, m: ChannelReader & { franchises?: Membership["franchises"] }, opts: { channelId?: unknown; hidden?: ReadonlySet<string> } = {}): Promise<ChatRow[]> {
   const hidden = opts.hidden ?? new Set<string>();
   const scope = await chatScope(db, m, opts.channelId);
   const rows: ChatRow[] = await (db as any)
@@ -67,6 +68,7 @@ export async function leagueChatRead(db: HostedDb, m: ChannelReader, opts: { cha
     .limit(CHAT_READ_LIMIT);
   rows.reverse();
   await markUnmatched(db, m.league.id, rows);
+  if (m.franchises) await withAuthorTeams(db, m.league.id, rows, m.franchises);
   return rows.some((r) => r.replyToId) ? withReplies(db, m, rows, hidden) : rows;
 }
 
@@ -80,6 +82,16 @@ export async function markUnmatched<T extends ChatRow>(db: HostedDb, leagueId: s
   const loose = await unmatchedAuthors(db, leagueId, fromDiscord.map((r) => r.userId)).catch(() => new Set<string>());
   for (const r of fromDiscord) if (loose.has(r.userId)) r.unmatched = true;
   return rows;
+}
+
+/** Name each line's team: the author's (authorTeam), or the one the commissioner matched a Discord member to. FanRanked's lines have none. */
+async function withAuthorTeams(db: HostedDb, leagueId: string, rows: ChatRow[], franchises: Membership["franchises"]): Promise<void> {
+  const matches = rows.some((r) => r.userId.startsWith("discord:")) ? await savedMatches(db, leagueId).catch(() => null) : null;
+  const inLeague = new Set(franchises.map((f) => f.id));
+  for (const r of rows) {
+    const match = r.userId.startsWith("discord:") ? matches?.get(r.userId.slice("discord:".length)) : null;
+    r.franchiseId = authorTeam(r, franchises) ?? (match?.franchiseId && !match.notInLeague && inLeague.has(match.franchiseId) ? match.franchiseId : null);
+  }
 }
 
 /** How much of the answered line a reply quotes. */

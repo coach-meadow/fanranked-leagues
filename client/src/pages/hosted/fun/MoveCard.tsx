@@ -34,6 +34,10 @@ export interface MoveAsset {
   mlb?: string | null;
   /** The line under the name: "From Free Agents", "To Waivers", "Originally Team X" (League History adds a Fix link). */
   note?: ReactNode;
+  /** The same in a few words after "Added" or "Dropped", for the League tab's slim cards: "waivers $11", "free agents". */
+  how?: string | null;
+  /** A waiver claim's bid, "$11". */
+  bid?: string | null;
   /** A pick's round, for the chip. */
   round?: number | null;
   /** Right-aligned beside the name: what the asset earned (League History's trade cards). */
@@ -88,6 +92,7 @@ const KIND_CLS: Record<MoveKind, string> = {
 
 export const moveTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "");
 export const moveDay = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "Undated");
+export const moveDayShort = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Undated");
 const dayKey = (iso: string | null | undefined) => (iso ? new Date(iso).toDateString() : "");
 
 /** The MLB club as a small pill in its colors. */

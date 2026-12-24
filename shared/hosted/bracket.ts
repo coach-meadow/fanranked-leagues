@@ -23,6 +23,21 @@ export function playoffRoundName(round: number, teams: number): string {
   return round === 1 && byeCount(teams) > 0 && base === "Quarterfinals" ? "Round 1" : base;
 }
 
+/** Standard bracket slot order for a power-of-two field: [1] -> [1,2] ->
+ *  [1,4,2,3] -> [1,8,4,5,2,7,3,6]. Adjacent pairs are round-1 matches, and
+ *  pairing adjacent survivors reproduces the classic fixed bracket. */
+export function bracketSlots(fieldSize: number): number[] {
+  let size = 1;
+  while (size < fieldSize) size *= 2;
+  let slots = [1];
+  while (slots.length < size) {
+    const next: number[] = [];
+    for (const s of slots) next.push(s, 2 * slots.length + 1 - s);
+    slots = next;
+  }
+  return slots;
+}
+
 // ── Placement games ──────────────────────────────────────────────────────────
 
 /** settings.playoffs.placement: no placement games, one game for third, or a game for every place. */
@@ -306,4 +321,18 @@ export function playoffControls(b: PlayoffControlsInput): { showStart: boolean; 
     : currentFinal ? "This round is final. The job advances it overnight; advance now if you do not want to wait."
     : "Advance opens once every matchup in the round is final.";
   return { showStart: !started, canStart: !started && b.regularFinal, showAdvance: started && !b.champion, canAdvance: started && !b.champion && currentFinal, line };
+}
+
+/** The teams left in a bracket in the order the next round pairs them: by seed when the league reseeds, else by bracket slot. */
+export function orderEntrants<T>(left: readonly T[], reseed: boolean, keys: { seed: (t: T) => number; slot: (t: T) => number }): T[] {
+  const key = reseed ? keys.seed : keys.slot;
+  return [...left].sort((x, y) => key(x) - key(y));
+}
+
+/** That order as games: best against worst when the league reseeds (an odd team out, the best, gets the bye), else neighbours. */
+export function pairOrdered<T>(ordered: readonly T[], reseed: boolean): [T, T | null][] {
+  const byes: [T, T | null][] = reseed && ordered.length % 2 === 1 ? [[ordered[0], null]] : [];
+  const rest = ordered.slice(byes.length);
+  if (reseed) return [...byes, ...Array.from({ length: rest.length / 2 }, (_, i): [T, T | null] => [rest[i], rest[rest.length - 1 - i]])];
+  return Array.from({ length: Math.ceil(rest.length / 2) }, (_, i): [T, T | null] => [rest[2 * i], rest[2 * i + 1] ?? null]);
 }

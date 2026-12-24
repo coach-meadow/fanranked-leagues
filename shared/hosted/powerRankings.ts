@@ -90,3 +90,17 @@ export function powerRankings(teams: PowerTeamInput[]): PowerTeam[] {
   }).sort((a, b) => a.projected - b.projected);
 }
 
+/** What Contend or Rebuild ranks a team on. */
+export const WINDOW_STATS = ["rosterValue", "coreValue", "youthShare", "vetShare", "avgAge", "pickValue"] as const;
+export type WindowStat = (typeof WINDOW_STATS)[number];
+/** A team's rank in the league on each stat: the most is 1st, except that the younger roster leads on age and on the share 30 and over. Level teams share the better rank; null with no age. */
+export function windowRanks(teams: readonly Pick<PowerTeam, "franchiseId" | WindowStat>[], franchiseId: string): Record<WindowStat, number | null> | null {
+  const me = teams.find((t) => t.franchiseId === franchiseId);
+  if (!me) return null;
+  const rank = (k: WindowStat) => {
+    const mine = me[k];
+    if (mine == null) return null;
+    return 1 + teams.filter((t) => { const v = t[k]; return v != null && (k === "avgAge" || k === "vetShare" ? v < mine : v > mine); }).length;
+  };
+  return Object.fromEntries(WINDOW_STATS.map((k) => [k, rank(k)])) as Record<WindowStat, number | null>;
+}

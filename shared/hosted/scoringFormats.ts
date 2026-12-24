@@ -618,6 +618,17 @@ export function rotoCategoryRanks(categories: RotoLines, cats: readonly string[]
 }
 
 /**
+ * The same ranks with ties shared: teams paid the same points in a category hold the same place, and the next team's place
+ * counts every team ahead of it (1, 2, 2, 4).
+ */
+export function rotoSharedRanks(categories: RotoLines, cats: readonly string[]): Map<string, Map<string, { value: number | null; rank: number }>> {
+  return new Map(cats.map((c) => {
+    const lines = categories[c] ?? [];
+    return [c, new Map(lines.map((l) => [l.franchiseId, { value: l.value, rank: 1 + lines.filter((o) => o.points > l.points).length }]))];
+  }));
+}
+
+/**
  * Whether a rank in a category is worth marking on a roto board: the top three, or the bottom three once the field is
  * big enough (more than six teams) that the two groups cannot meet. Null for the middle.
  */

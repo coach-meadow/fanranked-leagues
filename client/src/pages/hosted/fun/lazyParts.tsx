@@ -62,6 +62,7 @@ export const TradesPanel = lazyPart(() => import("./TradesPanel"), "TradesPanel"
 export const WaiversPanel = lazyPart(() => import("./WaiversPanel"), "WaiversPanel", "panel");
 export const TradeBlockPanel = lazyPart(() => import("./TradeBlockPanel"), "TradeBlockPanel", "panel");
 export const CapSheet = lazyPart(() => import("./CapSheet"), "CapSheet", "panel");
+export const CapSheetCard = lazyPart(() => import("./CapSheetCard"), "CapSheetCard", "none");
 export const DraftHub = lazyPart(() => import("./DraftHub"), "DraftHub", "panel");
 export const DraftSetupPage = lazyPart(() => import("./DraftSetupPage"), "DraftSetupPage", "tab");
 export const SetupChecklist = lazyPart(() => import("./SetupChecklist"), "SetupChecklist", "none");
@@ -79,23 +80,40 @@ export const SeasonAwardsStrip = lazyPart(() => import("./RecordBook"), "SeasonA
 export const SeasonMarks = lazyPart(() => import("./RecordBook"), "SeasonMarks", "none");
 export const DuesPanel = lazyPart(() => import("./DuesPanel"), "DuesPanel", "panel");
 export const PicksBoard = lazyPart(() => import("./PicksBoard"), "PicksBoard", "panel");
+/** The desktop League tab's Dues, Draft Picks and Members cards; the phone draws the panels beside them. */
+export const DuesCard = lazyPart(() => import("./DuesCard"), "DuesCard", "panel");
+export const LeaguePicksGrid = lazyPart(() => import("./LeaguePicksGrid"), "LeaguePicksGrid", "panel");
+export const MembersCard = lazyPart(() => import("./MembersCard"), "MembersCard", "panel");
 export const PowerTable = lazyPart(() => import("./PowerPanel"), "PowerTable", "panel");
+export const PowerCard = lazyPart(() => import("./PowerPanel"), "PowerCard", "none");
 export const WindowCard = lazyPart(() => import("./PowerPanel"), "WindowCard", "panel");
+/** The desktop League tab's Playoff Odds and Contend or Rebuild; the phone and the team page draw WindowCard. */
+export const PlayoffOddsCard = lazyPart(() => import("./PlayoffOddsCard"), "PlayoffOddsCard", "none");
+export const TeamWindowCard = lazyPart(() => import("./TeamWindowCard"), "TeamWindowCard", "none");
+export const CategoryTargetsCard = lazyPart(() => import("./CategoryTargetsCard"), "CategoryTargetsCard", "panel");
 export const TargetsPanel = lazyPart(() => import("./TargetsPanel"), "TargetsPanel", "panel");
 // Lineup Grade: both hide themselves where the league has no grade.
 export const LineupGradeCard = lazyPart(() => import("./LineupGrade"), "LineupGradeCard", "none");
 export const LineupGradesTable = lazyPart(() => import("./LineupGrade"), "LineupGradesTable", "none");
+export const WinLinesCard = lazyPart(() => import("./WinLines"), "WinLinesCard", "none");
 export const WinLinesPanel = lazyPart(() => import("./WinLines"), "WinLinesPanel", "none");
 // The Grand Prize card: it draws nothing until the server says what to show, so no placeholder.
 export const GrandPrizeLeagueCard = lazyPart(loadContestCard, "GrandPrizeLeagueCard", "none");
 export const HotPanel = lazyPart(() => import("./HotPanel"), "HotPanel", "panel");
+export const HotCard = lazyPart(() => import("./HotPanel"), "HotCard", "none");
 export const CategoryStandings = lazyPart(() => import("./CategoryStandings"), "CategoryStandings", "panel");
+/** The desktop League tab's Category Standings and This Week cards. */
+export const CategoryStandingsCard = lazyPart(() => import("./CategoryStandingsCard"), "CategoryStandingsCard", "panel");
+export const ThisWeekCard = lazyPart(() => import("./ThisWeekCard"), "ThisWeekCard", "none");
 export const SeasonSchedule = lazyPart(() => import("./SeasonSchedule"), "SeasonSchedule", "panel");
 // Customize Your League Page: modules a member can add to the desktop League tab.
-export const ProspectsPanel = lazyPart(() => import("./ProspectsPanel"), "ProspectsPanel", "panel");
-export const KeyDatesList = lazyPart(() => import("./KeyDates"), "KeyDatesList", "panel");
+export const ProspectsCard = lazyPart(() => import("./ProspectsPanel"), "ProspectsCard", "none");
+export const SeasonLineCard = lazyPart(() => import("./SeasonLineCard"), "SeasonLineCard", "panel");
 // My Team rail: the desktop side rail; its cards hide themselves when empty, so no placeholder.
 export const TeamRail = lazyPart(() => import("./TeamRail"), "TeamRail", "none");
+/** The desktop League tab's Schedule and My Season. */
+export const ScheduleCard = lazyPart(() => import("./ScheduleCard"), "ScheduleCard", "panel");
+export const MySeasonCard = lazyPart(() => import("./MySeasonCard"), "MySeasonCard", "panel");
 export const MySeason = lazyPart(() => import("./MySeason"), "MySeason", "panel");
 export const MatchupDetail = lazyPart(() => import("./MatchupDetail"), "MatchupDetail", "tab");
 export const ConstitutionPanel = lazyPart(() => import("./ConstitutionPanel"), "ConstitutionPanel", "none");
@@ -118,6 +136,17 @@ export const KeeperMarketCard = lazyPart(() => import("./KeeperMarket"), "Keeper
 // Phase 4 (surface 11): Dynasty Power, each team's Frank value over its roster for the next three seasons.
 export const DynastyPowerCard = lazyPart(() => import("./DynastyPower"), "DynastyPowerCard", "none");
 
+// The phone League tab's own modules and the screens behind it, a chunk each.
+const phoneHome = () => import("./phoneLeague/home");
+export const PhoneThisWeek = lazyPart(phoneHome, "PhoneThisWeek", "panel");
+export const PhoneStandings = lazyPart(phoneHome, "PhoneStandings", "panel");
+export const PhoneMoreList = lazyPart(phoneHome, "PhoneMoreList", "panel");
+const phoneScreens = () => import("./phoneLeague/screens");
+export const PhonePower = lazyPart(phoneScreens, "PhonePower", "panel");
+export const PhoneGrades = lazyPart(phoneScreens, "PhoneGrades", "panel");
+export const PhoneDraftPicks = lazyPart(phoneScreens, "PhoneDraftPicks", "panel");
+export const PhoneDraft = lazyPart(phoneScreens, "PhoneDraft", "panel");
+
 // ── Parts of a tab that most visits never draw ───────────────────────────────
 /** What a commissioner does with the seats, and the plain list everyone else gets. */
 const members = () => import("./MembersPanel");
@@ -126,8 +155,8 @@ export const MembersList = lazyPart(members, "MembersList", "panel");
 export const MembersTable = lazyPart(() => import("./MembersTable"), "MembersTable", "panel");
 export const BuildScheduleButton = lazyPart(() => import("./SchedulePanel"), "BuildScheduleButton", "none");
 export const ScheduleComparePanel = lazyPart(() => import("./ScheduleCompare"), "ScheduleComparePanel", "panel");
+export const ScheduleCompareCard = lazyPart(() => import("./ScheduleCompareCard"), "ScheduleCompareCard", "none");
 export const ChoppingBlock = lazyPart(() => import("./ChoppingBlock"), "ChoppingBlock", "panel");
-export const PlayoffOddsPanel = lazyPart(() => import("./PlayoffOddsPanel"), "PlayoffOddsPanel", "panel");
 export const PreDraftRankings = lazyPart(() => import("./PreDraftRankings"), "PreDraftRankings", "panel");
 export const RulesBody = lazyPart(() => import("./rules"), "RulesBody", "panel");
 /** What a player would be worth kept: a team view, a section and two rail cards, only in leagues whose keepers cost something. */

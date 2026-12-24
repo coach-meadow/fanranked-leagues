@@ -19,7 +19,7 @@ export const gbText = (leader: { w: number; l: number } | undefined, row: { w: n
 export function usePlayoffOdds(leagueId: string) {
   const q = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/playoff-odds`], staleTime: 10 * 60_000 });
   const map = new Map<string, number>((q.data?.odds ?? []).map((o: any) => [o.franchiseId, Number(o.odds)]));
-  return { map, ready: (q.data?.odds ?? []).length > 0 && Number(q.data?.spots ?? 0) > 0, spots: Number(q.data?.spots ?? 0), basis: String(q.data?.basis ?? "") };
+  return { map, ready: (q.data?.odds ?? []).length > 0 && Number(q.data?.spots ?? 0) > 0, spots: Number(q.data?.spots ?? 0), basis: String(q.data?.basis ?? ""), /** Each team as the server sends it, with its chance per seed. */ teams: (q.data?.odds ?? []) as { franchiseId: string; odds: number; seeds?: number[] }[], afterWeek: (q.data?.afterWeek ?? null) as number | null, q };
 }
 
 export type { SeasonChoice };

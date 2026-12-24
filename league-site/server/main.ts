@@ -26,6 +26,7 @@ import { loadSiteSettings } from "./settings";
 import { printSetupCode } from "./setup/access";
 import { ensureBrowserAlerts } from "./setup/notices";
 import { setupRoutes, type SetupHooks } from "./setup/routes";
+import { setItselfUp } from "./setup/selfSetup";
 import { holdWrites } from "./sleep/ready";
 import { pauseBeat, startClockWork, stopClockWork, waker } from "./sleep/start";
 import { installWake } from "./sleep/wakeInstall";
@@ -173,6 +174,7 @@ export async function start(): Promise<void> {
   httpServer.listen({ port: env.PORT, host: "0.0.0.0" }, () => {
     console.log(`League site on port ${env.PORT}, up in ${process.uptime().toFixed(1)} s`);
     printSetupCode();
+    void setItselfUp(setupHooks);
   });
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));

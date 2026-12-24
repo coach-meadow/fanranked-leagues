@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead } from "./DesktopShell";
 import { fmtTime, etToday, Section } from "./AppShell";
 import { getTeamColors } from "@/lib/team-colors";
+import { useFramePad, useLeagueFrame } from "./leagueFrame";
 
 interface Runners { first: boolean; second: boolean; third: boolean }
 interface Score { home: number; away: number; inning: string | null; outs?: number | null; balls?: number | null; strikes?: number | null; runners?: Runners | null }
@@ -33,6 +34,8 @@ export function orderGames<T extends { live: boolean; final: boolean; start: str
 }
 
 const GRID = "48px 34px 48px 34px minmax(0,1fr)";
+/** The League tab's strips: wider clubs in Bebas, runs centered. */
+const WIDE_GRID = "58px 46px 58px 46px minmax(0,1fr)";
 
 function Bases({ r }: { r: Runners | null | undefined }) {
   const on = "#f2c94c", off = "#3a4d68";
@@ -49,9 +52,9 @@ function Outs({ n }: { n: number }) {
   return <span className="flex gap-[3px]" aria-label={`${n} out`}>{[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 rounded-full" style={{ background: i < n ? "#f2c94c" : "#3a4d68" }} />)}</span>;
 }
 
-function Club({ team }: { team: string }) {
+function Club({ team, wide = false }: { team: string; wide?: boolean }) {
   const c = getTeamColors(team);
-  return <span className="flex h-full items-center justify-center text-[13px] font-bold" style={{ backgroundColor: c.bg, color: c.text }}>{team}</span>;
+  return <span className={`flex h-full items-center justify-center ${wide ? "font-display text-[20px] leading-none" : "text-[13px] font-bold"}`} style={{ backgroundColor: c.bg, color: c.text }}>{team}</span>;
 }
 
 /** Speed pass: the score bugs' own 40px strips, gray, while the day's games load. */
@@ -59,19 +62,29 @@ function GamesSkeleton({ n, cls }: { n: number; cls: string }) {
   return <div role="status" aria-busy="true" className={`flex flex-col gap-1.5 ${cls}`}><span className="sr-only">Loading the games.</span>{Array.from({ length: n }, (_, i) => <Bar key={i} h={40} className="rounded-md" />)}</div>;
 }
 
-function Strip({ g }: { g: Game }) {
+/** The words for a game with no score to show: Final, Live (or the delay), its first pitch, or the schedule's own status. */
+function gameState(g: Game): string {
+  if (g.final) return "Final";
+  if (g.live) return /^Delayed/i.test(g.status) ? g.status : "Live";
+  return /^(Scheduled|Pre-Game|Warmup)/i.test(g.status) && g.start ? fmtTime(g.start) : g.status;
+}
+
+function Strip({ g, wide = false }: { g: Game; wide?: boolean }) {
   const sc = (g.live || g.final) && g.score ? g.score : null;
-  const runs = (n: number | null | undefined, dim: boolean) => <span className={`flex h-full items-center justify-center font-display text-[24px] leading-none tabular-nums ${dim ? "text-muted-foreground" : ""}`}>{n ?? ""}</span>;
+  const runs = (n: number | null | undefined, dim: boolean) => <span className={`flex h-full items-center justify-center font-display text-[24px] leading-none tabular-nums ${dim ? "text-muted-foreground" : wide && g.final ? "text-foreground" : ""}`}>{n ?? ""}</span>;
+  const grid = wide ? WIDE_GRID : GRID;
+  // On the League tab a final reads its winner in full ink; everywhere else both sides sit pale.
+  const lost = (mine: number, theirs: number) => !wide || mine < theirs;
   if (g.live && sc) {
     const inn = inningParts(sc.inning);
     return (
-      <div className="grid h-10 overflow-hidden rounded-md bg-secondary text-secondary-foreground" style={{ gridTemplateColumns: GRID }}>
-        <Club team={g.away} />{runs(sc.away, false)}<Club team={g.home} />{runs(sc.home, false)}
+      <div className="grid h-10 overflow-hidden rounded-md bg-secondary text-secondary-foreground" style={{ gridTemplateColumns: grid }}>
+        <Club team={g.away} wide={wide} />{runs(sc.away, false)}<Club team={g.home} wide={wide} />{runs(sc.home, false)}
         <span className="flex h-full items-center justify-end gap-2 px-2.5" style={{ background: "#14263f" }} title={sc.inning ?? "In progress"}>
           <span className="flex items-center gap-1 text-[12px] font-bold">
             {inn.half === "top" && <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><polygon points="0,7 8,7 4,1" fill="#8fd17a" /></svg>}
             {inn.half === "bot" && <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><polygon points="0,1 8,1 4,7" fill="#8fd17a" /></svg>}
-            {(inn.half === "mid" || inn.half === "end") && <span className="text-[10px] uppercase" style={{ color: "#c9d3e0" }}>{inn.half}</span>}
+            {(inn.half === "mid" || inn.half === "end") && <span className={wide ? "text-[12px] capitalize" : "text-[10px] uppercase"} style={{ color: "#c9d3e0" }}>{inn.half}</span>}
             <span>{inn.num || "Live"}</span>
           </span>
           {(inn.half === "top" || inn.half === "bot") && <Bases r={sc.runners} />}
@@ -82,9 +95,9 @@ function Strip({ g }: { g: Game }) {
   }
   if (g.final && sc) {
     return (
-      <div className="grid h-10 overflow-hidden rounded-md border border-border bg-card text-muted-foreground" style={{ gridTemplateColumns: GRID }}>
-        <Club team={g.away} />{runs(sc.away, true)}<Club team={g.home} />{runs(sc.home, true)}
-        <span className="flex h-full items-center justify-end px-2.5 text-[11px] font-bold">Final</span>
+      <div className="grid h-10 overflow-hidden rounded-md border border-border bg-card text-muted-foreground" style={{ gridTemplateColumns: grid }}>
+        <Club team={g.away} wide={wide} />{runs(sc.away, lost(sc.away, sc.home))}<Club team={g.home} wide={wide} />{runs(sc.home, lost(sc.home, sc.away))}
+        <span className={`flex h-full items-center justify-end ${wide ? "px-3 text-[12px] font-semibold" : "px-2.5 text-[11px] font-bold"}`}>Final</span>
       </div>
     );
   }
@@ -93,27 +106,51 @@ function Strip({ g }: { g: Game }) {
   // column stays 48px so the colors line up with the live and final strips above it.
   // L7: a live or final game whose score has not come in yet keeps this two-row bug but says
   // Live (or the delay) or Final on the right instead of its first pitch, so the schedule's own status shows.
-  const off = !g.live && !g.final && !/^(Scheduled|Pre-Game|Warmup)/i.test(g.status);
-  const state = g.final ? "Final" : g.live ? (/^Delayed/i.test(g.status) ? g.status : "Live") : off ? g.status : g.start ? fmtTime(g.start) : g.status;
+  const state = gameState(g);
   // L21: the starter's name stays on one line and is never clipped; the name column sizes to it and the
   // state on the right wraps instead.
   const row = (team: string, sp: string | null | undefined) => (
-    <div className="grid h-6 items-center" style={{ gridTemplateColumns: "48px 1fr" }}>
-      <Club team={team} />
-      <span className="whitespace-nowrap pl-2 text-[11.5px]" title={sp ?? "Starter not announced"}><span className="mr-1 text-[10px] text-muted-foreground">SP</span>{sp || <span className="text-muted-foreground">TBD</span>}</span>
+    <div className={`grid items-center ${wide ? "h-7" : "h-6"}`} style={{ gridTemplateColumns: wide ? "58px 1fr" : "48px 1fr" }}>
+      <Club team={team} wide={wide} />
+      <span className={`whitespace-nowrap ${wide ? "pl-3 text-[13px]" : "pl-2 text-[11.5px]"}`} title={sp ?? "Starter not announced"}><span className={`mr-1 text-muted-foreground ${wide ? "text-[11px]" : "text-[10px]"}`}>SP</span>{sp || <span className="text-muted-foreground">TBD</span>}</span>
     </div>
   );
   return (
     <div className={`grid overflow-hidden rounded-md ${g.final ? "border border-border bg-card text-muted-foreground" : "bg-muted"}`} style={{ gridTemplateColumns: "1fr minmax(56px,auto)" }}>
       <div className="flex flex-col divide-y divide-background">{row(g.away, g.probable?.away)}{row(g.home, g.probable?.home)}</div>
-      <span className={`flex h-full items-center justify-end px-2.5 text-right text-[11px] font-bold leading-tight ${g.live ? "text-primary" : ""}`}>{state}</span>
+      <span className={`flex h-full items-center justify-end text-right leading-tight ${wide ? "px-3 text-[12px] font-semibold" : "px-2.5 text-[11px] font-bold"} ${g.live ? "text-primary" : ""}`}>{state}</span>
     </div>
   );
 }
 
-export function LiveGamesRail({ leagueId, frame = "card", limit, onMore, hideEmpty = false }: { leagueId: string; /** "phone" draws the Section head and px-4 strips for the phone League home. */ frame?: "card" | "phone"; limit?: number; onMore?: () => void; /** My Team rail: no card at all on a day with no MLB games, so the off-season rail has no empty box. */ hideEmpty?: boolean }) {
+/** The phone League tab's row: a club at each end, its runs beside it, and the inning, Final or first pitch
+ *  between them. A game still to come names its starters under the time.
+ */
+function PhoneGame({ g }: { g: Game }) {
+  const sc = (g.live || g.final) && g.score ? g.score : null;
+  const inn = g.live && sc ? inningParts(sc.inning) : null;
+  const batting = inn?.half === "top" || inn?.half === "bot";
+  const starters = !g.live && !g.final && (g.probable?.away || g.probable?.home) ? [g.probable?.away, g.probable?.home] : null;
+  const runs = (mine: number, theirs: number) => <span className={`flex items-center justify-center font-display text-[24px] leading-none tabular-nums ${g.final && mine < theirs ? "text-muted-foreground" : ""}`}>{sc ? mine : ""}</span>;
+  return (
+    <div className={`grid min-h-10 border-b border-border/70 ${g.live ? "bg-secondary text-secondary-foreground" : ""}`} style={{ gridTemplateColumns: starters ? "58px minmax(0,1fr) 58px" : "58px 42px minmax(0,1fr) 42px 58px" }} data-testid="phone-game">
+      <Club team={g.away} wide />
+      {!starters && runs(sc?.away ?? 0, sc?.home ?? 0)}
+      <span className={`flex items-center justify-center gap-2 px-2 py-1 text-center text-[12px] leading-tight ${g.live ? "font-bold" : "text-muted-foreground"}`}>
+        {inn ? <><span className="capitalize">{inn.half ? `${inn.half} ${inn.num}` : inn.num || "Live"}</span>{batting && <Bases r={sc!.runners} />}{batting && typeof sc!.outs === "number" && <Outs n={sc!.outs} />}</>
+          : <span>{gameState(g)}{starters && <span className="mt-0.5 block text-foreground">{starters[0] || "TBD"} v {starters[1] || "TBD"}</span>}</span>}
+      </span>
+      {!starters && runs(sc?.home ?? 0, sc?.away ?? 0)}
+      <Club team={g.home} wide />
+    </div>
+  );
+}
+
+export function LiveGamesRail({ leagueId, frame = "card", phone = false, limit, onMore, hideEmpty = false }: { leagueId: string; /** The phone League tab's rows, with the way to every game under them. */ phone?: boolean; /** "phone" draws the Section head and px-4 strips for the phone League home. */ frame?: "card" | "phone"; limit?: number; onMore?: () => void; /** My Team rail: no card at all on a day with no MLB games, so the off-season rail has no empty box. */ hideEmpty?: boolean }) {
   const today = etToday();
   // Game-aware (speed build, Oct 3 2026): every minute only while a game is on or about to start.
+  const framed = useLeagueFrame() != null;
+  const pad = useFramePad();
   const q = useQuery<{ games: Game[] }>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/games?date=${today}`], refetchInterval: (query) => gamesPollMs(query.state.data?.games, Date.now()) });
   const all = orderGames(q.data?.games ?? []);
   const games = limit ? all.slice(0, limit) : all;
@@ -127,6 +164,20 @@ export function LiveGamesRail({ leagueId, frame = "card", limit, onMore, hideEmp
         {games.length === 0 && (q.isLoading ? <GamesSkeleton n={limit ?? 3} cls="px-4 pb-3 pt-1" /> : <div className="px-4 py-3 text-[13px] text-muted-foreground">No MLB games today.</div>)}
         {games.length > 0 && <div className="flex flex-col gap-1.5 px-4 pb-3 pt-1">{games.map((g) => <Strip key={g.gamePk} g={g} />)}</div>}
       </div>
+    );
+  }
+  if (framed) {
+    const n = `${all.length} Game${all.length === 1 ? "" : "s"}`;
+    const words = live ? `${live} in Progress` : !all.length ? "" : all.every((g) => g.final) ? `${n}, ${all.length === 1 ? "Final" : "All Final"}` : `${n} Today`;
+    return (
+      <Card>
+        <CardHead title="Live Games" right={<span className={`text-[12px] ${live ? "font-bold text-primary" : "text-muted-foreground"}`}>{words}</span>} />
+        {games.length === 0 && (q.isLoading ? <GamesSkeleton n={limit ?? 4} cls={`${pad} py-3`} /> : <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No MLB games today.</div>)}
+        {/* One strip a row in the side rail, two or more across where the card is wide. */}
+        {phone && games.map((g) => <PhoneGame key={g.gamePk} g={g} />)}
+        {phone && onMore && all.length > games.length && <button type="button" onClick={onMore} className="block w-full py-3 text-center text-[12px] font-bold text-primary">All {all.length} Games</button>}
+        {!phone && games.length > 0 && <div className={`grid gap-x-4 gap-y-1.5 ${pad} py-3`} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>{games.map((g) => <Strip key={g.gamePk} g={g} wide />)}</div>}
+      </Card>
     );
   }
   return (

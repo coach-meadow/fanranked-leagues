@@ -78,6 +78,42 @@ export function historyGlance(list: Pick<SeasonsListResponse, "seasons" | "title
   return { champion, leaders };
 }
 
+/** One finished season on the League tab's champions table. */
+export interface ChampionRow {
+  season: number;
+  /** Null when the season names no champion. `sub`: the manager and the record the archive holds, "" for neither. */
+  champion: { name: string; franchiseId: string | null; sub: string } | null;
+  runnerUp: string | null;
+  third: string | null;
+  /** The viewer's team's place, null when it has none that season. */
+  myFinish: number | null;
+}
+
+/**
+ * The League tab's champions table, newest season first; a season still in progress has no row.
+ * `teamIds` as in historyGlance: a champion who is no longer a team here links nowhere.
+ */
+export function championRows(list: Pick<SeasonsListResponse, "seasons">, teamIds: readonly string[]): ChampionRow[] {
+  return list.seasons.filter((s) => !s.inProgress).map(({ season, podium: p, myFinish }) => ({
+    season,
+    champion: p?.championName ? { name: p.championName, franchiseId: p.championFranchiseId && teamIds.includes(p.championFranchiseId) ? p.championFranchiseId : null, sub: podiumSubline(p) } : null,
+    runnerUp: p?.runnerUpName || null,
+    third: p?.thirdName || null,
+    myFinish,
+  }));
+}
+
+/** The viewer's finishes, oldest season first, for the Your Finishes chart: null when the team has none. `last` is the
+ *  worst place the chart must reach: the biggest season's last place, or a lower finish the archive names. */
+export function finishSeries(list: Pick<SeasonsListResponse, "seasons">): { points: { season: number; finish: number | null }[]; last: number } | null {
+  const done = list.seasons.filter((s) => !s.inProgress);
+  if (!done.some((s) => s.myFinish != null)) return null;
+  return {
+    points: done.map((s) => ({ season: s.season, finish: s.myFinish })).sort((a, b) => a.season - b.season),
+    last: Math.max(2, ...done.map((s) => Math.max(s.teams, s.myFinish ?? 0))),
+  };
+}
+
 /** One team's regular-season line: its percentage, games back, moves, weeks and playoff seed. */
 export interface SummaryLine { teamKey: string; pct: string; gb: string; moves: number | null; results: WeekLetter[]; seed: number | null }
 export interface SummaryWeek { week: number; start: string | null; end: string | null; playoff: boolean; consolation: boolean; round: number | null }

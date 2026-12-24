@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { powerRankings, type PowerTeamInput } from "./powerRankings";
+import { powerRankings, windowRanks, type PowerTeamInput } from "./powerRankings";
 
 const team = (franchiseId: string, players: [number, number | null][], pickValue: number, place: number | null, pct: number | null, formWins = 0, formWeeks = 0): PowerTeamInput => ({
   franchiseId, name: franchiseId, players: players.map(([value, age], i) => ({ playerId: `${franchiseId}${i}`, value, age })), pickValue, place, pct, formWins, formWeeks,
@@ -36,4 +36,14 @@ test("power rankings blend core value, record and form; windows read contend, re
   assert.equal(pre[0].franchiseId, "Old");
   assert.deepEqual(pre.map((t) => [t.form, t.formRecord, t.move]), pre.map(() => ["", null, null]));
   assert.equal(pre.find((t) => t.franchiseId === "Mid")!.window, "contend");
+});
+
+test("window ranks: the most is 1st, the younger roster leads on age and on the share 30 and over, level teams share a rank", () => {
+  const t = (franchiseId: string, rosterValue: number, vetShare: number, avgAge: number | null) => ({ franchiseId, rosterValue, coreValue: rosterValue / 2, youthShare: 0.4, vetShare, avgAge, pickValue: 0 });
+  const teams = [t("a", 300, 0.3, 27), t("b", 340, 0.1, 25.8), t("c", 280, 0.2, 29), t("d", 280, 0.2, null)];
+  assert.deepEqual(windowRanks(teams, "a"), { rosterValue: 2, coreValue: 2, youthShare: 1, vetShare: 4, avgAge: 2, pickValue: 1 });
+  assert.equal(windowRanks(teams, "d")!.rosterValue, 3);
+  assert.equal(windowRanks(teams, "c")!.rosterValue, 3);
+  assert.equal(windowRanks(teams, "d")!.avgAge, null);
+  assert.equal(windowRanks(teams, "zz"), null);
 });

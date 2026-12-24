@@ -5,6 +5,7 @@
  * the season is played out a few thousand times and the finishes counted.
  * Pure, so it tests without a database.
  */
+import { ordinal } from "./ordinal";
 import { rankStandings, type StandingRow, type Tiebreaker, winPct } from "./standings";
 
 /**
@@ -84,12 +85,21 @@ export function simulatePlayoffOdds(teams: OddsTeam[], remaining: OddsMatchup[],
   seed?: (ranked: string[]) => string[],
   /** SC12: rank each simulated finish as the seeding does (winning percentage, then the league's tie-breakers). Without it: wins, then points, then a coin. */
   seeding?: OddsSeeding): Map<string, number> {
-  const out = new Map<string, number>(teams.map((t) => [t.franchiseId, 0]));
-  if (!teams.length || spots <= 0) return out;
-  if (spots >= teams.length) { for (const t of teams) out.set(t.franchiseId, 100); return out; }
+  return new Map(Array.from(simulateSeedOdds(teams, remaining, spots, sims, rand, perMatchup, seed, seeding), ([id, o]) => [id, o.odds]));
+}
+
+/** One team's chances, in percent to the tenth: of a playoff spot, and of each playoff seed (the 1st first). */
+export interface SeedOdds { odds: number; seeds: number[] }
+
+/** The one simulation (arguments as simulatePlayoffOdds'): who makes the field, and in which seed, counted over the same seasons. */
+export function simulateSeedOdds(teams: OddsTeam[], remaining: OddsMatchup[], spots: number, sims = ODDS_SIMS, rand: () => number = Math.random, perMatchup = 1,
+  seed?: (ranked: string[]) => string[], seeding?: OddsSeeding): Map<string, SeedOdds> {
+  if (!teams.length || spots <= 0) return new Map(teams.map((t) => [t.franchiseId, { odds: 0, seeds: [] }]));
+  const places = Math.min(spots, teams.length);
   const idx = new Map(teams.map((t, i) => [t.franchiseId, i]));
   const games = remaining.filter((m) => idx.has(m.a) && idx.has(m.b)).map((m) => ({ a: idx.get(m.a)!, b: idx.get(m.b)!, p: winChance(teams[idx.get(m.a)!].strength, teams[idx.get(m.b)!].strength) }));
   const made = new Array(teams.length).fill(0);
+  const seeded = teams.map(() => new Array<number>(places).fill(0));
   const w = new Array(teams.length), pf = new Array(teams.length);
   const ids = teams.map((t) => t.franchiseId);
   const kas = new Array(games.length).fill(0);
@@ -106,10 +116,42 @@ export function simulatePlayoffOdds(teams: OddsTeam[], remaining: OddsMatchup[],
       ? seededFinish(seeding, ids, games, kas, perMatchup).map((id) => idx.get(id)!)
       : teams.map((_, i) => i).sort((x, y) => w[y] - w[x] || pf[y] - pf[x] || (rand() < 0.5 ? -1 : 1));
     const field = seed ? seed(order.map((i) => teams[i].franchiseId)).map((id) => idx.get(id)!) : order;
-    for (let k = 0; k < spots; k++) made[field[k]] += 1;
+    for (let k = 0; k < places; k++) { made[field[k]] += 1; seeded[field[k]][k] += 1; }
   }
-  for (let i = 0; i < teams.length; i++) out.set(teams[i].franchiseId, Math.round((made[i] / sims) * 1000) / 10);
-  return out;
+  const share = (n: number) => Math.round((n / sims) * 1000) / 10;
+  return new Map(teams.map((t, i) => [t.franchiseId, { odds: share(made[i]), seeds: seeded[i].map(share) }]));
+}
+
+/** Best first: the chance of a spot, then of the 1st seed, the 2nd and so on, so teams already in read in seed order. */
+export function bySeedOdds(a: { odds: number; seeds?: number[] }, b: { odds: number; seeds?: number[] }): number {
+  if (b.odds !== a.odds) return b.odds - a.odds;
+  const x = a.seeds ?? [], y = b.seeds ?? [];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((y[i] ?? 0) !== (x[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+  return 0;
+}
+
+/** The most seed columns a table draws; the seeds past the last one share it. */
+export const SEED_COLUMNS = 8;
+export interface SeedColumn { from: number; to: number; label: string }
+/** A table's seed columns: 1st to 6th by name, plain numbers in a bigger field, and one column for the tail past eight. */
+export function seedColumns(spots: number, most = SEED_COLUMNS): SeedColumn[] {
+  return Array.from({ length: Math.min(spots, most) }, (_, i) => {
+    const from = i + 1, to = from === most ? spots : from;
+    return { from, to, label: to > from ? `${from}-${to}` : spots <= 6 ? ordinal(from) : String(from) };
+  });
+}
+/** A team's chance of a seed in the column. */
+export const seedColumnOdds = (seeds: readonly number[], c: SeedColumn): number => Math.round(seeds.slice(c.from - 1, c.to).reduce((n, v) => n + v, 0) * 10) / 10;
+
+/** A chance as a whole number that never rounds a live one away: 0.3 reads "<1" and 99.8 reads ">99". */
+export const chanceText = (v: number): string => (v <= 0 ? "0" : v < 1 ? "<1" : v >= 100 ? "100" : v > 99 ? ">99" : String(Math.round(v)));
+
+/** The last regular-season week with every matchup final; null before one is. */
+export function lastFinalWeek(matchups: readonly { week: number; status: string; playoffRound?: number | null }[]): number | null {
+  const regular = matchups.filter((m) => !m.playoffRound);
+  const open = new Set(regular.filter((m) => m.status !== "final").map((m) => Number(m.week)));
+  const done = regular.map((m) => Number(m.week)).filter((w) => !open.has(w));
+  return done.length ? Math.max(...done) : null;
 }
 
 /** Games back of the leader the standings way: half the win gap plus half the loss gap. */

@@ -77,8 +77,9 @@ A free organization holds two active projects. Tell the person when both are tak
 ### Render, Free
 
 Render's API does not make free services, so the person presses one button. Open the **Deploy to Render** link from the
-[README](README.md) for them. Render asks for the first three settings above and makes the other two. Give the person
-the file the values are in, so they can paste them without the chat seeing them. If you can use their browser, fill the
+[README](README.md) for them. Render asks for one value, `SITE_KEY`, and makes the last two
+settings itself. `SITE_KEY` is the first three settings above in one line with a space between them. Write that line to a
+file for the person, so they can paste it without the chat seeing it. If you can use their browser, fill the
 form in and let them press **Apply**.
 
 When it is up, ask them to copy `SETUP_CODE` from the service's **Environment** page into your file. With a Render API

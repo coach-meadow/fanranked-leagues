@@ -63,11 +63,17 @@ export type AppAccountDeleted = z.infer<typeof AppAccountDeletedSchema>;
 
 // ── GET /config ──────────────────────────────────────────────────────────────
 
+const versions = z.object({ minVersion: version, latestVersion: version });
 export const AppConfigSchema = z.object({
   /** Below this the app stops and asks for an update. */
   minVersion: version,
   /** Above the running version the app offers an update. */
   latestVersion: version,
+  /**
+   * Each phone's own pair, read in place of the two above by a build that knows it (added Dec 24 2026, optional): the
+   * two apps ship on their own schedules, so retiring an old iPhone build must not stop every Android one.
+   */
+  platforms: z.object({ ios: versions, android: versions }).optional(),
   /** Everything the app opens in the browser. V1 sells nothing: Pro goes to `pricing`. */
   links: z.object({ pricing: url, privacy: url, terms: url, support: url }),
   /** Screens that stay hidden until the server says they work. */
@@ -1072,6 +1078,17 @@ export const AppMatchupsSchema = z.object({
   currentWeek: count.nullable(),
   weeks: z.array(z.object({ week: count, startsOn: day, endsOn: day, playoffRound: count.nullable(), final: z.boolean() })),
   games: z.array(AppMatchupGameSchema),
+  /**
+   * A head-to-head league with no schedule built yet: what the screen says in its place, ready to print, as the
+   * website's Matchups tab. Null once there is one, and in a league that plays no matchups. `tag` is "Offseason" in
+   * Offseason Mode; `dates` are the key dates up to the season's start; `commissioner` is the Build Schedule row, only
+   * for whoever may build it. Added Dec 24 2026, so optional.
+   */
+  noSchedule: z.object({
+    tag: z.string().nullable(), title: z.string(), body: z.string(),
+    dates: z.array(z.object({ key: z.string(), day: z.string(), label: z.string(), when: z.string() })),
+    commissioner: z.object({ line: z.string(), action: z.string() }).nullable(),
+  }).nullable().optional(),
   serverNow: timestamp,
 });
 export type AppMatchups = z.infer<typeof AppMatchupsSchema>;

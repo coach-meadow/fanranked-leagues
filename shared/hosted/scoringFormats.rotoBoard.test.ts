@@ -5,7 +5,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rotoCategoryRanks, rotoPointsIn, rotoPointsOver, rotoRankBand, rotoStandings, rotoTeamCount, type StatLine } from "./scoringFormats";
+import { rotoCategoryRanks, rotoPointsIn, rotoPointsOver, rotoRankBand, rotoSharedRanks, rotoStandings, rotoTeamCount, type StatLine } from "./scoringFormats";
 
 // ── Reference copies of CategoryStandings.tsx before the move (main at d57fac5) ────────────────────────────────
 function oldRankIn(data: any, cats: string[]) {
@@ -67,4 +67,12 @@ test("rotoRankBand marks the top three, and the bottom three once more than six 
   assert.deepEqual(n12, ["top", "top", "top", null, null, null, null, null, null, "bottom", "bottom", "bottom"]);
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((r) => rotoRankBand(r, 6)), ["top", "top", "top", null, null, null]);
   assert.deepEqual([3, 4, 5, 6, 7].map((r) => rotoRankBand(r, 7)), ["top", null, "bottom", "bottom", "bottom"]);
+});
+
+test("shared ranks: tied teams hold one place and the next team counts them all", () => {
+  const line = (franchiseId: string, value: number | null, points: number) => ({ franchiseId, value, points });
+  const ranks = rotoSharedRanks({ ERA: [line("a", 2.5, 4), line("b", 3, 2.5), line("c", 3, 2.5), line("d", null, 1)] }, ["ERA", "MISSING"]);
+  assert.deepEqual(["a", "b", "c", "d"].map((f) => ranks.get("ERA")!.get(f)!.rank), [1, 2, 2, 4]);
+  assert.equal(ranks.get("ERA")!.get("nobody"), undefined);
+  assert.equal(ranks.get("MISSING")!.size, 0);
 });

@@ -6,7 +6,7 @@
  * (punt) and where it is safe; and from the points table, each team's
  * odds of finishing first.
  */
-import { INVERTED_CATS, statShort, type RotoCategoryLine } from "./scoringFormats";
+import { INVERTED_CATS, rotoSharedRanks, statShort, type RotoCategoryLine } from "./scoringFormats";
 import { fmtCatValue } from "./numberFormats";
 import { STAT_BY_KEY } from "./statCatalog";
 import { ordinal } from "./ordinal";
@@ -48,6 +48,10 @@ function reach(cat: string, myValue: number | null, remaining: number): number {
 // always did ("Infinity", "NaN"); fmtCatValue would print "-", and that change is its own PR.
 const fmt = (cat: string, v: number) => (Number.isFinite(v) ? fmtCatValue(v, cat) : String(v));
 
+/** A category's teams with a value, best first. */
+const bestFirst = (rows: readonly RotoCategoryLine[], inverted: boolean) =>
+  rows.filter((r) => r.value != null).sort((a, b) => (inverted ? (a.value as number) - (b.value as number) : (b.value as number) - (a.value as number)));
+
 /**
  * `lowerWins` is the league's direction (custom categories, lowerIsBetter); the default set when omitted. `catName` names
  * a category in a line: pass the league's (statShort with its scoring context) so a custom category reads as its own
@@ -58,7 +62,7 @@ export function categoryTargets(lines: Record<string, RotoCategoryLine[]>, me: s
   for (const [cat, rows] of Object.entries(lines)) {
     const name = catName(cat);
     const inverted = lowerWins(cat);
-    const ranked = [...rows].filter((r) => r.value != null).sort((a, b) => (inverted ? (a.value as number) - (b.value as number) : (b.value as number) - (a.value as number)));
+    const ranked = bestFirst(rows, inverted);
     const idx = ranked.findIndex((r) => r.franchiseId === me);
     const mine = rows.find((r) => r.franchiseId === me);
     if (!mine) continue;
@@ -84,6 +88,41 @@ export function categoryTargets(lines: Record<string, RotoCategoryLine[]>, me: s
   }
   const order: Record<TargetLabel, number> = { push: 0, hold: 1, even: 2, punt: 3, safe: 4 };
   return out.sort((a, b) => order[a.label] - order[b.label] || a.rank - b.rank);
+}
+
+/** The three views of the desktop League tab's Category Targets: a point within reach, a point another team could take, and the rest. */
+export type TargetView = "push" | "hold" | "safe";
+export const targetView = (label: TargetLabel): TargetView => (label === "push" || label === "hold" ? label : "safe");
+
+export interface TargetBar { franchiseId: string; value: number; /** 0 for the worst total in the league, 1 for the best. */ share: number }
+export interface TargetChart {
+  /** Every team with a total, best first. */ bars: TargetBar[];
+  /** The team's place, ties sharing the better one (null with no total yet). */ rank: number | null;
+  /** The one team the call is about: the one to pass, or the one behind. Null when there is neither. */
+  rival: { franchiseId: string; side: "pass" | "ahead"; gap: number } | null;
+}
+
+/** One target as a small bar chart: every team's total in the category, and the team it is measured against. */
+export function targetChart(target: Pick<CategoryTarget, "cat" | "label" | "gapUp" | "cushion">, rows: readonly RotoCategoryLine[], me: string, inverted: boolean): TargetChart {
+  const ranked = bestFirst(rows, inverted);
+  const finite = ranked.map((r) => r.value as number).filter(Number.isFinite);
+  const lo = Math.min(...finite), hi = Math.max(...finite);
+  const share = (v: number) => {
+    if (!Number.isFinite(v)) return (v > 0) !== inverted ? 1 : 0;
+    const at = hi > lo ? (v - lo) / (hi - lo) : 1;
+    return inverted && hi > lo ? 1 - at : at;
+  };
+  const idx = ranked.findIndex((r) => r.franchiseId === me);
+  const up = idx > 0 ? ranked[idx - 1] : null, down = idx >= 0 ? ranked[idx + 1] ?? null : null;
+  // A best ratio's gap (Infinity) is no number to chase.
+  const pass = up && Number.isFinite(target.gapUp ?? NaN) ? { franchiseId: up.franchiseId, side: "pass" as const, gap: target.gapUp as number } : null;
+  const ahead = down && Number.isFinite(target.cushion ?? NaN) ? { franchiseId: down.franchiseId, side: "ahead" as const, gap: target.cushion as number } : null;
+  const chasing = target.label === "push" || target.label === "punt";
+  return {
+    bars: ranked.map((r) => ({ franchiseId: r.franchiseId, value: r.value as number, share: share(r.value as number) })),
+    rank: idx < 0 ? null : rotoSharedRanks({ [target.cat]: [...rows] }, [target.cat]).get(target.cat)?.get(me)?.rank ?? null,
+    rival: chasing ? pass ?? ahead : ahead ?? pass,
+  };
 }
 
 /** The Streamers read's line: the categories a team's targets push and let go, each named by `catName` (the league's

@@ -4,7 +4,7 @@
  * edits the list, picks side-prize winners and marks prizes paid (a record
  * only; no money moves).
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { prizePaidNote } from "@shared/hosted/duesCollection";
 import { useToast } from "@/hooks/use-toast";
@@ -12,6 +12,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { SmallButton, Section, fmtMoney } from "./AppShell";
 import { smallInputCls, errMsg } from "./Sheet";
 import { InfoTip } from "./InfoTip";
+import { useFramePad } from "./leagueFrame";
+import { CardBand } from "./leagueTeamParts";
 import type { PanelCtx } from "./TradesPanel";
 import { PRIZE_KIND_LABELS, maxPrizePlace, prizeWinnerLine, prizesPotLine, type PrizeKind } from "@shared/hosted/prizes";
 
@@ -38,7 +40,10 @@ export function PrizesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?:
   const { toast } = useToast();
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const pad = compact ? "px-4" : "px-6";
+  const framePad = useFramePad();
+  const pad = compact ? "px-4" : framePad;
+  /** The part's own head: the phone's Bebas section, the desktop card's band. */
+  const head = (right?: ReactNode) => (compact ? <Section label="Prizes" right={right} /> : <CardBand label="Prizes" right={right} />);
   // Standings places reach the league's team count (leagues run up to 64 teams).
   const maxPlace = maxPrizePlace(ctx.franchises.length || null);
   const refresh = () => qc.invalidateQueries({ queryKey: [key] });
@@ -58,7 +63,7 @@ export function PrizesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?:
   if (drafts) {
     return (
       <>
-        <Section label="Prizes" />
+        {head()}
         <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>A prize pays a fixed amount or a percent of the collected pot. Percents across prizes cannot pass 100.<InfoTip k="prizes" /></div>
         {drafts.map((d, i) => (
           <div key={d.id} className={`flex flex-wrap items-center gap-2 border-b border-border/70 ${pad} py-2 text-[13px]`}>
@@ -92,7 +97,7 @@ export function PrizesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?:
 
   return (
     <>
-      <Section label="Prizes" right={ctx.isCommissioner ? <SmallButton variant="ghost" size="xs" onClick={() => setDrafts(prizes.map(toDraft))}>{prizes.length ? "Edit" : "Add Prizes"}</SmallButton> : undefined} />
+      {head(ctx.isCommissioner ? <SmallButton variant="ghost" size="xs" onClick={() => setDrafts(prizes.map(toDraft))}>{prizes.length ? "Edit" : "Add Prizes"}</SmallButton> : undefined)}
       {prizes.length === 0 ? (
         <div className={`${pad} py-2 text-[12px] text-muted-foreground`}>No prizes yet. Add weekly high scores, category leaders or side bets beside the payouts.</div>
       ) : (

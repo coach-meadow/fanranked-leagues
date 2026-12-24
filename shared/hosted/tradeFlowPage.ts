@@ -13,8 +13,8 @@ import { capTotalFor, hostedCapConfig } from "./contracts";
 import { fmtMoney } from "./money";
 import { fmtStat } from "./numberFormats";
 import { capRoomText, salaryNote, salaryOf } from "./tradePageBlocks";
-import { dropsToFit, tradeEntryBlock, type TradeDealAsset, type TradeDealSide, type TradeDollars, type TradeMessage, type TradeWindowView } from "./trades";
-import { checksBlock, checksOf, clockAdjective, type TradeCheck, type TradeView } from "./tradeFlowView";
+import { dropsToFit, tradeActions, tradeEntryBlock, type TradeDealAsset, type TradeDealSide, type TradeDollars, type TradeMessage, type TradeWindowView } from "./trades";
+import { checksBlock, checksOf, clockAdjective, dealTeams, factsFromList, type TradeCheck, type TradeView } from "./tradeFlowView";
 import { andList } from "../words";
 
 /** The deal's sides, the viewer's first (the rule: you on the left, always). */
@@ -186,6 +186,36 @@ export function pageMoves(view: Pick<TradeView, "state" | "party">, counter: { i
     share: view.state === "done",
     newOffer: ENDED_STATES.has(view.state) && view.party,
   };
+}
+
+/** A move a trade's row offers. `accept`, `counter`, `decline` and `withdraw` start on the trade page; `vote` and `review` open it. */
+export type RowMoveKey = "decline" | "counter" | "withdraw" | "accept" | "vote" | "review";
+export interface RowMove { key: RowMoveKey; label: string; primary: boolean }
+
+/**
+ * What the viewer can do from a row of the trades list (GET .../trades), the answer last: the engine's own rules
+ * (tradeActions) and the list's flags. Every one of them runs on the trade page, with its checks and its confirmation.
+ */
+export function rowMoves(t: any, me: string | null): RowMove[] {
+  const f = factsFromList(t);
+  const can = tradeActions(
+    { status: f.status, proposerFranchiseId: f.proposerFranchiseId, acceptances: f.acceptances, payload: t?.payload },
+    { mine: me, teams: dealTeams(f), expired: f.expired, underReview: false, reviewMode: null },
+  );
+  const all: [boolean, RowMove][] = [
+    [can.decline, { key: "decline", label: "Decline", primary: false }],
+    [can.counter, { key: "counter", label: "Counter", primary: false }],
+    [!!t?.canWithdraw, { key: "withdraw", label: "Withdraw", primary: false }],
+    [!!t?.canVote, { key: "vote", label: "Vote", primary: false }],
+    [!!t?.canResolve || !!t?.canVeto, { key: "review", label: "Review", primary: false }],
+    [can.accept, { key: "accept", label: "Accept", primary: true }],
+  ];
+  return all.filter(([on]) => on).map(([, m]) => m);
+}
+
+/** A deal's sides with the team the offer is from first, as the League tab's Trade Offers reads left to right. */
+export function sidesFrom<T extends { franchiseId: string }>(sides: readonly T[], from: string | null): T[] {
+  return [...sides].sort((a, b) => Number(b.franchiseId === from) - Number(a.franchiseId === from));
 }
 
 // ── the deal card's and the market card's words, for the website and the app alike ──

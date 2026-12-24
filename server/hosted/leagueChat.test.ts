@@ -10,7 +10,7 @@ import { sql } from "drizzle-orm";
 import { createTestDb } from "./testDb";
 import { LEAGUE_CHAT_REACTIONS } from "../../shared/hosted/leagueChat";
 import { loadMembership } from "./membership";
-import { chatMessage, postLeagueChat, reactToLeagueChat } from "./leagueChat";
+import { chatMessage, leagueChatRead, postLeagueChat, reactToLeagueChat } from "./leagueChat";
 
 const { db, client } = await createTestDb();
 const d: any = db;
@@ -69,4 +69,15 @@ test("a message saves under the caller's id, signed with the team name, and read
   assert.deepEqual([message.id, message.body, message.displayName, message.userId], [id, "saved under my id", "Team sam", "sam"]);
   assert.equal((await chatMessage(d, leagueId, id))?.body, "saved under my id");
   assert.equal(await chatMessage(d, randomUUID(), id), null, "another league reads it as not there");
+});
+
+test("the website's read names each line's team, so the chat shows its picture; Fantasy Baseball Leagues's lines and strangers have none", async () => {
+  const m = (await loadMembership(d, leagueId, "sam"))!;
+  const teamOf = (owner: string) => m.franchises.find((f) => f.userId === owner)!.id;
+  await d.execute(sql`insert into hosted_league_chat (league_id, user_id, display_name, body) values (${leagueId}::uuid, 'system', 'Fantasy Baseball Leagues', 'a result'), (${leagueId}::uuid, 'gone', 'Old Team', 'left the league')`);
+  const bob = await line("from bob");
+  const read = await leagueChatRead(d, m);
+  assert.equal(read.find((r) => r.id === bob)!.franchiseId, teamOf("bob"));
+  assert.equal(read.find((r) => r.userId === "sam")!.franchiseId, teamOf("sam"));
+  assert.deepEqual(read.filter((r) => ["system", "gone"].includes(r.userId)).map((r) => r.franchiseId), [null, null]);
 });

@@ -6,6 +6,7 @@ import express, { Router } from "express";
 import { readTeamColorInput } from "../../shared/hosted/teamColor";
 import { prefsPatchOf, setPrefs } from "../hosted/fun/notifyPrefs";
 import { setLeaguePage, setTeamRail } from "../hosted/leaguePage";
+import { memberEmails, readsMemberEmails, setShowEmail } from "../hosted/memberEmail";
 import { houseVoteFor, voteHouseTeams } from "../hosted/publicRooms";
 import { leaveLeague, leaveRefusalStatus } from "../hosted/leaveLeague";
 import { readTeamRename, renameOpenTeam, renameTeam, setTeamLogo } from "../hosted/teamIdentity";
@@ -153,6 +154,28 @@ router.put("/api/hosted/leagues/:id/fun/team-rail", isAuthenticated, async (req:
     if (raw != null && typeof raw !== "object") return res.status(400).json({ error: "prefs must be an object or null" });
     res.json({ ok: true, prefs: await setTeamRail(db as any, m.league.id, req.user.id, raw ?? null) });
   } catch (err) { replyFailed(res, err, "[hosted] team rail prefs error:", "Failed to save the rail"); }
+});
+
+/** The emails members chose to show this league; hosted/memberEmail.ts decides who receives them. */
+router.get("/api/hosted/leagues/:id/fun/member-emails", isAuthenticated, async (req: any, res) => {
+  try {
+    const m = await memberOrReply(req, res);
+    if (!m) return;
+    res.set("Cache-Control", "private, no-store");
+    res.json(await memberEmails(db as any, m, req.user.id));
+  } catch (err) { replyFailed(res, err, "[hosted] member emails error:", "Failed to load the emails"); }
+});
+
+/** Show My Email to This League: the signed-in member's own choice, never anyone else's. */
+router.put("/api/hosted/leagues/:id/fun/show-email", isAuthenticated, async (req: any, res) => {
+  try {
+    const m = await teamOrReply(req, res);
+    if (!m) return;
+    if (!readsMemberEmails(m)) return res.status(403).json({ error: "Not a member of this league" });
+    if (typeof req.body?.show !== "boolean") return res.status(400).json({ error: "show must be true or false" });
+    await setShowEmail(db as any, m.league.id, req.user.id, req.body.show);
+    res.json({ ok: true, showing: req.body.show });
+  } catch (err) { replyFailed(res, err, "[hosted] show email error:", "Failed to save your choice"); }
 });
 
 router.put("/api/hosted/leagues/:id/fun/notify-prefs", isAuthenticated, async (req: any, res) => {

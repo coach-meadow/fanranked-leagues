@@ -19,7 +19,7 @@ import { DUES_STATUS_WORD, duesHeldTag, duesOwed, duesPaidLine, duesStatusLabel,
 import { PAYOUTS_HEADING, PAYOUTS_LABEL, payoutPotLine } from "@shared/hosted/payouts";
 import { SETTINGS_HELP } from "@shared/hosted/settingsHelp";
 
-const SETTINGS_MONEY = "?tab=settings&settings=league&group=money";
+export const SETTINGS_MONEY = "?tab=settings&settings=league&group=money";
 
 const statusTone = (s: string) => s === "paid" ? "font-bold text-primary" : s === "pending" ? "text-amber-700" : "text-muted-foreground";
 
@@ -31,7 +31,8 @@ export async function startDuesCheckout(leagueId: string, toast: ReturnType<type
   finally { setBusy(false); }
 }
 
-export function DuesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?: boolean }) {
+/** The dues reads and the commissioner's moves on them, shared by the phone's panel below and the desktop's DuesCard. */
+export function useDues(ctx: PanelCtx) {
   const key = `/api/hosted/leagues/${ctx.leagueId}/dues`;
   const payKey = `/api/hosted/leagues/${ctx.leagueId}/dues/payouts`;
   const { data } = useQuery<any>({ queryKey: [key] });
@@ -43,7 +44,6 @@ export function DuesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
   // Inline edits: a team's own amount, and a part payment being entered.
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [part, setPart] = useState<{ franchiseId: string; value: string } | null>(null);
-  const pad = compact ? "px-4" : "px-6";
   const fname = (id: string | null) => ctx.franchises.find((f) => f.id === id)?.name ?? "Team";
   const refresh = () => {
     for (const k of [key, payKey, `/api/hosted/leagues/${ctx.leagueId}/prizes`]) qc.invalidateQueries({ queryKey: [k] });
@@ -70,6 +70,13 @@ export function DuesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
   };
   const remind = () => run(() => apiRequest("POST", `${key}/remind`, {}), "Reminders not sent", (j) => duesRemindLine({ sent: Number(j.sent) || 0, skipped: Number(j.skipped) || 0 }));
   const checkout = () => startDuesCheckout(ctx.leagueId, toast, setBusy);
+  return { data, pay, amount, setAmount, busy, edit, setEdit, part, setPart, fname, open, markPaid, setStatus, saveAmount, recordPart, remind, checkout };
+}
+
+/** The phone's Dues screen; the desktop League tab draws DuesCard. */
+export function DuesPanel({ ctx }: { ctx: PanelCtx }) {
+  const { data, pay, amount, setAmount, busy, edit, setEdit, part, setPart, fname, open, markPaid, setStatus, saveAmount, recordPart, remind, checkout } = useDues(ctx);
+  const pad = "px-4";
   if (!data) return null;
   const rows: any[] = data.rows ?? [];
   // Who collects: the commissioner on this page, or the treasury partner behind a link.
@@ -85,7 +92,7 @@ export function DuesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
         <div className={`${pad} py-3 text-[13px]`}>
           <div className="text-muted-foreground">No dues opened for {ctx.seasonYear}.</div>
           {ctx.isCommissioner && <>
-            <div className="mt-2 flex items-end gap-2"><Field label={SETTINGS_HELP.duesPerTeam.label} help="duesPerTeam" hint="Teams with a Team Amount keep it."><input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} /></Field>{compact ? <BigButton onClick={open} disabled={busy || !(Number(amount) > 0)}>Open Dues</BigButton> : <SmallButton onClick={open} disabled={busy || !(Number(amount) > 0)}>Open Dues</SmallButton>}</div>
+            <div className="mt-2 flex items-end gap-2"><Field label={SETTINGS_HELP.duesPerTeam.label} help="duesPerTeam" hint="Teams with a Team Amount keep it."><input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} /></Field><BigButton onClick={open} disabled={busy || !(Number(amount) > 0)}>Open Dues</BigButton></div>
           </>}
         </div>
       ) : (
@@ -163,7 +170,7 @@ export function DuesPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?: b
           {ctx.isCommissioner && <div className={`${pad} py-2 text-[11px] text-muted-foreground`}>Change {PAYOUTS_LABEL} under Settings &gt; Money &gt; Dues and Payouts.</div>}
         </>
       )}
-      <PrizesPanel ctx={ctx} compact={compact} />
+      <PrizesPanel ctx={ctx} compact />
     </div>
   );
 }

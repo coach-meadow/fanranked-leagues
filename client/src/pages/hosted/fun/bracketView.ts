@@ -7,6 +7,9 @@ import { roundWeeksLine } from "@shared/hosted/scoringPeriods";
 import { toiletBowlFormatOf, TOILET_BOWL_RULE } from "@shared/hosted/bracket";
 import { ordinal, plural } from "@shared/hosted/ordinal";
 
+/** What the bracket's marks mean, for the League tab's "i". */
+export const BRACKET_INFO = "The number beside a team is its seed. Open a game to see the matchup.";
+
 /** A placement group's heading: one game decides the place outright; more games are that group's semifinals. */
 export const placeLabel = (place: number, games: number) => (games === 1 ? `${ordinal(place)} Place Game` : `${ordinal(place)} Place Bracket`);
 

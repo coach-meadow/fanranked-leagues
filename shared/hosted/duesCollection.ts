@@ -185,13 +185,32 @@ export function duesOwed(row: { status: string; amount: unknown; paidAmount?: un
   return row.status === "pending" ? Number(row.amount) - Number(row.paidAmount ?? 0) : 0;
 }
 
-/** "4 of 10 paid": waived teams owe nothing, so they leave the count. */
-export function duesPaidLine(s: { paid: number; total: number; waived?: number | null }): string {
-  return `${s.paid} of ${s.total - (s.waived ?? 0)} paid`;
+type DuesCounts = { paid: number; total: number; waived?: number | null };
+/** The teams with dues to pay: waived teams owe nothing, so they leave the count. */
+export const duesOwingCount = (s: DuesCounts): number => s.total - (s.waived ?? 0);
+
+/** "4 of 10 paid". */
+export function duesPaidLine(s: DuesCounts): string {
+  return `${s.paid} of ${duesOwingCount(s)} paid`;
 }
 
 /** The Dues list's order: yours first, then paid, settled (waived, refunded) and due, each by name. */
 export function duesOrder<T extends { status: string; name: string; mine: boolean }>(rows: T[]): T[] {
   const rank = (s: string) => (s === "paid" ? 0 : s === "pending" ? 2 : 1);
   return [...rows].sort((a, b) => Number(b.mine) - Number(a.mine) || rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
+}
+
+/** The League tab's Dues card: who still owes first, then waived and refunded, then paid, each by name. */
+export function duesDueFirst<T extends { status: string; name: string }>(rows: readonly T[]): T[] {
+  const rank = (s: string) => (s === "pending" ? 0 : s === "paid" ? 2 : 1);
+  return [...rows].sort((a, b) => rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
+}
+
+/** What a row on the card says: the word, and the dollars beside it (what is owed, or what was paid); a waived or
+ *  refunded row has no dollars. */
+export function duesTag(row: { status: string; amount: unknown; paidAmount?: unknown }): { word: string; dollars: number | null } {
+  if (row.status === "pending") return { word: "Due", dollars: duesOwed(row) };
+  if (row.status === "paid") return { word: "Paid", dollars: Number(row.amount) };
+  const w = DUES_STATUS_WORD[row.status] ?? row.status;
+  return { word: w.charAt(0).toUpperCase() + w.slice(1), dollars: null };
 }

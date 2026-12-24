@@ -7,6 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createTestDb } from "../testDb";
+import { resetSchemaProbe } from "../schemaProbe";
 import { hostedLeagues, hostedFranchises } from "../../../shared/models/hostedLeagues";
 import { submitWaiverClaim, proposeTrade } from "../transactionEngine";
 import { addPlayer } from "../rosterEngine";
@@ -113,6 +114,7 @@ async function outcome(p: Promise<any>) { try { await p; return "ok"; } catch (e
 
 test("engine: a CSCC-shaped league is never refused by the tier gate (claims and trades reach the same checks as before)", async () => {
   const { db } = await createTestDb();
+  resetSchemaProbe(); // another file in this process may have probed its own database
   const { league, fs } = await seed(db, CSCC_GAME);
   const c = await outcome(claim(db, league, fs[0])), t = await outcome(trade(db, league, fs));
   assert.notEqual(c, "tier");
@@ -121,6 +123,7 @@ test("engine: a CSCC-shaped league is never refused by the tier gate (claims and
 
 test("engine: Simple and Medium refuse claims and trades; the commissioner's claim for a team still goes through the tier gate", async () => {
   const { db } = await createTestDb();
+  resetSchemaProbe(); // another file in this process may have probed its own database
   for (const game of [applySetupTier({ ...CSCC_GAME, setupTier: "simple" }).game, applySetupTier({ ...CSCC_GAME, setupTier: "medium", positionLimits: { maxHitters: 8, maxPitchers: 4 } }).game]) {
     const { league, fs } = await seed(db, game);
     await assert.rejects(claim(db, league, fs[0]), (e: DraftEngineError) => e.code === "not_allowed" && /no adds or drops/.test(e.message));
@@ -132,6 +135,7 @@ test("engine: Simple and Medium refuse claims and trades; the commissioner's cla
 
 test("engine: Advanced follows its toggles", async () => {
   const { db } = await createTestDb();
+  resetSchemaProbe(); // another file in this process may have probed its own database
   const base = { ...CSCC_GAME, setupTier: "advanced", rosterSlots: { C: 1, OF: 2, SP: 1, BN: 1 } };
   const off = await seed(db, applySetupTier(base).game);
   assert.equal(await outcome(claim(db, off.league, off.fs[0])), "tier");

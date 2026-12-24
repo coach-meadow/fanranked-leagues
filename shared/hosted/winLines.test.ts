@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { quantile, lineAt, pickTier, paceOf, linesCleared, trackRange, trackPos, winLineRow, closestCall, clearingCount, winLineStatus, winLinesLead, winLinesLegend, winLinesFoot, winLinesWeekLine } from "./winLines";
+import { quantile, lineAt, pickTier, paceOf, linesCleared, trackRange, trackPos, winLineRow, closestCall, clearingCount, winLineShort, winLinesClearText, winLinesHalfText, winLineStatus, winLinesLead, winLinesLegend, winLinesFoot, winLinesWeekLine } from "./winLines";
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -86,4 +86,16 @@ test("the module's words: chip, lead, week line, legend and foot, as the website
   assert.deepEqual(winLinesLegend("roto", ROTO, null).map((l) => l.label), ["50th Percentile", "70th", "90th", "You Today"]);
   assert.match(winLinesFoot(h2h), /^Lines come from 1,250 finished team weeks in 12-team head-to-head leagues on Fantasy Baseball Leagues\. Pace is/);
   assert.equal(winLinesFoot({ kind: "roto", basis: "this league", samples: 12 }), "Lines come from 12 team totals today in this league on Fantasy Baseball Leagues. Better is always to the right.");
+});
+
+test("the League tab's short words: the line a row clears, the count behind the i and each side's count", () => {
+  const H2H = [50, 75, 90], ROTO = [50, 70, 90];
+  assert.equal(winLineShort({ pace: null, cleared: -1 }, H2H, false), "No Total");
+  assert.equal(winLineShort({ pace: 3, cleared: -1 }, H2H, false), "Under 50%");
+  assert.equal(winLineShort({ pace: 3, cleared: 2 }, H2H, false), "90%");
+  assert.equal(winLineShort({ pace: 3, cleared: 1 }, ROTO, true), "70th");
+  const rows = [-1, 0, 1, 2].map((cleared) => ({ cleared })) as any[];
+  assert.equal(winLinesClearText(rows, H2H, false), "2 of 4 categories clear the 75% line");
+  assert.equal(winLinesClearText(rows, ROTO, true), "2 of 4 categories clear the 70th percentile line");
+  assert.equal(winLinesHalfText(rows, H2H, false), "2 of 4 clear 75%");
 });

@@ -75,15 +75,9 @@ never open a terminal.
 #### 2. Put the Site Online (Render)
 
 1. Sign up at [render.com](https://render.com).
-2. Press the **Deploy to Render** button above. Render reads `render.yaml` and asks for three
-   values:
-
-   | Render Asks For | Paste |
-   |---|---|
-   | `DATABASE_URL` | the Session pooler string, with your password in it |
-   | `SUPABASE_SECRET_KEY` | the secret key |
-   | `SUPABASE_PUBLISHABLE_KEY` | the publishable key |
-
+2. Press the **Deploy to Render** button above. Render reads `render.yaml` and asks for one value, `SITE_KEY`. Paste all
+   three into its box, one after another with a space between them: the Session pooler string with your password in it,
+   the secret key and the publishable key.
 3. Press **Apply** and wait for the build to finish. Your site's address is at the top of the page and ends in
    `.onrender.com`.
 
@@ -159,6 +153,10 @@ follow it for you.
 Once a day the site tells FanRanked its version and how many leagues and teams it has, under a random id. It sends no names,
 emails or web address. The switch is at the end of setup and in **Site Health**. The code is
 [dailyCount.ts](league-site/server/health/dailyCount.ts).
+
+A site started from FanRanked's Host Your Own page also sends its web address there until its owner has made an account, so
+that page can show the button that opens the new site. FanRanked forgets the address two hours after it last hears it and
+does not join it to the daily count. A site set up any other way never sends its address.
 
 Each page also links to FanRanked at the bottom.
 

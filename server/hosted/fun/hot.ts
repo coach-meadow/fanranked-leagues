@@ -19,8 +19,20 @@ export interface HotRow {
   id: string; name: string; team: string; positions: string[]; slot: "H" | "P";
   score: number; ownerId: string | null; owner: string | null; rank: number | null; dollars: number | null;
   why: { cat: string; value: number }[]; games: number | null;
+  /** His seven-day line: his best categories in this league first, `why` among them. */
+  stats: { cat: string; value: number }[];
 }
-export interface HotResult { window: string; line: string; rostered: HotRow[]; free: HotRow[] }
+/** The hottest hitters and the hottest pitchers, each list ranked on its own. */
+export interface HotSplit { hitters: HotRow[]; pitchers: HotRow[] }
+export interface HotResult { window: string; line: string; rostered: HotRow[]; free: HotRow[]; split: { rostered: HotSplit; free: HotSplit } }
+
+/** How many of each the split lists hold, and how many categories a seven-day line names. */
+export const HOT_PER_SIDE = 6;
+const LINE_STATS = 4;
+/** One ranked list as its hitters and its pitchers, the best `n` of each. */
+export const hotSplit = (rows: readonly HotRow[], n = HOT_PER_SIDE): HotSplit => ({
+  hitters: rows.filter((r) => r.slot === "H").slice(0, n), pitchers: rows.filter((r) => r.slot === "P").slice(0, n),
+});
 
 const MIN_GAMES = 3;
 const MIN_IP = 4;
@@ -64,10 +76,11 @@ export async function hotFor(db: HostedDb, league: any, opts: { limit?: number }
       const score = Math.round((parts.reduce((s, x) => s + x.v, 0) / cats.length) * 1000) / 10;
       const fid = owner.get(r.l.playerId) ?? null;
       const v = values.get(r.l.playerId);
+      const good = parts.filter((p) => p.value != null && !NO_WHY.has(p.cat) && !(isLowerBetter(p.cat, sctx) && p.value === 0)).map((p) => ({ cat: p.cat, value: p.value as number }));
       const row: HotRow = {
         id: r.l.playerId, name: r.l.name ?? r.l.playerId, team: r.l.team ?? "", positions: r.l.positions ?? [], slot, score,
         ownerId: fid, owner: fid ? fname.get(fid) ?? null : null, rank: v?.rank ?? null, dollars: v?.dollars ?? null,
-        why: parts.filter((p) => p.value != null && !NO_WHY.has(p.cat) && !(isLowerBetter(p.cat, sctx) && p.value === 0)).slice(0, 2).map((p) => ({ cat: p.cat, value: p.value as number })), games: r.games,
+        why: good.slice(0, 2), stats: good.filter((s) => s.value !== 0).slice(0, LINE_STATS), games: r.games,
       };
       // A free agent outside the league's pool is nobody's pickup here.
       if (!fid && !playerInLeaguePool(row, leaguePool, poolMovesOf(league.settings))) continue;
@@ -76,5 +89,5 @@ export async function hotFor(db: HostedDb, league: any, opts: { limit?: number }
   }
   const by = (a: HotRow, b: HotRow) => b.score - a.score || (a.rank ?? 1e9) - (b.rank ?? 1e9);
   rostered.sort(by); free.sort(by);
-  return { window: "7", line: "Production over the last seven days, scored in this league's categories.", rostered: rostered.slice(0, limit), free: free.slice(0, limit) };
+  return { window: "7", line: "Production over the last seven days, scored in this league's categories.", rostered: rostered.slice(0, limit), free: free.slice(0, limit), split: { rostered: hotSplit(rostered), free: hotSplit(free) } };
 }
