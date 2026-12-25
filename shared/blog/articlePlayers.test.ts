@@ -112,3 +112,22 @@ test("snippet is the sentence naming the player, capped", () => {
   assert.ok(s.startsWith("Here is a very long sentence that names Juan Soto"));
   assert.ok(s.length <= 220 && s.endsWith("…"));
 });
+
+test("a rebuild that keeps the last one's work gives the same index as a fresh one", () => {
+  const memo = {};
+  const a = post({ slug: "a", content: "Juan Soto walked. Josh Allen threw." });
+  const b = post({ slug: "b", content: "Elly De La Cruz ran.", players: ["bobby-witt-jr"] });
+  const jones = PLAYERS.filter((p) => p.id !== "jones2");
+  const rounds: Array<[PostRef[], PlayerRef[]]> = [
+    [[a, b], PLAYERS],
+    [[{ ...a, date: "2026-10-02", access: "pro" }, b], [...PLAYERS].reverse()],
+    [[{ ...a, content: "Jared Jones pitched. Juan Soto sat." }, b], PLAYERS],
+    [[{ ...a, content: "Jared Jones pitched. Juan Soto sat." }, b], jones],
+    [[{ ...a, title: "Juan Soto" }, { ...b, players: ["-elly-de-la-cruz"] }], jones],
+    [[{ ...b, sport: "football" }], PLAYERS.map((p) => (p.id === "soto" ? { ...p, slug: "juan-soto-2" } : p))],
+    [[a, b], PLAYERS],
+  ];
+  for (const [posts, players] of rounds) {
+    assert.deepEqual(buildArticlePlayerIndex(posts, players, memo), buildArticlePlayerIndex(posts, players));
+  }
+});

@@ -18,7 +18,7 @@
  * contextual excerpt the player page shows and the crawler document indexes.
  */
 
-import { normalizeNameKey } from "../normalizeName";
+import { normalizeNameKey, normalizeNameLoose, stripGenerationalSuffix } from "../normalizeName";
 
 export interface PlayerRef {
   id: string;
@@ -96,6 +96,13 @@ export function headingsOf(markdown: string, title: string): string[] {
 /** Words whose trailing period does not end a sentence ("No. 5", "Jr."). */
 const ABBREVIATIONS = new Set(["no", "jr", "sr", "st", "vs", "mr", "mrs", "ms", "dr", "mt", "ft", "vol", "avg", "approx", "min", "max", "etc"]);
 
+/** The run of plain letters ending just before `i`, lowercased. */
+function wordBefore(text: string, i: number): string | undefined {
+  let start = i;
+  while (start > 0 && /[A-Za-z]/.test(text[start - 1])) start--;
+  return start < i ? text.slice(start, i).toLowerCase() : undefined;
+}
+
 /** Is the punctuation at `i` a real sentence end? A period after a known
  *  abbreviation, or one followed by a digit or lowercase letter, is not. */
 function isSentenceEnd(text: string, i: number): boolean {
@@ -108,18 +115,18 @@ function isSentenceEnd(text: string, i: number): boolean {
   if (after !== undefined && !/[A-Z"'(\[0-9]/.test(after)) return false;
   if (after !== undefined && /[0-9]/.test(after)) {
     // "No. 5" style: the word before decides.
-    const word = text.slice(0, i).match(/([A-Za-z]+)$/)?.[1]?.toLowerCase();
+    const word = wordBefore(text, i);
     if (word && ABBREVIATIONS.has(word)) return false;
   }
-  const word = text.slice(0, i).match(/([A-Za-z]+)$/)?.[1]?.toLowerCase();
+  const word = wordBefore(text, i);
   if (word && ABBREVIATIONS.has(word)) return false;
   if (word && word.length === 1 && word !== "i") return false; // initials "J. Soto"
   return true;
 }
 
-function sentenceWith(prose: string, needle: string): string {
-  const plain = prose.replace(/^#{1,6}\s+/gm, "").replace(/[*_`>]/g, "").replace(/\s+/g, " ");
-  const idx = plain.toLowerCase().indexOf(needle.toLowerCase());
+/** The first sentence of `plain` (prose without markdown marks) holding `needle`; `lower` is `plain` lowercased. */
+function sentenceWith(plain: string, lower: string, needle: string): string {
+  const idx = lower.indexOf(needle.toLowerCase());
   if (idx === -1) return "";
   // Walk back to the sentence start and forward to its end.
   let start = idx;
@@ -131,76 +138,158 @@ function sentenceWith(prose: string, needle: string): string {
   return s;
 }
 
-/** Does `text` contain the name as whole words (normalised)? */
-function containsName(text: string, nameKey: string): boolean {
-  const key = ` ${normalizeNameKey(text)} `;
-  return key.includes(` ${nameKey} `);
+/** The player list, keyed for matching. */
+interface PlayerNames {
+  byId: Map<string, PlayerRef>;
+  /** sport -> name key -> players (more than one = ambiguous in that sport) */
+  byKey: Map<string, Map<string, PlayerRef[]>>;
+  bySlug: Map<string, PlayerRef>;
 }
 
-export function buildArticlePlayerIndex(posts: PostRef[], players: PlayerRef[]): ArticlePlayerIndex {
-  // sport|namekey -> players (more than one = ambiguous in that sport)
-  const byKey = new Map<string, PlayerRef[]>();
-  const bySlug = new Map<string, PlayerRef>();
-  for (const p of players) {
-    const key = `${p.sport}|${normalizeNameKey(p.name)}`;
-    const list = byKey.get(key);
-    if (list) list.push(p);
-    else byKey.set(key, [p]);
-    bySlug.set(`${p.sport}|${p.slug}`, p);
-    if (!bySlug.has(p.slug)) bySlug.set(p.slug, p);
+/** One player an article names. */
+interface PostMatch {
+  player: PlayerRef;
+  mentions: number;
+  featured: boolean;
+  snippet: string;
+}
+
+/**
+ * What the last build worked out, for the next one: an article is read again only when its text or the player list
+ * has changed. Holds the last build's articles and nothing older.
+ */
+export interface ArticleIndexMemo {
+  held?: { names: PlayerNames; matches: Map<string, { post: PostRef; found: PostMatch[] }> };
+}
+
+/** The same players as `names` was made from? Their order does not matter: no two share a sport and a slug. */
+function samePlayers(names: PlayerNames, players: PlayerRef[]): boolean {
+  if (names.byId.size !== players.length) return false;
+  return players.every((p) => {
+    const held = names.byId.get(p.id);
+    return !!held && held.name === p.name && held.sport === p.sport && held.slug === p.slug;
+  });
+}
+
+/** Everything matchPost reads from a post. */
+function sameText(a: PostRef, b: PostRef): boolean {
+  return a.content === b.content && a.title === b.title && a.sport === b.sport && (a.players ?? []).join() === (b.players ?? []).join();
+}
+
+/** The players one article names, in the order it names them. `looseOf` is normalizeNameLoose, remembered per word. */
+function matchPost(post: PostRef, names: PlayerNames, looseOf: (word: string) => string): PostMatch[] {
+  const { bySlug } = names;
+  const byKey = names.byKey.get(post.sport);
+  const prose = proseOf(post.content);
+  const tokens = prose.replace(/[*_`>#]/g, " ").split(/\s+/).filter(Boolean);
+
+  // Candidate names: 2 to 4 consecutive tokens starting with a capital.
+  const counts = new Map<string, { player: PlayerRef; mentions: number; first: string }>();
+  for (let i = 0; byKey && i < tokens.length; i++) {
+    if (!/^[A-ZÀ-Þ]/.test(tokens[i])) continue;
+    // normalizeNameKey of the window, a word at a time.
+    let loose = looseOf(tokens[i]);
+    for (let n = 2; n <= MAX_NAME_TOKENS && i + n <= tokens.length; n++) {
+      const word = looseOf(tokens[i + n - 1]);
+      if (word) loose = loose ? `${loose} ${word}` : word;
+      const hits = byKey.get(stripGenerationalSuffix(loose));
+      if (!hits || hits.length !== 1) continue;
+      const player = hits[0];
+      const rec = counts.get(player.id);
+      if (rec) rec.mentions += 1;
+      else counts.set(player.id, { player, mentions: 1, first: tokens.slice(i, i + n).join(" ").replace(/[.,;:!?)("']+$/g, "") });
+      // A longer window that also matches would be a different player;
+      // stop at the first match for this start token.
+      break;
+    }
   }
+
+  // Frontmatter overrides.
+  const forced = new Set<string>();
+  const excluded = new Set<string>();
+  for (const entry of post.players ?? []) {
+    const s = String(entry).trim();
+    if (!s) continue;
+    if (s.startsWith("-")) {
+      const p = bySlug.get(`${post.sport}|${s.slice(1)}`) ?? bySlug.get(s.slice(1));
+      if (p) excluded.add(p.id);
+    } else {
+      const p = bySlug.get(`${post.sport}|${s}`) ?? bySlug.get(s);
+      if (p) {
+        forced.add(p.id);
+        if (!counts.has(p.id)) counts.set(p.id, { player: p, mentions: 0, first: p.name });
+      }
+    }
+  }
+
+  // Normalised once for every player found, not once each.
+  const headings = headingsOf(post.content, post.title).map((h) => ` ${normalizeNameKey(h)} `);
+  const plain = prose.replace(/^#{1,6}\s+/gm, "").replace(/[*_`>]/g, "").replace(/\s+/g, " ");
+  const lower = plain.toLowerCase();
+  const found: PostMatch[] = [];
+  for (const [id, rec] of counts) {
+    if (excluded.has(id)) continue;
+    const nameKey = normalizeNameKey(rec.player.name);
+    const inHeading = headings.some((h) => h.includes(` ${nameKey} `));
+    found.push({
+      player: rec.player,
+      mentions: rec.mentions,
+      featured: forced.has(id) || inHeading || rec.mentions >= FEATURED_MENTIONS,
+      snippet: rec.mentions > 0 ? sentenceWith(plain, lower, rec.first) : "",
+    });
+  }
+  return found;
+}
+
+/** How many player names are keyed between two pauses. */
+const NAMES_PER_STEP = 1000;
+
+/** buildArticlePlayerIndex a step at a time, so the server can answer other requests between steps. */
+export function* articlePlayerIndexSteps(
+  posts: PostRef[],
+  players: PlayerRef[],
+  memo: ArticleIndexMemo = {},
+): Generator<void, ArticlePlayerIndex> {
+  const held = memo.held && samePlayers(memo.held.names, players) ? memo.held : null;
+  let names = held?.names;
+  if (!names) {
+    names = { byId: new Map(), byKey: new Map(), bySlug: new Map() };
+    const { byId, byKey, bySlug } = names;
+    for (const [i, p] of players.entries()) {
+      if (i % NAMES_PER_STEP === NAMES_PER_STEP - 1) yield;
+      let keys = byKey.get(p.sport);
+      if (!keys) byKey.set(p.sport, (keys = new Map()));
+      const key = normalizeNameKey(p.name);
+      const list = keys.get(key);
+      if (list) list.push(p);
+      else keys.set(key, [p]);
+      byId.set(p.id, p);
+      bySlug.set(`${p.sport}|${p.slug}`, p);
+      if (!bySlug.has(p.slug)) bySlug.set(p.slug, p);
+    }
+  }
+
+  const looseWords = new Map<string, string>();
+  const looseOf = (word: string): string => {
+    let loose = looseWords.get(word);
+    if (loose === undefined) looseWords.set(word, (loose = normalizeNameLoose(word)));
+    return loose;
+  };
 
   const byPlayer = new Map<string, ArticleHit[]>();
   const byArticle = new Map<string, PlayerRef[]>();
+  const matches = new Map<string, { post: PostRef; found: PostMatch[] }>();
 
   for (const post of posts) {
-    const prose = proseOf(post.content);
-    const headings = headingsOf(post.content, post.title);
-    const tokens = prose.replace(/[*_`>#]/g, " ").split(/\s+/).filter(Boolean);
-
-    // Candidate names: 2 to 4 consecutive tokens starting with a capital.
-    const counts = new Map<string, { player: PlayerRef; mentions: number; first: string }>();
-    for (let i = 0; i < tokens.length; i++) {
-      if (!/^[A-ZÀ-Þ]/.test(tokens[i])) continue;
-      for (let n = 2; n <= MAX_NAME_TOKENS && i + n <= tokens.length; n++) {
-        const raw = tokens.slice(i, i + n).join(" ").replace(/[.,;:!?)("']+$/g, "");
-        const key = `${post.sport}|${normalizeNameKey(raw)}`;
-        const hits = byKey.get(key);
-        if (!hits || hits.length !== 1) continue;
-        const player = hits[0];
-        const rec = counts.get(player.id);
-        if (rec) rec.mentions += 1;
-        else counts.set(player.id, { player, mentions: 1, first: raw });
-        // A longer window that also matches would be a different player;
-        // stop at the first match for this start token.
-        break;
-      }
+    let match = held?.matches.get(post.slug);
+    if (!match || !sameText(match.post, post)) {
+      match = { post, found: matchPost(post, names, looseOf) };
+      yield;
     }
-
-    // Frontmatter overrides.
-    const forced = new Set<string>();
-    const excluded = new Set<string>();
-    for (const entry of post.players ?? []) {
-      const s = String(entry).trim();
-      if (!s) continue;
-      if (s.startsWith("-")) {
-        const p = bySlug.get(`${post.sport}|${s.slice(1)}`) ?? bySlug.get(s.slice(1));
-        if (p) excluded.add(p.id);
-      } else {
-        const p = bySlug.get(`${post.sport}|${s}`) ?? bySlug.get(s);
-        if (p) {
-          forced.add(p.id);
-          if (!counts.has(p.id)) counts.set(p.id, { player: p, mentions: 0, first: p.name });
-        }
-      }
-    }
+    matches.set(post.slug, match);
 
     const refs: PlayerRef[] = [];
-    for (const [id, rec] of counts) {
-      if (excluded.has(id)) continue;
-      const nameKey = normalizeNameKey(rec.player.name);
-      const inHeading = headings.some((h) => containsName(h, nameKey));
-      const featured = forced.has(id) || inHeading || rec.mentions >= FEATURED_MENTIONS;
+    for (const { player, mentions, featured, snippet } of match.found) {
       const hit: ArticleHit = {
         slug: post.slug,
         title: post.title,
@@ -208,17 +297,17 @@ export function buildArticlePlayerIndex(posts: PostRef[], players: PlayerRef[]):
         date: post.date,
         sport: post.sport,
         featured,
-        mentions: rec.mentions,
-        snippet: rec.mentions > 0 ? sentenceWith(prose, rec.first) : "",
+        mentions,
+        snippet,
         ogStyle: post.ogStyle ?? null,
         ogVersion: post.ogVersion ?? null,
         ogCardFocal: post.ogCardFocal ?? null,
         access: post.access ?? null,
       };
-      const list = byPlayer.get(id);
+      const list = byPlayer.get(player.id);
       if (list) list.push(hit);
-      else byPlayer.set(id, [hit]);
-      refs.push(rec.player);
+      else byPlayer.set(player.id, [hit]);
+      refs.push(player);
     }
     // Featured players first, then by name, for the article's own strip.
     refs.sort((a, b) => {
@@ -233,5 +322,13 @@ export function buildArticlePlayerIndex(posts: PostRef[], players: PlayerRef[]):
   for (const list of byPlayer.values()) {
     list.sort((a, b) => (a.featured === b.featured ? (b.date > a.date ? 1 : b.date < a.date ? -1 : 0) : a.featured ? -1 : 1));
   }
+  memo.held = { names, matches };
   return { byPlayer, byArticle };
+}
+
+export function buildArticlePlayerIndex(posts: PostRef[], players: PlayerRef[], memo?: ArticleIndexMemo): ArticlePlayerIndex {
+  const steps = articlePlayerIndexSteps(posts, players, memo);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
 }
