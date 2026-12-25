@@ -38,7 +38,6 @@ export async function faabByTeam(db: HostedDb, leagueId: string): Promise<{ seas
   const league = await requireLeague(db, leagueId);
   const season = Number(league.seasonYear);
   const franchises = await teamIdsOf(db, leagueId);
-  const teams = [] as { franchiseId: string; thisSeason: number; nextSeason: number }[];
   const capCfg = waiverBidsFromCapRoom(league.settings) ? hostedCapConfig(league.settings, season) : null;
   if (capCfg) {
     const [contractsNow, ledgerNow] = await Promise.all([loadContracts(db, leagueId), loadLedger(db, leagueId)]);
@@ -46,8 +45,25 @@ export async function faabByTeam(db: HostedDb, leagueId: string): Promise<{ seas
     const roomIn = (franchiseId: string, s: number) => Math.max(0, Math.floor(roomUnderCaps(e, buildCapSheet(franchiseId, contractsNow, ledgerNow, capCfg, s), reserveRosterOf(league.settings))));
     return { season, nextSeason: season + 1, teams: franchises.map((f: { id: string }) => ({ franchiseId: String(f.id), thisSeason: roomIn(String(f.id), season), nextSeason: roomIn(String(f.id), season + 1) })) };
   }
-  for (const f of franchises) teams.push({ franchiseId: f.id, thisSeason: await faabRemainingTx(db, leagueId, f.id, season), nextSeason: await faabRemainingTx(db, leagueId, f.id, season + 1) });
-  return { season, nextSeason: season + 1, teams };
+  const budget = faabBudgetOf(league.settings);
+  const rows = await ledgerTotals(db, leagueId, season);
+  const totals = new Map(rows.map((r) => [r.franchiseId, r]));
+  return {
+    season, nextSeason: season + 1,
+    teams: franchises.map((f: { id: string }) => ({ franchiseId: f.id, thisSeason: budget + Number(totals.get(f.id)?.now ?? 0), nextSeason: budget + Number(totals.get(f.id)?.next ?? 0) })),
+  };
+}
+
+/** faabRemainingTx's sums for every team with a ledger row, in one read: this season's rows (those without a season count here) and next season's. Before 0077 next season has none. */
+async function ledgerTotals(db: HostedDb, leagueId: string, season: number): Promise<{ franchiseId: string; now: string | null; next: string | null }[]> {
+  if (!(await faabBySeasonOn(db))) {
+    return db.select({ franchiseId: hostedFaabLedger.franchiseId, now: sql<string>`sum(${hostedFaabLedger.amount})`, next: sql<string | null>`null` })
+      .from(hostedFaabLedger).where(eq(hostedFaabLedger.leagueId, leagueId)).groupBy(hostedFaabLedger.franchiseId);
+  }
+  const t = hostedFaabLedgerV2;
+  const isNow = or(eq(t.season, season), isNull(t.season)), isNext = eq(t.season, season + 1);
+  return db.select({ franchiseId: t.franchiseId, now: sql<string | null>`sum(${t.amount}) filter (where ${isNow})`, next: sql<string | null>`sum(${t.amount}) filter (where ${isNext})` })
+    .from(t).where(and(eq(t.leagueId, leagueId), or(isNow, isNext))).groupBy(t.franchiseId);
 }
 
 /**

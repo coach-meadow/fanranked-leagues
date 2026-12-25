@@ -10,7 +10,7 @@ import { players } from "../../shared/models/players";
 import type { HostedDb } from "./core/db";
 import { tableExists } from "./schemaProbe";
 import { defaultRanks, leaguePickValues, type RankLookup } from "./tradeValues";
-import { faabRemaining } from "./transactionEngine";
+import { faabByTeam } from "./transactionEngine";
 import { capSheets, loadContracts } from "./contracts";
 import { frvOf } from "@shared/hosted/tradeValue";
 import { findTrades, teamNeeds, type FinderTeam, type FinderDeal, type FinderOptions } from "@shared/hosted/tradeFinder";
@@ -50,15 +50,15 @@ export async function tradeFinder(db: HostedDb, league: any, myFranchiseId: stri
   const blocks: Record<string, any> = league.settings?.tradeBlock ?? {};
   // Trade engine plan 4.3: picks at projected value and FAAB per team, so the finder can sweeten.
   const picksByTeam = new Map<string, { pickId: string; label: string; value: number }[]>();
-  const faabByTeam = new Map<string, number>();
+  const faabLeft = new Map<string, number>();
   if (opts.withPicks !== false) {
     // X08: only the picks the league can trade (the engine's horizon), so a later season's pick is never suggested.
     try { for (const p of tradeablePicks(league, Number(league.seasonYear), (await leaguePickValues(db, league)).picks)) if (!p.used) (picksByTeam.get(p.currentFranchiseId) ?? picksByTeam.set(p.currentFranchiseId, []).get(p.currentFranchiseId)!).push({ pickId: p.id, label: tradePickTitle({ season: p.season, round: p.round, slotNo: p.slotNo ?? null }), value: Number((p as any).value ?? 0) }); } catch { /* no picks */ }
     // FAAB only where the trade table offers it (tradeOffer.ts: waivers run on FAAB bids); elsewhere every team has none to sweeten with.
-    if (tradeOfferOf(league, Number(league.seasonYear)).faab) for (const f of franchises) { try { faabByTeam.set(f.id, await faabRemaining(db, league.id, f.id)); } catch { /* no faab */ } }
+    if (tradeOfferOf(league, Number(league.seasonYear)).faab) { try { for (const t of (await faabByTeam(db, league.id)).teams) faabLeft.set(t.franchiseId, t.thisSeason); } catch { /* no faab */ } }
   }
   const teams: FinderTeam[] = franchises.map((f: any) => ({
-    franchiseId: f.id, name: f.name, room: cap ? room.get(f.id) ?? null : null, wants: blocks[f.id]?.wants ?? "", picks: picksByTeam.get(f.id) ?? [], faab: faabByTeam.get(f.id) ?? 0,
+    franchiseId: f.id, name: f.name, room: cap ? room.get(f.id) ?? null : null, wants: blocks[f.id]?.wants ?? "", picks: picksByTeam.get(f.id) ?? [], faab: faabLeft.get(f.id) ?? 0,
     players: rosters.filter((r: any) => r.franchiseId === f.id && !isIlSlot(r.slot)).map((r: any) => {
       const staff = ranks.staff.get(r.playerId) ?? null, dyn = ranks.dynasty.get(r.playerId) ?? null;
       return { playerId: r.playerId, name: facts.get(r.playerId)?.name ?? r.playerId, positions: facts.get(r.playerId)?.positions ?? [], team: facts.get(r.playerId)?.team ?? null, value: frvOf(staff, dyn), rank: staff ?? dyn ?? null, salary: salary.get(r.playerId) ?? 0, onBlock: (blocks[f.id]?.players ?? []).includes(r.playerId) };
