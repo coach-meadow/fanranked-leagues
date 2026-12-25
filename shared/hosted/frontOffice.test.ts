@@ -191,6 +191,7 @@ test("the market: cap room over Frank's dollars in the pool, one free agent a sp
     ["fa1", "Free One", ["CF"], "BOS", 27, [20, 18, 15, 10, 8], 20], ["fa2", "Free Two", ["3B"], "SD", 30, [10, 9, 8, 7, 6], 10],
   ]);
   // No auction ahead: the free agents, and no prices.
+  assert.equal(m.whenText, m.dateText, "a live auction: its day");
   const season = frontOfficePage(books({ auction: { ahead: false, date: null, minBid: 1, step: 1 } }), VIEWER).market;
   assert.deepEqual([season.title, season.dateText, season.index, season.indexText, season.poolValue, season.freeAgents[0].price], ["Free Agents", null, null, null, 620, null]);
   assert.equal(season.line, "No Free-Agent Auction is coming up, so no prices are projected. The league has $630 of cap room and 11 open roster spots.");
@@ -199,6 +200,8 @@ test("the market: cap room over Frank's dollars in the pool, one free agent a sp
   assert.deepEqual([open.title, open.dateText, open.index, open.freeAgents[0].price], ["Free-Agent Auction", "Mon, Feb 22, 2027", m.index, 20]);
   assert.match(open.line, /^The Free-Agent Auction is open through Wed, Mar 24, 2027\. The league has /);
   // Frank has nothing for the pool yet.
+  assert.equal(open.whenText, "Open through Wed, Mar 24, 2027", "a blind daily one: its last day");
+  assert.equal(season.whenText, null);
   const none = frontOfficePage(books({ pool: null }), VIEWER).market;
   assert.deepEqual([none.poolValue, none.index, none.freeAgents[0].price], [null, null, null]);
   for (const line of [m.line, season.line, none.line, foMarketLine({ ahead: true, dateText: null, room: 1, openSpots: 1, poolValue: null, index: null, valuesOn: false })]) noDash(line);

@@ -13,7 +13,7 @@ import { GridTable, KD_FILL, KPn, PhoneNote, Track, V, share, type Col } from ".
 import { kfoMarks, playerLineFor, type KfoProps } from "./kfoProps";
 import { useFoEndpoints } from "../foEndpoints";
 
-function poolOf(fo: KfoProps) {
+export function poolOf(fo: KfoProps) {
   const { page } = fo;
   const byId = new Map(page.players.map((p) => [p.playerId, p] as const));
   const teamOf = new Map(page.teams.map((t) => [t.franchiseId, t] as const));
@@ -21,7 +21,7 @@ function poolOf(fo: KfoProps) {
 }
 
 /** The second table: one row a team, a bar to scale, then the figures its kind of draft reads. */
-function teamCols(fo: KfoProps, teamOf: Map<string, KfoTeam>, phone: boolean): Col<KfoPoolTeam>[] {
+export function teamCols(fo: KfoProps, teamOf: Map<string, KfoTeam>, phone: boolean): Col<KfoPoolTeam>[] {
   const { page, f } = fo;
   const { pool, shape } = page;
   const b = (r: KfoPoolTeam) => teamOf.get(r.franchiseId)!.books[0];

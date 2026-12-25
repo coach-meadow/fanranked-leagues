@@ -39,7 +39,7 @@ import { fmtMoney, fmtSurplus, fmtValue, tenths } from "./money";
 import { ordinal } from "./ordinal";
 import { foRank, foRankLine, foStrip, type FoDate, type FoTile } from "./foShared";
 import type { FoPicks } from "./foPicks";
-import type { KeeperFrontOffice, KeeperWhatIf, KfoBlock, KfoBoard, KfoBook, KfoCost, KfoFacts, KfoLine, KfoMetrics, KfoPlayer, KfoPlayerSeason, KfoPool, KfoRosterRow, KfoShape, KfoTeam, KfoTeamView, KfoWho } from "./foKeeperTypes";
+import type { KeeperFrontOffice, KeeperWhatIf, KfoBlock, KfoBoard, KfoBook, KfoCost, KfoFacts, KfoLine, KfoMetrics, KfoPlayer, KfoPlayerSeason, KfoOpenPick, KfoPool, KfoRosterRow, KfoShape, KfoTeam, KfoTeamView, KfoWho } from "./foKeeperTypes";
 import { plural } from "../words";
 import { finite } from "./jsonRead";
 
@@ -331,19 +331,20 @@ function playerRow(x: KfoInput, w: TeamWork, p: KfoPlayerInput): KfoPlayer {
 // ── The draft pool ───────────────────────────────────────────────────────────
 
 /** The coming snake draft's open picks, in order: a team's pick in a round is open unless a keeper sits in it. */
-function openPicks(x: KfoInput, works: readonly TeamWork[]): { label: string; abbr: string }[] {
+function openPicks(x: KfoInput, works: readonly TeamWork[]): (KfoOpenPick & { label: string; abbr: string })[] {
   const order = x.order.filter((id) => works.some((w) => w.t.franchiseId === id));
   const n = order.length;
   if (!n) return [];
   const byId = new Map(works.map((w) => [w.t.franchiseId, w] as const));
-  const out: { label: string; abbr: string }[] = [];
+  const out: ReturnType<typeof openPicks> = [];
   for (let pickNo = 1; pickNo <= x.desk.rounds * n; pickNo++) {
     const round = Math.floor((pickNo - 1) / n) + 1;
     const w = byId.get(franchiseForPick(pickNo, order, null))!;
     const b = w.priced[0].book;
     // Keepers that cost a pick sit in their rounds; keepers that cost none fill the team's last rounds.
     const taken = x.desk.kind === "pick" ? b.rounds.includes(round) : round > x.desk.rounds - b.n;
-    if (!taken) out.push({ label: pickLabel(round, ((pickNo - 1) % n) + 1), abbr: w.t.abbr });
+    const slot = ((pickNo - 1) % n) + 1;
+    if (!taken) out.push({ round, slot, franchiseId: w.t.franchiseId, label: pickLabel(round, slot), abbr: w.t.abbr });
   }
   return out;
 }
@@ -356,7 +357,8 @@ function poolOf(x: KfoInput, works: readonly TeamWork[], players: KfoPlayer[], t
   const draftDay = x.dates.find((d) => d.key === "draftDate") ?? null;
   const back = players.filter((p) => !p.kept).sort((a, b) => (b.seasons[0]?.value ?? -Infinity) - (a.seasons[0]?.value ?? -Infinity) || a.name.localeCompare(b.name));
   if (x.auction) for (const p of back) p.price = inflatedPrice(p.seasons[0]?.value, inf?.rate, x.auction.minBid);
-  else { const picks = openPicks(x, works); back.forEach((p, i) => { const pk = picks[i]; if (pk) { p.pick = pk.label; p.pickTeam = pk.abbr; } }); }
+  const open = x.auction ? null : openPicks(x, works);
+  if (open) back.forEach((p, i) => { const pk = open[i]; if (pk) { p.pick = pk.label; p.pickTeam = pk.abbr; } });
   const kind: KfoPool["kind"] = x.auction ? "bid" : x.desk.kind === "pick" ? "early" : "back";
   const b0 = (t: KfoTeam) => t.books[0];
   const bar = (t: KfoTeam) => (kind === "bid" ? b0(t).room ?? 0 : kind === "early" ? b0(t).earlyHeld ?? 0 : shape.values ? b0(t).thrownBack ?? 0 : players.filter((p) => p.franchiseId === t.franchiseId && !p.kept).length);
@@ -374,6 +376,7 @@ function poolOf(x: KfoInput, works: readonly TeamWork[], players: KfoPlayer[], t
     line: `${draftDay ? `${draftDay.label}, ${draftDay.day}` : `${n} ${x.auction ? "Auction" : "Draft"}`}. ${line}`,
     foot: `${x.auction ? `Max Bid is a team's room less ${fmtMoney(x.auction.minBid, u)} for each of its other open spots${x.desk.capLimits ? ", and no more than its cap room allows" : ""}.${shape.values ? " Projected Price is Frank $ times auction inflation." : ""}` : shape.values ? "Projected Pick reads round, then pick in the round, then the team on the clock." : ""} Free agents now on waivers are left out.`.trim(),
     playerIds: back.map((p) => p.playerId), teams: rows, barMax: Math.max(1, ...rows.map((r) => r.bar), ...(kind === "early" ? teams.map((t) => b0(t).earlyOf ?? 0) : [])),
+    ...(open ? { openPicks: open.map(({ round, slot, franchiseId }) => ({ round, slot, franchiseId })) } : {}),
   };
 }
 

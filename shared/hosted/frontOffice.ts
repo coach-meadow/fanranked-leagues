@@ -17,7 +17,7 @@
  * a what-if that asks for one is refused. A salary can rise at each rollover, so every later season on the books is
  * today's salary carried forward (SALARY_CARRIED_NOTE), never a forecast of raises.
  */
-import { multiYearSheets, bookLines, bookSeasonOf, bookSeasons, leagueTotals, applyScenario, CAP_BOOK_SEASONS } from "./capWhatIf";
+import { deadAndRetained, multiYearSheets, bookLines, bookSeasonOf, bookSeasons, leagueTotals, applyScenario, CAP_BOOK_SEASONS } from "./capWhatIf";
 import { deadMoneySchedule, cutsFree, minorsRookieDeal, onTaxi, retainedShares, activeIn, byCapRoom, type ContractTerms, type LedgerEntry, type HostedCapSettings, type CapSheet } from "./contracts";
 import { contractSlots, slotLabel, contractYearsLeft, contractYearsText, contractTermLine, contractFinalSeason, resolveContracts, setYearsProblem, yearsUnset, keptDealLabel, CONTRACT_TYPE_LABELS, SALARY_CARRIED_NOTE } from "./contractMode";
 import { keptModel } from "./keeperSalaryCap";
@@ -184,6 +184,9 @@ export const FO_NOTES = {
 
 const spotsWords = (n: number) => (n === 1 ? "1 open roster spot" : `${n} open roster spots`);
 
+/** When the auction is, in the market's head: "Open through Wed, Mar 24, 2027" while a blind daily one runs, else its day. */
+export const foMarketWhen = (dateText: string | null, throughText: string | null): string | null => (throughText ? `Open through ${throughText}` : dateText);
+
 /** The sentence over the Free-Agent Market. */
 export function foMarketLine(m: { ahead: boolean; dateText: string | null; /** Set while a blind daily auction is open: its last day, as printed. */ throughText?: string | null; room: number; openSpots: number; poolValue: number | null; index: number | null; valuesOn: boolean }, unit = "$"): string {
   const books = `The league has ${fmtMoney(m.room, unit)} of cap room and ${spotsWords(m.openSpots)}.`;
@@ -330,11 +333,13 @@ function work(x: FoBooks): Worked {
   const poolValue = x.valuesOn && x.pool && x.pool.length ? poolValueOf(x.pool, openSpots, x.auction.minBid) : null;
   const index = x.auction.ahead ? priceIndexOf(room, poolValue) : null;
   const dateText = x.auction.ahead && x.auction.date ? fmtIsoDay(x.auction.date, true) : null;
+  const throughText = x.auction.ahead && x.auction.through ? fmtIsoDay(x.auction.through, true) : null;
   return {
     x, seasons, unit, maxYears: resolveContracts(x.settings).maxYears, covered, sheets, lines, cores, teamName: new Map(x.teams.map((t) => [t.franchiseId, t.name])),
     market: {
       title: x.auction.ahead ? FO_MARKET_AUCTION : FO_MARKET_SEASON, dateText, room, openSpots, poolValue, index, indexText: index == null ? null : priceIndexText(index),
-      line: foMarketLine({ ahead: x.auction.ahead, dateText, throughText: x.auction.ahead && x.auction.through ? fmtIsoDay(x.auction.through, true) : null, room, openSpots, poolValue, index, valuesOn: x.valuesOn }, unit),
+      whenText: foMarketWhen(dateText, throughText),
+      line: foMarketLine({ ahead: x.auction.ahead, dateText, throughText, room, openSpots, poolValue, index, valuesOn: x.valuesOn }, unit),
     },
   };
 }
@@ -490,7 +495,7 @@ export function frontOfficePage(x: FoBooks, viewer: FoViewer): FrontOfficePage {
   const paid = total(lasts.map((l) => l.paid));
   const earned = lasts.length && lasts.every((l) => l.earned != null) ? total(lasts.map((l) => l.earned!)) : null;
   const leagueLast: FoLeagueLast | null = x.paid && lasts.length ? { season: x.paid.season, paid, earned, perDollar: earned != null && paid > 0 ? cents(earned / paid) : null } : null;
-  const dead = teams.map((t) => cents(t.seasons[0].deadCap + t.seasons[0].retainedOut));
+  const dead = teams.map((t) => deadAndRetained(t.seasons[0]));
   const copy: FoCopy = {
     books: FO_BOOKS_NOTE, paidEarned: leagueLast ? foPaidEarnedNote(leagueLast.season, x.paid!.deals == null) : null, values: x.valuesOn ? contractValueNote(x.valueBasis) : null,
     contracts: foContractsNote(x.valuesOn), whatIf: foWhatIfNote(rules.cutPenaltyPct),

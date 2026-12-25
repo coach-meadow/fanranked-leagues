@@ -39,6 +39,9 @@ import { suggestKeepers, keeperDeskTiles, keeperDeskMap, bestKeepsOrder, sortDes
 import { KeeperDeskMap } from "./KeeperDeskMap";
 import { CostDetail, CostHover, CostPop } from "./KeeperCostDetail";
 import { SortArrow } from "@/components/leagues/look/kit";
+import { useLeagueFrame } from "./leagueFrame";
+import { ContractDynasty } from "./contractDesk/DynastyDesk";
+import { PicksDesk } from "./contractDesk/PicksDesk";
 
 type View = "keepers" | "rosters" | "picks";
 /** The desk's views: My Keepers (My Contracts in a contract league), Team Rosters, Draft Picks. */
@@ -84,7 +87,7 @@ export type DynastyPlayer = P;
  */
 export interface KeeperApi { save: (team: Team, playerIds: string[]) => Promise<void>; refresh: () => Promise<void> }
 /** The Rank By choice: what the number on each row is, and the order the rows sit in. */
-interface Ranker { opt: MetricOption; score: (p: P) => number | null; show: (p: P) => string; sort: (list: P[]) => P[] }
+export interface Ranker { opt: MetricOption; score: (p: P) => number | null; show: (p: P) => string; sort: (list: P[]) => P[] }
 
 const RANK_KEY = "fr.dynasty.rankBy";
 function makeRanker(d: Payload, key: string): Ranker {
@@ -160,6 +163,7 @@ export function DynastyTab({ leagueId, myFranchiseId, isCommissioner, compact = 
   const key = `/api/hosted/leagues/${leagueId}/dynasty`;
   const q = useQuery<Payload>({ queryKey: [key] });
   const qc = useQueryClient();
+  const framed = useLeagueFrame() != null;
   const pad = compact ? "px-4" : "px-6";
   if (q.isLoading) return <Loading pad={pad} />;
   if (q.error || !q.data) return <LoadError pad={pad} error={q.error} retry={() => q.refetch()} />;
@@ -168,7 +172,7 @@ export function DynastyTab({ leagueId, myFranchiseId, isCommissioner, compact = 
     refresh: async () => { await qc.invalidateQueries({ queryKey: [key] }); invalidateLeague(qc, leagueId); },
   };
   return <DynastyDesk d={q.data} api={api} myFranchiseId={myFranchiseId} isCommissioner={isCommissioner} compact={compact} contracts={contracts} slots={slots}
-    picks={(teams, phone) => <PicksBoard leagueId={leagueId} franchises={teams} myFranchiseId={myFranchiseId} isCommissioner={isCommissioner} compact={phone} roundValues={q.data?.keepers?.desk?.kind === "pick"} />} />;
+    picks={(teams, phone) => framed && contracts && !phone ? <PicksDesk leagueId={leagueId} franchises={teams} myFranchiseId={myFranchiseId} isCommissioner={isCommissioner} /> : <PicksBoard leagueId={leagueId} franchises={teams} myFranchiseId={myFranchiseId} isCommissioner={isCommissioner} compact={phone} roundValues={q.data?.keepers?.desk?.kind === "pick"} />} />;
 }
 
 /**
@@ -183,6 +187,7 @@ export function DynastyDesk({ d, api, myFranchiseId, isCommissioner, compact = f
   picks?: (teams: Team[], phone: boolean) => ReactNode;
   slots?: DynastyDeskSlots;
 }) {
+  const framed = useLeagueFrame() != null;
   const [ownView, setOwnView] = useState<View>("keepers");
   const view = slots.view ?? ownView;
   const setView = slots.onView ?? setOwnView;
@@ -215,6 +220,7 @@ export function DynastyDesk({ d, api, myFranchiseId, isCommissioner, compact = f
       </div>
     );
   }
+  if (framed && contracts) return <ContractDynasty d={d} rk={rk} onRank={pickRank} views={views} view={view} onView={setView} contracts={contracts(false)} picks={picks?.(d.teams, false)} />;
   return (
     <div className="flex flex-col gap-4">
       <Card>

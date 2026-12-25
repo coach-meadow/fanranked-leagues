@@ -185,7 +185,7 @@ export function TeamScreen({ ctx }: HostedScreenProps) {
   const todayPanels = (<>
     {ctx.offseason && <HostedKeepersLine ctx={d.ctx} />}
     <ContractYearsPanel ctx={d.ctx} compact />
-    <ContractOffseasonPanel ctx={d.ctx} compact />
+    <ContractOffseasonPanel ctx={d.ctx} />
   </>);
   return (
     <>

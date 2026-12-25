@@ -11,7 +11,8 @@ import { ordinal } from "@shared/hosted/ordinal";
 import type { DfoTeam } from "@shared/hosted/foDynastyTypes";
 import { Cell, GHead, GRow, HC, Head, HeadNote, NAME_GREEN, PhoneHead, Scroll, sortRows } from "../foParts";
 import { AxisLabel, Band, BoardBox, GridTable, KD_FILL, LegendKey, PhoneNote, Plot, RunCard, RunCards, TeamButton, Track, V, share, yy, type Col, type PlotPoint } from "../kdParts";
-import { plotName, type DfoProps } from "./dfoParts";
+import { plotName } from "../plotLabels";
+import type { DfoProps } from "./dfoParts";
 
 type ChartSort = "value" | "u25" | "age";
 const SORT_LABEL: Record<ChartSort, string> = { value: "Most Frank $", u25: "Most From 25 and Under", age: "Youngest" };

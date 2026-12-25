@@ -20,7 +20,7 @@ import { groupsOf, kfoMarks, playerLineFor, withGroupRules, type GCol, type KfoP
 import { useFoEndpoints } from "../foEndpoints";
 
 /** A team's roster under its row: the kept first, then the most surplus (the most value where keeping is free). */
-function rosterOf(players: readonly KfoPlayer[], t: KfoTeam): KfoPlayer[] {
+export function rosterOf(players: readonly KfoPlayer[], t: KfoTeam): KfoPlayer[] {
   const mine = players.filter((p) => p.franchiseId === t.franchiseId);
   const key = (p: KfoPlayer) => p.seasons[0]?.surplus ?? p.seasons[0]?.value ?? null;
   return [...sortRows(mine.filter((p) => p.kept), key, -1), ...sortRows(mine.filter((p) => !p.kept), key, -1)];
@@ -39,7 +39,7 @@ export function KeepingCell({ t, count }: { t: KfoTeam; count: number }) {
 const GREY = "font-normal text-muted-foreground";
 const grey = (t: { unsaved?: boolean }) => (t.unsaved ? GREY : undefined);
 
-function teamColumns(fo: KfoProps, open: string | null, setOpen: (id: string | null) => void, bare: boolean): GCol<KfoTeam>[] {
+export function teamColumns(fo: KfoProps, open: string | null, setOpen: (id: string | null) => void, bare: boolean): GCol<KfoTeam>[] {
   const { page, f } = fo;
   const { shape, league, copy } = page;
   const b = page.baseSeason, n = page.season;

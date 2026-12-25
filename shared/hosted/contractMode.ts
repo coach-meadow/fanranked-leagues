@@ -944,6 +944,12 @@ export const KEPT_ROSTER_FILTERS: readonly { key: KeptRosterFilterKey; label: st
   { key: "locked", label: KEPT_KIND_LABELS.locked, kinds: ["locked", "tagged"] },
 ];
 
+/** My Team's contracts side by side by kind of deal: each kind's rows as they came, how many and their salaries added up. */
+export function keptByKind<T extends { kind: KeptRosterKind; salary: number }>(rows: readonly T[]): Record<KeptRosterKind, { rows: T[]; salary: number }> {
+  const of = (kind: KeptRosterKind) => { const list = rows.filter((r) => r.kind === kind); return { rows: list, salary: list.reduce((n, r) => n + r.salary, 0) }; };
+  return { locked: of("locked"), floating: of("floating"), tagged: of("tagged"), minors: of("minors") };
+}
+
 /** Which kind of deal a contract is on My Team: a tag first, then a floating row in a Minors spot (`minors`), floating, else locked. */
 export function keptDealKind(c: Pick<ContractFacts, "contractType" | "years">, minors: boolean): KeptRosterKind {
   if (TAG_TYPES.has(String(c.contractType))) return "tagged";

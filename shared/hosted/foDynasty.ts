@@ -21,6 +21,7 @@ import { isPitcherOnlyPos } from "./rosterSlots";
 import { keptSalaryCounts } from "./keeperSalaryCap";
 import { foRank, foStrip, type FoDate, type FoStrip, type FoTile } from "./foShared";
 import type { FoPicks } from "./foPicks";
+import { averageTeamAge } from "./foDynastyCharts";
 import { frankDollarsWords, type FrankBasis } from "./keeperOutlook";
 import { windowFromRows, sideWindow, type WindowSeasonRow } from "../baseball/windowSeasons";
 import { DFO_CONTEND_PLACES, DFO_ROSTER_SHOWN, DFO_SEASONS, type DfoChange, type DfoWindow, type DfoWindowPlayer, type DfoWindowSeason, type DfoWindowTeam, type DfoLedgerRow, type DfoMetric, type DfoPlayer, type DfoRanks, type DfoScenario, type DfoSeason, type DfoShape, type DfoTeam, type DfoTradePick, type DfoWhatIf, type DynastyFrontOffice } from "./foDynastyTypes";
@@ -292,7 +293,7 @@ export function dynastyPage(x: DfoInput): DynastyFrontOffice {
     tiles.push({ key: "seven", value: usd0(leagueTotal.value), label: "Seven-Year Frank $", sub: `${first} to ${last} · ${usd0(leagueSeasons.value[seasons.length - 1])} of it in ${last}` });
     const aged = teams.filter((t) => t.age != null);
     const young = aged.reduce<DfoTeam | null>((a, t) => (a == null || t.age! < a.age! ? t : a), null);
-    if (young) tiles.push({ key: "age", value: tenths(aged.reduce((a, t) => a + t.age!, 0) / aged.length).toFixed(1), label: "Average Age, Weighted by Value", sub: `Youngest: ${young.name}, ${young.age!.toFixed(1)}` });
+    if (young) tiles.push({ key: "age", value: averageTeamAge(aged)!.toFixed(1), label: "Average Age, Weighted by Value", sub: `Youngest: ${young.name}, ${young.age!.toFixed(1)}` });
   } else tiles.push({ key: "players", value: String(players.length), label: "Players on Rosters", sub: `On ${plural(teams.length, "team")}` });
   if (shape.cost === "salary") {
     const caps = teams.map((t) => x.salary!.caps.get(t.franchiseId)?.[0] ?? null);

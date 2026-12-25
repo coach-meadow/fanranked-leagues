@@ -40,6 +40,7 @@ import { type HostedDb } from "./core/db";
 import { err } from "./core/errors";
 import { contractFactsFor, contractsV2On, capSheets } from "./contracts";
 import { earnedDollarsFor } from "./playerValues";
+import { frankSeasonPool, leagueFrankPricing } from "./leagueFrank";
 import { recordContractEvents } from "./contractHistory";
 import { releaseToPool, shiftCalendar } from "./rollover";
 import { positionsFor } from "./keeperLedger";
@@ -117,6 +118,9 @@ export function windowFor(league: any, nowMs = clockNow()): DecisionWindow {
 /** Where the kept model reads last season's dollars earned (Player Values); tests pass their own. */
 export type EarnedReader = (league: any, season: number) => Promise<ReadonlyMap<string, number>>;
 
+/** Where Frank's dollars for a season come from (leagueFrank); tests pass their own. */
+type FrankReader = (db: HostedDb, league: any, season: number) => Promise<ReadonlyMap<string, number>>;
+
 /** Each player's dollars earned in the season before the league's season (the season a contract given now follows), or none. */
 async function lastSeasonEarned(league: any, read: EarnedReader = earnedDollarsFor): Promise<ReadonlyMap<string, number>> {
   try { return await read(league, Number(league.seasonYear) - 1); } catch (e: any) { console.warn("[contractOffseason] earned:", e?.message ?? e); return new Map(); }
@@ -132,6 +136,18 @@ async function heldDeals(db: HostedDb, league: any): Promise<(ContractFacts & { 
 
 // ── The read ─────────────────────────────────────────────────────────────────
 
+/** What each held player earned last season and Frank's dollars for the season ahead, in the league's own settings. */
+async function decisionWorth(db: HostedDb, league: any, playerIds: string[], read: { earned?: EarnedReader; frank?: FrankReader }): Promise<(playerId: string) => { earned: number | null; value: number | null }> {
+  const frank = read.frank ?? (async (d, l, s) => frankSeasonPool(d, s, await leagueFrankPricing(l)));
+  const none = new Map<string, number>();
+  const [earned, values] = playerIds.length === 0 ? [none, none] : await Promise.all([
+    lastSeasonEarned(league, read.earned),
+    resolveContracts(league.settings).showValues ? frank(db, league, Number(league.seasonYear)).catch((e: any) => { console.warn("[contractOffseason] frank:", e?.message ?? e); return none; }) : none,
+  ]);
+  const num = (n: number | undefined) => (n != null && Number.isFinite(n) ? n : null);
+  return (id) => ({ earned: num(earned.get(id)), value: num(values.get(id)) });
+}
+
 export interface DecisionPlayer {
   playerId: string; name: string; positions: string[]; mlbTeam: string | null;
   /** His age as the players table has it (null when unknown). */
@@ -140,6 +156,9 @@ export interface DecisionPlayer {
   choices: DecisionChoices;
   /** The kept model: his dollars earned last season, which a re-sign's price reads (null when none are on file or elsewhere). */
   earned?: number | null;
+  /** The website's desktop table (`opts.worth`): what he earned last season, and Frank's dollars for the season ahead
+   *  where the league shows Frank's values. Null when there is none on file; never part of a choice's price. */
+  worth?: { earned: number | null; value: number | null };
 }
 
 /** The every-player-kept model: a floating player the team may lock into a contract now. */
@@ -222,7 +241,7 @@ async function choicesFor(db: HostedDb, league: any, franchiseId: string, held: 
  * team's held deals with each choice priced, and who still owes a decision. `commissioner`: the commissioner may decide
  * for any team while a deal is held, window open or not.
  */
-export async function offseasonRead(db: HostedDb, league: any, franchiseId: string | null, opts: { nowMs?: number; commissioner?: boolean; earned?: EarnedReader } = {}): Promise<OffseasonRead> {
+export async function offseasonRead(db: HostedDb, league: any, franchiseId: string | null, opts: { nowMs?: number; commissioner?: boolean; earned?: EarnedReader; /** Send each held player's worth (the website's table). */ worth?: boolean; frank?: FrankReader } = {}): Promise<OffseasonRead> {
   const season = Number(league.seasonYear);
   if (!contractModeOn(league.settings)) return { ...OFF, season };
   const nowMs = opts.nowMs ?? clockNow();
@@ -250,6 +269,10 @@ export async function offseasonRead(db: HostedDb, league: any, franchiseId: stri
     const type = c.contractType ?? "standard";
     return { playerId: c.playerId, name: f?.name ?? c.playerId, positions: f?.positions ?? [], mlbTeam: f?.mlbTeam ?? null, age: f?.age ?? null, salary: c.salary, term: contractTermLine(c), finalSeason: contractFinalSeason(c), contractType: type, typeLabel: CONTRACT_TYPE_LABELS[type] ?? type, choices: choices.get(c.playerId)!, ...(kept ? { earned: Number.isFinite(earned.get(c.playerId)) ? earned.get(c.playerId)! : null } : {}) };
   });
+  if (opts.worth) {
+    const worthOf = await decisionWorth(db, league, list.map((p) => p.playerId), opts);
+    for (const p of list) p.worth = worthOf(p.playerId);
+  }
   const canDecide = list.length > 0 && (window.open || !!opts.commissioner);
   const maxYears = resolveContracts(league.settings).maxYears;
   const open = lockYearsOpen(slots, maxYears);

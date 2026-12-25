@@ -155,6 +155,11 @@ test("the tag: not two years running, and again after a year off; the commission
   const judge = read.players.find((p) => p.playerId === "judge")!;
   assert.equal(judge.choices.tag.allowed, false);
   assert.equal(judge.choices.tag.why, "He was tagged in 2027. The same player cannot be tagged two years running.");
+  // The website's table asks for each player's worth: last season's dollars and Frank's for the season ahead.
+  assert.equal(judge.worth, undefined, "not sent unless asked");
+  const worth = await offseasonRead(d, lg, A, { nowMs: ROLL + DAY, worth: true, earned: async (_l, s) => new Map([["judge", s === lg.seasonYear - 1 ? 31.5 : 0]]), frank: async (_d, _l, s) => new Map([["judge", s === lg.seasonYear ? 22.4 : 0]]) });
+  assert.deepEqual(worth.players.find((p) => p.playerId === "judge")!.worth, { earned: 31.5, value: 22.4 });
+  assert.deepEqual(worth.players.find((p) => p.playerId === "witt")!.worth, { earned: null, value: null });
   assert.equal(await code(decideContract(d, lg, A, "judge", { action: "tag" }, "u1", ROLL + DAY)), "no_tag");
   assert.equal(await words(decideContract(d, lg, A, "judge", { action: "tag" }, "u1", ROLL + DAY)), "He was tagged in 2027. The same player cannot be tagged two years running.");
   const skenes = (await offseasonRead(d, lg, B, { nowMs: ROLL + DAY })).players[0];

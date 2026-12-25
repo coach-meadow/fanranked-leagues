@@ -219,6 +219,8 @@ export interface FoMarket {
   title: string;
   /** The auction's day as the page prints it ("Sat, Mar 20, 2027"); null when none is ahead. */
   dateText: string | null;
+  /** The same for the market's head: "Open through Wed, Mar 24, 2027" while a blind daily auction runs, else `dateText`. Absent from a page read before Dec 24 2026. */
+  whenText?: string | null;
   /** The league's cap room this season. */
   room: number;
   /** Open roster spots across the league. */

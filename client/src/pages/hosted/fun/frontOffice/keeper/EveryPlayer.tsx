@@ -16,22 +16,18 @@ import { RankBy } from "../RankBy";
 import { kfoMarks, playerLineFor, type KfoProps } from "./kfoProps";
 import { plural } from "@shared/hosted/ordinal";
 
-type Filter = "all" | "kept" | "back" | "mine";
-const FILTERS: { key: Filter; label: string }[] = [{ key: "all", label: "All Players" }, { key: "kept", label: "Kept" }, { key: "back", label: "Thrown Back" }, { key: "mine", label: "My Team" }];
+export type Filter = "all" | "kept" | "back" | "mine";
+export const FILTERS: { key: Filter; label: string }[] = [{ key: "all", label: "All Players" }, { key: "kept", label: "Kept" }, { key: "back", label: "Thrown Back" }, { key: "mine", label: "My Team" }];
 
-function listOf(fo: KfoProps, filter: Filter): KfoPlayer[] {
+export function listOf(fo: KfoProps, filter: Filter): KfoPlayer[] {
   const my = fo.page.myFranchiseId;
   return fo.page.players.filter((p) => (filter === "kept" ? p.kept : filter === "back" ? !p.kept : filter === "mine" ? p.franchiseId === my : true));
 }
 
-export function EveryPlayer({ fo }: { fo: KfoProps }) {
+/** The desktop table's columns, whichever frame draws them. */
+export function everyPlayerCols(fo: KfoProps): Col<KfoPlayer>[] {
   const { page, f, rk } = fo;
   const { shape, copy } = page;
-  const { bare } = useFoEndpoints();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [all, setAll] = useState(false);
-  const [sort, setSort] = useState<SortState<string>>({ key: shape.cost === "none" || !shape.values ? "v0" : "s0", dir: -1 });
-  const rows = listOf(fo, filter);
   const teamOf = new Map(page.teams.map((t) => [t.franchiseId, t] as const));
   const b = page.baseSeason;
   const S = page.seasons;
@@ -68,6 +64,18 @@ export function EveryPlayer({ fo }: { fo: KfoProps }) {
     });
     if (shape.values) cols.push({ k: "thru", label: "Keep Through", w: "minmax(96px,.8fr)", sep: true, sv: (p) => p.keepThrough ?? 0, cell: (p) => (p.keepThrough == null ? <span className="text-muted-foreground">Not in {S[0]}</span> : <V b>{p.keepThrough}</V>) });
   }
+  return cols;
+}
+
+export function EveryPlayer({ fo }: { fo: KfoProps }) {
+  const { page, rk } = fo;
+  const { shape, copy } = page;
+  const { bare } = useFoEndpoints();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [all, setAll] = useState(false);
+  const [sort, setSort] = useState<SortState<string>>({ key: shape.cost === "none" || !shape.values ? "v0" : "s0", dir: -1 });
+  const rows = listOf(fo, filter);
+  const cols = everyPlayerCols(fo);
   const top = 25;
   return (
     <div data-testid="fo-players">

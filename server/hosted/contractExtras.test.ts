@@ -92,6 +92,13 @@ test("arbitration: allocations within the budget and per-team limits, hidden tot
   await setArbitration(d, lg, B, "judge", 3, "u2", OPEN);
   const mine = await arbitrationRead(d, lg, A, { nowMs: OPEN });
   assert.equal(mine.budget.left, 20);
+  const salaryOn = (r: typeof mine, id: string) => r.teams.flatMap((t) => t.players).find((p) => p.playerId === id)!;
+  assert.equal(salaryOn(mine, "witt").withMine, salaryOn(mine, "witt").salary + 2, "his salary with my dollars");
+  assert.equal(salaryOn(mine, "ohtani").withMine, null, "none of mine on him");
+  const keepers = lg.settings.keepers;
+  const cappedLg = { ...lg, settings: { ...lg.settings, keepers: { ...keepers, contracts: { ...keepers.contracts, arbitration: { ...keepers.contracts.arbitration, raiseCapAmount: 1 } } } } };
+  const capped = await arbitrationRead(d, cappedLg, A, { nowMs: OPEN });
+  assert.equal(salaryOn(capped, "witt").withMine, salaryOn(capped, "witt").salary + 1, "never past the league's raise limit");
   assert.match(mine.owedLine ?? "", /\$1 across 1 team/, "T4 still owed");
   const commish = await arbitrationRead(d, lg, null, { nowMs: OPEN, commissioner: true });
   assert.equal(commish.teams.length, 0, "the commissioner without a team lists nothing in allocation mode");

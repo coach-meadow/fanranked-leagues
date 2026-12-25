@@ -72,6 +72,11 @@ export const PreDraftSteps = lazyPart(preDraftDesktop, "PreDraftSteps", "none");
 export const RosterToFill = lazyPart(preDraftDesktop, "RosterToFill", "panel");
 export const OffseasonNotice = lazyPart(() => import("./OffseasonNotice"), "OffseasonNotice", "none");
 export const CapSheet = lazyPart(() => import("./CapSheet"), "CapSheet", "panel");
+/** A contract league's own cards on the desktop's My Team tab. */
+export const ContractDesk = lazyPart(() => import("./contractDesk/ContractDesk"), "ContractDesk", "none");
+export const KeptDesk = lazyPart(() => import("./contractDesk/ContractDesk"), "KeptDesk", "none");
+/** My Contracts on the desktop's Dynasty tab: the Cap Sheet and my five seasons. */
+export const CapDesk = lazyPart(() => import("./contractDesk/CapDesk"), "CapDesk", "panel");
 export const CapSheetCard = lazyPart(() => import("./CapSheetCard"), "CapSheetCard", "none");
 export const DraftHub = lazyPart(() => import("./DraftHub"), "DraftHub", "panel");
 export const TeamDraftHeadRight = lazyPart(() => import("./DraftHub"), "TeamDraftHeadRight", "none");
@@ -226,7 +231,7 @@ export const DYNASTY_TAB_PARTS: Preloadable[][] = [
 ];
 
 /** A contract league's shell warms the Front Office last; no other league downloads it. */
-export const CONTRACT_TAB_PARTS: Preloadable[][] = [...DYNASTY_TAB_PARTS, [FrontOffice]];
+export const CONTRACT_TAB_PARTS: Preloadable[][] = [...DYNASTY_TAB_PARTS, [ContractDesk, FrontOffice]];
 
 const idle = (fn: () => void): (() => void) => {
   const w = window as any;

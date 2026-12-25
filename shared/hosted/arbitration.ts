@@ -214,6 +214,9 @@ export function arbitrationRaises(s: ArbitrationSettings, allocations: readonly 
   return out;
 }
 
+/** What you have put on one team's players: the sum of your dollars on each. */
+export const spentOnTeam = (players: readonly { mine: number }[]): number => players.reduce((n, p) => n + p.mine, 0);
+
 // ── Words ────────────────────────────────────────────────────────────────────
 
 /** The budget line over a team's allocations: "$9 of $25 left. At least $1 and at most $3 on each other team." */

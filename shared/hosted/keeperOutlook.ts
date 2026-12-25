@@ -632,6 +632,9 @@ export function keeperDeskTiles(r: KeeperDeskRules, team: DeskTeam, sel: Readonl
 
 export interface KeptHeadItem { label: string; value: string; tone: "pos" | "neg" | null }
 
+/** The dollars in a printed header figure ("$205.7", "-$54.3"), for a bar's length; 0 without one. */
+export const headAmount = (h: Pick<KeptHeadItem, "value"> | null | undefined): number => Number((h?.value ?? "").replace(/[^0-9.-]/g, "")) || 0;
+
 /**
  * A Team Rosters header (the plan's surface 4): what the team keeps is worth next season, its kept salary (or the
  * rounds it uses), its kept surplus and, where a cap exists, the cap room. `keptIds` is the team's declared keepers, or

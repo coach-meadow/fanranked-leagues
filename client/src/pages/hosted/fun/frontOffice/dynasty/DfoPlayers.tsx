@@ -13,10 +13,10 @@ import { RankBy } from "../RankBy";
 import { LOOK_TABLE_MAX, RankTag, playerLine, type DfoProps } from "./dfoParts";
 import { plural } from "@shared/hosted/ordinal";
 
-type Filter = "all" | "hit" | "pit" | "u25" | "minors" | "mine";
-const FILTER_LABEL: Record<Filter, string> = { all: "All Players", hit: "Hitters", pit: "Pitchers", u25: "25 and Under", minors: "In the Minors", mine: "My Team" };
+export type Filter = "all" | "hit" | "pit" | "u25" | "minors" | "mine";
+export const FILTER_LABEL: Record<Filter, string> = { all: "All Players", hit: "Hitters", pit: "Pitchers", u25: "25 and Under", minors: "In the Minors", mine: "My Team" };
 
-function usePlayers(fo: DfoProps, top: number, /** The table has Rank By's column, so a pick orders it. */ follow: boolean) {
+export function usePlayers(fo: DfoProps, top: number, /** The table has Rank By's column, so a pick orders it. */ follow: boolean) {
   const { page } = fo;
   const [pick, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<SortState<string>>({ key: page.shape.values ? "tot" : "name", dir: -1 });
@@ -32,7 +32,7 @@ function usePlayers(fo: DfoProps, top: number, /** The table has Rank By's colum
     setSeenRank(fo.rk.opt?.key ?? null);
     if (follow && rankKey) setSort({ key: rankKey, dir: -1 });
   }
-  return { filters, filter, setFilter, sort, onSort: (k: string) => setSort(nextSort(sort, k)), all, limit: all ? undefined : top, toggleAll: () => setAll(!all), allLabel: all ? `Show the top ${top}` : `Show all ${rows.length}`, more: rows.length > top, rows, teamOf };
+  return { filters, filter, setFilter, sort, setSort, onSort: (k: string) => setSort(nextSort(sort, k)), all, limit: all ? undefined : top, toggleAll: () => setAll(!all), allLabel: all ? `Show the top ${top}` : `Show all ${rows.length}`, more: rows.length > top, rows, teamOf };
 }
 
 export function DfoPlayers({ fo }: { fo: DfoProps }) {

@@ -75,6 +75,14 @@ export function usePicksView(leagueId: string): ["team" | "board", (v: "team" | 
   return [view, setView];
 }
 
+/** Team names or their managers on the Board; the last choice is remembered per browser and league. */
+export function usePickNames(leagueId: string): ["team" | "manager", (v: "team" | "manager") => void] {
+  const nameKey = `fr:picks-names:${leagueId}`;
+  const [names, setNamesState] = useState<"team" | "manager">(() => { try { return localStorage.getItem(nameKey) === "manager" ? "manager" : "team"; } catch { return "team"; } });
+  const setNames = (v: "team" | "manager") => { setNamesState(v); try { localStorage.setItem(nameKey, v); } catch { /* private window */ } };
+  return [names, setNames];
+}
+
 export function PicksBoard({ leagueId, franchises, myFranchiseId, compact = false, isCommissioner = false, roundValues = false }: { leagueId: string; franchises: { id: string; name: string }[]; myFranchiseId: string | null; compact?: boolean; isCommissioner?: boolean; /** A league whose keepers cost a round: Round Value on each pick and the Keeper tags. */ roundValues?: boolean }) {
   const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/values`], staleTime: 5 * 60_000 });
   const kq = useQuery<PicksKeeperPayload>({ queryKey: [`/api/hosted/leagues/${leagueId}/keeper-outlook?view=picks`], enabled: roundValues, staleTime: 5 * 60_000 });
@@ -84,9 +92,7 @@ export function PicksBoard({ leagueId, franchises, myFranchiseId, compact = fals
   const settle = usePickSettle(leagueId);
   const [view, setView] = usePicksView(leagueId);
   // The Board names the team in full, or the manager instead, on a toggle.
-  const nameKey = `fr:picks-names:${leagueId}`;
-  const [names, setNamesState] = useState<"team" | "manager">(() => { try { return localStorage.getItem(nameKey) === "manager" ? "manager" : "team"; } catch { return "team"; } });
-  const setNames = (v: "team" | "manager") => { setNamesState(v); try { localStorage.setItem(nameKey, v); } catch { /* private window */ } };
+  const [names, setNames] = usePickNames(leagueId);
   const [seasonPick, setSeasonPick] = useState<number | null>(null);
   // Phone By Team: which teams are open (yours by default).
   const [openTeams, setOpenTeams] = useState<Record<string, boolean>>({});

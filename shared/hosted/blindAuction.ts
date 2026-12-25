@@ -661,3 +661,28 @@ export function blindAuctionPage(x: BlindBooks, viewer: { franchiseId: string | 
     minBid: s.minBid, minRaise: s.minRaise, maxYears: s.maxYears, me, open, closed, teams, rules: freeAgentAuctionRuleSentences(x.settings), help: BLIND_HELP,
   };
 }
+
+// ── The results, grouped ─────────────────────────────────────────────────────
+
+/** Closed lots under one heading: how many signed, and their first-year salaries added up. */
+export interface BlindLotGroup { key: string; team: BlindTeamRef | null; lots: BlindClosedLot[]; signed: number; spent: number }
+
+function lotGroups(closed: readonly BlindClosedLot[], keyOf: (lot: BlindClosedLot) => string): BlindLotGroup[] {
+  const by = new Map<string, BlindClosedLot[]>();
+  for (const lot of closed) { const k = keyOf(lot); const has = by.get(k); if (has) has.push(lot); else by.set(k, [lot]); }
+  return Array.from(by, ([key, list]) => {
+    const lots = [...list].sort((a, b) => (b.price ?? -1) - (a.price ?? -1) || a.name.localeCompare(b.name));
+    const won = lots.filter((l) => l.price != null);
+    return { key, team: lots[0].winner, lots, signed: won.length, spent: Math.round(won.reduce((s, l) => s + l.price!, 0) * 100) / 100 };
+  });
+}
+/** The results by the day each lot closed, in the order the page lists them (the latest day first), the highest salary first in a day. */
+export const blindLotsByDay = (closed: readonly BlindClosedLot[]): BlindLotGroup[] => lotGroups(closed, (l) => l.closedText);
+/** Every result in one group: what the whole auction has signed so far. */
+export const blindLotsTotal = (closed: readonly BlindClosedLot[]): Pick<BlindLotGroup, "signed" | "spent"> => lotGroups(closed, () => "all")[0] ?? { signed: 0, spent: 0 };
+/** The players each team won, the team that spent the most first. A lot nobody won is in no group. */
+export const blindLotsByTeam = (closed: readonly BlindClosedLot[]): BlindLotGroup[] =>
+  lotGroups(closed.filter((l) => l.winner), (l) => l.winner!.franchiseId).sort((a, b) => b.spent - a.spent || b.signed - a.signed || a.team!.name.localeCompare(b.team!.name));
+
+/** Where a nomination's salary box starts: the player's projected price, kept between the least bid and this team's top bid. */
+export const blindStartingBid = (price: number | null | undefined, minBid: number, topBid: number): number => Math.max(minBid, Math.min(Math.max(minBid, Math.floor(topBid)), Math.round(price ?? minBid)));

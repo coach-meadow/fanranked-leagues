@@ -11,8 +11,10 @@
  * season and the team live in the link (../foRoute).
  */
 import { useEffect, useMemo } from "react";
-import { Empty, Panel } from "@/components/leagues/look/kit";
+import { Empty, LoadFail, LoadingRows, Panel } from "@/components/leagues/look/kit";
 import type { DynastyFrontOffice as DynastyPage } from "@shared/hosted/foDynastyTypes";
+import { Card, CardHead } from "../../DesktopShell";
+import { useLeagueFrame } from "../../leagueFrame";
 import type { PanelCtx } from "../../TradesPanel";
 import { DYNASTY_VIEWS, DYNASTY_VIEW_LABEL, foPlaceFor, type DynastyView, type FoPlace } from "../foRoute";
 import { useFoPlace, writeFoPlace, type SetFoPlace, usePutRight } from "../useFoRoute";
@@ -25,6 +27,7 @@ import { Notes, type DfoProps } from "./dfoParts";
 import { LeagueAssets, LeagueAssetsPhone } from "./LeagueAssets";
 import { DfoPlayers, DfoPlayersPhone } from "./DfoPlayers";
 import { DfoCharts, DfoChartsPhone } from "./DfoCharts";
+import { DeskFrontOffice } from "./desk/DeskFrontOffice";
 import { DfoTeamView, DfoTeamViewPhone } from "./DfoTeamView";
 
 /** The page's query key (the default query function fetches the URL). */
@@ -34,6 +37,9 @@ export const dynastyFrontOfficeKey = (leagueId: string) => hostedFoUrl(leagueId,
  *  under the Front Office card, not inside it. */
 const OWN_CARDS: readonly DynastyView[] = ["picks", "charts", "team"];
 const PHONE_DATES = 2;
+
+type LogoOf = (franchiseId: string) => string | null;
+const noLogo: LogoOf = () => null;
 
 /** The views this league's page offers: the charts are all Frank's dollars, so a league without them has none, and Draft
  *  Picks needs a picks store (`picks` is false where the endpoints have none). */
@@ -48,15 +54,17 @@ export function DynastyFrontOffice({ ctx, compact = false }: { ctx: PanelCtx; co
   // Arriving from another tab can leave that tab's `view` in the link (a League screen): the link is rewritten once to
   // say what this tab shows.
   useEffect(() => { writeFoPlace(DYNASTY_VIEWS, {}); }, []);
-  return <DynastyFrontOfficeBody leagueId={ctx.leagueId} compact={compact} place={place} setPlace={setPlace} />;
+  return <DynastyFrontOfficeBody leagueId={ctx.leagueId} compact={compact} place={place} setPlace={setPlace} logoOf={(id) => ctx.franchises.find((f) => f.id === id)?.logoUrl ?? null} />;
 }
 
 /** The dynasty Front Office at an explicit place (the tests draw it this way). */
-export function DynastyFrontOfficeBody({ leagueId, compact = false, place, setPlace }: { leagueId: string; compact?: boolean; place: FoPlace<DynastyView>; setPlace: SetFoPlace<DynastyView> }) {
+export function DynastyFrontOfficeBody({ leagueId, compact = false, place, setPlace, logoOf = noLogo }: { leagueId: string; compact?: boolean; place: FoPlace<DynastyView>; setPlace: SetFoPlace<DynastyView>; /** A team's picture, for the framed desktop. */ logoOf?: LogoOf }) {
   const ep = useFoEndpoints();
+  const framed = useLeagueFrame() != null && !compact;
   const { data, isLoading, error, refetch } = useFoPage<DynastyPage>(leagueId, "dynasty");
+  if (framed && (isLoading || error || !data)) return <div className={`mx-auto max-w-[1280px] ${FO_FRAME}`} data-testid="front-office"><Card><CardHead title={ep.title} />{isLoading ? <LoadingRows rows={8} tall /> : <LoadFail what={ep.failWhat} onRetry={() => { void refetch(); }} />}</Card></div>;
   if (isLoading || error || !data) return <FoWaitingCard loading={isLoading} title={ep.title} what={ep.failWhat} compact={compact} onRetry={() => { void refetch(); }} />;
-  return <DynastyPageView page={data} leagueId={leagueId} compact={compact} place={place} setPlace={setPlace} />;
+  return <DynastyPageView page={data} leagueId={leagueId} compact={compact} place={place} setPlace={setPlace} logoOf={logoOf} framed={framed} />;
 }
 
 /**
@@ -85,7 +93,7 @@ export function useDfoProps({ page, leagueId, place, setPlace }: { page: Dynasty
   return { fo, items, extra, view: at.view, pick };
 }
 
-function DynastyPageView({ page, leagueId, compact, place, setPlace }: { page: DynastyPage; leagueId: string; compact: boolean; place: FoPlace<DynastyView>; setPlace: SetFoPlace<DynastyView> }) {
+function DynastyPageView({ page, leagueId, compact, place, setPlace, logoOf, framed }: { page: DynastyPage; leagueId: string; compact: boolean; place: FoPlace<DynastyView>; setPlace: SetFoPlace<DynastyView>; logoOf: LogoOf; framed: boolean }) {
   const ep = useFoEndpoints();
   const { fo, items, extra, view, pick } = useDfoProps({ page, leagueId, place, setPlace });
   if (!fo) return <div className={FO_FRAME} data-testid="front-office"><Empty>The Front Office fills in once the league has teams.</Empty></div>;
@@ -109,6 +117,16 @@ function DynastyPageView({ page, leagueId, compact, place, setPlace }: { page: D
         {view === "charts" && <DfoChartsPhone fo={fo} />}
         {view === "team" && <DfoTeamViewPhone fo={fo} />}
         {isExtra && extra.render(true)}
+      </div>
+    );
+  }
+  if (framed && !isExtra) {
+    return (
+      <div className={`mx-auto max-w-[1280px] ${FO_FRAME}`} data-testid="front-office">
+        <Dates dates={page.dates} />
+        {!ep.bare && <Notes notes={page.notes} />}
+        <Tiles tiles={page.tiles} />
+        <div className="mt-4"><DeskFrontOffice view={view} fo={{ ...fo, title: ep.title, logoOf, nav: <TextTabs items={items} active={view} onChange={pick} label="Front Office views" /> }} /></div>
       </div>
     );
   }

@@ -92,18 +92,18 @@ export function useDesk(fo: Pick<KfoProps, "leagueId" | "pageKey">, base: KfoTea
 }
 
 /** The line beside the buttons: what the ticks are (unsaved, over the limit, the keepers on file). */
-function ChangeLine({ d, className }: { d: Desk; className?: string }) {
+export function ChangeLine({ d, className }: { d: Desk; className?: string }) {
   const tone = d.saved ? "good" : d.view.changeTone;
   return <span className={cn(tone === "bad" ? "font-semibold text-destructive" : tone === "good" ? cn("font-semibold", NAME_GREEN) : tone === "warn" ? cn("font-semibold", AMBER) : "text-muted-foreground", className)} aria-live="polite" data-testid="fo-keep-change">{d.saved ? "Saved" : d.view.changeLine}</span>;
 }
 
 /** The ticked set cannot be saved now (another team's desk, over the limit, a save on the way). */
-const saveOff = (d: Desk) => !d.view.canSave || !!d.view.problem || d.saving;
+export const saveOff = (d: Desk) => !d.view.canSave || !!d.view.problem || d.saving;
 
 /** Suggested Keepers, Clear, Undo and Save Keepers: Save is the green one, off when the set cannot be saved. While the
  *  team has nothing saved, the notice over the roster carries the one Save button.
  */
-function Actions({ fo, d, phone }: { fo: KfoProps; d: Desk; phone?: boolean }) {
+export function Actions({ fo, d, phone }: { fo: KfoProps; d: Desk; phone?: boolean }) {
   if (fo.page.shape.locked) return null;
   return (<>
     <TryButton phone={phone} onClick={() => d.fill(d.view.suggestedIds)} title={d.view.suggestLine} data-testid="fo-keep-suggest">Suggested Keepers</TryButton>
@@ -118,7 +118,7 @@ function Actions({ fo, d, phone }: { fo: KfoProps; d: Desk; phone?: boolean }) {
  * button saves the players ticked, on whichever page of the roster they sit; the words, the deadline and what the league
  * does with a team that saves nothing are the server's.
  */
-function SaveNotice({ d, phone }: { d: Desk; phone?: boolean }) {
+export function SaveNotice({ d, phone }: { d: Desk; phone?: boolean }) {
   const n = d.view.notice;
   if (!n) return null;
   const button = <TryButton phone={phone} state="go" disabled={saveOff(d)} onClick={d.save} className={phone ? "mt-2.5 text-[13px]" : "h-9 px-4 text-[13px]"} data-testid="fo-keep-save">{d.saving ? "Saving" : saveKeepersLabel(d.keep.size)}</TryButton>;
@@ -160,7 +160,7 @@ function StatementRows({ lines, cols, phone }: { lines: KfoLine[]; cols: string;
 
 /** The Keep button of a roster row, one width on the desktop: navy Kept only once saved on file, a green dashed
  *  Suggested (or Picked) while ticked and not saved; a player who cannot be kept says so. */
-function KeepButton({ row, d, phone, readOnly }: { row: KfoRosterRow; d: Desk; phone?: boolean; readOnly: boolean }) {
+export function KeepButton({ row, d, phone, readOnly }: { row: KfoRosterRow; d: Desk; phone?: boolean; readOnly: boolean }) {
   const w = phone ? undefined : "w-[96px]";
   if (row.cannotKeep) return <TryButton phone={phone} disabled title={row.cannotKeep} className={cn("opacity-45", w)}>Cannot Keep</TryButton>;
   if (readOnly) return <span className={row.on ? cn("font-semibold", NAME_GREEN) : "text-muted-foreground"}>{row.on ? "Kept" : "Back"}</span>;
@@ -169,7 +169,7 @@ function KeepButton({ row, d, phone, readOnly }: { row: KfoRosterRow; d: Desk; p
 }
 
 /** The other teams' places on a strip, where the view is the page's own (a what-if's answer carries its dots itself). */
-function othersOf(fo: KfoProps, d: Desk, franchiseId: string, key: string): number[] | undefined {
+export function othersOf(fo: KfoProps, d: Desk, franchiseId: string, key: string): number[] | undefined {
   if (d.answered) return undefined;
   const row = fo.page.stripValues[key]?.[fo.si] ?? [];
   return fo.page.teams.flatMap((t, i) => (t.franchiseId === franchiseId || row[i] == null ? [] : [row[i]!]));
@@ -180,10 +180,10 @@ function othersOf(fo: KfoProps, d: Desk, franchiseId: string, key: string): numb
  * most surplus), which no column names, so the first press of a header sorts by it, highest first, and the next turns
  * it round. A season sorts by what he costs that season, or by Frank's dollars where keeping is free.
  */
-const SERVER_ORDER: SortState<string> = { key: "", dir: -1 };
-const seasonSort = (p: KfoPlayer, k: number, free: boolean): number | null => (free ? p.seasons[k]?.value : p.seasons[k]?.cost) ?? null;
+export const SERVER_ORDER: SortState<string> = { key: "", dir: -1 };
+export const seasonSort = (p: KfoPlayer, k: number, free: boolean): number | null => (free ? p.seasons[k]?.value : p.seasons[k]?.cost) ?? null;
 
-const sectionTitle = (view: KfoTeamView, locked: boolean) => (locked ? "Kept Roster" : view.canSave ? "Pick Your Keepers" : "Keepers and What If");
+export const sectionTitle = (view: KfoTeamView, locked: boolean) => (locked ? "Kept Roster" : view.canSave ? "Pick Your Keepers" : "Keepers and What If");
 
 // ── Desktop ──────────────────────────────────────────────────────────────────
 

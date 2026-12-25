@@ -12,6 +12,7 @@ import { TeamLine, useTeamMarks } from "@/components/leagues/look/kit";
 import type { FoDate, FoStrip, FoTile } from "@shared/hosted/foShared";
 import { PlayerName } from "../PlayerCard";
 import { HIT_ROW } from "../AppShell";
+import { useLeagueFrame } from "../leagueFrame";
 import { Cell, FILL, GGroup, GHead, GRow, GroupCell, HC, NAME_GREEN, NAVY, SortHC, Sub, TeamManager, Tile, TryButton, sortRows, type RowTone, type SortState } from "./foParts";
 import { useFoEndpoints } from "./foEndpoints";
 import { ProspectMarks } from "../ProspectMarks";
@@ -202,8 +203,10 @@ export function Strip({ s, phone, others }: { s: FoStrip; phone?: boolean; other
   const dots = others ? [...others.map((v) => ({ at: v, mark: "team" as const })), ...s.dots] : s.dots;
   const place = stripScale(dots.map((d) => d.at));
   const left = (v: number) => `${place(v)}%`;
+  // On the Open Sheet the strips run flush to the rail's edges.
+  const open = useLeagueFrame() === "open";
   return (
-    <div className={cn("border-b border-border/70", phone ? "px-3.5 pb-2 pt-2.5" : "px-5 pb-2.5 pt-3")} data-testid={`fo-strip-${s.key}`}>
+    <div className={cn("border-b border-border/70", phone ? "px-3.5 pb-2 pt-2.5" : open ? "px-0 pb-2.5 pt-3" : "px-5 pb-2.5 pt-3")} data-testid={`fo-strip-${s.key}`}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{s.label}</span>
         <span><span className={cn("font-display leading-none", phone ? "text-[20px]" : "text-[22px]", NAVY)}>{s.value}</span>{s.rank && <> <span className={cn("text-muted-foreground", phone ? "text-[11px]" : "text-[11.5px]")}>{s.rank}</span></>}</span>
@@ -212,7 +215,7 @@ export function Strip({ s, phone, others }: { s: FoStrip; phone?: boolean; other
         <span className="absolute inset-x-0 top-3 h-0.5 bg-[#d5dae0] dark:bg-border" />
         {dots.map((d, i) => <span key={i} className={cn("absolute rounded-full", DOT[d.mark])} style={{ left: left(d.at) }} />)}
       </div>
-      <div className="mx-1 flex justify-between text-[10.5px] text-muted-foreground"><span>{s.lo}</span><span>{s.hi}</span></div>
+      <div className={open ? "flex justify-between text-[12px] text-muted-foreground" : "mx-1 flex justify-between text-[10.5px] text-muted-foreground"}><span>{s.lo}</span><span>{s.hi}</span></div>
     </div>
   );
 }

@@ -2,17 +2,18 @@
  * The Front Office: a contract league's financials, every team, for the seasons on the books. One tab
  * with five views: League Books, Every Contract and the Free-Agent Market, Charts
  * and the Team View. A league whose Free-Agent Auction is blind daily
- * (contract rules v2, rule 13) has a sixth, the Free-Agent Auction, beside the market: its own read, in its own chunk. The six tiles sit over the card on the desktop; the
- * phone lays the views out as a grid of buttons inside the league's phone shell.
+ * (contract rules v2, rule 13) has a sixth, the Free-Agent Auction, beside the market: its own read, in its own chunk.
+ * The desktop's head card holds the views and six figures, and each view's cards (./contract) sit under it; the phone
+ * lays the views out as a grid of buttons inside the league's phone shell.
  *
  * The server does all the math (GET /api/hosted/leagues/:id/front-office, shared/hosted/frontOfficeTypes.ts); the
  * views print its fields. Where the league hides Frank's values, or this manager switched them off for himself (the
  * Cap Sheet's own switch, kept per browser), every Frank column, metric and marker is left out. The view, the season
  * and the team live in the link (./foRoute).
  */
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Empty, Panel } from "@/components/leagues/look/kit";
+import { Empty } from "@/components/leagues/look/kit";
 import { CONTRACT_VALUE_TOGGLE } from "@shared/hosted/keeperOutlook";
 import { blindAuctionOn } from "@shared/hosted/blindAuction";
 import type { FrontOfficePage } from "@shared/hosted/frontOfficeTypes";
@@ -21,20 +22,25 @@ import { useFrankValuesToggle } from "../ContractBooks";
 import { lazyPart } from "../lazyPart";
 import { FO_VIEW_LABEL, foRouteFor, foViewsFor, type FoRoute, type FoView } from "./foRoute";
 import { useFoRoute, writeFoRoute, type SetFoRoute, usePutRight } from "./useFoRoute";
-import { GridButton, Head, TextTabs, Tile, deals, foFmt, type FoProps, FO_FRAME, FoWaitingCard } from "./foParts";
-import { LeagueBooks, LeagueBooksPhone } from "./LeagueBooks";
-import { EveryContract, EveryContractPhone } from "./EveryContract";
-import { FreeAgentMarket, FreeAgentMarketPhone } from "./FreeAgentMarket";
-import { FoCharts, FoChartsPhone } from "./FoCharts";
+import { GridButton, TextTabs, deals, foFmt, type FoProps, FO_FRAME, FoWaitingCard } from "./foParts";
+import { LeagueBooksPhone } from "./LeagueBooks";
+import { EveryContractPhone } from "./EveryContract";
+import { FreeAgentMarketPhone } from "./FreeAgentMarket";
+import { FoChartsPhone } from "./FoCharts";
 import { TeamView, TeamViewPhone } from "./TeamView";
+import { LeagueBooks } from "./contract/BooksDesk";
+import { DeskWaiting, FigureRow, FoLogosProvider } from "./contract/parts";
+import { Card, CardHead } from "../DesktopShell";
 
 /** The page's query key (the default query function fetches the URL). */
 export const frontOfficeKey = (leagueId: string) => `/api/hosted/leagues/${leagueId}/front-office`;
 
-/** The blind daily Free-Agent Auction: loaded the first time its view opens. */
-const BlindAuction = lazyPart(() => import("./BlindAuction"), "BlindAuction", "panel");
-
-const OWN_CARDS: readonly FoView[] = ["charts", "team"];
+// League Books opens the tab; the other desktop views, and the blind daily Free-Agent Auction, load when they are picked.
+const EveryContract = lazyPart(() => import("./contract/ContractsDesk"), "EveryContract", "panel");
+const FreeAgentMarket = lazyPart(() => import("./contract/MarketDesk"), "FreeAgentMarket", "panel");
+const FoCharts = lazyPart(() => import("./contract/ChartsDesk"), "FoCharts", "panel");
+const AuctionDesk = lazyPart(() => import("./contract/AuctionDesk"), "AuctionDesk", "panel");
+const BlindAuctionPhone = lazyPart(() => import("./BlindAuction"), "BlindAuctionPhone", "panel");
 
 /** The Front Office at the place the link names. */
 export function FrontOffice({ ctx, compact = false }: { ctx: PanelCtx; compact?: boolean }) {
@@ -42,13 +48,17 @@ export function FrontOffice({ ctx, compact = false }: { ctx: PanelCtx; compact?:
   // Arriving from another tab can leave that tab's `view` in the link (a League screen): the link is rewritten once to
   // say what this tab shows.
   useEffect(() => { writeFoRoute({}); }, []);
-  return <FrontOfficeBody leagueId={ctx.leagueId} compact={compact} route={route} setRoute={setRoute} blindAuction={blindAuctionOn(ctx.settings)} />;
+  const logos = useMemo(() => new Map((ctx.franchises ?? []).map((t) => [t.id, t.logoUrl])), [ctx.franchises]);
+  return <FoLogosProvider value={logos}><FrontOfficeBody leagueId={ctx.leagueId} compact={compact} route={route} setRoute={setRoute} blindAuction={blindAuctionOn(ctx.settings)} /></FoLogosProvider>;
 }
 
 /** The Front Office at an explicit place (the tests draw it this way). */
 export function FrontOfficeBody({ leagueId, compact = false, route, setRoute, blindAuction = false }: { leagueId: string; compact?: boolean; route: FoRoute; setRoute: SetFoRoute; /** The league's Free-Agent Auction is blind daily, so the page offers that view. */ blindAuction?: boolean }) {
   const { data, isLoading, error, refetch } = useQuery<FrontOfficePage>({ queryKey: [frontOfficeKey(leagueId)] });
-  if (isLoading || error || !data) return <FoWaitingCard loading={isLoading} title="Front Office" what="The Front Office" compact={compact} onRetry={() => { void refetch(); }} />;
+  const retry = () => { void refetch(); };
+  if (isLoading || error || !data) return compact
+    ? <FoWaitingCard loading={isLoading} title="Front Office" what="The Front Office" compact onRetry={retry} />
+    : <div className={`mx-auto max-w-[1280px] ${FO_FRAME}`} data-testid="front-office"><DeskWaiting loading={isLoading} title="Front Office" what="The Front Office" onRetry={retry} /></div>;
   return <FrontOfficePageView page={data} leagueId={leagueId} compact={compact} route={route} setRoute={setRoute} blindAuction={blindAuction} />;
 }
 
@@ -93,47 +103,47 @@ function FrontOfficePageView({ page, leagueId, compact, route, setRoute, blindAu
         {view === "books" && <LeagueBooksPhone fo={fo} />}
         {view === "contracts" && <EveryContractPhone fo={fo} />}
         {view === "market" && <FreeAgentMarketPhone fo={fo} />}
-        {view === "auction" && <BlindAuction leagueId={leagueId} compact />}
+        {view === "auction" && <BlindAuctionPhone leagueId={leagueId} />}
         {view === "charts" && <FoChartsPhone fo={fo} />}
         {view === "team" && <TeamViewPhone fo={fo} />}
         {valuesSwitch}
       </div>
     );
   }
-  const own = OWN_CARDS.includes(view);
+  // The head card holds the title, the views and the league's figures; each view is a card or several under it.
   return (
     <div className={`mx-auto max-w-[1280px] ${FO_FRAME}`} data-testid="front-office">
-      <Tiles fo={fo} />
-      <Panel className="mt-3.5">
-        <Head title="Front Office" bare={own}><TextTabs items={VIEW_ITEMS} active={view} onChange={pick} label="Front Office views" /></Head>
-        {view === "books" && <LeagueBooks fo={fo} />}
-        {view === "contracts" && <EveryContract fo={fo} />}
-        {view === "market" && <FreeAgentMarket fo={fo} />}
-        {view === "auction" && <BlindAuction leagueId={leagueId} />}
-      </Panel>
-      {view === "charts" && <div className="mt-3.5"><FoCharts fo={fo} /></div>}
-      {view === "team" && <div className="mt-3.5"><TeamView fo={fo} /></div>}
+      <Card>
+        <CardHead title="Front Office" right={<TextTabs items={VIEW_ITEMS} active={view} onChange={pick} label="Front Office views" />} />
+        <Figures fo={fo} />
+      </Card>
+      {view === "books" && <LeagueBooks fo={fo} />}
+      {view === "contracts" && <EveryContract fo={fo} />}
+      {view === "market" && <FreeAgentMarket fo={fo} />}
+      {view === "auction" && <AuctionDesk fo={fo} />}
+      {view === "charts" && <FoCharts fo={fo} />}
+      {view === "team" && <TeamView fo={fo} />}
       {valuesSwitch}
     </div>
   );
 }
 
-/** The six tiles over the card: the league this season at a glance. A tile whose figure the league does not have (Frank's
- *  values off, no auction ahead) is left out. */
-function Tiles({ fo }: { fo: FoProps }) {
+/** The six figures under the title: the league this season at a glance. One the league does not have (Frank's values off,
+ *  no auction ahead) is left out. */
+function Figures({ fo }: { fo: FoProps }) {
   const { page, f, values } = fo;
   const now = page.league[0];
   const { market } = page;
   if (!now) return null;
   const onBooks = page.deadTeams === 0 ? "On no team's books" : page.deadTeams === 1 ? "On 1 team's books" : `On ${page.deadTeams} teams' books`;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3" data-testid="fo-tiles">
-      <Tile value={f.usd0(now.used)} label={`${page.season} Payroll`} sub={`Of ${f.usd(now.capTotal)} in cap`} />
-      <Tile value={f.usd0(now.room)} label="Open Cap Room" sub={now.avgRoom != null ? `Average ${f.usd0(now.avgRoom)} a team` : undefined} />
-      <Tile value={f.usd(page.deadThisSeason)} label="Dead and Retained Money" sub={`${onBooks} in ${page.season}`} />
-      {values && now.value != null && <Tile value={f.usd0(now.value)} label={`${page.valuesHead} Under Contract`} sub={`${deals(now.players)} cover ${page.season}`} />}
-      <Tile value={now.ending} label={`Deals Ending After ${page.season}`} sub={`${f.usd(now.endingSalary)} in salary comes off`} />
-      {values && market.indexText != null && market.poolValue != null && <Tile value={market.indexText} label="Auction Price Index" sub={`${f.usd0(market.room)} of room on ${f.usd(market.poolValue)} of ${page.valuesHead}`} />}
-    </div>
+    <FigureRow testId="fo-tiles" items={[
+      { key: "pay", value: f.usd0(now.used), label: `${page.season} Payroll`, sub: `Of ${f.usd(now.capTotal)} in cap` },
+      { key: "room", value: f.usd0(now.room), label: "Open Cap Room", sub: now.avgRoom != null ? `Average ${f.usd0(now.avgRoom)} a team` : undefined },
+      { key: "dead", value: f.usd(page.deadThisSeason), label: "Dead and Retained Money", sub: onBooks },
+      ...(values && now.value != null ? [{ key: "val", value: f.usd0(now.value), label: `${page.valuesHead} Under Contract`, sub: `${deals(now.players)} cover ${page.season}` }] : []),
+      { key: "end", value: now.ending, label: `Deals Ending After ${page.season}`, sub: `${f.usd(now.endingSalary)} in salary comes off` },
+      ...(values && market.indexText != null && market.poolValue != null ? [{ key: "index", value: market.indexText, label: "Auction Price Index", sub: `${f.usd0(market.room)} room, ${f.usd0(market.poolValue)} pool` }] : []),
+    ]} />
   );
 }

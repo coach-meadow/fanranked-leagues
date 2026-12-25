@@ -1,5 +1,5 @@
 /**
- * The contract offseason on the Team tab: the phases from the rollover to
+ * The contract offseason on the phone's Team tab, and its read and writes, which the desktop's cards (contractDesk/) run too: the phases from the rollover to
  * Opening Day, the Decision Window, and Tag or Let Go on each of the team's deals that ran out, with who still owes a decision. The read and the write are GET /api/hosted/leagues/:id/contracts/offseason and POST .../decision
  * (server/hosted/contractOffseason.ts, the same owner the apps call); every word, price and choice comes from there.
  * Shows nothing outside contract mode, and nothing during the season when no deal waits.
@@ -19,7 +19,6 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { contractModeOn } from "@shared/hosted/keeperSalaryCap";
 import { TeamBadge } from "@/components/ui/team-badge";
-import { kTh } from "@/components/leagues/look/kit";
 import { FOCUS, fmtMoney } from "./AppShell";
 import { PlayerName } from "./PlayerCard";
 import { errMsg } from "./Sheet";
@@ -30,16 +29,11 @@ import type { PanelCtx } from "./TradesPanel";
 const PHASE_BOX: Record<string, string> = { now: "bg-primary/[0.07] shadow-[inset_0_3px_0_hsl(var(--primary))]", next: "", past: "", later: "" };
 const PHASE_NAME: Record<string, string> = { now: "font-bold text-primary", next: "font-semibold text-foreground", past: "text-muted-foreground line-through decoration-muted-foreground/40", later: "text-muted-foreground" };
 
-/** The deals table's columns on desktop: player, salary, the choices. The kept model adds Earned (and Lock Price). */
-const COLS = "grid-cols-[minmax(230px,1fr)_88px_minmax(190px,auto)]";
-const KEPT_COLS = "grid-cols-[minmax(220px,1fr)_80px_80px_minmax(260px,auto)]";
-const LOCK_COLS = "grid-cols-[minmax(220px,1fr)_80px_80px_88px_minmax(200px,auto)]";
-
-/** One choice's button, outlined; 44px tall on a phone. */
-function Choice({ children, onClick, disabled, tall, title }: { children: ReactNode; onClick: () => void; disabled?: boolean; tall?: boolean; title?: string }) {
+/** One choice's button, outlined, 44px tall. */
+function Choice({ children, onClick, disabled, title }: { children: ReactNode; onClick: () => void; disabled?: boolean; title?: string }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} title={title}
-      className={`inline-flex items-center justify-center whitespace-nowrap rounded-md border border-border bg-background px-2.5 text-[12px] font-bold hover:bg-card disabled:opacity-45 ${FOCUS} ${tall ? "h-11" : "h-8"}`}>
+      className={`inline-flex items-center justify-center whitespace-nowrap rounded-md border border-border bg-background px-2.5 text-[12px] font-bold hover:bg-card disabled:opacity-45 ${FOCUS} h-11`}>
       {children}
     </button>
   );
@@ -112,9 +106,9 @@ export function contractFootnotes(players: any[]): { label: string; line: string
   return [...shared("Tag", once(contractTagNote)), ...shared("Let Go", once((p) => p.choices.letGo.line))];
 }
 
-export function ContractOffseasonPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?: boolean }) {
+export function ContractOffseasonPanel({ ctx }: { ctx: PanelCtx }) {
   const read = useContractOffseason(ctx);
-  const pad = compact ? "px-4" : "px-6";
+  const pad = "px-4";
   if (!read) return null;
   const { data, unit, players, kept, lockable, locked, lockOff, decide, lock, saving, resignYears } = read;
 
@@ -125,19 +119,19 @@ export function ContractOffseasonPanel({ ctx, compact = false }: { ctx: PanelCtx
   const hint = (label: string, line: string | null) => (line && !footnotes.some((n) => n.label === label) ? line : undefined);
 
   const tagLabel = (p: any) => (saving(p, "tag") ? "Saving" : p.choices.tag.allowed && p.choices.tag.salary != null ? `Tag ${fmtMoney(p.choices.tag.salary, unit)}` : "Tag");
-  const choices = (p: any, tall: boolean) => (<>
-    <Choice tall={tall} onClick={() => decide(p, "tag")} disabled={locked || !p.choices.tag.allowed} title={hint("Tag", tagNote(p))}>{tagLabel(p)}</Choice>
+  const choices = (p: any) => (<>
+    <Choice onClick={() => decide(p, "tag")} disabled={locked || !p.choices.tag.allowed} title={hint("Tag", tagNote(p))}>{tagLabel(p)}</Choice>
     {kept && resignYears(p).map((y) => (
-      <Choice key={y} tall={tall} onClick={() => decide(p, "resign", y)} disabled={locked} title={p.choices.resign.line ?? undefined}>{saving(p, `resign${y}`) ? "Saving" : `Re-Sign ${y}`}</Choice>
+      <Choice key={y} onClick={() => decide(p, "resign", y)} disabled={locked} title={p.choices.resign.line ?? undefined}>{saving(p, `resign${y}`) ? "Saving" : `Re-Sign ${y}`}</Choice>
     ))}
-    {kept && p.choices.resign && !p.choices.resign.allowed && <Choice tall={tall} onClick={() => {}} disabled title={p.choices.resign.why ?? undefined}>Re-Sign</Choice>}
-    <Choice tall={tall} onClick={() => decide(p, "let_go")} disabled={locked} title={hint("Let Go", p.choices.letGo.line)}>{saving(p, "let_go") ? "Saving" : "Let Go"}</Choice>
+    {kept && p.choices.resign && !p.choices.resign.allowed && <Choice onClick={() => {}} disabled title={p.choices.resign.why ?? undefined}>Re-Sign</Choice>}
+    <Choice onClick={() => decide(p, "let_go")} disabled={locked} title={hint("Let Go", p.choices.letGo.line)}>{saving(p, "let_go") ? "Saving" : "Let Go"}</Choice>
   </>);
-  const locks = (p: any, tall: boolean) => (p.years.length
+  const locks = (p: any) => (p.years.length
     ? p.years.map((y: number) => (
-      <Choice key={y} tall={tall} onClick={() => lock(p, y)} disabled={lockOff} title={p.lines.find((x: any) => x.years === y)?.line}>{saving(p, `lock${y}`) ? "Saving" : `Lock ${y}`}</Choice>
+      <Choice key={y} onClick={() => lock(p, y)} disabled={lockOff} title={p.lines.find((x: any) => x.years === y)?.line}>{saving(p, `lock${y}`) ? "Saving" : `Lock ${y}`}</Choice>
     ))
-    : <Choice tall={tall} onClick={() => {}} disabled title="Your contract slots are all in use.">Lock</Choice>);
+    : <Choice onClick={() => {}} disabled title="Your contract slots are all in use.">Lock</Choice>);
   const money = (n: number | null | undefined) => (n == null ? "-" : fmtMoney(n, unit));
   const who = (p: any) => (
     <div className="min-w-0">
@@ -154,7 +148,7 @@ export function ContractOffseasonPanel({ ctx, compact = false }: { ctx: PanelCtx
       <Head pad={pad} right={data.line ? undefined : data.window?.line}>Contract Offseason</Head>
 
       {data.calendar && (
-        <ol aria-label="Offseason Phases" className={`grid border-y border-border/70 ${compact ? "grid-cols-2" : "grid-cols-[repeat(auto-fit,minmax(128px,1fr))]"}`}>
+        <ol aria-label="Offseason Phases" className={`grid border-y border-border/70 grid-cols-2`}>
           {data.calendar.phases.map((ph: any) => (
             <li key={ph.key} title={ph.help} className={`border-b border-r border-border/70 px-3 py-2 ${PHASE_BOX[ph.state] ?? ""}`}>
               <div className={`text-[13px] leading-tight ${PHASE_NAME[ph.state] ?? ""}`}>{ph.label}</div>
@@ -167,7 +161,6 @@ export function ContractOffseasonPanel({ ctx, compact = false }: { ctx: PanelCtx
       {players.length > 0 && (<>
         <Head pad={pad} right={data.slotsLine}>{kept ? "Contracts Ending" : "Deals That Ran Out"}</Head>
         {data.line && <p className={`m-0 pb-2.5 text-[12px] leading-snug text-muted-foreground ${pad}`}>{data.line}</p>}
-        {compact ? (
           <div className="border-t border-border/70">
             {players.map((p, i) => (
               <div key={p.playerId} className={`border-b border-border/70 py-3 ${pad} ${i % 2 === 1 ? "bg-card" : ""}`}>
@@ -176,30 +169,10 @@ export function ContractOffseasonPanel({ ctx, compact = false }: { ctx: PanelCtx
                   <div className="shrink-0 text-right text-[11px] text-muted-foreground">Salary<div className="text-[13px] tabular-nums text-foreground">{fmtMoney(p.salary, unit)}</div>
                     {kept && <>Earned<div className="text-[13px] tabular-nums text-foreground">{money(p.earned)}</div></>}</div>
                 </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">{choices(p, true)}</div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">{choices(p)}</div>
               </div>
             ))}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <div className="min-w-[560px]">
-              <div className={`grid items-end border-y border-border bg-card ${kept ? KEPT_COLS : COLS} ${pad}`}>
-                <div className={`${kTh} border-b-0 bg-transparent pl-0 text-left`}>Player</div>
-                <div className={`${kTh} border-b-0 bg-transparent text-right`}>Salary</div>
-                {kept && <div className={`${kTh} border-b-0 bg-transparent text-right`}>Earned</div>}
-                <div className={`${kTh} border-b-0 bg-transparent pr-0 text-right`}>Your Decision</div>
-              </div>
-              {players.map((p, i) => (
-                <div key={p.playerId} className={`grid items-center border-b border-border/70 py-2 ${kept ? KEPT_COLS : COLS} ${pad} ${i % 2 === 1 ? "bg-card" : ""}`}>
-                  <div className="min-w-0 pr-2.5">{who(p)}</div>
-                  <div className="px-2.5 text-right tabular-nums">{fmtMoney(p.salary, unit)}</div>
-                  {kept && <div className="px-2.5 text-right tabular-nums">{money(p.earned)}</div>}
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 pl-2.5">{choices(p, false)}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
         <div className={`grid gap-1 py-2.5 text-[12px] leading-snug text-muted-foreground ${pad}`}>
           {footnotes.map((n) => <div key={n.label}><span className="font-bold text-foreground">{n.label}</span> {n.line}</div>)}
           {data.help && <div>{data.help}</div>}
@@ -210,7 +183,6 @@ export function ContractOffseasonPanel({ ctx, compact = false }: { ctx: PanelCtx
       {lockable.length > 0 && (<>
         <Head pad={pad} right={players.length ? undefined : data.slotsLine}>Floating Players</Head>
         <p className={`m-0 pb-2.5 text-[12px] leading-snug text-muted-foreground ${pad}`}>Each one floats unless you lock him into a contract from an open slot. A lock starts at the greater of what he earned last season and his salary.</p>
-        {compact ? (
           <div className="border-t border-border/70">
             {lockable.map((p, i) => (
               <div key={p.playerId} className={`border-b border-border/70 py-3 ${pad} ${i % 2 === 1 ? "bg-card" : ""}`}>
@@ -218,39 +190,17 @@ export function ContractOffseasonPanel({ ctx, compact = false }: { ctx: PanelCtx
                   {who({ ...p, term: null, typeLabel: "Floating" })}
                   <div className="shrink-0 text-right text-[11px] text-muted-foreground">Lock Price<div className="text-[13px] tabular-nums text-foreground">{fmtMoney(p.price, unit)}</div></div>
                 </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">{locks(p, true)}</div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">{locks(p)}</div>
               </div>
             ))}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <div className="min-w-[640px]">
-              <div className={`grid items-end border-y border-border bg-card ${LOCK_COLS} ${pad}`}>
-                <div className={`${kTh} border-b-0 bg-transparent pl-0 text-left`}>Player</div>
-                <div className={`${kTh} border-b-0 bg-transparent text-right`}>Salary</div>
-                <div className={`${kTh} border-b-0 bg-transparent text-right`}>Earned</div>
-                <div className={`${kTh} border-b-0 bg-transparent text-right`}>Lock Price</div>
-                <div className={`${kTh} border-b-0 bg-transparent pr-0 text-right`}>Lock Into a Contract</div>
-              </div>
-              {lockable.map((p, i) => (
-                <div key={p.playerId} className={`grid items-center border-b border-border/70 py-2 ${LOCK_COLS} ${pad} ${i % 2 === 1 ? "bg-card" : ""}`}>
-                  <div className="min-w-0 pr-2.5">{who({ ...p, term: null, typeLabel: "Floating" })}</div>
-                  <div className="px-2.5 text-right tabular-nums">{fmtMoney(p.salary, unit)}</div>
-                  <div className="px-2.5 text-right tabular-nums">{money(p.earned)}</div>
-                  <div className="px-2.5 text-right font-semibold tabular-nums">{fmtMoney(p.price, unit)}</div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 pl-2.5">{locks(p, false)}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
         {!data.canLock && data.window?.line && <p className={`m-0 py-2.5 text-[12px] leading-snug text-muted-foreground ${pad}`}>{data.window.line}</p>}
       </>)}
 
       {data.window?.rolled && (<>
         <Head pad={pad} right={data.owedLine}>Who Still Owes a Decision</Head>
         {data.owed.length > 0 && (
-          <div className={`grid gap-x-6 border-t border-border/70 pb-3 pt-1 ${compact ? "grid-cols-1" : "grid-cols-2 lg:grid-cols-4"} ${pad}`}>
+          <div className={`grid gap-x-6 border-t border-border/70 pb-3 pt-1 grid-cols-1 ${pad}`}>
             {data.owed.map((o: any) => (
               <div key={o.teamId ?? o.teamName} className="flex items-baseline justify-between gap-3 border-b border-border/50 py-1.5">
                 <span className="font-semibold [overflow-wrap:anywhere]">{o.teamName}</span>

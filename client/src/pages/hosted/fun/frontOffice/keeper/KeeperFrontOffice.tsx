@@ -10,7 +10,7 @@
  * room and whether Frank has dollars for these rosters, and each view builds its columns from it. The view, the season
  * and the team live in the link (../foRoute).
  */
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Empty, Panel } from "@/components/leagues/look/kit";
 import type { KeeperFrontOffice as KeeperPage } from "@shared/hosted/foKeeperTypes";
 import type { PanelCtx } from "../../TradesPanel";
@@ -27,6 +27,9 @@ import { EveryPlayer, EveryPlayerPhone } from "./EveryPlayer";
 import { DraftPool, DraftPoolPhone } from "./DraftPool";
 import { KeeperCharts, KeeperChartsPhone } from "./KeeperCharts";
 import { KeeperTeamView, KeeperTeamViewPhone, PickMyKeepers, PickMyKeepersPhone } from "./KeeperTeamView";
+import { useLeagueFrame } from "../../leagueFrame";
+import { SalaryKeepersDesk } from "./salary/SalaryKeepersDesk";
+import { KeeperDesk } from "./desk/KeeperDesk";
 
 /** The page's query key (the default query function fetches the URL). */
 export const keeperFrontOfficeKey = (leagueId: string) => hostedFoUrl(leagueId, "keeper");
@@ -48,15 +51,16 @@ export function KeeperFrontOffice({ ctx, compact = false }: { ctx: PanelCtx; com
   // Arriving from another tab (or an old ?tab=dynasty link) can leave that tab's `view` in the link: it is rewritten
   // once to say what this tab shows.
   useEffect(() => { writeFoPlace(KEEPER_VIEWS, {}); }, []);
-  return <KeeperFrontOfficeBody leagueId={ctx.leagueId} compact={compact} place={place} setPlace={setPlace} />;
+  const logos = useMemo(() => new Map((ctx.franchises ?? []).map((x) => [x.id, x.logoUrl ?? null] as const)), [ctx.franchises]);
+  return <KeeperFrontOfficeBody leagueId={ctx.leagueId} compact={compact} place={place} setPlace={setPlace} logos={logos} />;
 }
 
 /** The keeper Front Office at an explicit place (the tests draw it this way). */
-export function KeeperFrontOfficeBody({ leagueId, compact = false, place, setPlace }: { leagueId: string; compact?: boolean; place: FoPlace<KeeperView>; setPlace: SetFoPlace<KeeperView> }) {
+export function KeeperFrontOfficeBody({ leagueId, compact = false, place, setPlace, logos }: { leagueId: string; compact?: boolean; place: FoPlace<KeeperView>; setPlace: SetFoPlace<KeeperView>; /** Each team's picture by its id, for the framed desktop. */ logos?: Logos }) {
   const ep = useFoEndpoints();
   const { data, isLoading, error, refetch } = useFoPage<KeeperPage>(leagueId, "keeper");
   if (isLoading || error || !data) return <FoWaitingCard loading={isLoading} title={ep.title} what={ep.failWhat} compact={compact} onRetry={() => { void refetch(); }} />;
-  return <KeeperPageView page={data} leagueId={leagueId} compact={compact} place={place} setPlace={setPlace} />;
+  return <KeeperPageView page={data} leagueId={leagueId} compact={compact} place={place} setPlace={setPlace} logos={logos} />;
 }
 
 /**
@@ -86,8 +90,12 @@ export function useKfoProps({ page, leagueId, place, setPlace }: { page: KeeperP
   return { fo, views, items, extra, view: at.view, pick };
 }
 
-function KeeperPageView({ page, leagueId, compact, place, setPlace }: { page: KeeperPage; leagueId: string; compact: boolean; place: FoPlace<KeeperView>; setPlace: SetFoPlace<KeeperView> }) {
+type Logos = ReadonlyMap<string, string | null>;
+
+function KeeperPageView({ page, leagueId, compact, place, setPlace, logos }: { page: KeeperPage; leagueId: string; compact: boolean; place: FoPlace<KeeperView>; setPlace: SetFoPlace<KeeperView>; logos?: Logos }) {
   const ep = useFoEndpoints();
+  const framed = !!useLeagueFrame() && !compact;
+  const logoOf = useCallback((id: string) => logos?.get(id) ?? null, [logos]);
   const { fo, items, extra, view, pick } = useKfoProps({ page, leagueId, place, setPlace });
   if (!fo) return <div className={FO_FRAME} data-testid="front-office"><Empty>The Front Office fills in once the league has teams.</Empty></div>;
   const isExtra = !!extra && view === extra.key;
@@ -112,6 +120,10 @@ function KeeperPageView({ page, leagueId, compact, place, setPlace }: { page: Ke
       </div>
     );
   }
+  // Where keeping costs a salary, League Keepers on the desktop league page is a page of its own cards.
+  if (framed && page.shape.cost === "salary" && view === "keepers") return <SalaryKeepersDesk fo={fo} items={items} view={view} pick={pick} logoOf={logoOf} />;
+  // The league page on the desktop draws in the navy frame; the hosted Front Office has no extra views.
+  if (framed && !isExtra) return <KeeperDesk fo={{ ...fo, logoOf }} items={items} view={view} pick={pick} />;
   const ownCard = OWN_CARDS.includes(view) || isExtra;
   return (
     <div className={`mx-auto max-w-[1280px] ${FO_FRAME}`} data-testid="front-office" data-fo-kind="keeper">

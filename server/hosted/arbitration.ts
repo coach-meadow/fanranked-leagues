@@ -23,7 +23,7 @@ import { contractTermLine } from "@shared/hosted/contractMode";
 import { ownMoveLockRefusal } from "@shared/hosted/leagueGuards";
 import { lastRolloverOf, rolledInto } from "@shared/hosted/contractOffseason";
 import {
-  arbitrationWindowOf, arbitrationEligible, allocationProblem, budgetOf, minimumsOwed, fillMinimums, arbitrationRaises, budgetLine, owedLine,
+  arbitrationWindowOf, arbitrationEligible, allocationProblem, budgetOf, minimumsOwed, fillMinimums, arbitrationRaises, capRaise, budgetLine, owedLine,
   arbitrationRuleSentences, arbitrationChatLine, arbitrationRaisesLine, ARBITRATION_MODE_LABELS, ARBITRATION_HELP, ARBITRATION_CLOSED, ARBITRATION_SOON,
   type Allocation, type ArbitrationSettings, type ArbitrationWindow,
 } from "@shared/hosted/arbitration";
@@ -75,7 +75,7 @@ async function closedFor(db: HostedDb, leagueId: string, season: number): Promis
 
 // ── The read ─────────────────────────────────────────────────────────────────
 
-export interface ArbitrationPlayer { playerId: string; name: string; positions: string[]; mlbTeam: string | null; /** Added Dec 3 2026 (the hosted phone's rows). */ age: number | null; salary: number; term: string; mine: number; total: number | null; raise: number | null }
+export interface ArbitrationPlayer { playerId: string; name: string; positions: string[]; mlbTeam: string | null; /** Added Dec 3 2026 (the hosted phone's rows). */ age: number | null; salary: number; term: string; mine: number; /** His salary with your dollars alone, under the raise limits; null with none on him, or in a league of bids. */ withMine: number | null; total: number | null; raise: number | null }
 export interface ArbitrationTeam { teamId: string; teamName: string; owed: number; players: ArbitrationPlayer[] }
 export interface ArbitrationRead {
   /** Arbitration runs in this league (contract mode with a mode); false: show nothing. */
@@ -154,7 +154,7 @@ export async function arbitrationRead(db: HostedDb, league: any, franchiseId: st
     teamId: t.id, teamName: t.name, owed: owedOf.get(t.id) ?? 0,
     players: listed.filter((c) => c.franchiseId === t.id).sort((a, b) => b.salary - a.salary).map((c) => {
       const f = facts.get(c.playerId);
-      return { playerId: c.playerId, name: f?.name ?? c.playerId, positions: f?.positions ?? [], mlbTeam: f?.mlbTeam ?? null, age: f?.age ?? null, salary: c.salary, term: contractTermLine(c), mine: mineOf.get(c.playerId) ?? 0, total: showTotals ? totals.get(c.playerId) ?? 0 : null, raise: showTotals ? raises.get(c.playerId) ?? 0 : null };
+      return { playerId: c.playerId, name: f?.name ?? c.playerId, positions: f?.positions ?? [], mlbTeam: f?.mlbTeam ?? null, age: f?.age ?? null, salary: c.salary, term: contractTermLine(c), mine: mineOf.get(c.playerId) ?? 0, withMine: s.mode !== "bid" && mineOf.get(c.playerId) ? c.salary + capRaise(s, c.salary, mineOf.get(c.playerId)!) : null, total: showTotals ? totals.get(c.playerId) ?? 0 : null, raise: showTotals ? raises.get(c.playerId) ?? 0 : null };
     }),
   })).sort((a, b) => b.owed - a.owed || a.teamName.localeCompare(b.teamName));
   const b = budgetOf(s, mine, salaryOf);

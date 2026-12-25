@@ -13,7 +13,7 @@ export interface FoFmt {
   fv: (n: number | null | undefined) => string;
   /** A change, with its sign: "+$10.50", "-$3", "$0". */
   signed: (n: number | null | undefined) => string;
-  /** A signed figure to the tenth of a dollar, and one in whole dollars. */
+  /** A signed figure to the tenth of a dollar ("+$14.0"), and one in whole dollars. */
   signedTenth: (n: number | null | undefined) => string;
   signed0: (n: number | null | undefined) => string;
 }
@@ -31,7 +31,7 @@ export function foFmt(unit: string): FoFmt {
     usd0: (n) => (n == null ? "-" : fmtMoney(Math.round(n), unit)),
     fv: (n) => fmtValue(n, unit),
     signed,
-    signedTenth: (n) => (n == null ? "-" : signed(Math.round(n * 10) / 10)),
+    signedTenth: (n) => (n == null ? "-" : fmtSurplus(n, unit)),
     signed0: (n) => (n == null ? "-" : signed(Math.round(n))),
   };
 }

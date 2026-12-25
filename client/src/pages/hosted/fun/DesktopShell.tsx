@@ -302,7 +302,7 @@ export function ActionRow({ left, right }: { left?: ReactNode; right?: ReactNode
   return <div className="flex items-center justify-between px-6 py-3.5"><div className="flex gap-2">{left}</div><div className="flex gap-2">{right}</div></div>;
 }
 
-export interface Col { key: string; label: string; align?: "l" | "r"; sep?: boolean; width?: string; /** With `onSort` on the table: this column's header is not a sort control (the player column). */ noSort?: boolean }
+export interface Col { key: string; label: string; align?: "l" | "r" | "c"; sep?: boolean; width?: string; /** With `onSort` on the table: this column's header is not a sort control (the player column). */ noSort?: boolean }
 /** A table's sorted column and direction (DeskTable `sort`). */
 export interface DeskSort { key: string; dir: "asc" | "desc" }
 export interface Group { label: string; span: number }
@@ -322,7 +322,7 @@ export function DeskTable({ groups, cols, rows = [], sections, footer, titleCase
   const drawRow = (r: DeskRow, i: number) => (
     <Fragment key={r.key}>
     <tr className={`${i % 2 ? "bg-card" : ""} ${r.dim ? "opacity-45" : ""} ${r.className ?? ""}`}>
-      {cols.map((c, ci) => <td key={c.key} className={`${edge(ci)}whitespace-nowrap border-b border-border/70 px-2.5 ${sections ? "py-2" : "py-2.5"} text-[13px] ${c.align === "r" ? "text-right tabular-nums" : ""} ${c.sep ? "border-l border-border/70" : ""}${onSort && !c.noSort && sort?.key === c.key ? " bg-muted/60" : ""}`}>{r.cells[c.key] ?? ""}</td>)}
+      {cols.map((c, ci) => <td key={c.key} className={`${edge(ci)}whitespace-nowrap border-b border-border/70 px-2.5 ${sections ? "py-2" : "py-2.5"} text-[13px] ${c.align === "r" ? "text-right tabular-nums" : c.align === "c" ? "text-center tabular-nums" : ""} ${c.sep ? "border-l border-border/70" : ""}${onSort && !c.noSort && sort?.key === c.key ? " bg-muted/60" : ""}`}>{r.cells[c.key] ?? ""}</td>)}
     </tr>
     {r.after && <tr><td colSpan={cols.length} className="p-0">{r.after}</td></tr>}
     </Fragment>
@@ -359,7 +359,7 @@ export function DeskTable({ groups, cols, rows = [], sections, footer, titleCase
             {cols.map((c, ci) => {
               const sortable = !!onSort && !c.noSort;
               const on = sortable && sort?.key === c.key;
-              return <th key={c.key} style={c.width ? { width: c.width } : undefined} aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined} className={`${edge(ci)}whitespace-nowrap border-b ${frame ? `${FRAME_TH[frame]} px-2.5 py-2 text-[12px] ${headCase}` : `border-border ${on ? "bg-muted" : "bg-card"} px-2.5 py-2 text-[11px] ${headCase} text-muted-foreground`} ${c.align === "r" ? "text-right" : "text-left"} ${c.sep ? "border-l border-border/70" : ""}`}>{sortable ? <button type="button" onClick={() => onSort!(c.key)} className={`font-bold ${on ? "text-foreground" : ""}`}>{c.label}{on ? (sort!.dir === "asc" ? " ▲" : " ▼") : ""}</button> : c.label}</th>;
+              return <th key={c.key} style={c.width ? { width: c.width } : undefined} aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : undefined} className={`${edge(ci)}whitespace-nowrap border-b ${frame ? `${FRAME_TH[frame]} px-2.5 py-2 text-[12px] ${headCase}` : `border-border ${on ? "bg-muted" : "bg-card"} px-2.5 py-2 text-[11px] ${headCase} text-muted-foreground`} ${c.align === "r" ? "text-right" : c.align === "c" ? "text-center" : "text-left"} ${c.sep ? "border-l border-border/70" : ""}`}>{sortable ? <button type="button" onClick={() => onSort!(c.key)} className={`font-bold ${on ? "text-foreground" : ""}`}>{c.label}{on ? (sort!.dir === "asc" ? " ▲" : " ▼") : ""}</button> : c.label}</th>;
             })}
           </tr>
         </thead>

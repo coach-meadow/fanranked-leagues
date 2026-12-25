@@ -106,7 +106,7 @@ export function CapBooks({ ctx, compact = false }: { ctx: PanelCtx; compact?: bo
 // ── What-if ──────────────────────────────────────────────────────────────────
 
 /** Try cuts, signings and a trade on one team's books (nothing is saved): its room by season before and after. */
-function WhatIfSheet({ ctx, books, onClose }: { ctx: PanelCtx; books: any; onClose: () => void }) {
+export function WhatIfSheet({ ctx, books, onClose }: { ctx: PanelCtx; books: any; onClose: () => void }) {
   const { toast } = useToast();
   const [team, setTeam] = useState<string>(ctx.myFranchiseId ?? ctx.franchises[0]?.id ?? "");
   const [cuts, setCuts] = useState<string[]>([]);

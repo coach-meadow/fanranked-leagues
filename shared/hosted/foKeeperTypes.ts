@@ -152,7 +152,14 @@ export interface KfoPool {
   /** The teams in the second table's order. */
   teams: KfoPoolTeam[];
   barMax: number;
+  /** A snake draft's picks no keeper sits in, in the order they are made: the Draft Picks board before the league's own
+   *  picks are on file. Absent in an auction, and in an answer from before it was added.
+   */
+  openPicks?: KfoOpenPick[];
 }
+
+/** One open pick of the coming draft: its round, its place in the round and the team that makes it. */
+export interface KfoOpenPick { round: number; slot: number; franchiseId: string }
 
 /** The draft with every team's keepers seated (leagues whose keepers cost a pick). */
 export interface KfoBoard {

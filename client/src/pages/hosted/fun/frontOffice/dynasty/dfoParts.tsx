@@ -53,9 +53,6 @@ export const rosterOf = (by: ReadonlyMap<string, DfoPlayer>, t: DfoTeam): DfoPla
 /** A pick's value as the ledger prints a change in it: "+5.0", "-10.0". */
 export const signedPick = (n: number | null | undefined): string => (n == null ? "-" : `${n > 0 ? "+" : ""}${n.toFixed(1)}`);
 
-/** The last name a plot labels a dot with ("Witt Jr." for "Bobby Witt Jr."). */
-export const plotName = (name: string): string => name.split(" ").slice(1).join(" ") || name;
-
 /** A line over the card: a keeper league with no count yet, a release deadline, rosters Frank has no dollars for. */
 export function Notes({ notes, phone }: { notes: readonly string[]; phone?: boolean }): ReactNode {
   if (!notes.length) return null;

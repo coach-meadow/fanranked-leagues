@@ -79,7 +79,7 @@ import { teamInitials } from "./teamInitials";
 import {
   SeasonPicker, PastPodium, PastStandings, TeamSettings, TeamSettingsDesk, LedgerMovesPage, TradeTable, MatchupDetail, MatchupsDesktop, NoScheduleSteps,
   KeyDatesLine, HomeMatchups, CommissionerCard, RecentMoves, MyTeamSnapshot, BestAvailable, ChatPreview, PlayoffAvailable, TradesPanel, TradeMarketPage, WaiversPanel,
-  TradeBlockPanel, ChatTab, ChatDesk, CapSheet, CapSheetCard, DynastySettings, DiscordSetup, DraftHub, DraftSetupPage, SetupChecklist, RoomHouseVote, WhatsNewCard, ImportReview, FantraxLiveDraftCard, WelcomeSheet,
+  TradeBlockPanel, ChatTab, ChatDesk, CapSheet, CapSheetCard, CapDesk, ContractDesk, KeptDesk, DynastySettings, DiscordSetup, DraftHub, DraftSetupPage, SetupChecklist, RoomHouseVote, WhatsNewCard, ImportReview, FantraxLiveDraftCard, WelcomeSheet,
   NewsFeed, YourClaims, IntlBoard, MatchupSheet, BracketPanel, WindowCard, TargetsPanel, CategoryTargetsCard, LineupGradeCard, LineupGradesTable, WinLinesCard, GrandPrizeLeagueCard, RulesTab, InboxSheet, InboxBell, SeasonSchedule, MySeason, DynastyTab, CategoryStandings, ProspectsCard, SeasonLineCard, PowerCard, HotCard,
   TradeReport, LeagueHistoryHub, LeagueHistoryCard, TeamRail, KeeperMarketCard, DynastyPowerCard, DYNASTY_TAB_PARTS, CONTRACT_TAB_PARTS, useIdlePrefetch,
   BuildScheduleButton, ScheduleCompareCard, ChoppingBlock, PlayoffOddsCard, TeamWindowCard, KeeperValueSection } from "./lazyParts";
@@ -832,10 +832,10 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
             : pre.loading ? <PreDraftWait compact /> : (<>
           {d.viewFid === myFranchiseId && <KeepersPanel ctx={d.ctx} compact />}
           {d.viewFid === myFranchiseId && <ContractYearsPanel ctx={d.ctx} compact />}
-          {d.viewFid === myFranchiseId && <ContractOffseasonPanel ctx={d.ctx} compact />}
+          {d.viewFid === myFranchiseId && <ContractOffseasonPanel ctx={d.ctx} />}
           {d.viewFid === myFranchiseId && <ArbitrationPanel ctx={d.ctx} compact />}
           <DayView leagueId={league.id} compact date={day} onDate={setDay} franchiseId={d.viewFid} commish={commishBar.lineupTeam ? { team: commishBar.lineupTeam } : null} adding={d.viewFid === myFranchiseId ? adding : null} onAddDone={() => setAdding(null)} onAddCancel={() => setAdding(null)} onAutoStart={setAutoStart} offseason={offseason} onTeamLog={() => setTeamLog(true)} />
-          <KeptContractsPanel ctx={d.ctx} franchiseId={d.viewFid ?? null} compact />
+          <KeptContractsPanel ctx={d.ctx} franchiseId={d.viewFid ?? null} />
           </>)}
           {review && <TradeTable ctx={d.ctx} init={review} picks={picksQ.data?.picks ?? []} onClose={() => setReview(null)} />}
           {/* Keeper and Dynasty Values: closed under the roster, like the Outlook. */}
@@ -1367,13 +1367,14 @@ export function DynastyDesktop({ meta }: { meta: any }) {
               {offNotice ? <OffseasonNotice ctx={d.ctx} note={meta.note} /> : <TeamNoticeBar meta={meta} ctx={d.ctx} myFranchiseId={d.viewFid === myFranchiseId && !pre.on ? myFranchiseId ?? null : null} />}
               {pre.on && !rival && d.viewFid && <PreDraftSteps meta={meta} franchiseId={d.viewFid} read={pre.read} isCommissioner={!!isCommissioner} onInvite={() => setSheet(true)} />}
             </LeagueFrameProvider>
+            {contractModeOn(league.settings) && d.viewFid === myFranchiseId && !pre.on && !pre.loading && <ContractDesk ctx={d.ctx} />}
             {/* Usability plan piece 2: the roster owns the left column; the week and the live games sit in a rail. */}
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
               <LeagueFrameProvider value="navy">
               <div className="min-w-0">
               {myFranchiseId && d.viewFid === myFranchiseId && <PendingMoves leagueId={league.id} franchiseId={myFranchiseId} />}
               {/* What a contract league's manager owes, a card of its own over the roster while there is anything in it. */}
-              {d.viewFid === myFranchiseId && !pre.on && !pre.loading && <Card className="mb-4 empty:hidden [&>*:last-child]:border-b-0"><ContractYearsPanel ctx={d.ctx} /><ContractOffseasonPanel ctx={d.ctx} /><ArbitrationPanel ctx={d.ctx} /></Card>}
+              {d.viewFid === myFranchiseId && !pre.on && !pre.loading && <Card className="mb-4 empty:hidden [&>*:last-child]:border-b-0"><ContractYearsPanel ctx={d.ctx} /></Card>}
               <Card style={STRIP_CARD_STYLE}>
                 {pre.on && d.viewFid ? <RosterToFill meta={meta} franchiseId={d.viewFid} own={d.viewFid === myFranchiseId} />
                   : pre.loading ? <PreDraftWait /> : (<>
@@ -1384,7 +1385,6 @@ export function DynastyDesktop({ meta }: { meta: any }) {
                   tradeAction={myFranchiseId ? (tradeWin.open
                     ? <SmallButton onClick={() => (rival ? proposeTo(d.viewFid) : proposeTo())}>Propose Trade</SmallButton>
                     : <span className="text-[12px] text-muted-foreground">{tradeWin.message}</span>) : undefined} />
-                <KeptContractsPanel ctx={d.ctx} franchiseId={d.viewFid ?? null} />
                 </>)}
               </Card>
               </div>
@@ -1405,6 +1405,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
               </div>
               </LeagueFrameProvider>
             </div>
+            {contractModeOn(league.settings) && !pre.on && !pre.loading && <KeptDesk ctx={d.ctx} franchiseId={d.viewFid ?? null} />}
             {/* The roster to pick keepers from, full width under both columns until the deadline. */}
             {offNotice && <LeagueFrameProvider value="navy"><PickMyKeepersCard ctx={d.ctx} /></LeagueFrameProvider>}
             {review && <TradeTable ctx={d.ctx} init={review} picks={picksQ.data?.picks ?? []} onClose={() => setReview(null)} />}
@@ -1496,8 +1497,8 @@ export function DynastyDesktop({ meta }: { meta: any }) {
         {tab === "rules" && <LeagueFrameProvider value="navy"><RulesTab meta={meta} compact={false} /></LeagueFrameProvider>}
         {tab === "chat" && <ChatDesk leagueId={league.id} isCommissioner={!!isCommissioner} userId={(meta as any).userId ?? null} names={franchises.map((f: any) => f.name)} teams={franchises} look={bracketTeamOf(d)} />}
         {tab === "history" && <LeagueFrameProvider value="navy"><LeagueHistoryHub leagueId={league.id} myFranchiseId={myFranchiseId ?? null} franchises={franchises} flogo={d.flogo} categories={catList} onTeam={openTeam} onLeague={() => setTab("league")} /></LeagueFrameProvider>}
-        {tab === FRONT_OFFICE_TAB && foKind && <FrontOfficeTab kind={foKind} ctx={d.ctx} />}
-        {tab === "dynasty" && <DynastyTab leagueId={league.id} myFranchiseId={myFranchiseId ?? null} isCommissioner={!!isCommissioner} contracts={contractModeOn(league.settings) ? () => <CapSheet ctx={d.ctx} /> : undefined} />}
+        {tab === FRONT_OFFICE_TAB && foKind && <LeagueFrameProvider value="navy"><FrontOfficeTab kind={foKind} ctx={d.ctx} /></LeagueFrameProvider>}
+        {tab === "dynasty" && <LeagueFrameProvider value="navy"><DynastyTab leagueId={league.id} myFranchiseId={myFranchiseId ?? null} isCommissioner={!!isCommissioner} contracts={contractModeOn(league.settings) ? () => <CapDesk ctx={d.ctx} /> : undefined} /></LeagueFrameProvider>}
         <KeepShown on={tab === "settings"} keep={!!isCommissioner}><SettingsTab meta={meta} d={d} compact={false} /></KeepShown>
       </Container>
       )}

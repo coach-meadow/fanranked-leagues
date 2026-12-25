@@ -24,6 +24,9 @@ export function multiYearSheets(contracts: ContractTerms[], ledger: LedgerEntry[
   return out;
 }
 
+/** What a team is charged for players it no longer has: dead money and retained salary. */
+export const deadAndRetained = (b: { deadCap: number; retainedOut: number }): number => cents(b.deadCap + b.retainedOut);
+
 /** One season of a team's books. */
 export interface BookSeason {
   season: number;

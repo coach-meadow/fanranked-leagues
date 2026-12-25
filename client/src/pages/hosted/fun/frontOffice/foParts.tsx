@@ -11,7 +11,8 @@ import { useTeamMarks, LoadFail, LoadingRows, Panel } from "@/components/leagues
 import { posList } from "@shared/hosted/playerPositions";
 import type { FoCell, FoCharge, FoContract, FoSeason, FrontOfficePage } from "@shared/hosted/frontOfficeTypes";
 import { PlayerName } from "../PlayerCard";
-import { HIT_ROW } from "../AppShell";
+import { FOCUS, HIT_ROW } from "../AppShell";
+import { useInFrameHead, useLeagueFrame } from "../leagueFrame";
 import type { SetFoRoute } from "./useFoRoute";
 
 // ── What every view is handed ────────────────────────────────────────────────
@@ -120,8 +121,21 @@ export function Tools({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-5 py-2.5">{children}</div>;
 }
 
-/** The text tabs with the green underline: the site's shared ones, each tab's test id `fo-view-<key>`. */
+/** The text tabs with the green underline: the site's shared ones, each tab's test id `fo-view-<key>`. In a navy card's
+ *  head (../leagueFrame) they are light words, the chosen one over a green bar. */
 export function TextTabs<T extends string>(props: { items: readonly { key: T; label: string }[]; active: T; onChange: (k: T) => void; label: string }) {
+  const frame = useLeagueFrame(), inHead = useInFrameHead();
+  const navy = frame === "navy" && inHead;
+  if (navy) {
+    return (
+      <div role="tablist" aria-label={props.label} className="flex flex-wrap gap-x-5">
+        {props.items.map((t) => {
+          const on = t.key === props.active;
+          return <button key={t.key} type="button" role="tab" aria-selected={on} data-testid={`fo-view-${t.key}`} onClick={() => props.onChange(t.key)} className={cn("whitespace-nowrap border-b-2 py-1.5 text-[13px] font-semibold", FOCUS, on ? "border-[#7CC158] text-white" : "border-transparent text-[#D3DBE8] hover:text-white")}>{t.label}</button>;
+        })}
+      </div>
+    );
+  }
   return <SharedTextTabs {...props} testIdPrefix="fo-view-" />;
 }
 
@@ -195,7 +209,8 @@ export function Scroll({ minWidth, children }: { minWidth: number; children: Rea
 
 /** The column header row: 11px bold grey Title Case on the light band. */
 export function GHead({ cols: c, phone, children }: { cols: string; phone?: boolean; children: ReactNode }) {
-  return <div className={cn("grid items-end border-b border-border bg-card text-[11px] font-bold text-muted-foreground", phone ? "px-2" : "px-5")} style={cols(c)}>{children}</div>;
+  const frame = useLeagueFrame();
+  return <div className={cn("grid items-end border-b border-border", frame ? "bg-muted/60 text-[12px]" : "bg-card text-[11px]", "font-bold text-muted-foreground", phone ? "px-2" : "px-5")} style={cols(c)}>{children}</div>;
 }
 
 /** The row over the headers that names each group of columns, in Bebas. */
@@ -266,7 +281,8 @@ export function Cell({ l, c, sep, sorted, b, mut, span, className, style, childr
 
 /** The small grey line under a figure or a name. */
 export function Sub({ tone, wrap, team, className, children }: { tone?: "up" | "down" | null; /** A sentence: let it wrap. */ wrap?: boolean; /** A player's MLB club: its team pill leads the line, as on every other league table. */ team?: string | null; className?: string; children: ReactNode }) {
-  return <span className={cn("block text-[10.5px] leading-[1.3]", tone === "up" ? "font-semibold text-success" : tone === "down" ? "font-semibold text-destructive" : "font-normal text-muted-foreground", wrap && "whitespace-normal", className)}>{team && <TeamBadge team={team} className="mr-1.5 align-[1px]" />}{children}</span>;
+  const frame = useLeagueFrame();
+  return <span className={cn("block", frame ? "text-[11px]" : "text-[10.5px]", "leading-[1.3]", tone === "up" ? "font-semibold text-success" : tone === "down" ? "font-semibold text-destructive" : "font-normal text-muted-foreground", wrap && "whitespace-normal", className)}>{team && <TeamBadge team={team} className="mr-1.5 align-[1px]" />}{children}</span>;
 }
 
 /** A team's name: semibold, never clipped; bold green on the viewer's team. `oneLine`: in a column sized for the

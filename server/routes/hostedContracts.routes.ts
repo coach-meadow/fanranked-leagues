@@ -77,7 +77,7 @@ router.get("/api/hosted/leagues/:id/contracts/roster", isAuthenticated, leagueAc
 
 /** The contract offseason: its phases, the Decision Window, a team's held deals priced, who still owes (?team= for the commissioner). */
 router.get("/api/hosted/leagues/:id/contracts/offseason", isAuthenticated, leagueAction("member", (m, req) =>
-  offseasonRead(db as any, m.league, m.isCommissioner && typeof req.query.team === "string" ? String(req.query.team) : m.mine?.id ?? null, { commissioner: m.isCommissioner }),
+  offseasonRead(db as any, m.league, m.isCommissioner && typeof req.query.team === "string" ? String(req.query.team) : m.mine?.id ?? null, { commissioner: m.isCommissioner, worth: true }),
 ));
 /** A decision on a held deal { playerId, action: tag | let_go | resign (kept model, with years), years?, team? } in the Decision Window (the commissioner any time it is held). */
 router.post("/api/hosted/leagues/:id/contracts/decision", isAuthenticated, leagueAction("member", (m, req) => {
