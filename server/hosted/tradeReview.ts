@@ -3,7 +3,7 @@ import { siteName } from "../../league-site/identity";
  * Trades under review: votes and vetoes, the windows that run out, reminders, a trade that got stuck, and reversing
  * one.
  */
-import { and, eq, lte, inArray } from "drizzle-orm";
+import { and, eq, lte, inArray, type SQL } from "drizzle-orm";
 import { hostedTrades, type TradeAsset, hostedTransactions } from "../../shared/models/hostedTransactions";
 import { hostedRosters, hostedContracts, hostedCapLedger } from "../../shared/models/hostedRosters";
 import { hostedLeagues, hostedLeagueAudit, hostedDraftPicks, hostedFranchises, type HostedLeague } from "../../shared/models/hostedLeagues";
@@ -103,15 +103,19 @@ export async function remindReviewClosing(db: HostedDb, nowMs: number, scope: Jo
   return { reminded };
 }
 
-/** Every league with a parked trade gets its windows closed. */
-export async function processAllTradeWindows(db: HostedDb, nowMs: number, scope: JobScope = {}): Promise<{ executed: number; vetoed: number }> {
+/**
+ * Every league with an open offer or a parked trade gets its windows closed; no other league has anything to close.
+ * `only` narrows it to the leagues a caller moves (a `where` over hosted_leagues: the waiver job skips a drafting league).
+ */
+export async function processAllTradeWindows(db: HostedDb, nowMs: number, scope: JobScope = {}, only?: SQL): Promise<{ executed: number; vetoed: number }> {
   // Offers still open are swept too, so the trade deadline closes them.
   // A sample is frozen on its own day (server/hosted/sample.ts): its seeder runs its trades on that day's clock. A demo
   // league lives on its own clock too: only its advance sweeps it (scope).
-  const rows = await db.selectDistinct({ leagueId: hostedTrades.leagueId }).from(hostedTrades).where(and(inArray(hostedTrades.status, ["accepted", "offered"]), notSampleLeague(hostedTrades.leagueId), jobLeagueRows(hostedTrades.leagueId, scope)));
+  const rows = await db.selectDistinct({ leagueId: hostedTrades.leagueId }).from(hostedTrades).where(and(inArray(hostedTrades.status, ["accepted", "offered"]), notSampleLeague(hostedTrades.leagueId), jobLeagueRows(hostedTrades.leagueId, scope),
+    only ? inArray(hostedTrades.leagueId, db.select({ id: hostedLeagues.id }).from(hostedLeagues).where(only)) : undefined));
   const out = { executed: 0, vetoed: 0 };
   for (const r of rows) {
-    const x = await processTradeWindows(db, r.leagueId, nowMs).catch((e: unknown) => { console.warn("[hosted] trade windows:", messageOf(e)); return { executed: 0, vetoed: 0 }; });
+    const x = await processTradeWindows(db, r.leagueId, nowMs).catch((e: unknown) => { console.warn(`[hosted] trade windows ${r.leagueId}:`, messageOf(e)); return { executed: 0, vetoed: 0 }; });
     out.executed += x.executed; out.vetoed += x.vetoed;
   }
   return out;

@@ -5,7 +5,7 @@
  * a cron sweeps, and the post-drop waiver period that keeps a dropped
  * player off the free-agent list for a few days.
  */
-import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { clockNow } from "../lib/clock";
 import { patchLeagueSettings } from "./leagueSettings";
 import { hostedLeagues, hostedFranchises, hostedLeagueAudit, hostedDrafts } from "../../shared/models/hostedLeagues";
@@ -15,7 +15,7 @@ import {
   acquisitionOf, claimPoolOf, claimSystemOf, openPickupsStart, openPickupsStatusLine, openPickupsWindow, priorityDecides, splitSystems, usesRolling, usesFaab, bidTieOrderFor, waiverSystemsLine, type ClaimPool, type PickupClock, type WaiverMode, type WaiverSettings,
 } from "@shared/hosted/waivers";
 import { applyWaiverOverrides, liveWaiverOverrides, waiverSetIds } from "@shared/hosted/commishOverrides";
-import { processWaivers, processInstantAdds, processTradeWindows, type WaiverProcessResult } from "./transactionEngine";
+import { processWaivers, processInstantAdds, processAllTradeWindows, type WaiverProcessResult } from "./transactionEngine";
 import { h2hStandings, seasonStandings } from "./seasonEngine";
 import { type HostedDb } from "./core/db";
 import { DraftEngineError } from "./core/errors";
@@ -25,7 +25,7 @@ import { nextLineupLockAfter, weekLock } from "./weeklyRoster";
 import { etDate, etMidnightMs } from "@shared/hosted/etTime";
 import { tableExists } from "./schemaProbe";
 import { notifyWaiverRunFailed } from "./notifyEvents";
-import { jobLeagueRows, jobLeagues, type JobScope } from "./jobScope";
+import { jobLeagueRows, type JobScope } from "./jobScope";
 import { fieldAt, spreadOf } from "@shared/hosted/jsonRead";
 import { leagueById, playerNameRows } from "./rows";
 
@@ -242,12 +242,7 @@ export async function runDueWaivers(db: HostedDb, nowMs = clockNow(), scope: Job
   // when somebody next opens a list.
   // F20: a league still in setup whose teams hold players (one brought over from a host, trading all
   // winter) has its accepted trades moved too (setupWithRosters). An empty new league is not read at all.
-  const live: { id: string }[] = await db.select({ id: hostedLeagues.id }).from(hostedLeagues).where(and(
-    or(inArray(hostedLeagues.state, MOVING_STATES), setupWithRosters),
-    ne(hostedLeagues.visibility, "sample"), jobLeagues(scope)));
-  for (const l of live) {
-    try { await processTradeWindows(db, l.id, nowMs); } catch (err) { console.error(`[waivers] trade windows ${l.id}:`, err); }
-  }
+  await processAllTradeWindows(db, nowMs, scope, or(inArray(hostedLeagues.state, MOVING_STATES), setupWithRosters));
   return { leagues, awarded };
 }
 
