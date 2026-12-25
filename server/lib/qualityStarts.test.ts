@@ -1,6 +1,6 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { fetchQsMap, getQualityStarts, getQualityStartsReport, QS_RETRY_MS } from "./qualityStarts";
+import { fetchQsMap, getQualityStarts, getQualityStartsReport, qsInWindow, QS_RETRY_MS } from "./qualityStarts";
 
 /** A statsapi people payload: every id gets a QS (6.0 IP, 3 ER), a non-QS start (5.2 IP) and a relief outing. */
 function peoplePayload(ids: number[], season: number) {
@@ -199,4 +199,13 @@ test("each season keeps its own cache: reading a past season does not refetch th
   } finally {
     s.restore();
   }
+});
+
+test("a window counts the quality starts between its two dates, never one after it ends", () => {
+  const entry = { total: 3, starts: [
+    { date: "2026-08-01", qs: true }, { date: "2026-08-08", qs: true }, { date: "2026-08-13", qs: false }, { date: "2026-08-20", qs: true },
+  ] };
+  assert.equal(qsInWindow(entry, "2026-08-08", "2026-08-14"), 1);
+  assert.equal(qsInWindow(entry, "2026-08-01", "2026-08-20"), 3, "both ends count");
+  assert.equal(qsInWindow(undefined, "2026-08-01", "2026-08-20"), 0);
 });

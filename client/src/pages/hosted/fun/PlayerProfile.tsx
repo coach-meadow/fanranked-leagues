@@ -258,7 +258,7 @@ export function PlayerProfile({ leagueId, myFranchiseId, playerId, name, actions
                 {valueFacts}
                 {!drafting && rostered && <Fact label={rostered.label} value={rostered.value} />}
                 {ownerFact}
-                {d?.contract && <Fact label="Salary" value={salaryLine(d.contract.salary, d.contract.kept).replace(/^Salary /, "")} />}
+                {d?.salary && <Fact label="Salary" value={salaryLine(d.salary.salary, d.salary.kept).replace(/^Salary /, "")} />}
                 <Fact label="Eligible" value={posList(p.positions).join(", ") || "-"} />
                 {!drafting && source.leagueMoves && d?.moves?.length > 0 && <Fact label="Last Move" value={`${fmtDay(d.moves[0].date)}`} />}
               </div>
@@ -274,7 +274,7 @@ export function PlayerProfile({ leagueId, myFranchiseId, playerId, name, actions
             {valueFacts}
             {!drafting && rostered && <Fact label={rostered.label} value={rostered.value} />}
             {ownerFact}
-            {d?.contract && <Fact label="Salary" value={salaryLine(d.contract.salary, d.contract.kept).replace(/^Salary /, "")} />}
+            {d?.salary && <Fact label="Salary" value={salaryLine(d.salary.salary, d.salary.kept).replace(/^Salary /, "")} />}
             <Fact label="Eligible" value={posList(p.positions).join(", ") || "-"} />
           </div>
         </div>

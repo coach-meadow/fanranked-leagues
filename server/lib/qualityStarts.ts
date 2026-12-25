@@ -163,8 +163,9 @@ export async function getQualityStarts(season: number, mlbamIds: number[]): Prom
   return (await getQualityStartsReport(season, mlbamIds)).map;
 }
 
-/** QS total inside a date window (inclusive), for the rolling-window bases. */
-export function qsInWindow(entry: PitcherQs | undefined, fromDate: string): number {
+/** QS total inside a date window (both ends inclusive), for the rolling-window bases. The entry holds the whole season's
+ *  starts, so a window that ends before today (a sample league's clock) needs its end as much as its start. */
+export function qsInWindow(entry: PitcherQs | undefined, fromDate: string, toDate: string): number {
   if (!entry) return 0;
-  return entry.starts.filter((s) => s.date >= fromDate && s.qs).length;
+  return entry.starts.filter((s) => s.date >= fromDate && s.date <= toDate && s.qs).length;
 }

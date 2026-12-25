@@ -242,6 +242,7 @@ export async function loadDateRangeLines(
     const ip = ipDecimal(st.inningsPitched);
     if (!info || ip < minReq.ip) continue;
     const er = Number(st.earnedRuns ?? 0), bbA = Number(st.baseOnBalls ?? 0), hA = Number(st.hits ?? 0);
+    const qs = qsInWindow(windowQsMap.get(Number(sp.player?.id)), start, end);
     pitchers.push({
       playerId: info.id, name: info.name, team: info.team, positions: info.positions,
       stats: {
@@ -264,8 +265,8 @@ export async function loadDateRangeLines(
         saves: Number(st.saves ?? 0), holds: Number(st.holds ?? 0), svhld: Number(st.saves ?? 0) + Number(st.holds ?? 0), er,
         // Real QS inside this window, from the same game-log map the
         // season basis uses (byDateRange has no qualityStarts either).
-        qs: qsInWindow(windowQsMap.get(Number(sp.player?.id)), start),
-        wqs: Number(st.wins ?? 0) + Number(qsInWindow(windowQsMap.get(Number(sp.player?.id)), start) ?? 0),
+        qs,
+        wqs: Number(st.wins ?? 0) + qs,
         era: ip ? (er / ip) * 9 : null,
         whip: ip ? (bbA + hA) / ip : null,
         k9: ip ? (Number(st.strikeOuts ?? 0) / ip) * 9 : null,
