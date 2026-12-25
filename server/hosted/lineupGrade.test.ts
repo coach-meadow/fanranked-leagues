@@ -10,6 +10,9 @@ import { resetDayTotalsCache } from "./seasonEngine";
 import { leagueLineupGrades, lineupGradeView, lineupGradeApplies, resetLineupGradeCache, resetOptimalCache } from "./optimalLineup";
 import { etDate } from "./scoring/statSync";
 import { resetSchemaProbe } from "./schemaProbe";
+import { bumpAllLeagues, bumpLeague } from "./leagueReadCache";
+import { playerDailyLines, playerDailyTotals } from "./fun/roundTotals";
+import { hostedDaySchedule } from "../../shared/models/hostedFun";
 
 let uniq = 9100;
 const shift = (iso: string, days: number) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + days); return t.toISOString().slice(0, 10); };
@@ -116,4 +119,41 @@ test("several opponents a week: the cost counts every opponent, not only the las
   assert.deepEqual(g.misses[A.id]!.cost, { kind: "points", points: 6, flipped: true });
   assert.equal(g.rows.find((r) => r.franchiseId === C.id)!.flipped, 0);
   void B;
+});
+
+test("a sample league's grade is held through a write elsewhere and dropped by a write to it", async () => {
+  const { db, league, A, B, d1 } = await seed({ scoring: { format: "h2h_points", weights: { HR: 3 } } });
+  const sample = { ...league, visibility: "sample" };
+  const fids = [A.id, B.id];
+  const benched = async () => (await leagueLineupGrades(db, sample, fids))!.rows.find((r) => r.franchiseId === A.id)!.benchPoints;
+  assert.equal(await benched(), 0);
+  await appendStatEvents(db, [{ sourceEventKey: "lgs:1", gameDate: d1, playerId: "lg-2", stat: "HR", value: 2 }]);
+  bumpAllLeagues();
+  bumpLeague("another-league");
+  assert.equal(await benched(), 0, "a write that names no league, or another one, leaves it");
+  bumpLeague(league.id);
+  assert.equal(await benched(), 6, "a write to the sample works it out again");
+});
+
+test("playerDailyLines: the same lines as playerDailyTotals, whatever a league leaves out", async () => {
+  const { db, d1, d2 } = await seed({ scoring: { format: "h2h_points", weights: { HR: 3 } } });
+  const game = { gameDate: d1, homeTeamId: 1, awayTeamId: 2 };
+  await db.insert(hostedDaySchedule).values([{ ...game, gamePk: 1, gameType: "R" }, { ...game, gamePk: 2, gameType: "F", seriesRound: "WC" }]);
+  await appendStatEvents(db, [
+    { sourceEventKey: "pdl:1", gameDate: d1, gamePk: 1, playerId: "lg-1", stat: "H", value: 1 },
+    { sourceEventKey: "pdl:2", gameDate: d1, gamePk: 2, playerId: "lg-1", stat: "H", value: 2 },
+    { sourceEventKey: "pdl:3", gameDate: d1, gamePk: 2, playerId: "lg-1", stat: "HR_DIST", value: 401.5 },
+    { sourceEventKey: "pdl:4", gameDate: d2, playerId: "lg-1", stat: "R", value: 1 },
+    { sourceEventKey: "pdl:5", gameDate: d2, playerId: "lg-1", stat: "SB", value: 1 },
+    { sourceEventKey: "pdl:5:rev", gameDate: d2, playerId: "lg-1", stat: "SB", value: -1 },
+  ]);
+  const ids = ["lg-1", "lg-2", "nobody"];
+  const lines = (m: Map<string, Map<string, { line: Record<string, number> }>>) => Object.fromEntries(Array.from(m, ([id, days]) => [id, Object.fromEntries(Array.from(days, ([d, v]) => [d, v.line]))]));
+  const all = lines(await playerDailyLines(db, ids, d1, d2));
+  assert.deepEqual(all["lg-1"], { [d1]: { H: 3, HR_DIST: 401.5 }, [d2]: { R: 1, SB: 0 } });
+  const none = { dates: [], gamePks: [] };
+  for (const ex of [null, { ...none, dates: [d1] }, { ...none, gamePks: [2] }, { ...none, regularSeason: true }, { ...none, perGame: { games: true, key: "g" } }]) {
+    assert.deepEqual(lines(await playerDailyLines(db, ids, d1, d2, ex)), lines(await playerDailyTotals(db, ids, d1, d2, ex)), JSON.stringify(ex));
+  }
+  assert.equal((await playerDailyLines(db, [], d1, d2)).size, 0);
 });

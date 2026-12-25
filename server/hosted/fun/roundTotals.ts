@@ -104,6 +104,50 @@ export async function playerDailyTotals(
   return out;
 }
 
+/**
+ * playerDailyTotals' lines alone, for a caller that asks about a whole season and reads neither the round nor the first
+ * pitch (Lineup Grade): the same sums, packed by the database into one row a player a day instead of one a stat, since
+ * turning a season's rows into objects cost more than the database's own work.
+ */
+export async function playerDailyLines(
+  db: HostedDb,
+  playerIds: string[],
+  fromDate: string,
+  toDate: string,
+  exclude?: GameExclusion | null,
+): Promise<Map<string, Map<string, { line: StatLine }>>> {
+  const out = new Map<string, Map<string, { line: StatLine }>>();
+  if (playerIds.length === 0) return out;
+  const where = [
+    inArray(hostedScoringEvents.playerId, playerIds),
+    gte(hostedScoringEvents.gameDate, fromDate),
+    lte(hostedScoringEvents.gameDate, toDate),
+    ...exclusionWhere(exclude),
+  ];
+  const sums = db
+    .select({
+      playerId: hostedScoringEvents.playerId,
+      gameDate: hostedScoringEvents.gameDate,
+      stat: hostedScoringEvents.stat,
+      total: sql<string>`sum(${hostedScoringEvents.value})`.as("total"),
+    })
+    .from(ledgerRows())
+    .where(and(...where))
+    .groupBy(hostedScoringEvents.playerId, hostedScoringEvents.gameDate, hostedScoringEvents.stat)
+    .as("sums");
+  const rows = await db
+    .select({ playerId: sums.playerId, gameDate: sums.gameDate, line: sql<StatLine>`json_object_agg(${sums.stat}, ${sums.total})` })
+    .from(sums)
+    .groupBy(sums.playerId, sums.gameDate);
+  for (const r of rows) {
+    const byDate = out.get(r.playerId) ?? new Map<string, { line: StatLine }>();
+    byDate.set(String(r.gameDate).slice(0, 10), { line: r.line });
+    out.set(r.playerId, byDate);
+  }
+  if (exclude?.perGame) for (const g of await perGameAdds(db, where, exclude.perGame)) addToLine(out.get(g.playerId)?.get(g.day)?.line, g.add);
+  return out;
+}
+
 /** Distinct players carrying a stat in the window (e.g. every hitter with an
  *  HR on the ledger) — the candidate set for available-player boards. */
 export async function playerIdsWithStat(

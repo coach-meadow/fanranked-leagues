@@ -15,11 +15,13 @@ import { clockNow } from "../lib/clock";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
 import type { HostedDb } from "./core/db";
 import { scoresByDay, startersByDay, bestBallStartersByDay, bestBallOn, bestBallValuer, daysBetween, type BestBallDayPick } from "./dayLineups";
-import { playerDailyTotals } from "./fun/roundTotals";
+import { playerDailyLines } from "./fun/roundTotals";
 import { twoWayRule, expandForScoring } from "./twoWay";
 import { etDate } from "./scoring/statSync";
 import { matchupScope } from "./seasonEngine";
 import { columnExists } from "./schemaProbe";
+import { SAMPLE_TTL_MS, leagueVersion, onLeagueBump } from "./leagueReadCache";
+import { isSample } from "./leagueViewer";
 import { pointsScore, scoringContext, sumStatLines, categoryValue, isPointsFormat, isH2HLeague, DEFAULT_POINTS_WEIGHTS, DEFAULT_ROTO_CATS, type StatLine } from "../../shared/hosted/scoringFormats";
 import { lineupEfficiency, biggestMiss, categoryCost, pointsCost, swappedWeek, efficiencyRanks, type MissCost, type GradeDay, type GradePlayer, type VoidsOf } from "../../shared/hosted/lineupGrade";
 import { resolveRules, rulesOn, capsOn, minimumVoids } from "../../shared/hosted/rules";
@@ -84,6 +86,23 @@ function pointsValuer(league: any): (line: StatLine) => number {
   return (line: StatLine) => pointsScore(line, weights, sctx);
 }
 
+/**
+ * playerDailyLines for the reads of one computation: a player already read over the same days is not read again (every
+ * team's best lineups come from its pool, and the seated starters are nearly all in one). The lines are shared: read only.
+ */
+function sharedDailyLines(): typeof playerDailyLines {
+  const byWindow = new Map<string, { asked: Set<string>; daily: Awaited<ReturnType<typeof playerDailyLines>> }>();
+  return async (db, playerIds, fromDate, toDate, exclude) => {
+    const key = `${fromDate}|${toDate}`;
+    const held = byWindow.get(key) ?? { asked: new Set<string>(), daily: new Map() };
+    byWindow.set(key, held);
+    const fresh = playerIds.filter((id) => !held.asked.has(id));
+    for (const [id, days] of await playerDailyLines(db, fresh, fromDate, toDate, exclude)) held.daily.set(id, days);
+    for (const id of fresh) held.asked.add(id);
+    return held.daily;
+  };
+}
+
 /** One team's day: the lines its counted lineup and the best lineup add up to, who each started, and any of them's line. */
 interface DayLines { actual: StatLine; optimal: StatLine; seated: string[]; best: string[]; lineOf: (id: string) => StatLine }
 
@@ -100,18 +119,19 @@ async function dailyLines(db: HostedDb, league: any, franchiseIds: string[], day
   // A best ball league scores its pick, never the seat: the actual side reads that pick.
   const bestBall = bestBallOn(league);
   const seated = bestBall ? () => new Set<string>() : await startersByDay(db, league, franchiseIds, first, last);
+  const read = sharedDailyLines();
   const bests = new Map<string, Map<string, BestBallDayPick>>();
   const counteds = new Map<string, Map<string, BestBallDayPick>>();
   for (const fid of franchiseIds) {
-    bests.set(fid, await bestBallStartersByDay(db, league, fid, days, today, { value, exclude: ex, period: "day" }));
-    if (bestBall) counteds.set(fid, await bestBallStartersByDay(db, league, fid, days, today, { exclude: ex }));
+    bests.set(fid, await bestBallStartersByDay(db, league, fid, days, today, { value, exclude: ex, period: "day", daily: read }));
+    if (bestBall) counteds.set(fid, await bestBallStartersByDay(db, league, fid, days, today, { exclude: ex, daily: read }));
   }
   const ids = new Set<string>();
   for (const fid of franchiseIds) for (const d of days) {
     for (const id of seated(fid, d)) ids.add(id);
     for (const id of bests.get(fid)?.get(d)?.starters ?? []) ids.add(id);
   }
-  const daily = ids.size ? await playerDailyTotals(db, expandForScoring(Array.from(ids), tw), first, last, ex) : new Map();
+  const daily = ids.size ? await read(db, expandForScoring(Array.from(ids), tw), first, last, ex) : new Map();
   const lineOn = (d: string) => (id: string): StatLine => sumStatLines(expandForScoring([id], tw).map((rid) => daily.get(rid)?.get(d)?.line ?? {}));
   return (fid, d) => {
     const best = bests.get(fid)?.get(d);
@@ -236,25 +256,39 @@ export interface LeagueLineupGrades {
 }
 
 const GRADE_TTL_MS = 10 * 60_000;
-const gradeCache = new Map<string, { at: number; out: LeagueLineupGrades }>();
+const gradeCache = new Map<string, { at: number; ttlMs: number; out: LeagueLineupGrades }>();
+/** The sample leagues with a grade held for hours: a write to one drops it. */
+const sampleGrades = new Set<string>();
+onLeagueBump((id) => {
+  if (id && sampleGrades.delete(id)) for (const k of Array.from(gradeCache.keys())) if (k.startsWith(`${id}|`)) gradeCache.delete(k);
+});
 const gradeInFlight = new Map<string, Promise<LeagueLineupGrades>>();
-export function resetLineupGradeCache() { gradeCache.clear(); gradeInFlight.clear(); }
+export function resetLineupGradeCache() { gradeCache.clear(); gradeInFlight.clear(); sampleGrades.clear(); }
 
 /**
  * Every team's Lineup Grade over the season's finished days: season efficiency and rank, last finished week's
  * efficiency day by day, and that week's biggest miss; in head-to-head, what the bench cost each finished week.
- * Remembered for ten minutes per league (finished days change only with a stat correction). Null where it does not apply.
+ * Remembered for ten minutes per league (finished days change only with a stat correction), a sample league's for hours:
+ * it is frozen, so only a write to it (onLeagueBump) changes it. Kept here and not in cachedLeagueRead, where a write
+ * anywhere on the site would drop every sample's grade and have it worked out again. Null where it does not apply.
  */
 export async function leagueLineupGrades(db: HostedDb, league: any, franchiseIds: string[], nowMs = clockNow()): Promise<LeagueLineupGrades | null> {
   if (!lineupGradeApplies(league) || franchiseIds.length === 0) return null;
   const today = etDate(nowMs);
   const key = `${league.id}|${today}|${franchiseIds.join(",")}|${JSON.stringify(league.settings?.scoring ?? null)}|${JSON.stringify(league.settings?.rules ?? null)}`;
   const hit = gradeCache.get(key);
-  if (hit && Date.now() - hit.at < GRADE_TTL_MS) return hit.out;
+  if (hit && Date.now() - hit.at < hit.ttlMs) return hit.out;
   const pending = gradeInFlight.get(key);
   if (pending) return pending;
+  const version = leagueVersion(league.id);
   const run = computeLineupGrades(db, league, franchiseIds, today)
-    .then((out) => { gradeCache.set(key, { at: Date.now(), out }); return out; })
+    .then((out) => {
+      // A write while it was worked out: kept no longer than any league's.
+      const frozen = isSample(league) && leagueVersion(league.id) === version;
+      if (frozen) sampleGrades.add(league.id);
+      gradeCache.set(key, { at: Date.now(), ttlMs: frozen ? SAMPLE_TTL_MS : GRADE_TTL_MS, out });
+      return out;
+    })
     .finally(() => gradeInFlight.delete(key));
   gradeInFlight.set(key, run);
   return run;

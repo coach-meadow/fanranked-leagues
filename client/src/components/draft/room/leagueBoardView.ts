@@ -7,6 +7,7 @@
  * reads "Your Pick" ("Via Barrel Kings" when it came in a trade); one another team holds reads "Traded to Big Sticks".
  * A keeper the draft has not reached shows in his slot from the start, as on every board.
  */
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { TWO_WAY_NAME_MARKERS } from "@shared/baseball/twoWayPlayers";
 import { boardPosition, comingUp, viaLine, type Board as TvBoard } from "@shared/hosted/draftTvBoard";
 import { slotRank } from "@shared/hosted/rosterSlots";
@@ -166,6 +167,18 @@ export function stripRounds(rounds: number, clockIndex: number, phone: boolean):
   const last = rounds - count;
   const want = clockIndex < 0 ? last : clockIndex - (phone ? 1 : 2);
   return { first: Math.max(0, Math.min(last, want)), count };
+}
+
+/** One round as the board strip draws it: its cells, and the open picks in it the viewer can offer. */
+export interface StripRound { round: number; cells: BoardCell[]; trades: number[] }
+
+/** The strip's rounds. A round nothing changed in is the same object as in `drawn` (the rounds on screen), so its
+ *  memoized row holds still. Pure. */
+export function stripRoundsOf(drawn: StripRound[], view: BoardView, canTrade: ((overall: number) => boolean) | null): StripRound[] {
+  return replaceEqualDeep(drawn, view.rounds.map((r): StripRound => ({
+    ...r,
+    trades: canTrade ? r.cells.filter((c) => c.kind !== "made" && c.kind !== "passed" && canTrade(c.overall)).map((c) => c.overall) : [],
+  })));
 }
 
 /** Fit to Screen never shrinks a chip's type past this share of its size (a 13px name stays over 10px). */

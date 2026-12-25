@@ -280,7 +280,7 @@ export const LeagueDraftBoard = memo(function LeagueDraftBoard({ state, flipOver
           <span>{phone ? "Tap" : "Click"} an open pick with this mark to trade it away or trade for it.</span>
         </div>
       )}
-      <div ref={scrollRef} className={`overflow-x-auto border-t border-border ${THIN_SCROLL}`}>
+      <div ref={scrollRef} className={`isolate overflow-x-auto border-t border-border ${THIN_SCROLL}`}>
         <table className="w-full table-fixed border-collapse" style={tableStyle} data-col-px={fit ? undefined : colPx} data-fit-scale={fit ? scale : undefined}>
           <thead>
             <tr>
@@ -294,8 +294,9 @@ export const LeagueDraftBoard = memo(function LeagueDraftBoard({ state, flipOver
             </tr>
           </thead>
           <tbody>
+            {/* isolate: each row keeps its own painting, so a clock tick paints one row and not the whole board. */}
             {rows.map((r) => (
-              <tr key={r.key}>
+              <tr key={r.key} className="isolate">
                 <td className={`sticky left-0 z-[1] bg-background text-center font-display ${rosterRows ? "w-14 text-[17px]" : "w-10 text-[22px]"} ${NAVY}`}>{r.label}</td>
                 {r.cells.map((c) => {
                   const look = chipLookOf(c, color, sport);

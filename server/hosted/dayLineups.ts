@@ -35,7 +35,7 @@ import { isDynasty, gameFor, toFunSlot, fromFunSlot, customSlotsFor } from "./fu
 import { resolveRules, bestBallLineup, seatedLine } from "../../shared/hosted/rules";
 import { fieldAt } from "../../shared/hosted/jsonRead";
 import { pointsScore, sumStatLines, scoringContext, DEFAULT_POINTS_WEIGHTS, isPointsFormat, type StatLine } from "../../shared/hosted/scoringFormats";
-import { playerDailyTotals, withSingles } from "./fun/roundTotals";
+import { playerDailyTotals, withSingles, type playerDailyLines } from "./fun/roundTotals";
 import { twoWayRule, expandForScoring } from "./twoWay";
 import { etDate } from "./scoring/statSync";
 import { shiftIsoDay } from "../../shared/hosted/etTime";
@@ -641,9 +641,9 @@ export interface BestBallDayPick {
  * weekly league picks once per week from everyone in the week's pools, each valued by his line over the days he was in
  * the pool, and holds that lineup every day of the week (a held starter out of the day's pool, on the IL say, counts
  * nothing that day). `period` overrides the league's (the optimal-lineup column always picks per day). Same ledger,
- * same pick, so re-scores match.
+ * same pick, so re-scores match. `daily` stands in for the ledger read, for a caller that shares one between teams.
  */
-export async function bestBallStartersByDay(db: HostedDb, league: DayLeague, franchiseId: string, days: string[], today = etDate(clockNow()), opts: { value?: (line: StatLine) => number; exclude?: GameExclusion | null; period?: BestBallPeriod } = {}): Promise<Map<string, BestBallDayPick>> {
+export async function bestBallStartersByDay(db: HostedDb, league: DayLeague, franchiseId: string, days: string[], today = etDate(clockNow()), opts: { value?: (line: StatLine) => number; exclude?: GameExclusion | null; period?: BestBallPeriod; daily?: typeof playerDailyLines } = {}): Promise<Map<string, BestBallDayPick>> {
   const out = new Map<string, BestBallDayPick>();
   const slots = gameFor(league).rosterSlots as Record<string, number> | undefined;
   if (days.length === 0 || !hasSlots(slots)) return out;
@@ -664,7 +664,7 @@ export async function bestBallStartersByDay(db: HostedDb, league: DayLeague, fra
   if (all.length === 0) { for (const d of days) out.set(d, { starters: [], totals: {}, bySlot: {} }); return out; }
   const tw = twoWayRule(league.settings);
   const [daily, elig, recorded] = await Promise.all([
-    playerDailyTotals(db, expandForScoring(all, tw), spanDays[0], spanDays[spanDays.length - 1], opts.exclude),
+    (opts.daily ?? playerDailyTotals)(db, expandForScoring(all, tw), spanDays[0], spanDays[spanDays.length - 1], opts.exclude),
     eligiblePositionsFor(db, league, all),
     eligibilityByDay(db, franchiseId, spanDays.filter((d) => d < today)),
   ]);

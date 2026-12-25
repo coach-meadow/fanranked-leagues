@@ -19,13 +19,13 @@
  * Display only: the cells come worked out (leagueBoardView.ts), in the Draft Board's own looks (chipLookOf).
  */
 import { AutoDraftMark } from "@/components/draft/InTheRoomCard";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { textMeasurer } from "@/lib/textWidth";
 import type { DraftState } from "@shared/mockDraft/types";
 import { cellName, chipLookOf, holderLine } from "./LeagueDraftBoard";
-import { leagueBoardView, pickLine, type BoardTargets, STRIP_PHONE_COL_PX, STRIP_RD_PX, stripColumnPx, stripLeastColPx, stripRounds, type BoardCell } from "./leagueBoardView";
+import { leagueBoardView, pickLine, type BoardTargets, STRIP_PHONE_COL_PX, STRIP_RD_PX, stripColumnPx, stripLeastColPx, stripRounds, stripRoundsOf, type BoardCell, type StripRound } from "./leagueBoardView";
 /**
  * The strip scrolls a whole round (and a whole team) at a time and shows no scroll bars. Every pick's cell is a
  * snap point; the padding keeps a snapped cell clear of the sticky heads (and the desktop's round column).
@@ -158,6 +158,35 @@ function PhoneChip({ c, nowLabel, clockLeft, sport, flip, onOpen, onTrade }: Chi
   return <span style={p || c.tint ? look.style : undefined} className={cls} data-testid={`strip-chip-${c.overall}`}>{body}</span>;
 }
 
+/**
+ * One round's row. Memoized: a pick or a room update draws again only the rounds it changed (30 teams by 50 rounds is
+ * 1,500 chips), so every prop must hold still while the round does. `nowLabel` and `clockLeft` are read only by the chip
+ * on the clock. `isolate` lets the browser keep each row's painting, so a clock tick paints one row and not all 50.
+ */
+const StripRow = memo(function StripRow({ r, phone, nowLabel, clockLeft, sport, flipOverall, onOpen, onTrade }: {
+  r: StripRound;
+  phone: boolean;
+  nowLabel: string;
+  clockLeft?: ReactNode;
+  sport: ChipProps["sport"];
+  flipOverall: number | null;
+  onOpen?: (playerId: string) => void;
+  onTrade: (overall: number) => void;
+}) {
+  const DrawnChip = phone ? PhoneChip : Chip;
+  return (
+    <tr className="isolate" style={{ height: phone ? PHONE_ROW_PX : ROW_PX }}>
+      {/* The 2px of shadow above keeps this row's green ring from showing over the round above as it scrolls under. */}
+      {!phone && <td className="sticky left-0 z-[1] bg-[#EEF1F5] text-center font-display text-[18px] leading-none text-[#16264A] shadow-[0_-2px_0_#EEF1F5] dark:bg-background dark:text-foreground dark:shadow-[0_-2px_0_hsl(var(--background))]">{r.round}</td>}
+      {r.cells.map((c, i) => (
+        <td key={c.overall} title={phone ? undefined : c.title ?? undefined} data-kind={c.kind} className={`h-px p-[2px] align-top ${snapCell(i)}`} data-testid={`strip-cell-${c.overall}`}>
+          <DrawnChip c={c} nowLabel={nowLabel} clockLeft={clockLeft} sport={sport} flip={flipOverall === c.overall && !!c.player} onOpen={onOpen} onTrade={r.trades.includes(c.overall) ? onTrade : undefined} />
+        </td>
+      ))}
+    </tr>
+  );
+});
+
 export const BoardStrip = memo(function BoardStrip({ state, flipOverall, nowLabel, clockLeft, onOpenPlayer, pickTrade = null, phone = false, autoSeats, targets = null }: {
   state: DraftState;
   /** Seats on Auto-Draft: a green loop beside the head's name. */
@@ -282,13 +311,29 @@ export const BoardStrip = memo(function BoardStrip({ state, flipOverall, nowLabe
     return () => el.removeEventListener("wheel", onWheel);
   }, [phone]);
 
-  const tradeOf =(c: BoardCell) => (pickTrade && c.kind !== "made" && c.kind !== "passed" && pickTrade.canTrade(c.overall) ? pickTrade.onTrade : undefined);
+  const drawnRounds = useRef<StripRound[]>([]);
+  const rounds = useMemo(() => stripRoundsOf(drawnRounds.current, view, pickTrade?.canTrade ?? null), [view, pickTrade]);
+  // The room hands in new handlers with every pick; the rows keep these, which call the latest.
+  const handlers = useRef({ onOpenPlayer, pickTrade });
+  useFitEffect(() => {
+    drawnRounds.current = rounds;
+    handlers.current = { onOpenPlayer, pickTrade };
+  });
+  const openLatest = useCallback((playerId: string) => handlers.current.onOpenPlayer?.(playerId), []);
+  const tradeLatest = useCallback((overall: number) => handlers.current.pickTrade?.onTrade(overall), []);
+  const roundRows = rounds.map((r) => {
+    const onClock = r.cells.some((c) => c.kind === "clock");
+    return (
+      <StripRow key={r.round} r={r} phone={phone} sport={sport} nowLabel={onClock ? nowLabel : ""} clockLeft={onClock ? clockLeft : undefined}
+        flipOverall={r.cells.some((c) => c.overall === flipOverall) ? flipOverall : null} onOpen={onOpenPlayer ? openLatest : undefined} onTrade={tradeLatest} />
+    );
+  });
 
   if (phone) {
     return (
       <div className="-mx-4 bg-[#F1F4F8] pb-1 dark:bg-background">
         <div ref={box} role="region" aria-label="Draft board, the latest rounds" tabIndex={0} style={{ height: fitPx ?? STRIP_PHONE_PX }}
-          className={`overflow-auto ${SNAP_BOX}`} data-testid="board-strip">
+          className={`isolate overflow-auto ${SNAP_BOX}`} data-testid="board-strip">
           <table ref={table} className="table-fixed border-separate border-spacing-0" style={tableStyle}>
             <thead>
               <tr>
@@ -300,17 +345,7 @@ export const BoardStrip = memo(function BoardStrip({ state, flipOverall, nowLabe
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {view.rounds.map((r) => (
-                <tr key={r.round} style={{ height: PHONE_ROW_PX }}>
-                  {r.cells.map((c, i) => (
-                    <td key={c.overall} data-kind={c.kind} className={`h-px p-[2px] align-top ${snapCell(i)}`} data-testid={`strip-cell-${c.overall}`}>
-                      <PhoneChip c={c} nowLabel={nowLabel} clockLeft={clockLeft} sport={sport} flip={flipOverall === c.overall && !!c.player} onOpen={onOpenPlayer} onTrade={tradeOf(c)} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
+            <tbody>{roundRows}</tbody>
           </table>
         </div>
       </div>
@@ -322,7 +357,7 @@ export const BoardStrip = memo(function BoardStrip({ state, flipOverall, nowLabe
   return (
     <div className="flex-none border-b border-[#D5DBE5] bg-[#EEF1F5] pb-2 dark:border-border dark:bg-background">
       <div ref={box} role="region" aria-label="Draft board, the latest rounds" tabIndex={0} style={{ height: fitPx ?? STRIP_PX }}
-        className={`overflow-auto ${SNAP_BOX}`} data-testid="board-strip">
+        className={`isolate overflow-auto ${SNAP_BOX}`} data-testid="board-strip">
         <table ref={table} className={`${stripPx > 0 ? "" : "w-full "}table-fixed border-separate border-spacing-0`} style={tableStyle}>
           <thead>
             <tr>
@@ -335,18 +370,7 @@ export const BoardStrip = memo(function BoardStrip({ state, flipOverall, nowLabe
               ))}
             </tr>
           </thead>
-          <tbody>
-            {view.rounds.map((r) => (
-              <tr key={r.round} style={{ height: ROW_PX }}>
-                <td className="sticky left-0 z-[1] bg-[#EEF1F5] text-center font-display text-[18px] leading-none text-[#16264A] dark:bg-background dark:text-foreground">{r.round}</td>
-                {r.cells.map((c, i) => (
-                  <td key={c.overall} title={c.title ?? undefined} data-kind={c.kind} className={`h-px p-[2px] align-top ${snapCell(i)}`} data-testid={`strip-cell-${c.overall}`}>
-                    <Chip c={c} nowLabel={nowLabel} clockLeft={clockLeft} sport={sport} flip={flipOverall === c.overall && !!c.player} onOpen={onOpenPlayer} onTrade={tradeOf(c)} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
+          <tbody>{roundRows}</tbody>
         </table>
       </div>
     </div>
