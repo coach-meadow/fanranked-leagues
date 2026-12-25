@@ -12,6 +12,7 @@ import { clientNow, sampleToday } from "@/lib/sampleMode";
 
 import { errMsg } from "@/lib/errMsg";
 import { etDate } from "@shared/hosted/etTime";
+import { dateText, localDateText } from "@shared/textFormat";
 import { Link, useLocation } from "wouter";
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, MessageSquare, X, type LucideIcon } from "lucide-react";
 import { TeamBadge } from "@/components/ui/team-badge";
@@ -392,16 +393,19 @@ export function Shell({ children, desktop, footer = true, siteHeader = false }: 
 
 
 export { fmtInt, fmtPts, fmtIp, fmtStat, fmtMoney, fmtRecord, fmtCatScore, fmtPct, fmtMove, ordinal, UP, DOWN, RECORD_LEGEND, SCORE_LEGEND, ONE_WIN_SCORE_LEGEND } from "./numbers";
+const timeText = localDateText("en-US", { hour: "numeric", minute: "2-digit" });
+const dayText = dateText("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const dayYearText = dateText("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 export const fmtTime = (iso: string | Date | null | undefined) =>
-  iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  iso ? timeText(new Date(iso)) : "";
 /** fmtTime plus the viewer's zone ("11:00 AM PDT"), for the lines that say when a pick locks. */
 export const fmtTimeTz = (iso: string | Date | null | undefined) =>
   iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : "";
 /** A clock time on the league's clock: the rule lives in shared/hosted/etTime.ts. */
 export { fmtWhenEt } from "@shared/hosted/etTime";
-export const fmtDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+export const fmtDay = (d: string) => dayText(new Date(d + "T12:00:00Z"));
 /** fmtDay with the year, "Mon, Jun 1, 2026". The same form is still written out in KeyDates.tsx, PlayoffDraft.tsx, ScoringExtras.tsx and SeasonModePanel.tsx. */
-export const fmtDayYear = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+export const fmtDayYear = (d: string) => dayYearText(new Date(d + "T12:00:00Z"));
 export const shiftDay = (d: string, n: number) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86_400_000).toISOString().slice(0, 10);
 export const etToday = () => sampleToday() ?? etDate(clientNow());
 /** Positions as shown on a player: the rule lives in shared/hosted/playerPositions.ts. */

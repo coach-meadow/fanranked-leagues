@@ -4,14 +4,18 @@
  */
 export const APP_TIMEZONE = "America/Los_Angeles";
 
+let dayFormat: Intl.DateTimeFormat | undefined;
+
 /** The calendar date (YYYY-MM-DD) of `at` in the app timezone. */
 export function appDateString(at: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  // Kept, not built per call: loops over dated rows and every page title read the day here.
+  dayFormat ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: APP_TIMEZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(at);
+  });
+  return dayFormat.format(at);
 }
 
 /** "As of Nov 22, 3:10 PM" for a build or read time (ISO), in the app timezone; null when there is none. The league

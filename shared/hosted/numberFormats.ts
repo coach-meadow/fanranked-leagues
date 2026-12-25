@@ -4,11 +4,18 @@
  * line and a table cell print a value the same way; shared/ may not import client/.
  */
 
+import { numberText } from "../textFormat";
 import { STAT_BY_KEY, STAT_CATALOG } from "./statCatalog";
 
+/** One formatter per number of places: a stat table prints thousands of these on a keystroke. */
+const FIXED = new Map<number, (v: number) => string>();
+
 /** A number to a fixed number of places with thousands commas: 3948.5 -> "3,948.5". */
-export const fmtFixed = (v: number, places: number): string =>
-  v.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+export const fmtFixed = (v: number, places: number): string => {
+  let text = FIXED.get(places);
+  if (!text) FIXED.set(places, (text = numberText("en-US", { minimumFractionDigits: places, maximumFractionDigits: places })));
+  return text(v);
+};
 
 /**
  * A category value or a points total as the past seasons (PastSeasonHome), the matchup lines and the category

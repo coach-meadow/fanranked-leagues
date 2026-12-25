@@ -5,11 +5,17 @@
  * it. Client and server both read "today" from here.
  */
 
+import { dateText } from "../textFormat";
+
 /** The league clock's zone. Every hosted-league time reads in it unless a draft picks its own zone. */
 export const ET_ZONE = "America/New_York";
 
+// Kept, not built per call: every read of the league clock and every date in a table goes through one of these.
+let etClock: Intl.DateTimeFormat | undefined;
+
 function etParts(ms: number): { year: string; month: string; day: string; hour: number } {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: ET_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms));
+  etClock ??= new Intl.DateTimeFormat("en-CA", { timeZone: ET_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+  const parts = etClock.formatToParts(new Date(ms));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   return { year: get("year"), month: get("month"), day: get("day"), hour: Number(get("hour")) % 24 };
 }
@@ -80,32 +86,40 @@ export function etWallMs(iso: string, hhmm: string): number {
   return at ? Date.parse(at) : NaN;
 }
 
+const isoDayText = dateText("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const isoDayYearText = dateText("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const isoMonthDayText = dateText("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const isoDateText = dateText("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const isoWeekdayText = dateText("en-US", { weekday: "short", timeZone: "UTC" });
+const etDateText = dateText("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: ET_ZONE });
+const etWeekdayText = dateText("en-US", { weekday: "short", timeZone: ET_ZONE });
+
 /** An ISO date in the shell's words: "Mon, Sep 7", or with its year, "Thu, Mar 25, 2027". The input itself when it does not parse. */
 export function fmtIsoDay(iso: string, withYear = false): string {
   const d = String(iso ?? "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return String(iso ?? "");
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: withYear ? "numeric" : undefined, timeZone: "UTC" });
+  return (withYear ? isoDayYearText : isoDayText)(new Date(`${d}T12:00:00Z`));
 }
 
 /** An ISO date as month and day, "Sep 7", read at noon UTC so no zone moves the day. The input itself when it does not parse. */
 export function fmtIsoMonthDay(iso: string): string {
   const d = String(iso ?? "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return String(iso ?? "");
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return isoMonthDayText(new Date(`${d}T12:00:00Z`));
 }
 
 /** An ISO date with its year and no weekday, "Sep 7, 2026". The input itself when it does not parse. */
 export function fmtIsoDate(iso: string): string {
   const d = String(iso ?? "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return String(iso ?? "");
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return isoDateText(new Date(`${d}T12:00:00Z`));
 }
 
 /** An ISO date's short weekday, "Mon". The input itself when it does not parse. */
 export function fmtIsoWeekday(iso: string): string {
   const d = String(iso ?? "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return String(iso ?? "");
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+  return isoWeekdayText(new Date(`${d}T12:00:00Z`));
 }
 
 /** Two ISO dates as a span: "Sep 6 to 26" inside one month, "Sep 28 to Oct 4" across two. */
@@ -128,15 +142,28 @@ export const TIME_ZONES: [zone: string, label: string][] = [
 /** A zone's name from TIME_ZONES: "Pacific". A missing or unknown zone reads as Eastern, the league clock. */
 export const timeZoneLabel = (tz?: string | null): string => TIME_ZONES.find(([k]) => k === (tz ?? ET_ZONE))?.[1] ?? "Eastern";
 
+/** One wall clock per zone read. A zone can come from a saved setting, so the map is emptied before it grows past the real ones in use. */
+const ZONE_CLOCKS = new Map<string, Intl.DateTimeFormat>();
+/** Throws when the runtime does not know the zone. */
+function zoneClock(tz: string): Intl.DateTimeFormat {
+  let clock = ZONE_CLOCKS.get(tz);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    if (ZONE_CLOCKS.size >= 50) ZONE_CLOCKS.clear();
+    ZONE_CLOCKS.set(tz, clock);
+  }
+  return clock;
+}
+
 /** A zone a draft can read its times in: the zone itself when the runtime knows it, else Eastern. Pure. */
 export const zoneOf = (tz: string | null | undefined) => {
   if (!tz) return ET_ZONE;
-  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return tz; } catch { return ET_ZONE; }
+  try { zoneClock(tz); return tz; } catch { return ET_ZONE; }
 };
 
 /** A zone's offset from UTC at an instant, in ms (Los Angeles in September: -7h). */
 function zoneOffsetMs(ms: number, tz: string): number {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+  const p = Object.fromEntries(zoneClock(tz)
     .formatToParts(new Date(ms)).filter((x) => x.type !== "literal").map((x) => [x.type, Number(x.value)]));
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
 }
@@ -217,8 +244,8 @@ export const fmtDraftStartEt = (at: string | number | Date | null | undefined): 
 
 /** The Eastern date of an instant with its year, "Nov 7, 2027". */
 export const fmtEtDate = (at: string | Date): string =>
-  new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: ET_ZONE });
+  etDateText(new Date(at));
 
 /** The Eastern weekday of an instant, "Sun". Empty for a missing time. */
 export const etWeekday = (at: string | number | Date | null | undefined): string =>
-  at != null && at !== "" ? new Date(at).toLocaleDateString("en-US", { weekday: "short", timeZone: ET_ZONE }) : "";
+  at != null && at !== "" ? etWeekdayText(new Date(at)) : "";

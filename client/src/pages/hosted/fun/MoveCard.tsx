@@ -15,6 +15,7 @@ import { MLB_TEAM_COLORS, FALLBACK_TEAM_COLOR } from "@shared/constants/teamColo
 import { Link } from "wouter";
 import { MOVE_FILTERS, movesPage, type MoveFilter, type MoveKind } from "@shared/hosted/historyMoves";
 import type { PageSlice } from "@shared/pageSlice";
+import { localDateText } from "@shared/textFormat";
 import { usePlayerCard } from "./PlayerCard";
 import { TeamLine, useTeamMarks } from "@/components/leagues/look/kit";
 import { HAS_PLAYER_PAGES } from "@/lib/sitePages";
@@ -92,9 +93,12 @@ const KIND_CLS: Record<MoveKind, string> = {
   commish: "bg-muted text-muted-foreground", other: "bg-muted text-muted-foreground",
 };
 
-export const moveTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "");
-export const moveDay = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) : "Undated");
-export const moveDayShort = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Undated");
+const timeText = localDateText("en-US", { hour: "numeric", minute: "2-digit" });
+const dayText = localDateText("en-US", { weekday: "long", month: "short", day: "numeric" });
+const dayShortText = localDateText("en-US", { month: "short", day: "numeric" });
+export const moveTime = (iso: string | null | undefined) => (iso ? timeText(new Date(iso)) : "");
+export const moveDay = (iso: string | null | undefined) => (iso ? dayText(new Date(iso)) : "Undated");
+export const moveDayShort = (iso: string | null | undefined) => (iso ? dayShortText(new Date(iso)) : "Undated");
 const dayKey = (iso: string | null | undefined) => (iso ? new Date(iso).toDateString() : "");
 
 /** The MLB club as a small pill in its colors. */
