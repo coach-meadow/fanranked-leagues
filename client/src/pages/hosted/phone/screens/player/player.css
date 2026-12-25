@@ -9,8 +9,6 @@
 .hsp .hp-card-f .btn{width:100%}
 .hsp .hp-card-f .hp-drop{background:var(--bad)}
 .hsp .hp-card-f .hp-closed{grid-column:1/-1}
-.hsp .hp-news{padding:8px 12px;border-bottom:1px solid var(--line2)}
-.hsp .hp-news p{margin:2px 0 0;font-size:13.5px;line-height:1.45}
 .hsp .hp-pad{padding:10px 12px}
 .hsp .sheet.hp-card .hp-override{display:block;margin-top:3px;color:var(--tx);font-weight:600}
 .hsp .sheet.hp-card .ptabs{position:relative;top:0;flex:none}

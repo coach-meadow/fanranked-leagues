@@ -30,8 +30,6 @@ export const modelCoefficients = pgTable("model_coefficients", {
   ),
 ]);
 
-export type DbModelCoefficient = typeof modelCoefficients.$inferSelect;
-export type InsertModelCoefficient = typeof modelCoefficients.$inferInsert;
 
 // ─── Archetype Assignments ─────────────────────────────────────────────────
 export const archetypeAssignments = pgTable("archetype_assignments", {
@@ -51,8 +49,6 @@ export const archetypeAssignments = pgTable("archetype_assignments", {
   index("idx_archetype_season").on(table.season),
 ]);
 
-export type DbArchetypeAssignment = typeof archetypeAssignments.$inferSelect;
-export type InsertArchetypeAssignment = typeof archetypeAssignments.$inferInsert;
 
 // ─── Archetype Centroids ───────────────────────────────────────────────────
 export const archetypeCentroids = pgTable("archetype_centroids", {
@@ -71,8 +67,6 @@ export const archetypeCentroids = pgTable("archetype_centroids", {
   ),
 ]);
 
-export type DbArchetypeCentroid = typeof archetypeCentroids.$inferSelect;
-export type InsertArchetypeCentroid = typeof archetypeCentroids.$inferInsert;
 
 // ─── Simulation Distributions ──────────────────────────────────────────────
 // Stores summary statistics from Monte Carlo simulation runs
@@ -99,6 +93,3 @@ export const simulationDistributions = pgTable("simulation_distributions", {
   ),
   index("idx_sim_dist_season").on(table.season),
 ]);
-
-export type DbSimulationDistribution = typeof simulationDistributions.$inferSelect;
-export type InsertSimulationDistribution = typeof simulationDistributions.$inferInsert;

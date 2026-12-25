@@ -55,8 +55,6 @@ export const playerNews = pgTable("player_news", {
   index("player_news_published_idx").on(t.publishedAt),
 ]);
 
-export type DbPlayerNews = typeof playerNews.$inferSelect;
-export type InsertPlayerNews = typeof playerNews.$inferInsert;
 
 /** One dated move inside an injury (placed, moved to another list, rehab assignment, activated). */
 export interface PlayerUpdateStep {

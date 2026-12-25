@@ -7,7 +7,7 @@
  * inside <HostedRoot>. The ledger's head, stage line, room line, groups, seasons table and team sheet draw with the
  * screens' dynasty.css, so they sit under a "dlg" root (the screen's, or the sheet body's).
  */
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useScrollEdges } from "@/hooks/use-scroll-edges";
@@ -15,7 +15,7 @@ import type { Board, BoardRow, BoardSort, YearBoxes as YearBoxesModel } from "@s
 import type { StageLine } from "@shared/hosted/dynastyLedgerWords";
 import { fmtIsoDay } from "@shared/hosted/etTime";
 import { errMsg } from "../../fun/Sheet";
-import { toggleWatch, watchedIds } from "../../fun/watchlist";
+import { syncWatchlist, toggleWatch, watchedIds } from "../../fun/watchlist";
 import { HostedIcon } from "../icons";
 import { HostedSheet } from "../shell/HostedSheet";
 import { InfoTap } from "./InfoTap";
@@ -215,6 +215,7 @@ export function LedgerTeamsSheet({ teams, on, onPick, onClose }: {
 export function useWatchAction(leagueId: string): (id: string, name: string) => RowAction {
   const { toast } = useToast();
   const [tick, setTick] = useState(0);
+  useEffect(() => { void syncWatchlist(leagueId).then(() => setTick((t) => t + 1)); }, [leagueId]);
   const watched = (() => { void tick; return watchedIds(leagueId); })();
   const flip = (id: string) => {
     toggleWatch(leagueId, id, (e) => { setTick((t) => t + 1); toast({ title: "Watch list not saved", description: errMsg(e), variant: "destructive" }); });

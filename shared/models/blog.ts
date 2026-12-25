@@ -42,5 +42,3 @@ export const articleComments = pgTable("article_comments", {
   index("idx_article_comments_slug").on(table.slug, table.createdAt),
   index("idx_article_comments_user").on(table.userId, table.createdAt),
 ]);
-
-export type ArticleComment = typeof articleComments.$inferSelect;

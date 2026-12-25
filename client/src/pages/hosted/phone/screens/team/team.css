@@ -18,12 +18,6 @@
 .hsp .hp-open{color:var(--tx2);font-weight:500}
 .hsp .hp-cols{padding:0 10px 6px;background:var(--bg);border-bottom:1px solid var(--line2);font-size:11px;color:var(--tx2)}
 
-/* The date row: the Stat Range is a native picker behind the spec's "Today ▾" (16px so iOS does not zoom); off today
-   the row gains a Today button. */
-.hsp .dayrow.hp-off{grid-template-columns:44px minmax(0,1fr) 44px auto auto}
-.hsp .dayrow .hp-today{min-height:44px}
-.hsp .sel.hp-range{position:relative;white-space:nowrap}
-.hsp .sel.hp-range select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 .hsp .hp-live{color:var(--greenTx)}
 
 /* The team switcher behind the team name (a native picker over "Northside Nine ▾"). */

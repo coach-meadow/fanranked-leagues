@@ -32,8 +32,6 @@ type GatewayChannel = { id?: string; guild_id?: string; type?: number };
 
 export type InteractionHandler = (db: HostedDb, interaction: Interaction) => Promise<void>;
 let onInteraction: InteractionHandler | null = null;
-/** Later slices register the button and command handler here. */
-export function setInteractionHandler(h: InteractionHandler | null): void { onInteraction = h; }
 
 export function startDiscordBot(db: HostedDb): GatewayClient | null {
   const cfg = discordConfig();

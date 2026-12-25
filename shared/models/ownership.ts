@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, real, timestamp, index } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 import { players } from "./players";
 import { rankingSources } from "./rankings";
 
@@ -34,17 +32,3 @@ export const ownershipHistory = pgTable("ownership_history", {
   index("idx_ownership_history_date").on(table.scrapedAt),
   index("idx_ownership_history_player_source_date").on(table.playerId, table.sourceId, table.scrapedAt),
 ]);
-
-export const insertOwnershipEntrySchema = createInsertSchema(ownershipEntries).omit({
-  id: true,
-  updatedAt: true,
-});
-
-export const insertOwnershipHistorySchema = createInsertSchema(ownershipHistory).omit({
-  id: true,
-});
-
-export type InsertOwnershipEntry = z.infer<typeof insertOwnershipEntrySchema>;
-export type InsertOwnershipHistory = z.infer<typeof insertOwnershipHistorySchema>;
-export type DbOwnershipEntry = typeof ownershipEntries.$inferSelect;
-export type DbOwnershipHistory = typeof ownershipHistory.$inferSelect;

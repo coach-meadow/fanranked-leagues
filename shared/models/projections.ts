@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, real, boolean, text, timestamp, jsonb, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, real, text, timestamp, jsonb, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { players } from "./players";
 
 // ─── Player Projections ─────────────────────────────────────────────────────
@@ -61,8 +61,6 @@ export const playerProjections = pgTable("player_projections", {
   index("idx_projections_type").on(table.playerType),
 ]);
 
-export type DbPlayerProjection = typeof playerProjections.$inferSelect;
-export type InsertPlayerProjection = typeof playerProjections.$inferInsert;
 
 // ─── Projection Runs ─────────────────────────────────────────
 export const projectionRuns = pgTable("projection_runs", {
@@ -80,8 +78,6 @@ export const projectionRuns = pgTable("projection_runs", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export type DbProjectionRun = typeof projectionRuns.$inferSelect;
-export type InsertProjectionRun = typeof projectionRuns.$inferInsert;
 
 // ─── Aging Curves (Reference Data) ─────────────────────────────────────────
 export const agingCurves = pgTable("aging_curves", {
@@ -98,8 +94,6 @@ export const agingCurves = pgTable("aging_curves", {
   uniqueIndex("idx_aging_curves_unique").on(table.playerType, table.position, table.stat, table.age),
 ]);
 
-export type DbAgingCurve = typeof agingCurves.$inferSelect;
-export type InsertAgingCurve = typeof agingCurves.$inferInsert;
 
 // ─── Projection Config (Admin-Tuneable Overrides) ──────────────────────────
 export const projectionConfig = pgTable("projection_config", {
@@ -109,6 +103,3 @@ export const projectionConfig = pgTable("projection_config", {
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedBy: varchar("updated_by", { length: 255 }),
 });
-
-export type DbProjectionConfig = typeof projectionConfig.$inferSelect;
-export type InsertProjectionConfig = typeof projectionConfig.$inferInsert;

@@ -89,7 +89,3 @@ export const hostedStandingsSnapshots = pgTable("hosted_standings_snapshots", {
   primaryKey({ columns: [t.leagueId, t.franchiseId, t.snapshotDate] }),
   index("hosted_standings_snapshots_league_date_idx").on(t.leagueId, t.snapshotDate),
 ]);
-
-export type HostedDaySchedule = typeof hostedDaySchedule.$inferSelect;
-export type HostedDailyPick = typeof hostedDailyPicks.$inferSelect;
-export type HostedBoxEntry = typeof hostedBoxEntries.$inferSelect;

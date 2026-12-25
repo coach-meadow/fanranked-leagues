@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, integer, boolean, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 import { players } from "./players";
 
 /**
@@ -86,13 +84,6 @@ export const draftProspects = pgTable("draft_prospects", {
   index("idx_draft_prospects_player").on(table.playerId),
 ]);
 
-export const insertDraftProspectSchema = createInsertSchema(draftProspects).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type InsertDraftProspect = z.infer<typeof insertDraftProspectSchema>;
 export type DbDraftProspect = typeof draftProspects.$inferSelect;
 
 // ── API response shapes (server/routes/draftRoom.routes.ts) ─────────────────

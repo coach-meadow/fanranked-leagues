@@ -45,11 +45,6 @@ function build(): Logger {
 
 export const logger: Logger = build();
 
-/** Child logger bound to a request id (or any other fixed fields). */
-export function childLogger(bindings: Record<string, unknown>): Logger {
-  return logger.child(bindings);
-}
-
 /**
  * Error sink hook point. Everything that used to be a bare console.error for an
  * unexpected failure funnels here: the global error handler, the client-errors

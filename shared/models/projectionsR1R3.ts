@@ -77,10 +77,3 @@ export const prospectOutcomes = pgTable("prospect_outcomes", {
 }, (t) => [
   uniqueIndex("idx_po_unique").on(t.mlbamId, t.season, t.modelVersion),
 ]);
-
-export type DbPlayerTransaction = typeof playerTransactions.$inferSelect;
-export type InsertPlayerTransaction = typeof playerTransactions.$inferInsert;
-export type DbDepthChartShare = typeof depthChartShares.$inferSelect;
-export type InsertDepthChartShare = typeof depthChartShares.$inferInsert;
-export type DbProspectOutcome = typeof prospectOutcomes.$inferSelect;
-export type InsertProspectOutcome = typeof prospectOutcomes.$inferInsert;

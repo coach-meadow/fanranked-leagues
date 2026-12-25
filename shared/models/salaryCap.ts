@@ -68,7 +68,3 @@ export const leagueCapAdjustments = pgTable("league_cap_adjustments", {
   index("idx_cap_adjustments_connection").on(table.leagueConnectionId),
   index("idx_cap_adjustments_team_season").on(table.leagueConnectionId, table.teamId, table.season),
 ]);
-
-export type DbLeagueCapSettings = typeof leagueCapSettings.$inferSelect;
-export type DbLeaguePlayerContract = typeof leaguePlayerContracts.$inferSelect;
-export type DbLeagueCapAdjustment = typeof leagueCapAdjustments.$inferSelect;

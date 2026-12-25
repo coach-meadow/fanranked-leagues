@@ -29,7 +29,6 @@ export const contributors = pgTable("contributors", {
 });
 
 export type Contributor = typeof contributors.$inferSelect;
-export type InsertContributor = typeof contributors.$inferInsert;
 
 // The link keys and labels live in shared/constants/contributors.ts (no Drizzle
 // import, so client chunks can use them); re-exported for @shared/schema users.

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, boolean, text, timestamp, date, jsonb, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, boolean, text, timestamp, date, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -84,13 +84,6 @@ export const playerEdits = pgTable("player_edits", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertPlayerEditSchema = createInsertSchema(playerEdits).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type InsertPlayerEdit = z.infer<typeof insertPlayerEditSchema>;
-export type DbPlayerEdit = typeof playerEdits.$inferSelect;
 
 /**
  * Proposed player-field changes from the automated MLB data sync, queued for
@@ -128,11 +121,4 @@ export const syncProposals = pgTable("sync_proposals", {
     .on(table.playerId, table.fieldName, table.source),
 }));
 
-export const insertSyncProposalSchema = createInsertSchema(syncProposals).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type InsertSyncProposal = z.infer<typeof insertSyncProposalSchema>;
 export type DbSyncProposal = typeof syncProposals.$inferSelect;

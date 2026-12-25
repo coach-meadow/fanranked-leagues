@@ -51,4 +51,3 @@ export const leagueDraftProfiles = pgTable("league_draft_profiles", {
 ]);
 
 export type DbLeagueDraftProfile = typeof leagueDraftProfiles.$inferSelect;
-export type InsertLeagueDraftProfile = typeof leagueDraftProfiles.$inferInsert;

@@ -71,23 +71,8 @@ export const tradeDraftPicks = pgTable("trade_draft_picks", {
   index("idx_trade_picks_trade").on(table.tradeId),
 ]);
 
-export const insertLeagueTradeSchema = createInsertSchema(leagueTrades).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertTradePlayerSchema = createInsertSchema(tradePlayers).omit({
-  id: true,
-});
-
 export const insertTradeDraftPickSchema = createInsertSchema(tradeDraftPicks).omit({
   id: true,
 });
 
-export type InsertLeagueTrade = z.infer<typeof insertLeagueTradeSchema>;
-export type InsertTradePlayer = z.infer<typeof insertTradePlayerSchema>;
 export type InsertTradeDraftPick = z.infer<typeof insertTradeDraftPickSchema>;
-
-export type DbLeagueTrade = typeof leagueTrades.$inferSelect;
-export type DbTradePlayer = typeof tradePlayers.$inferSelect;
-export type DbTradeDraftPick = typeof tradeDraftPicks.$inferSelect;

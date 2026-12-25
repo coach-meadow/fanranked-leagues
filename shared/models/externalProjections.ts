@@ -22,6 +22,3 @@ export const externalProjections = pgTable("external_projections", {
   index("idx_ext_proj_season").on(table.season),
   index("idx_ext_proj_system").on(table.projectionSystem),
 ]);
-
-export type DbExternalProjection = typeof externalProjections.$inferSelect;
-export type InsertExternalProjection = typeof externalProjections.$inferInsert;

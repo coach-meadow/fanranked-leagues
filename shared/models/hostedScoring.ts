@@ -23,5 +23,3 @@ export const hostedScoringEvents = pgTable("hosted_scoring_events", {
   index("hosted_scoring_date_idx").on(t.gameDate),
   index("hosted_scoring_game_pk_idx").on(t.gamePk).where(sql`${t.gamePk} IS NOT NULL`), // 0096
 ]);
-
-export type HostedScoringEvent = typeof hostedScoringEvents.$inferSelect;

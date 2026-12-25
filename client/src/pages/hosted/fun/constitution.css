@@ -112,8 +112,6 @@
 .cn .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 18px; border-radius: 10px; background: #FDF3E1; border: 1px solid #F1D29B; color: #5A3304; }
 .cn .banner-t { font-weight: 700; font-size: 14px; }
 .cn .banner-s { font-size: 13px; margin-top: 2px; }
-.cn .chg-list { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
-.cn .chg-it { font-size: 12.5px; font-weight: 600; color: var(--cn-navy); background: rgba(28,51,84,.07); border-radius: 6px; padding: 3px 8px; }
 .cn .sbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1px solid var(--cn-border); border-radius: 9px; overflow: hidden; }
 .cn .sbs-col { padding: 12px 14px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
 .cn .sbs-col + .sbs-col { border-left: 1px solid var(--cn-border); }
@@ -144,7 +142,6 @@
 .cn .art-line + .art-line { margin-top: 4px; }
 .cn .art-line b { font-weight: 600; }
 .cn .art-gap { height: 10px; }
-.cn .rd-art-b, .cn .art-body { white-space: pre-wrap; }
 .cn .rd-side > .btn { width: 100%; }
 .cn .readers { font-size: 13px; color: var(--cn-mfg); }
 .cn .signed { padding: 10px 12px; border-radius: 8px; background: var(--cn-green-t); color: var(--cn-green-d); font-size: 13px; font-weight: 600; }

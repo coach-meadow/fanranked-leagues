@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, timestamp, real, primaryKey } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
+import { pgTable, varchar, integer, timestamp, real } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 
 export const playerRatings = pgTable("player_ratings", {
@@ -34,28 +32,8 @@ export const powerRankings = pgTable("power_rankings", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertPlayerRatingSchema = createInsertSchema(playerRatings).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export const insertVoteSchema = createInsertSchema(votes).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertPowerRankingSchema = createInsertSchema(powerRankings).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type InsertPlayerRating = z.infer<typeof insertPlayerRatingSchema>;
-export type InsertVote = z.infer<typeof insertVoteSchema>;
-export type InsertPowerRanking = z.infer<typeof insertPowerRankingSchema>;
 export type PlayerRating = typeof playerRatings.$inferSelect;
 export type Vote = typeof votes.$inferSelect;
-export type PowerRanking = typeof powerRankings.$inferSelect;
 
 export interface MatchupPlayer {
   id: string;

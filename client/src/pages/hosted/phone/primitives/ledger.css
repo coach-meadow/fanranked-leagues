@@ -15,9 +15,6 @@
 .hsp .ylg .ybx{justify-content:center;background:#fff;padding:3px 4px;border-radius:4px}
 .hsp .ylg .ybx i{background:#D9DFE7}.hsp .ylg .ybx i.f{background:var(--navy)}.hsp .ylg .ybx i.flt{background:var(--green)}
 
-/* My Team | League */
-.hsp .lvseg .seg{margin:10px 10px 0}
-.hsp .lvseg .seg-b{height:40px;line-height:40px}
 
 /* The League board: the name pinned left, every column in one shared sideways scroll */
 .hsp .lgh{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:8px 14px 4px;font-size:12px;color:var(--tx2)}

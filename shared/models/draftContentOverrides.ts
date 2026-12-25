@@ -16,5 +16,3 @@ export const draftContentOverrides = pgTable("draft_content_overrides", {
   content: text("content").notNull(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
-
-export type DbDraftContentOverride = typeof draftContentOverrides.$inferSelect;

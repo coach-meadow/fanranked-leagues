@@ -76,8 +76,6 @@
 /* 44px tap areas where the spec draws a smaller part: an invisible hit area, the look unchanged (as app.css does for
    .td>button). */
 .smp .lgc .lsw button,.smp .lgs>*,.smp .drawer .ft .row2 .btn,.smp .sm-bar button.t{position:relative}
-.smp .lgc .lsw button::after{content:"";position:absolute;inset:-6px -4px}
-.smp .lgs>*::after{content:"";position:absolute;inset:-4px 0}
 .smp .drawer .ft .row2 .btn::after{content:"";position:absolute;inset:-2px 0}
 .smp .sm-bar button.t::after{content:"";position:absolute;inset:-4px 0}
 .smp :focus-visible{outline:2px solid var(--green);outline-offset:2px}

@@ -21,5 +21,3 @@ export const emailClicks = pgTable("email_clicks", {
   index("idx_email_clicks_campaign").on(t.campaignId, t.clickedAt),
   index("idx_email_clicks_user").on(t.userId),
 ]);
-
-export type EmailClick = typeof emailClicks.$inferSelect;

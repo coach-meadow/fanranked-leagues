@@ -14,7 +14,7 @@ import { settingsViewerOf } from "../hosted/leagueApi";
 import { streamsFor } from "../hosted/fun/streams";
 import { hotFor } from "../hosted/fun/hot";
 import { prospectsFor } from "../hosted/fun/prospects";
-import { watchlistOf, setWatchlist, watchTeamOf } from "../hosted/fun/watchlists";
+import { watchlistOf, setWatched, setWatchlist, watchTeamOf } from "../hosted/fun/watchlists";
 import { injuryTagsView, setInjuryTypes, setInjuryTag } from "../hosted/fun/injuryTags";
 import { notesView, notesIndex, savePlayerNote, setLeagueNotesBy, canWriteLeagueNotes, leagueNotesBy, readOnlyNotes } from "../hosted/fun/playerNotes";
 import { weekFacts, renderRecap, postWeeklyRecap, recapPosted } from "../hosted/fun/weeklyRecap";
@@ -125,11 +125,21 @@ router.put("/api/hosted/leagues/:id/fun/player-notes", isAuthenticated, writeLim
 /** Commissioner: league notes by the commissioner only, or by any member. */
 router.put("/api/hosted/leagues/:id/fun/player-notes/settings", isAuthenticated, writeLimiter, commishAct(async (m, req) => ({ by: await setLeagueNotesBy(db as any, m.league.id, req.body?.leagueNotesBy) })));
 
-/** Watchlist on the server (hardening plan 5.4): read mine, replace mine. One list per team, the acting team's. */
+/**
+ * Watchlist on the server (hardening plan 5.4): read mine, change mine. One list per team, the acting team's.
+ * The website sends one flip, { playerId, watched }, so a browser that never loaded the list can't replace it. A page
+ * open since before Dec 24 2026 still sends the whole list as { ids }.
+ */
 router.get("/api/hosted/leagues/:id/fun/watchlist", isAuthenticated, member(async (m, req) => ({ ids: watchlistOf((m.league as any).settings, m.viewUserId ?? req.user.id, watchTeamOf(m as any)) })));
 router.put("/api/hosted/leagues/:id/fun/watchlist", isAuthenticated, writeLimiter, memberAct(async (m, req) => {
   // A public league reads as "member" for anyone signed in; only its managers and commissioners keep a watchlist in it.
   if (!m.mine && !m.isCommissioner) throw new DraftEngineError("bad_franchise", "Only this league's managers can keep a watchlist here");
+  const playerId = String(req.body?.playerId ?? "").trim();
+  if (playerId) {
+    if (typeof req.body?.watched !== "boolean") throw new DraftEngineError("bad_request", "Say whether to watch him or stop watching him");
+    const { ids } = await setWatched(db as any, m.league.id, req.user.id, playerId, req.body.watched, watchTeamOf(m as any));
+    return { ids };
+  }
   return { ids: await setWatchlist(db as any, m.league.id, req.user.id, req.body?.ids, watchTeamOf(m as any)) };
 }));
 

@@ -31,8 +31,6 @@ export const marketValues = pgTable("market_values", {
   sourceFormatIdx: index("market_values_source_format_idx").on(t.source, t.format),
 }));
 
-export type DbMarketValue = typeof marketValues.$inferSelect;
-
 /**
  * Daily history of the market values above: one row per player+source+format
  * per UTC day. FantasyCalc's API has no historical series, so this accrues
@@ -59,5 +57,3 @@ export const marketValueHistory = pgTable("market_value_history", {
     .on(t.playerId, t.source, t.format, t.snapshotDate),
   historyPlayerIdx: index("market_value_history_player_idx").on(t.playerId, t.format),
 }));
-
-export type DbMarketValueHistory = typeof marketValueHistory.$inferSelect;

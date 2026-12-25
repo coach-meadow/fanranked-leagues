@@ -170,32 +170,10 @@ export const insertLeagueGroupSchema = createInsertSchema(leagueGroups).omit({
   updatedAt: true,
 });
 
-export const insertLeagueConnectionSchema = createInsertSchema(leagueConnections).omit({
-  id: true,
-  leagueNumber: true,
-  createdAt: true,
-  lastSyncAt: true,
-});
-
-export const insertLeagueRosterSchema = createInsertSchema(leagueRosters).omit({
-  id: true,
-  updatedAt: true,
-});
-
-export const insertRosterPlayerSchema = createInsertSchema(rosterPlayers).omit({
-  id: true,
-  updatedAt: true,
-});
-
 export type InsertLeagueGroup = z.infer<typeof insertLeagueGroupSchema>;
-export type InsertLeagueConnection = z.infer<typeof insertLeagueConnectionSchema>;
-export type InsertLeagueRoster = z.infer<typeof insertLeagueRosterSchema>;
-export type InsertRosterPlayer = z.infer<typeof insertRosterPlayerSchema>;
 
 export type DbLeagueGroup = typeof leagueGroups.$inferSelect;
 export type DbLeagueConnection = typeof leagueConnections.$inferSelect;
-export type DbLeagueRoster = typeof leagueRosters.$inferSelect;
-export type DbRosterPlayer = typeof rosterPlayers.$inferSelect;
 
 /**
  * Provider player ids learned from league syncs (migration 0072): the

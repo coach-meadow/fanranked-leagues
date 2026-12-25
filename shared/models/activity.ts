@@ -25,5 +25,3 @@ export const userActivityDaily = pgTable("user_activity_daily", {
   primaryKey({ columns: [t.userId, t.day, t.area] }),
   index("idx_user_activity_daily_day").on(t.day),
 ]);
-
-export type UserActivityDaily = typeof userActivityDaily.$inferSelect;

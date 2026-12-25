@@ -55,7 +55,6 @@
 :is(.hsp.dlg,.hsp .dlg) .lrow:last-child{border-bottom:0}
 :is(.hsp.dlg,.hsp .dlg) .lrow>span:first-child{min-width:0}
 :is(.hsp.dlg,.hsp .dlg) .lrow .meT{color:var(--greenTx);font-weight:600}
-.hsp.dlg .pkr b{font:400 20px/1 var(--disp);color:var(--navyTx)}
 
 /* Years picker on a row (Set Contract Years) */
 :is(.hsp.dlg,.hsp .dlg) .yrs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}

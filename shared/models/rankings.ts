@@ -172,8 +172,6 @@ export const rankingEntryBlurbHistory = pgTable("ranking_entry_blurb_history", {
   index("idx_blurb_history_edited_at").on(table.editedAt),
 ]);
 
-export type DbRankingEntryBlurbHistory = typeof rankingEntryBlurbHistory.$inferSelect;
-
 // bytea isn't built into drizzle's pg-core; declared here for image blobs (also bug_report_images).
 export const bytea = customType<{ data: Buffer }>({
   dataType() {
@@ -219,8 +217,6 @@ export const rankingPublishSnapshots = pgTable("ranking_publish_snapshots", {
   index("idx_publish_snapshots_source").on(table.sourceId),
   index("idx_publish_snapshots_published_at").on(table.publishedAt),
 ]);
-
-export type DbRankingPublishSnapshot = typeof rankingPublishSnapshots.$inferSelect;
 
 /** One player's rank movement between two consecutive publishes.
  *  delta > 0 = moved UP the list (rank number decreased). */
@@ -319,32 +315,6 @@ export const insertRankingSourceSchema = createInsertSchema(rankingSources).omit
   lastScrapedAt: true,
 });
 
-export const insertRankingEntrySchema = createInsertSchema(rankingEntries).omit({
-  id: true,
-  updatedAt: true,
-});
-
-export const insertScrapeJobSchema = createInsertSchema(scrapeJobs).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertRankingHistorySchema = createInsertSchema(rankingHistory).omit({
-  id: true,
-});
-
-export const insertPlayerNameMappingSchema = createInsertSchema(playerNameMappings).omit({
-  id: true,
-  createdAt: true,
-});
-
 export type InsertRankingSource = z.infer<typeof insertRankingSourceSchema>;
-export type InsertRankingEntry = z.infer<typeof insertRankingEntrySchema>;
-export type InsertScrapeJob = z.infer<typeof insertScrapeJobSchema>;
-export type InsertRankingHistory = z.infer<typeof insertRankingHistorySchema>;
-export type InsertPlayerNameMapping = z.infer<typeof insertPlayerNameMappingSchema>;
 export type DbRankingSource = typeof rankingSources.$inferSelect;
 export type DbRankingEntry = typeof rankingEntries.$inferSelect;
-export type DbScrapeJob = typeof scrapeJobs.$inferSelect;
-export type DbRankingHistory = typeof rankingHistory.$inferSelect;
-export type DbPlayerNameMapping = typeof playerNameMappings.$inferSelect;

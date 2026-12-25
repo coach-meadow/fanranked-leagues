@@ -1,13 +1,7 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, integer, boolean, text, timestamp, index, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 import { players } from "../players";
 import { leagueConnections } from "./connections";
-
-// League Transactions - stores add/drop/waiver transactions
-export const transactionTypeEnum = ["add", "drop", "add/drop", "trade"] as const;
-export type TransactionType = typeof transactionTypeEnum[number];
 
 export const leagueTransactions = pgTable("league_transactions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -170,48 +164,3 @@ export const playerSeasonStats = pgTable("player_season_stats", {
   index("idx_player_stats_connection").on(table.leagueConnectionId),
   index("idx_player_stats_player").on(table.yahooPlayerId),
 ]);
-
-// Insert schemas
-export const insertLeagueTransactionSchema = createInsertSchema(leagueTransactions).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertTransactionPlayerSchema = createInsertSchema(transactionPlayers).omit({
-  id: true,
-});
-
-export const insertLeagueStandingSchema = createInsertSchema(leagueStandings).omit({
-  id: true,
-  updatedAt: true,
-});
-
-export const insertDraftResultSchema = createInsertSchema(draftResults).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertWeeklyMatchupSchema = createInsertSchema(weeklyMatchups).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertPlayerSeasonStatSchema = createInsertSchema(playerSeasonStats).omit({
-  id: true,
-  createdAt: true,
-});
-
-// Types
-export type InsertLeagueTransaction = z.infer<typeof insertLeagueTransactionSchema>;
-export type InsertTransactionPlayer = z.infer<typeof insertTransactionPlayerSchema>;
-export type InsertLeagueStanding = z.infer<typeof insertLeagueStandingSchema>;
-export type InsertDraftResult = z.infer<typeof insertDraftResultSchema>;
-export type InsertWeeklyMatchup = z.infer<typeof insertWeeklyMatchupSchema>;
-export type InsertPlayerSeasonStat = z.infer<typeof insertPlayerSeasonStatSchema>;
-
-export type DbLeagueTransaction = typeof leagueTransactions.$inferSelect;
-export type DbTransactionPlayer = typeof transactionPlayers.$inferSelect;
-export type DbLeagueStanding = typeof leagueStandings.$inferSelect;
-export type DbDraftResult = typeof draftResults.$inferSelect;
-export type DbWeeklyMatchup = typeof weeklyMatchups.$inferSelect;
-export type DbPlayerSeasonStat = typeof playerSeasonStats.$inferSelect;

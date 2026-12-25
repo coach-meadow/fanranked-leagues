@@ -517,6 +517,3 @@ export async function nightlyBackups(db: HostedDb, nowMs = clockNow()): Promise<
   }
   return out;
 }
-
-/** Test hook. */
-export function resetBackupLog() { missingLogged = false; }

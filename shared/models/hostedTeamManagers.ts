@@ -30,5 +30,3 @@ export const hostedTeamManagerInvites = pgTable("hosted_team_manager_invites", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
-
-export type HostedTeamManager = typeof hostedTeamManagers.$inferSelect;

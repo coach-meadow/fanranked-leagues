@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, boolean, text, timestamp, index } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 import { users } from "../auth";
 
 // Provider credentials (OAuth tokens + encrypted user secrets). Server-only in
@@ -75,38 +73,3 @@ export const rtsportsUserSecrets = pgTable("rtsports_user_secrets", {
 }, (table) => [
   index("idx_rtsports_secrets_user").on(table.userId),
 ]);
-
-export const insertYahooOAuthTokenSchema = createInsertSchema(yahooOAuthTokens).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export const insertFantraxUserSecretSchema = createInsertSchema(fantraxUserSecrets).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export const insertEspnUserSecretSchema = createInsertSchema(espnUserSecrets).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export const insertCbsUserSecretSchema = createInsertSchema(cbsUserSecrets).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type InsertYahooOAuthToken = z.infer<typeof insertYahooOAuthTokenSchema>;
-export type InsertFantraxUserSecret = z.infer<typeof insertFantraxUserSecretSchema>;
-export type InsertEspnUserSecret = z.infer<typeof insertEspnUserSecretSchema>;
-export type InsertCbsUserSecret = z.infer<typeof insertCbsUserSecretSchema>;
-
-export type DbYahooOAuthToken = typeof yahooOAuthTokens.$inferSelect;
-export type DbFantraxUserSecret = typeof fantraxUserSecrets.$inferSelect;
-export type DbEspnUserSecret = typeof espnUserSecrets.$inferSelect;
-export type DbCbsUserSecret = typeof cbsUserSecrets.$inferSelect;
-export type DbRtsportsUserSecret = typeof rtsportsUserSecrets.$inferSelect;

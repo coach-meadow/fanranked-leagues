@@ -29,5 +29,3 @@ export const prospectOrgRanks = pgTable(PROSPECT_ORG_RANKS_TABLE, {
   primaryKey({ columns: [t.source, t.listKey, t.sourcePlayerId] }),
   index("prospect_org_ranks_player_idx").on(t.playerId),
 ]);
-
-export type ProspectOrgRankRow = typeof prospectOrgRanks.$inferSelect;

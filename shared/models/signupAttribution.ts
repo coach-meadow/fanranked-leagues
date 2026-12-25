@@ -29,5 +29,3 @@ export const signupAttributions = pgTable("signup_attributions", {
   firstSeenAt: timestamp("first_seen_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
-
-export type DbSignupAttribution = typeof signupAttributions.$inferSelect;

@@ -76,7 +76,6 @@ export const hitterSeasonStats = pgTable("hitter_season_stats", {
 ]);
 
 export type DbHitterSeasonStats = typeof hitterSeasonStats.$inferSelect;
-export type InsertHitterSeasonStats = typeof hitterSeasonStats.$inferInsert;
 
 // ─── Pitcher Season Stats ───────────────────────────────────────────────────
 export const pitcherSeasonStats = pgTable("pitcher_season_stats", {
@@ -154,7 +153,6 @@ export const pitcherSeasonStats = pgTable("pitcher_season_stats", {
 ]);
 
 export type DbPitcherSeasonStats = typeof pitcherSeasonStats.$inferSelect;
-export type InsertPitcherSeasonStats = typeof pitcherSeasonStats.$inferInsert;
 
 // ─── Minor League Stats ─────────────────────────────────────────────────────
 export const minorLeagueStats = pgTable("minor_league_stats", {
@@ -188,8 +186,6 @@ export const minorLeagueStats = pgTable("minor_league_stats", {
   index("idx_milb_stats_season").on(table.season),
 ]);
 
-export type DbMinorLeagueStats = typeof minorLeagueStats.$inferSelect;
-export type InsertMinorLeagueStats = typeof minorLeagueStats.$inferInsert;
 
 // ─── Park Factors ───────────────────────────────────────────────────────────
 export const parkFactors = pgTable("park_factors", {
@@ -206,8 +202,6 @@ export const parkFactors = pgTable("park_factors", {
   uniqueIndex("idx_park_factors_team_season").on(table.team, table.season),
 ]);
 
-export type DbParkFactor = typeof parkFactors.$inferSelect;
-export type InsertParkFactor = typeof parkFactors.$inferInsert;
 
 // ─── Data Ingestion Jobs ────────────────────────────────────────────────────
 export const dataIngestionJobs = pgTable("data_ingestion_jobs", {
@@ -224,6 +218,3 @@ export const dataIngestionJobs = pgTable("data_ingestion_jobs", {
   errorMessage: text("error_message"),
   createdAt: timestamp("created_at").defaultNow(),
 });
-
-export type DbDataIngestionJob = typeof dataIngestionJobs.$inferSelect;
-export type InsertDataIngestionJob = typeof dataIngestionJobs.$inferInsert;

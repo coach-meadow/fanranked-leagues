@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, integer, text, timestamp, index, uniqueIndex, real } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 import { players } from "../players";
 import { leagueConnections } from "./connections";
 
@@ -78,34 +76,3 @@ export const syncJobs = pgTable("sync_jobs", {
   index("idx_sync_jobs_connection").on(table.leagueConnectionId),
   index("idx_sync_jobs_date").on(table.snapshotDate),
 ]);
-
-// Insert schemas for snapshot tables
-export const insertRosterSnapshotSchema = createInsertSchema(rosterSnapshots).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertSnapshotPlayerSchema = createInsertSchema(snapshotPlayers).omit({
-  id: true,
-});
-
-export const insertPowerRankingSnapshotSchema = createInsertSchema(powerRankingSnapshots).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const insertSyncJobSchema = createInsertSchema(syncJobs).omit({
-  id: true,
-  createdAt: true,
-});
-
-// Types for snapshot tables
-export type InsertRosterSnapshot = z.infer<typeof insertRosterSnapshotSchema>;
-export type InsertSnapshotPlayer = z.infer<typeof insertSnapshotPlayerSchema>;
-export type InsertPowerRankingSnapshot = z.infer<typeof insertPowerRankingSnapshotSchema>;
-export type InsertSyncJob = z.infer<typeof insertSyncJobSchema>;
-
-export type DbRosterSnapshot = typeof rosterSnapshots.$inferSelect;
-export type DbSnapshotPlayer = typeof snapshotPlayers.$inferSelect;
-export type DbPowerRankingSnapshot = typeof powerRankingSnapshots.$inferSelect;
-export type DbSyncJob = typeof syncJobs.$inferSelect;

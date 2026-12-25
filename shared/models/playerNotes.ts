@@ -45,7 +45,6 @@ export const playerNotes = pgTable("player_notes", {
   index("player_notes_status_idx").on(t.status, t.createdAt),
 ]);
 
-export type DbPlayerNote = typeof playerNotes.$inferSelect;
 export type InsertPlayerNote = typeof playerNotes.$inferInsert;
 
 /** One row as the admin review page reads it. */

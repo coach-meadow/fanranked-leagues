@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, integer, timestamp, text, boolean, real, index, uniqueIndex } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 import { users } from "./auth";
 
 export const communityTrades = pgTable("community_trades", {
@@ -75,19 +73,3 @@ export const tradeFrvSnapshots = pgTable("trade_frv_snapshots", {
   index("idx_trade_frv_snapshots_trade").on(table.tradeId),
   index("idx_trade_frv_snapshots_date").on(table.snapshotDate),
 ]);
-
-export const insertCommunityTradeSchema = createInsertSchema(communityTrades).omit({
-  id: true, createdAt: true, updatedAt: true, totalVotes: true, sideAVotes: true, sideBVotes: true,
-});
-export const insertCommunityTradePlayerSchema = createInsertSchema(communityTradePlayers).omit({ id: true });
-export const insertCommunityTradeVoteSchema = createInsertSchema(communityTradeVotes).omit({ id: true, createdAt: true });
-export const insertTradeFrvSnapshotSchema = createInsertSchema(tradeFrvSnapshots).omit({ id: true });
-
-export type InsertCommunityTrade = z.infer<typeof insertCommunityTradeSchema>;
-export type InsertCommunityTradePlayer = z.infer<typeof insertCommunityTradePlayerSchema>;
-export type InsertCommunityTradeVote = z.infer<typeof insertCommunityTradeVoteSchema>;
-export type InsertTradeFrvSnapshot = z.infer<typeof insertTradeFrvSnapshotSchema>;
-export type CommunityTrade = typeof communityTrades.$inferSelect;
-export type CommunityTradePlayer = typeof communityTradePlayers.$inferSelect;
-export type CommunityTradeVote = typeof communityTradeVotes.$inferSelect;
-export type TradeFrvSnapshot = typeof tradeFrvSnapshots.$inferSelect;

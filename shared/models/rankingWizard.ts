@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, real, integer, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 
 /**
  * Per-user, per-board player rating for the Ranking Wizard — created by
@@ -37,12 +35,3 @@ export const rankingWizardRatings = pgTable(
     index("idx_ranking_wizard_ratings_source").on(table.sourceId),
   ],
 );
-
-export const insertRankingWizardRatingSchema = createInsertSchema(rankingWizardRatings).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type InsertRankingWizardRating = z.infer<typeof insertRankingWizardRatingSchema>;
-export type DbRankingWizardRating = typeof rankingWizardRatings.$inferSelect;

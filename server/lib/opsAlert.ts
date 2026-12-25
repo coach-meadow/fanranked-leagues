@@ -24,8 +24,6 @@ export function shouldAlert(key: string, nowMs: number, sent: Map<string, number
   return true;
 }
 
-export function resetAlertGate(): void { lastSent.clear(); }
-
 /**
  * Who gets operator email (stale workers and the like): OPS_ALERT_EMAIL when it is set, else
  * every ADMIN_EMAILS entry. Operator mail goes to admin@fanranked.com.

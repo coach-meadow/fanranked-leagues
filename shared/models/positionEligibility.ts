@@ -39,8 +39,5 @@ export const positionOverrides = pgTable("position_overrides", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type DbPlayerPositionGames = typeof playerPositionGames.$inferSelect;
 export type InsertPlayerPositionGames = typeof playerPositionGames.$inferInsert;
-export type DbPlayerPositionEligibility = typeof playerPositionEligibility.$inferSelect;
 export type InsertPlayerPositionEligibility = typeof playerPositionEligibility.$inferInsert;
-export type DbPositionOverride = typeof positionOverrides.$inferSelect;

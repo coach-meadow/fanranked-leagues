@@ -19,5 +19,3 @@ export const userPrefs = pgTable("user_prefs", {
   setupDraft: jsonb("setup_draft"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
-
-export type DbUserPrefs = typeof userPrefs.$inferSelect;

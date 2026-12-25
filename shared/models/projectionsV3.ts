@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, real, text, timestamp, jsonb, uniqueIndex, index, date, boolean } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, real, text, timestamp, jsonb, uniqueIndex, index, date } from "drizzle-orm/pg-core";
 
 // ─── Player ID Map (Chadwick register spine) ────────────────────────────────
 export const playerIdMap = pgTable("player_id_map", {
@@ -200,11 +200,3 @@ export const projectionSnapshots = pgTable("projection_snapshots", {
     .where(sql`internal_player_id is not null and week is not null`),
   index("idx_psnap_season_system").on(t.season, t.system),
 ]);
-
-export type DbPlayerIdMap = typeof playerIdMap.$inferSelect;
-export type DbPlayerComponentSeason = typeof playerComponentSeasons.$inferSelect;
-export type InsertPlayerComponentSeason = typeof playerComponentSeasons.$inferInsert;
-export type DbParkFactorV2 = typeof parkFactorsV2.$inferSelect;
-export type DbMleFactor = typeof mleFactors.$inferSelect;
-export type DbBacktestResult = typeof backtestResults.$inferSelect;
-export type InsertBacktestResult = typeof backtestResults.$inferInsert;

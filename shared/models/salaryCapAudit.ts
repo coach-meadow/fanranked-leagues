@@ -46,4 +46,3 @@ export const leagueCapAudit = pgTable("league_cap_audit", {
 ]);
 
 export type DbLeagueCapAudit = typeof leagueCapAudit.$inferSelect;
-export type InsertLeagueCapAudit = typeof leagueCapAudit.$inferInsert;

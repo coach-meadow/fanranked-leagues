@@ -73,8 +73,6 @@ export const mlbFreeAgencyResearchAttempts = pgTable("mlb_free_agency_research_a
   lastNote: text("last_note"),
 });
 
-export type DbResearchAttempt = typeof mlbFreeAgencyResearchAttempts.$inferSelect;
-
 /** One proposal as the admin's Contract Proposals screen reads it. */
 export interface AdminContractProposal {
   id: string;

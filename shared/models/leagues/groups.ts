@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import { pgTable, varchar, integer, text, timestamp, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
 import { users } from "../auth";
 import { leagueGroups, leagueConnections, type DbLeagueGroup, type DbLeagueConnection } from "./connections";
 
@@ -84,14 +83,3 @@ export const insertTeamManagerHistorySchema = createInsertSchema(teamManagerHist
   id: true,
   createdAt: true,
 });
-
-// Types for new tables
-export type InsertManager = z.infer<typeof insertManagerSchema>;
-export type InsertLeagueGroupTeam = z.infer<typeof insertLeagueGroupTeamSchema>;
-export type InsertTeamSeasonLink = z.infer<typeof insertTeamSeasonLinkSchema>;
-export type InsertTeamManagerHistory = z.infer<typeof insertTeamManagerHistorySchema>;
-
-export type DbManager = typeof managers.$inferSelect;
-export type DbLeagueGroupTeam = typeof leagueGroupTeams.$inferSelect;
-export type DbTeamSeasonLink = typeof teamSeasonLinks.$inferSelect;
-export type DbTeamManagerHistory = typeof teamManagerHistory.$inferSelect;

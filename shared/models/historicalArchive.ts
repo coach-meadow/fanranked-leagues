@@ -86,7 +86,3 @@ export const historicalProjections = pgTable("historical_projections", {
   index("idx_hist_proj_player").on(table.playerId),
   index("idx_hist_proj_season_system").on(table.season, table.system, table.capture),
 ]);
-
-export type DbHistoricalRankingList = typeof historicalRankingLists.$inferSelect;
-export type DbHistoricalRankingEntry = typeof historicalRankingEntries.$inferSelect;
-export type DbHistoricalProjection = typeof historicalProjections.$inferSelect;

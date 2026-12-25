@@ -23,5 +23,3 @@ export const mockDrafts = pgTable("mock_drafts", {
   userIdx: index("mock_drafts_user_idx").on(t.userId),
   createdIdx: index("mock_drafts_created_idx").on(t.createdAt),
 }));
-
-export type DbMockDraft = typeof mockDrafts.$inferSelect;

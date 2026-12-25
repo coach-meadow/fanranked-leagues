@@ -79,9 +79,7 @@ export const leagueInvites = pgTable("league_invites", {
 ]);
 
 export type DbLeagueMember = typeof leagueMembers.$inferSelect;
-export type InsertLeagueMember = typeof leagueMembers.$inferInsert;
 export type DbLeagueInvite = typeof leagueInvites.$inferSelect;
-export type InsertLeagueInvite = typeof leagueInvites.$inferInsert;
 
 /** What every league response tells the client about the signed-in viewer. */
 export interface LeagueViewer {

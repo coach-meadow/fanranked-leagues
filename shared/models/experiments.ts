@@ -25,5 +25,3 @@ export const experimentEvents = pgTable("experiment_events", {
   index("idx_experiment_events_created").on(t.createdAt),
   index("idx_experiment_events_event").on(t.event),
 ]);
-
-export type DbExperimentEvent = typeof experimentEvents.$inferSelect;

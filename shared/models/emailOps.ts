@@ -119,10 +119,3 @@ export const platformWaitlist = pgTable(
     index("platform_waitlist_created_idx").on(t.createdAt),
   ],
 );
-
-export type DbEmailSend = typeof emailSends.$inferSelect;
-export type DbEmailEvent = typeof emailEvents.$inferSelect;
-export type DbEmailUnsubscribe = typeof emailUnsubscribes.$inferSelect;
-export type DbEmailCategoryOptout = typeof emailCategoryOptouts.$inferSelect;
-export type DbNewsletterSubscriber = typeof newsletterSubscribers.$inferSelect;
-export type DbPlatformWaitlist = typeof platformWaitlist.$inferSelect;
