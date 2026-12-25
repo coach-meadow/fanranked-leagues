@@ -24,7 +24,11 @@ export interface PickFacts { positions: readonly string[]; team: string | null }
 export interface PickContext { available: readonly PickFacts[]; rounds: number }
 
 /** Why a team holding these players may not draft `next`, or null when it may. */
-export type PickRule = (roster: readonly PickFacts[], next: PickFacts, ctx?: PickContext) => string | null;
+export interface PickRule {
+  (roster: readonly PickFacts[], next: PickFacts, ctx?: PickContext): string | null;
+  /** Set by a rule that reads nothing about `next` but his positions, so players with the same positions share one answer. */
+  positionsOnly?: true;
+}
 
 /**
  * The pick rule a league's drafts play under, the one that refuses a pick, or null when they have no limits: a Playoff
@@ -67,5 +71,14 @@ export function pickAllowedFor(kind: string | null | undefined, settings: any, r
 }
 /** The players out of `ids` a team holding `roster` may still draft, in the order given. */
 export function legalPicks(rule: PickRule, roster: readonly PickFacts[], ids: readonly string[], factsOf: (id: string) => PickFacts, ctx?: PickContext): string[] {
-  return ids.filter((id) => !rule(roster, factsOf(id), ctx));
+  if (!rule.positionsOnly) return ids.filter((id) => !rule(roster, factsOf(id), ctx));
+  // One roster match per position combination, not one per player: the board can hold thousands of players who don't fit.
+  const allowed = new Map<string, boolean>();
+  return ids.filter((id) => {
+    const facts = factsOf(id);
+    const key = JSON.stringify(facts.positions);
+    let ok = allowed.get(key);
+    if (ok === undefined) allowed.set(key, (ok = !rule(roster, facts, ctx)));
+    return ok;
+  });
 }

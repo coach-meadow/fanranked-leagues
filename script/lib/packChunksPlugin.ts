@@ -9,12 +9,15 @@
  */
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import type { OutputOptions, OutputChunk, OutputBundle } from "rollup";
+import type { OutputOptions, OutputChunk, OutputBundle, PluginContext } from "rollup";
 import type { Plugin } from "vite";
-import { compressedSize, packChunks, type BuiltChunk } from "./packChunks";
+import { compressedSize, packChunks, staysInEntry, type BuiltChunk } from "./packChunks";
 
 /** Vite's own flags for a second copy of a build (its legacy-browser plugin uses them): no assets with this one. */
 const FIRST_COPY = { __vite_skip_asset_emit__: true } as OutputOptions;
+
+/** The entry's code that other files import. The entry keeps what every page edit changes (staysInEntry). */
+export const APP_FILE = "app";
 
 export interface ShippedFile { imports: string[]; lazy: string[]; entry?: true }
 export const fileListPath = (outDir: string): string => `${path.resolve(outDir)}-files.json`;
@@ -24,7 +27,7 @@ export function packChunksPlugin(pages: RegExp[], vendorChunk: (id: string) => s
   const fileOf = new Map<string, string>();
   let looked = false;
   const vendors = new Set<string>();
-  const look = (bundle: OutputBundle) => {
+  const look = (bundle: OutputBundle, info: PluginContext["getModuleInfo"]) => {
     const built = new Map<string, OutputChunk>();
     for (const file of Object.values(bundle)) if (file.type === "chunk") built.set(file.fileName, file);
     const kept = (names: string[]) => names.filter((f) => built.has(f));
@@ -33,10 +36,18 @@ export function packChunksPlugin(pages: RegExp[], vendorChunk: (id: string) => s
       page: Object.keys(c.modules).some((id) => pages.some((page) => page.test(id))), fixed: vendors.has(c.name), hasCss: !!(c as { viteMetadata?: { importedCss: Set<string> } }).viteMetadata?.importedCss.size,
     }])));
     const joined = new Set(plan.flat());
-    const names = new Set<string>();
+    const names = new Set([APP_FILE]);
     for (const files of [...plan, ...Array.from(built.keys()).filter((f) => !joined.has(f)).map((f) => [f])]) {
-      // The entry and what only it uses stay where Rollup puts them.
-      if (files.some((f) => built.get(f)!.isEntry)) continue;
+      const entry = files.map((f) => built.get(f)!).find((c) => c.isEntry);
+      if (entry) {
+        const sources = Object.keys(entry.modules);
+        const stays = staysInEntry(new Map(sources.map((id) => {
+          const m = info(id);
+          return [id, { importers: m?.importers ?? [], changesWithPages: !!m?.dynamicallyImportedIds.length || id.endsWith(".css"), loadedLazily: !!m?.dynamicImporters.length }];
+        })));
+        for (const id of sources) if (!stays.has(id)) fileOf.set(id, APP_FILE);
+        continue;
+      }
       const largest = files.map((f) => built.get(f)!).reduce((a, b) => (b.code.length > a.code.length ? b : a)).name;
       let name = largest;
       for (let n = 2; names.has(name); n++) name = `${largest}${n}`;
@@ -63,7 +74,7 @@ export function packChunksPlugin(pages: RegExp[], vendorChunk: (id: string) => s
       handler(_options, bundle) {
         if (looked) return;
         looked = true;
-        look(bundle);
+        look(bundle, (id) => this.getModuleInfo(id));
         for (const file of Object.keys(bundle)) delete bundle[file];
       },
     },

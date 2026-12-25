@@ -52,6 +52,36 @@ export function loadedWith(chunks: ReadonlyMap<string, Pick<BuiltChunk, "imports
   return seen;
 }
 
+/** A source in the entry file: every source that imports it, whether page edits change what is built from it, and whether it is a lazy import. */
+export interface EntrySource { importers: readonly string[]; changesWithPages: boolean; loadedLazily: boolean }
+
+/**
+ * Which of the entry file's sources stay in it: the ones any page edit changes (a list of lazy pages holds their file
+ * names, and Tailwind's stylesheet every class in use), and what leads to them, where nothing else imports them. Any
+ * file that imports the entry is renamed with it, and downloaded again, so the rest goes in a file of its own
+ * (APP_FILE). Whatever imports a source that stays, stays too: the entry imports the app file, never the other way round.
+ */
+export function staysInEntry(sources: ReadonlyMap<string, EntrySource>): Set<string> {
+  const entryOnly = new Set<string>();
+  for (let before = -1; before !== entryOnly.size;) {
+    before = entryOnly.size;
+    sources.forEach((s, id) => { if (!s.loadedLazily && s.importers.every((i) => entryOnly.has(i))) entryOnly.add(id); });
+  }
+  const stays = new Set<string>();
+  const keep = (id: string) => {
+    if (stays.has(id)) return;
+    stays.add(id);
+    sources.get(id)!.importers.forEach(keep);
+  };
+  entryOnly.forEach((id) => { if (sources.get(id)!.changesWithPages) keep(id); });
+  return stays;
+}
+
+/** The files that import the entry, or load it lazily (`lazy`: the lazily loaded sources in a file). There must be none. */
+export function entryImporters(files: ReadonlyMap<string, { imports: string[]; lazy: string[]; entry?: true }>): string[] {
+  return Array.from(files).filter(([, f]) => f.imports.some((i) => files.get(i)?.entry) || (f.entry && f.lazy.length)).map(([name]) => name);
+}
+
 /**
  * The places code is loaded from (the entry, then every lazy import), and for each what it needs and what is on the
  * page already whichever way it was reached.

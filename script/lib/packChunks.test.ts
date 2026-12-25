@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadedWith, packChunks, type BuiltChunk } from "./packChunks";
+import { entryImporters, loadedWith, packChunks, staysInEntry, type BuiltChunk, type EntrySource } from "./packChunks";
 
 type Spec = Partial<BuiltChunk> & { size: number };
 /** A build with one entry: `pages` are the files it can load later. */
@@ -51,4 +51,32 @@ test("no two files end up importing each other", () => {
     return [g, { imports: Array.from(new Set(imports)).filter((i) => i !== g) }];
   }));
   for (const [g, { imports }] of Array.from(packed)) assert.ok(!loadedWith(packed, imports).has(g), `${g} reaches itself`);
+});
+
+/** The entry file's sources: who imports each, "pages" for one that page edits change, "lazy" for one loaded lazily itself. */
+const sources = (list: Record<string, [importers: string[], kind?: "pages" | "lazy"]>) =>
+  new Map(Object.entries(list).map(([id, [importers, kind]]): [string, EntrySource] => [id, { importers, changesWithPages: kind === "pages", loadedLazily: kind === "lazy" }]));
+
+test("the entry keeps the lazy pages' names, the stylesheet and what leads to them, and gives up the rest", () => {
+  const stays = staysInEntry(sources({
+    "index.html": [[]], main: [["index.html"]], "index.css": [["main"], "pages"], App: [["main"], "pages"], BannerGate: [["App"], "pages"], Gates: [["App"]], BugGate: [["Gates"], "pages"],
+    header: [["App", "pages/Home"]], toaster: [["App"]], queryClient: [["main", "App", "BugGate", "header"]],
+  }));
+  assert.deepEqual([...stays].sort(), ["App", "BannerGate", "BugGate", "Gates", "index.css", "index.html", "main"]);
+});
+
+test("a source that page edits change leaves the entry when a page, or a file that left, imports it", () => {
+  const stays = staysInEntry(sources({
+    main: [[]], App: [["main"], "pages"], SignIn: [["App", "pages/Home"], "pages"], header: [["App", "pages/Home"]], Menu: [["header"], "pages"], Both: [["App"], "lazy"], Under: [["Both"], "pages"],
+    ringA: [["App", "ringB"], "pages"], ringB: [["ringA"]],
+  }));
+  assert.deepEqual([...stays].sort(), ["App", "main"]);
+});
+
+test("a file that imports the entry, or loads part of it lazily, is named", () => {
+  const entry = { imports: ["app.js"], lazy: [], entry: true as const };
+  const app = { imports: [], lazy: [] };
+  assert.deepEqual(entryImporters(new Map(Object.entries({ "index.js": entry, "app.js": app, "home.js": { imports: ["app.js"], lazy: ["Home.tsx"] } }))), []);
+  assert.deepEqual(entryImporters(new Map(Object.entries({ "index.js": entry, "app.js": app, "home.js": { imports: ["index.js"], lazy: ["Home.tsx"] } }))), ["home.js"]);
+  assert.deepEqual(entryImporters(new Map(Object.entries({ "index.js": { ...entry, lazy: ["Home.tsx"] }, "app.js": app }))), ["index.js"]);
 });

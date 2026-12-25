@@ -1,7 +1,7 @@
 import { mulberry32, gaussian } from "./rng";
 import { roundOf, slotInRound, teamOnClock } from "./order";
 import {
-  countRoster, rosterEligibility, fitsBaseballRoster, baseballUnfilledStarters, baseballFillsStarter,
+  countRoster, rosterEligibility, rosterFitter, baseballUnfilledStarters, starterFiller,
 } from "./roster";
 import type { BotProfile, DraftConfig, DraftPick, DraftState, PoolPlayer, TradeRecord } from "./types";
 import { BASEBALL_POSITIONS, positionsOf } from "./types";
@@ -293,8 +293,17 @@ export function isUserOnClock(state: DraftState): boolean {
 }
 
 export function teamPicks(state: DraftState, teamIndex: number): PoolPlayer[] {
-  const byId = new Map(state.pool.map((p) => [p.id, p]));
-  return state.picks.filter((pk) => pk.teamIndex === teamIndex).map((pk) => byId.get(pk.playerId)!).filter(Boolean);
+  const ids = state.picks.filter((pk) => pk.teamIndex === teamIndex).map((pk) => pk.playerId);
+  const byId = poolPlayers(state, ids);
+  return ids.map((id) => byId.get(id)!).filter(Boolean);
+}
+
+/** The pool's players with these ids. Mapping only them, not the whole pool, keeps a bot's turn cheap. */
+function poolPlayers(state: DraftState, ids: readonly string[]): Map<string, PoolPlayer> {
+  const wanted = new Set(ids);
+  const byId = new Map<string, PoolPlayer>();
+  if (wanted.size > 0) for (const p of state.pool) if (wanted.has(p.id)) byId.set(p.id, p);
+  return byId;
 }
 
 /** A team's players right now: the ones it has drafted, then the keepers it owns whose pick has not come up yet. A
@@ -370,8 +379,9 @@ export function legalPositions(
   if (state.config.sport === "baseball") {
     const elig = rosterEligibility(roster);
     const legal = new Set<string>();
+    const fits = rosterFitter(elig, slots);
     for (const pos of BASEBALL_POSITIONS) {
-      if (fitsBaseballRoster([...elig, [pos]], slots)) legal.add(pos);
+      if (fits([pos])) legal.add(pos);
     }
     legal.add("PICK");
     const remaining = endgame?.remaining ?? remainingPickCount(state, teamIndex);
@@ -490,10 +500,11 @@ export function applyRealPick(state: DraftState, playerId: string, teamIndex: nu
 
 /** How many recent picks per position (positional-run detector window). */
 function recentRun(state: DraftState): Record<string, number> {
-  const byId = new Map(state.pool.map((p) => [p.id, p]));
   const window = Math.min(6, state.config.teams);
+  const recent = state.picks.slice(-window);
+  const byId = poolPlayers(state, recent.map((pk) => pk.playerId));
   const out: Record<string, number> = {};
-  for (const pk of state.picks.slice(-window)) {
+  for (const pk of recent) {
     const pos = byId.get(pk.playerId)?.position;
     if (pos) out[pos] = (out[pos] ?? 0) + 1;
   }
@@ -514,6 +525,7 @@ export function botChoose(state: DraftState): { playerId: string; rngState: numb
   const needDed = mode === "rookie" || isBaseball ? {} : outsideMock().unfilledDedicated(counts.byPosition, slots);
   const bbElig = isBaseball ? rosterEligibility(roster) : null;
   const bbNeedTotal = bbElig ? baseballUnfilledStarters(bbElig, slots).total : 0;
+  const fillsStarterSeat = bbElig && bbNeedTotal > 0 ? starterFiller(bbElig, slots) : () => false;
   const runs = recentRun(state);
 
   const byId = new Map(state.pool.map((p) => [p.id, p]));
@@ -567,7 +579,7 @@ export function botChoose(state: DraftState): { playerId: string; rngState: numb
       // Same urgency/hoarding shape as below, with need answered by the
       // matcher ("does he fill a starting seat we can't fill today?") since
       // multi-eligibility makes per-position counts meaningless.
-      const fillsStarter = bbNeedTotal > 0 && baseballFillsStarter(bbElig!, slots, positionsOf(p));
+      const fillsStarter = fillsStarterSeat(positionsOf(p));
       const have = counts.byPosition[p.position] ?? 0;
       const ded = slots[p.position] ?? 0;
       if (fillsStarter) {

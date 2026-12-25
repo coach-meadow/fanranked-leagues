@@ -5,10 +5,9 @@
  * today. Lineage is the chain that brought a player or a pick to its team:
  * roster history stints and the trades that named it, or a pick's provenance.
  */
-import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { clockNow } from "../lib/clock";
 import { hostedRosterHistory } from "../../shared/models/hostedRosters";
-import { hostedPlayerValues } from "../../shared/models/hostedPlayerValues";
 import { hostedTrades, type TradeAsset } from "../../shared/models/hostedTransactions";
 import type { HostedDb } from "./core/db";
 import { tableExists } from "./schemaProbe";
@@ -22,15 +21,15 @@ export interface RetroGrade { tradeId: string; asOfThen: string; asOfNow: string
 
 const r0 = (n: number) => Math.round(n);
 
-/** Dollars per player on or before a date (the latest snapshot at or before it). */
-async function valuesOn(db: HostedDb, leagueId: string, playerIds: string[], date: string): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  if (!playerIds.length) return out;
-  const rows: { playerId: string; dollars: string; asOf: string }[] = await (db as any).select({ playerId: hostedPlayerValues.playerId, dollars: hostedPlayerValues.dollars, asOf: hostedPlayerValues.asOf })
-    .from(hostedPlayerValues).where(and(eq(hostedPlayerValues.leagueId, leagueId), inArray(hostedPlayerValues.playerId, playerIds), lte(hostedPlayerValues.asOf, date)))
-    .orderBy(desc(hostedPlayerValues.asOf));
-  for (const r of rows) if (!out.has(r.playerId)) out.set(r.playerId, Number(r.dollars));
-  return out;
+const wantKey = (playerId: string, day: string) => `${day}|${playerId}`;
+
+/** Dollars per wantKey: each player's latest snapshot on or before the day asked. One query, one index probe per pair. */
+async function valuesOn(db: HostedDb, leagueId: string, wants: { playerId: string; day: string }[]): Promise<Map<string, number>> {
+  if (!wants.length) return new Map();
+  const r: any = await (db as any).execute(sql`
+    select w.player_id, w.day, v.dollars from jsonb_to_recordset(${JSON.stringify(wants.map((w) => ({ player_id: w.playerId, day: w.day })))}::jsonb) as w(player_id text, day text)
+    cross join lateral (select dollars from hosted_player_values where league_id = ${leagueId}::uuid and player_id = w.player_id and as_of <= w.day::date order by as_of desc limit 1) v`);
+  return new Map((r.rows as { player_id: string; day: string; dollars: string }[]).map((x) => [wantKey(x.player_id, x.day), Number(x.dollars)]));
 }
 
 /** Retro grades for executed trades, newest first, at most `limit`. Empty before the snapshots exist. */
@@ -45,19 +44,21 @@ export async function retroGrades(db: HostedDb, league: any, opts: { limit?: num
   const franchises = await teamNamesOf(db, league.id);
   const names = new Map<string, string>(franchises.map((f: any) => [f.id, f.name]));
   const today = etDate(nowMs);
-  const allIds = Array.from(new Set(trades.flatMap((t) => ((t.payload as any)?.assets ?? []).filter((a: TradeAsset) => a.kind === "player" && a.playerId).map((a: TradeAsset) => a.playerId!))));
-  const nowValues = await valuesOn(db, league.id, allIds, today);
-  for (const t of trades) {
-    const assets: TradeAsset[] = ((t.payload as any)?.assets ?? []).filter((a: TradeAsset) => a.kind === "player" && a.playerId);
-    if (!assets.length) continue;
-    const day = etDate(new Date(t.executedAt ?? t.updatedAt).getTime());
-    const thenValues = await valuesOn(db, league.id, assets.map((a) => a.playerId!), day);
-    if (!thenValues.size) continue;
+  const deals = trades.map((t) => ({
+    t, day: etDate(new Date(t.executedAt ?? t.updatedAt).getTime()),
+    assets: (((t.payload as any)?.assets ?? []) as TradeAsset[]).filter((a) => a.kind === "player" && a.playerId),
+  }));
+  const wants = new Map(deals.flatMap(({ day, assets }) => assets.flatMap((a) => [day, today].map((d) => [wantKey(a.playerId!, d), { playerId: a.playerId!, day: d }] as const))));
+  const values = await valuesOn(db, league.id, Array.from(wants.values()));
+  for (const { t, day, assets } of deals) {
+    const thenOf = (a: TradeAsset) => values.get(wantKey(a.playerId!, day));
+    const nowOf = (a: TradeAsset) => values.get(wantKey(a.playerId!, today));
+    if (!assets.some((a) => thenOf(a) != null)) continue;
     const teams = Array.from(new Set(assets.flatMap((a) => [a.from, a.to])));
     const sides: RetroSide[] = teams.map((fid) => {
       const got = assets.filter((a) => a.to === fid), gave = assets.filter((a) => a.from === fid);
-      const then = r0(got.reduce((n, a) => n + (thenValues.get(a.playerId!) ?? 0), 0) - gave.reduce((n, a) => n + (thenValues.get(a.playerId!) ?? 0), 0));
-      const now = r0(got.reduce((n, a) => n + (nowValues.get(a.playerId!) ?? thenValues.get(a.playerId!) ?? 0), 0) - gave.reduce((n, a) => n + (nowValues.get(a.playerId!) ?? thenValues.get(a.playerId!) ?? 0), 0));
+      const then = r0(got.reduce((n, a) => n + (thenOf(a) ?? 0), 0) - gave.reduce((n, a) => n + (thenOf(a) ?? 0), 0));
+      const now = r0(got.reduce((n, a) => n + (nowOf(a) ?? thenOf(a) ?? 0), 0) - gave.reduce((n, a) => n + (nowOf(a) ?? thenOf(a) ?? 0), 0));
       return { franchiseId: fid, then, now, change: now - then };
     });
     const favors = (key: "then" | "now") => { const best = [...sides].sort((a, b) => b[key] - a[key])[0]; return best && best[key] > 0 ? best.franchiseId : null; };

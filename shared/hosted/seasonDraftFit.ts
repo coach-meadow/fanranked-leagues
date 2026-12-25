@@ -51,5 +51,8 @@ export function seasonFitViolation(fit: SeasonFit, roster: readonly { positions:
 /** The pick rule for a season league with roster slots, or null. Read through pickRuleFor. */
 export function seasonFitPickRule(kind: string | null | undefined, settings: any): PickRule | null {
   const fit = seasonFitOf(kind, settings);
-  return fit ? (roster, next) => seasonFitViolation(fit, roster, next) : null;
+  if (!fit) return null;
+  const rule: PickRule = (roster, next) => seasonFitViolation(fit, roster, next);
+  rule.positionsOnly = true;
+  return rule;
 }

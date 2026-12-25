@@ -37,7 +37,7 @@ import { flagTrade, listFlags, leagueSignals, shownFlags } from "../hosted/trade
 import { ledgerOn } from "../hosted/transactions";
 import { tradeDollars, storedTradeDollars } from "../hosted/tradeValues";
 import { tradeFinder, finderForViewer } from "../hosted/tradeFinder";
-import { leaguePower } from "../hosted/powerRankings";
+import { cachedLeaguePower } from "../hosted/powerRankings";
 import { scheduleCompare } from "../hosted/scheduleCompare";
 import { playoffOdds } from "../hosted/playoffOdds";
 import { teamTargets } from "../hosted/categoryTargets";
@@ -52,7 +52,7 @@ const router = Router();
 router.get("/api/hosted/leagues/:id/targets", isAuthenticated, leagueAction("member", (m, req) => teamTargets(db as any, m.league, typeof req.query.franchiseId === "string" && req.query.franchiseId ? String(req.query.franchiseId) : m.mine?.id ?? String(req.query.franchiseId ?? ""))));
 
 /** Power rankings and contend-or-rebuild (plan 6.4). */
-router.get("/api/hosted/leagues/:id/power", isAuthenticated, leagueAction("member", (m) => leaguePower(db as any, m.league)));
+router.get("/api/hosted/leagues/:id/power", isAuthenticated, leagueAction("member", (m) => cachedLeaguePower(db as any, m.league)));
 // Schedule Comparison: every team's record under every manager's schedule. ?season= for a past year.
 router.get("/api/hosted/leagues/:id/schedule-compare", isAuthenticated, leagueAction("member", (m, req) => scheduleCompare(db as any, m.league, { season: req.query?.season ? Number(req.query.season) : null })));
 /** Playoff odds: each team's chance at a playoff spot from a simulation of the matchups still to play. */

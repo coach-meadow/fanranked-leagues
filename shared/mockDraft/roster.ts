@@ -104,6 +104,31 @@ function seatAssignment(players: string[][], seats: SeatDef[]): { seated: number
   return { seated, seatOf };
 }
 
+/**
+ * One roster matched into its seats once, then asked about one more player at a time. `takes` is true when seating him
+ * too would fill one more seat: the matching is already the largest there is, so that happens exactly when he can reach
+ * an open seat by moving seated players along (an augmenting path), and nobody is matched again to find out.
+ */
+function oneMorePlayer(players: string[][], seats: SeatDef[]): { seated: number; takes: (positions: string[]) => boolean } {
+  const { seated, seatOf } = seatAssignment(players, seats);
+  const takes = (positions: string[]): boolean => {
+    if (seated >= seats.length) return false;
+    const visited: boolean[] = new Array(seats.length).fill(false);
+    const toSeat = [positions];
+    while (toSeat.length > 0) {
+      const mover = toSeat.pop()!;
+      for (let si = 0; si < seats.length; si++) {
+        if (visited[si] || !seats[si].eligible(mover)) continue;
+        if (seatOf[si] === -1) return true;
+        visited[si] = true;
+        toSeat.push(players[seatOf[si]]);
+      }
+    }
+    return false;
+  };
+  return { seated, takes };
+}
+
 /** Starters seated per slot key under a maximum starters-only matching (the
  *  live needs meter). Bench is not part of it: whoever is not seated here
  *  sits on the bench. Keys follow the slot record; zero-count keys are
@@ -129,16 +154,22 @@ export function fitsBaseballRoster(eligibility: string[][], slots: SlotCounts): 
   return maxSeating(eligibility, seatList(slots, false)) === eligibility.length;
 }
 
+/** fitsBaseballRoster for one roster plus one more player, asked of many players: the roster is matched once. */
+export function rosterFitter(eligibility: string[][], slots: SlotCounts): (playerPositions: string[]) => boolean {
+  const { seated, takes } = oneMorePlayer(eligibility, seatList(slots, false));
+  return (playerPositions) => seated === eligibility.length && takes(playerPositions);
+}
+
 /** Unfilled STARTING seats, plus every real position that could still fill
  *  one — the baseball analog of unfilledStarters. */
 export function baseballUnfilledStarters(eligibility: string[][], slots: SlotCounts): { total: number; positions: Set<string> } {
   const starters = seatList(slots, true);
-  const seated = maxSeating(eligibility, starters);
+  const { seated, takes } = oneMorePlayer(eligibility, starters);
   const total = Math.max(0, starters.length - seated);
   const positions = new Set<string>();
   if (total > 0) {
     for (const pos of SPORTS.baseball.rosterPositions) {
-      if (maxSeating([...eligibility, [pos]], starters) > seated) positions.add(pos);
+      if (takes([pos])) positions.add(pos);
     }
   }
   return { total, positions };
@@ -154,15 +185,16 @@ export function baseballFillsStarter(eligibility: string[][], slots: SlotCounts,
 }
 
 /**
- * baseballFillsStarter for one roster, asked of many players: players who play the same positions share one answer, so
- * a scan of the whole pool runs the matching once per position combination, not once per player.
+ * baseballFillsStarter for one roster, asked of many players: the roster is matched once, and players who play the same
+ * positions share one answer.
  */
 export function starterFiller(eligibility: string[][], slots: SlotCounts): (playerPositions: string[]) => boolean {
+  const { takes } = oneMorePlayer(eligibility, seatList(slots, true));
   const answers = new Map<string, boolean>();
   return (playerPositions) => {
     const key = playerPositions.join("/");
     let fills = answers.get(key);
-    if (fills == null) answers.set(key, (fills = baseballFillsStarter(eligibility, slots, playerPositions)));
+    if (fills == null) answers.set(key, (fills = takes(playerPositions)));
     return fills;
   };
 }

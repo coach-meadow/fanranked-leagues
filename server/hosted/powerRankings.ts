@@ -10,6 +10,7 @@ import { matchupScope } from "./seasonEngine";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
 import { players } from "../../shared/models/players";
 import type { HostedDb } from "./core/db";
+import { cachedLeagueRead, leagueVersion } from "./leagueReadCache";
 import { tableExists } from "./schemaProbe";
 import { defaultRanks, leaguePickValues, type RankLookup } from "./tradeValues";
 import { h2hStandings, seasonStandings, seasonStandingsRows } from "./seasonEngine";
@@ -20,6 +21,18 @@ import { matchupSide } from "@shared/hosted/bracket";
 import { rosteredSlotsOf, teamNamesOf } from "./rows";
 
 export interface PowerResult { teams: PowerTeam[]; basis: string; scored: boolean }
+
+const POWER_TTL_MS = 5 * 60_000;
+
+/**
+ * The rankings as the website's Power Rankings and the app's show them: one read per league, shared by every viewer.
+ * A league write drops it, and a stat sync refreshes it behind the last copy. A sample league gets the same five
+ * minutes, not the hours other reads keep: leaguePower answers without a part it could not read, so no copy is held long.
+ */
+export function cachedLeaguePower(db: HostedDb, league: { id: string }): Promise<PowerResult> {
+  // The version: a view after a write starts its own compute, never joins one that began before it.
+  return cachedLeagueRead("power", league.id, [leagueVersion(league.id)], { ttlMs: POWER_TTL_MS, ledger: true }, () => leaguePower(db, league));
+}
 
 export async function leaguePower(db: HostedDb, league: any, opts: { ranks?: RankLookup; ages?: Map<string, number | null>; now?: Date; rosters?: { franchiseId: string; playerId: string; slot: string | null }[]; pickOwner?: Record<string, string> } = {}): Promise<PowerResult> {
   const ranks = opts.ranks ?? (await defaultRanks());
