@@ -6,7 +6,7 @@ import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { buildNewDatabase } from "../../server/setup/newDatabase";
 import * as schema from "../../shared/schema";
@@ -18,7 +18,7 @@ process.env.SUPABASE_ANON_KEY = "anon";
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= "test";
 for (const name of ["RESEND_API_KEY", "EMAIL_FROM"]) delete process.env[name];
 
-const pg = new PGlite();
+const pg = new TestPg();
 await buildNewDatabase({ exec: (q) => pg.exec(q), rows: async (q) => (await pg.query<Record<string, unknown>>(q)).rows });
 const db = drizzle(pg, { schema });
 const accounts = new Map<string, { id: string; email: string; password: string }>();

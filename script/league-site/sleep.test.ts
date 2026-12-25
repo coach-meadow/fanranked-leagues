@@ -6,10 +6,9 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { createTestDb } from "../../server/hosted/testDb";
+import { createTestDb, TestPg } from "../../server/hosted/testDb";
 import { hostedDraftSelections, hostedDrafts, hostedFranchises, hostedLeagues } from "../../shared/models/hostedLeagues";
 import { hostedRosters } from "../../shared/models/hostedRosters";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
@@ -110,7 +109,7 @@ async function seed(): Promise<void> {
 const setClock = (ms: number) => mock.timers.setTime(ms);
 
 /** The database's own now() follows the test's clock, as a real one would have on a server that was up. */
-async function databaseClock(client: PGlite): Promise<(ms: number) => Promise<unknown>> {
+async function databaseClock(client: TestPg): Promise<(ms: number) => Promise<unknown>> {
   await client.exec(`create function public.sim_now() returns timestamptz language sql volatile as $$ select current_setting('sim.now')::timestamptz $$`);
   const { rows } = await client.query<{ t: string; c: string }>(`select table_name t, column_name c from information_schema.columns where table_schema = 'public' and column_default = 'now()'`);
   await client.exec(rows.map((r) => `alter table "${r.t}" alter column "${r.c}" set default public.sim_now();`).join("\n"));
@@ -156,7 +155,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
  */
 const LEFT_OUT = ["hosted_scoring_events", "hosted_ingest_log", "hosted_day_schedule", "hosted_league_backups"];
 const REMINDER = /"type": "(draft_reminder|trade_expiring|trade_review_closing|clock_warning)"/;
-async function contents(client: PGlite, known: ReadonlySet<string>, liveDraft: string): Promise<Record<string, string[]>> {
+async function contents(client: TestPg, known: ReadonlySet<string>, liveDraft: string): Promise<Record<string, string[]>> {
   const { rows } = await client.query<{ t: string }>(`select table_name t from information_schema.tables where table_schema = 'public' and table_name like 'hosted\\_%' order by 1`);
   const out: Record<string, string[]> = {};
   for (const { t } of rows) {
@@ -168,7 +167,7 @@ async function contents(client: PGlite, known: ReadonlySet<string>, liveDraft: s
   return out;
 }
 
-const tableIds = async (client: PGlite): Promise<Set<string>> => {
+const tableIds = async (client: TestPg): Promise<Set<string>> => {
   const { rows } = await client.query<{ t: string }>(`select table_name t from information_schema.tables where table_schema = 'public' and table_name like 'hosted\\_%'`);
   const ids = new Set<string>();
   for (const { t } of rows) for (const r of (await client.query<{ j: string }>(`select to_jsonb(x)::text j from "${t}" x`)).rows) for (const id of r.j.match(UUID) ?? []) ids.add(id);
@@ -179,7 +178,7 @@ test("a server asleep from Friday to Monday ends up where one that never slept d
   const seeded = await createTestDb();
   current = marked(seeded.db);
   await seed();
-    const copy = async () => { const client = new PGlite({ loadDataDir: await seeded.client.dumpDataDir("none") }); return { client, db: marked(drizzle(client)) as ReturnType<typeof drizzle> }; };
+    const copy = async () => { const client = new TestPg({ loadDataDir: await seeded.client.dumpDataDir("none") }); return { client, db: marked(drizzle(client)) as ReturnType<typeof drizzle> }; };
   const known = await tableIds(seeded.client);
   const awake = await copy(), asleep = await copy();
   // pglite keeps a timer of its own going, which would hold the test process open.

@@ -7,7 +7,7 @@ import { after, before, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { buildNewDatabase } from "../../server/setup/newDatabase";
 
@@ -17,7 +17,7 @@ process.env.TOKEN_ENCRYPTION_KEY = "0".repeat(64);
 process.env.PUBLIC_SITE_URL = "https://elm.example.com";
 for (const name of ["ADMIN_EMAILS", "RESEND_API_KEY", "EMAIL_FROM", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_BOT_TOKEN", "DISCORD_PUBLIC_KEY"]) delete process.env[name];
 
-const pg = new PGlite();
+const pg = new TestPg();
 await buildNewDatabase({ exec: (sql) => pg.exec(sql), rows: async (sql) => (await pg.query<Record<string, unknown>>(sql)).rows });
 mock.module("../../server/db.ts", { namedExports: { db: drizzle(pg), pool: {} } });
 /** The bot token each start signed in with, and "out" for each stop. */

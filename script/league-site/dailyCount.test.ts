@@ -1,7 +1,7 @@
 /** The count a league site sends once a day, on a new site's database (PGlite): what is in it, when it goes and its switch. */
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { buildNewDatabase } from "../../server/setup/newDatabase";
 import { siteCountSchema } from "../../shared/hosted/siteCount";
@@ -11,7 +11,7 @@ process.env.PUBLIC_SITE_URL = "https://league.example";
 process.env.TOKEN_ENCRYPTION_KEY = "0".repeat(64);
 process.env.SITE_VERSION = "1.4.0";
 
-const pg = new PGlite();
+const pg = new TestPg();
 await buildNewDatabase({ exec: (q) => pg.exec(q), rows: async (q) => (await pg.query<Record<string, unknown>>(q)).rows });
 const db = drizzle(pg, { schema });
 mock.module("../../server/db.ts", { namedExports: { db } });

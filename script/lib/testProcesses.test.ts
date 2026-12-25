@@ -28,6 +28,17 @@ test("the parts of a split run cover every file once, slow ones spread across th
   assert.deepEqual(shardOf(files, null), files);
 });
 
+test("a split by weight gives every part about the same work, and every file goes to one part", () => {
+  const seconds: Record<string, number> = { slow: 60, big: 30, mid: 20 };
+  const files = ["a", "slow", "b", "big", "c", "mid", ...Array.from({ length: 70 }, (_, i) => `f${i}`)];
+  const weigh = (f: string) => seconds[f] ?? 1;
+  const parts = [1, 2, 3].map((k) => shardOf(files, `${k}/3`, weigh));
+  assert.deepEqual(parts.map((p) => p.reduce((sum, f) => sum + weigh(f), 0)), [61, 61, 61]);
+  assert.deepEqual(parts.flat().sort(), [...files].sort());
+  // More parts than files leaves some with nothing to run.
+  assert.deepEqual([1, 2, 3].map((k) => shardOf(["x", "y"], `${k}/3`, weigh)), [["x"], ["y"], []]);
+});
+
 test("lanes run side by side, each a series of runs no longer than the cap", () => {
   const files = Array.from({ length: 7 }, (_, i) => i);
   assert.deepEqual(lanes(files, 2, 3), [

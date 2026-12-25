@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { getTableColumns, sql } from "drizzle-orm";
 import { pgTable, varchar, integer, real, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
@@ -22,7 +22,7 @@ const stats = pgTable("t_stats", {
 }, (t) => [uniqueIndex("t_stats_key").on(t.playerId, t.season)]);
 
 async function setup() {
-  const client = new PGlite();
+  const client = new TestPg();
   await client.exec(`CREATE TABLE t_stats (player_id varchar NOT NULL, season integer NOT NULL, hr integer, avg real, updated_at timestamp, UNIQUE (player_id, season))`);
   return drizzle(client);
 }

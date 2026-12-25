@@ -29,11 +29,30 @@ export function needsOwnProcess(src: string): boolean {
   );
 }
 
-/** Part `k` of `n` ("2/4"): every n-th file from the k-th, so each part gets its share of the slow ones. */
-export function shardOf<T>(files: T[], shard: string | null): T[] {
+/** What a file costs beside the others, in seconds. Files that all weigh the same are dealt round, one at a time. */
+export type Weigh<T> = (file: T) => number;
+const same = () => 1;
+
+/**
+ * `files` in `count` groups of about the same total weight: the heaviest file first, each to the lightest group so far.
+ * The same list always splits the same way, since every CI runner works out its own part. A group keeps the list's order.
+ */
+function evenGroups<T>(files: T[], count: number, weigh: Weigh<T>): T[][] {
+  const groups = Array.from({ length: count }, () => ({ weight: 0, at: [] as number[] }));
+  const byWeight = files.map((file, at) => ({ at, weight: weigh(file) })).sort((a, b) => b.weight - a.weight || a.at - b.at);
+  for (const { at, weight } of byWeight) {
+    const lightest = groups.reduce((best, group) => (group.weight < best.weight ? group : best));
+    lightest.weight += weight;
+    lightest.at.push(at);
+  }
+  return groups.map((group) => group.at.sort((a, b) => a - b).map((at) => files[at]));
+}
+
+/** Part `k` of `n` ("2/4"), each part about as much work as the others. */
+export function shardOf<T>(files: T[], shard: string | null, weigh: Weigh<T> = same): T[] {
   if (!shard) return files;
   const [k, n] = shard.split("/").map(Number);
-  return files.filter((_, i) => i % n === k - 1);
+  return evenGroups(files, n, weigh)[k - 1];
 }
 
 /**
@@ -42,10 +61,9 @@ export function shardOf<T>(files: T[], shard: string | null): T[] {
  * files loads each module once; capping it keeps one process's memory in bounds and
  * its command line short enough for Windows.
  */
-export function lanes<T>(files: T[], workers: number, most: number): T[][][] {
+export function lanes<T>(files: T[], workers: number, most: number, weigh: Weigh<T> = same): T[][][] {
   const count = Math.max(1, Math.min(workers, files.length));
-  return Array.from({ length: count }, (_, lane) => {
-    const mine = files.filter((_, i) => i % count === lane);
+  return evenGroups(files, count, weigh).map((mine) => {
     const runs: T[][] = [];
     for (let i = 0; i < mine.length; i += most) runs.push(mine.slice(i, i + most));
     return runs;

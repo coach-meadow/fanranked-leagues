@@ -74,6 +74,19 @@ async function runShared(run: string[], perFile: string[]): Promise<{ code: numb
 }
 
 /**
+ * What each test file costs, in seconds, for sharing the work out. slowTests.json names the few that take 5 seconds or
+ * more; the rest weigh what a typical file of their kind takes. An out-of-date number only makes the parts less even.
+ */
+const SLOW_TESTS = path.join(ROOT, "script", "lib", "slowTests.json");
+const OWN_PROCESS_SECONDS = 1.5;
+const SHARED_SECONDS = 0.5;
+
+function weigher(isolate: boolean): (file: string) => number {
+  const slow: Record<string, number> = existsSync(SLOW_TESTS) ? JSON.parse(readFileSync(SLOW_TESTS, "utf8")) : {};
+  return (file) => slow[file] ?? (isolate || needsOwnProcess(read(file)) ? OWN_PROCESS_SECONDS : SHARED_SECONDS);
+}
+
+/**
  * Shared processes (Dec 2026). Loading a test file's imports through tsx costs far
  * more than its tests: a hosted-league test loads about 500 modules, 18 of its 24
  * seconds. So most files run in long-lived processes
@@ -89,13 +102,14 @@ export async function runTests(targets: string[], concurrency: number, shard: st
   } catch {
     // Not permitted on some systems; run at normal priority.
   }
-  const files = shardOf(targets, shard);
+  const weigh = weigher(isolate);
+  const files = shardOf(targets, shard, weigh);
   const perFile = [`--test-concurrency=${concurrency}`];
   if (isolate) return runSeries(perFile, lanes(files, 1, MOST_PER_RUN)[0] ?? []);
 
   const own = files.filter((f) => needsOwnProcess(read(f)));
   const ownSet = new Set(own);
-  const shared = lanes(files.filter((f) => !ownSet.has(f)), concurrency, MOST_PER_RUN);
+  const shared = lanes(files.filter((f) => !ownSet.has(f)), concurrency, MOST_PER_RUN, weigh);
   console.log(`${files.length - own.length} test files in ${shared.length} shared lanes, ${own.length} in processes of their own.`);
   const passedAlone: string[] = [];
   const codes = await Promise.all(

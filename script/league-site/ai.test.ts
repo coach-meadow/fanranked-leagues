@@ -3,7 +3,7 @@ import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { buildNewDatabase } from "../../server/setup/newDatabase";
 
@@ -24,7 +24,7 @@ const anthropic = createServer((req, res) => {
 await new Promise<void>((r) => anthropic.listen(0, "127.0.0.1", () => r()));
 process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(anthropic.address() as AddressInfo).port}`;
 
-const pg = new PGlite();
+const pg = new TestPg();
 await buildNewDatabase({ exec: (q) => pg.exec(q), rows: async (q) => (await pg.query<Record<string, unknown>>(q)).rows });
 mock.module("../../server/db.ts", { namedExports: { db: drizzle(pg), pool: {} } });
 const { changeAiKey, siteAi } = await import("../../league-site/server/setup/ai");

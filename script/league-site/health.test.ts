@@ -1,13 +1,13 @@
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { buildNewDatabase } from "../../server/setup/newDatabase";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= "test";
 
-const pg = new PGlite();
+const pg = new TestPg();
 await buildNewDatabase({ exec: (sql) => pg.exec(sql), rows: async (sql) => (await pg.query<Record<string, unknown>>(sql)).rows });
 mock.module("../../server/db.ts", { namedExports: { db: drizzle(pg), pool: {} } });
 const { backupDue, memoryLimitOf, siteHealth } = await import("../../league-site/server/health/health");

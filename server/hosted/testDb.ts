@@ -11,6 +11,25 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { migrationsAfterBaseline, NEW_DATABASE_BASELINE } from "../setup/newDatabase";
 
+/**
+ * The Postgres every test uses, in place of pglite's own class. After a query, Postgres sets a 10 s timer to flush its
+ * statistics, which pglite runs as a plain setTimeout. It held every test process open, idle, for 10 s after its last
+ * test, and kept the database's memory with it. Worse, when it fires after a test has mocked Date, Postgres sets it
+ * again for as long as the clock is off, so a shared process stayed open for hours (Dec 2026). Queries run synchronously
+ * inside this method, so only Postgres's own timers are dropped here. No query can time out in pglite either way.
+ */
+export class TestPg extends PGlite {
+  override execProtocolRawSync(message: Uint8Array): Uint8Array {
+    const setTimer = globalThis.setTimeout;
+    globalThis.setTimeout = (() => 0) as unknown as typeof setTimer;
+    try {
+      return super.execProtocolRawSync(message);
+    } finally {
+      globalThis.setTimeout = setTimer;
+    }
+  }
+}
+
 const migration = (m: string) => readFileSync(join(process.cwd(), "migrations", m), "utf-8");
 
 /** A test names only what it is about: a player needs no more than an id, and nothing needs an account to belong to. */
@@ -48,7 +67,7 @@ function template(ddl: string[]): Promise<Blob> {
       const dir = join(tmpdir(), "league-site-test-db");
       const file = join(dir, `${key}.tar`);
       if (existsSync(file)) return new Blob([readFileSync(file)]);
-      const client = new PGlite();
+      const client = new TestPg();
       for (const sql of ddl) await client.exec(sql);
       // A restored data directory starts in recovery, and its 10 s startup-progress timer keeps re-arming, which holds
       // the test process open after its last test. Off in the dump's config, every restore exits cleanly.
@@ -71,7 +90,7 @@ function template(ddl: string[]): Promise<Blob> {
  * `coManagers` and `keeperLedger` keep those tables; a test without them reads the older way. Every other part is always there.
  */
 export async function createTestDb(opts: { copies?: boolean; projections?: boolean; football?: boolean; grandPrize?: boolean; coManagers?: boolean; keeperLedger?: boolean; contractHistory?: boolean } = {}) {
-  const client = new PGlite({ loadDataDir: await template(schemaDdl(opts)) });
+  const client = new TestPg({ loadDataDir: await template(schemaDdl(opts)) });
   const db = drizzle(client);
   return { db, client };
 }

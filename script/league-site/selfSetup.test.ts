@@ -1,7 +1,7 @@
 /** A site started from a whole site key, on an empty database (PGlite): what it does by itself and what it says when it is up. */
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { buildNewDatabase } from "../../server/setup/newDatabase";
 import { siteUpSchema } from "../../shared/hosted/connectSite";
@@ -9,7 +9,7 @@ import { siteTicket } from "../../shared/hosted/siteKey";
 import * as schema from "../../shared/schema";
 
 Object.assign(process.env, { PUBLIC_SITE_URL: "https://elm.onrender.com", TOKEN_ENCRYPTION_KEY: "0".repeat(64), SETUP_CODE: "c0de", NEW_SITE_NAME: "Elm Street" });
-const pg = new PGlite();
+const pg = new TestPg();
 mock.module("../../server/db.ts", { namedExports: { db: drizzle(pg, { schema }) } });
 const sent: { url: string; body: unknown }[] = [];
 const realFetch = globalThis.fetch;

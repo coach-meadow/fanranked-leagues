@@ -1,7 +1,7 @@
 /** Waking a league site: the call the database makes, what the site answers, and what holds it up while it matters. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { drizzle } from "drizzle-orm/pglite";
 import { createWaker, secretMatches } from "../../league-site/server/sleep/wake";
 import { holdWrites } from "../../league-site/server/sleep/ready";
@@ -12,8 +12,8 @@ const SECRET = "s".repeat(40);
 const MINUTE = 60_000;
 
 /** A Supabase database's roles, with its scheduler and its HTTP calls written down in place of made. */
-async function supabase(): Promise<PGlite> {
-  const client = new PGlite();
+async function supabase(): Promise<TestPg> {
+  const client = new TestPg();
   await client.exec(`
     create role anon; create role authenticated;
     create schema cron; create schema net;
@@ -28,7 +28,7 @@ async function supabase(): Promise<PGlite> {
 }
 // pglite does not ship these two extensions; the stand-ins above take their place.
 const setup = (url: string, secret = SECRET) => wakeSql(url, secret).replace(/^create extension.*$/gm, "");
-const calls = async (c: PGlite) => (await c.query<{ url: string; headers: any }>("select url, headers from net.calls")).rows;
+const calls = async (c: TestPg) => (await c.query<{ url: string; headers: any }>("select url, headers from net.calls")).rows;
 
 test("the database calls the site when something is due, and leaves it asleep until then", async () => {
   const c = await supabase();
@@ -107,7 +107,7 @@ test("the wake route needs the secret, and is not there on a site without one", 
 });
 
 test("without the setup, or with the database away, the site goes on and nothing throws", async () => {
-  const c = new PGlite();
+  const c = new TestPg();
   let asked = 0;
   await createWaker({ db: drizzle(c) as any, siteUrl: "", secret: SECRET, nextDue: async () => { asked++; return { at: Date.now() + 1e9, what: "x" }; } }).refresh();
   await createWaker({ db: drizzle(c) as any, siteUrl: "", secret: SECRET, nextDue: async () => { asked++; throw new Error("no database"); } }).refresh();

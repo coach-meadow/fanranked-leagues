@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { PGlite } from "@electric-sql/pglite";
+import { TestPg } from "../../server/hosted/testDb";
 import { buildNewDatabase } from "../../server/setup/newDatabase";
 import { linesOf } from "../../league-site/server/backup/format";
 import type { RestoreClient, Restored } from "../../league-site/server/backup/restore";
@@ -24,7 +24,7 @@ COMMIT;`);
 const HOST = "00000000-0000-4000-8000-000000000001";
 const ODD = "two\nlines\r\n\ttab \u2028 \"quoted\" \\N \\ é 😀 {a,b}";
 
-const wrap = (pg: PGlite): RestoreClient => ({
+const wrap = (pg: TestPg): RestoreClient => ({
   exec: (sql) => pg.exec(sql),
   rows: async (sql) => (await pg.query<Record<string, unknown>>(sql)).rows,
   insert: (sql, json) => pg.query(sql, [json]),
@@ -43,7 +43,7 @@ async function contents(client: RestoreClient) {
 const without = (all: Record<string, unknown[]>, ...tables: string[]) => Object.fromEntries(Object.entries(all).filter(([t]) => !tables.includes(t)));
 
 test("a backup holds every row as it was, and a bad one leaves the site as it was", async () => {
-  const from = new PGlite(), to = new PGlite();
+  const from = new TestPg(), to = new TestPg();
   try {
     const a = wrap(from), b = wrap(to);
     await buildNewDatabase(a, MIGRATIONS);
