@@ -1,6 +1,6 @@
 import { roundOf } from "./order";
 import {
-  countRoster, rosterEligibility, baseballUnfilledStarters, baseballFillsStarter,
+  countRoster, rosterEligibility, baseballUnfilledStarters, starterFiller,
 } from "./roster";
 import {
   blendedRank, fallbackSigma, legalPositions, canPickPlayer, currentOverall, isUserOnClock, autopickChoose,
@@ -248,7 +248,7 @@ function buildTeamModel(state: DraftState, teamIndex: number, board: PoolPlayer[
   const need = bbNeed ?? (mode !== "rookie" ? outsideMock().unfilledStarters(counts.byPosition, slots) : null);
   const now = currentOverall(state);
   const livePicks = ownedOveralls(state, teamIndex).filter((o) => o >= now && !state.keepers?.[o]);
-  const fillsCache = new Map<string, boolean>();
+  const fillsStarter = bbElig && bbNeedTotal > 0 ? starterFiller(bbElig, slots) : () => false;
 
   const cands: Cand[] = [];
   for (let idx = 0; idx < board.length; idx++) {
@@ -264,12 +264,7 @@ function buildTeamModel(state: DraftState, teamIndex: number, board: PoolPlayer[
       // The house pick is pure best-available (autopickChoose): no need or
       // depth adjustments, no run panic.
     } else if (isBaseball) {
-      const key = positionsOf(p).join("/");
-      let fills = fillsCache.get(key);
-      if (fills == null) {
-        fills = bbNeedTotal > 0 && baseballFillsStarter(bbElig!, slots, positionsOf(p));
-        fillsCache.set(key, fills);
-      }
+      const fills = fillsStarter(positionsOf(p));
       const have = counts.byPosition[p.position] ?? 0;
       const ded = slots[p.position] ?? 0;
       if (fills) {

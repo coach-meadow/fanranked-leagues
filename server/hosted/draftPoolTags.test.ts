@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTestDb } from "./testDb";
+import { countQueries, createTestDb } from "./testDb";
 import { draftPoolTags, draftTagFor, poolRowTags } from "./draftPoolTags";
 
 test("draftTagFor: IL from the live feed or the injury text; prospect only off an active MLB roster", () => {
@@ -72,4 +72,15 @@ test("draftTagFor: a college, high school or overseas player is tagged a prospec
 test("draftTagFor: every minor-league status code counts as in the minors (audit RO8)", () => {
   for (const code of ["OPT", "ASG", "DEV", "TAX", "RM", "MIN"]) assert.deepEqual(draftTagFor({ isProspect: false, level: "MLB" }, { code, description: code, il: false }), { onIl: false, prospect: true }, code);
   assert.deepEqual(draftTagFor({ isProspect: false, level: "MLB" }, { code: "DES", description: "Designated for Assignment", il: false }), { onIl: false, prospect: false });
+});
+
+test("draftPoolTags: a whole pool's tags are one query, however many players it lists", async () => {
+  const { client, db } = await createTestDb() as any;
+  await client.exec(`INSERT INTO players (id, name, team, injury_status, level) SELECT 'big-' || i, 'P' || i, 'NYY', CASE WHEN i % 10 = 0 THEN '10-Day IL' END, 'MLB' FROM generate_series(1, 2500) i`);
+  const ids = Array.from({ length: 2600 }, (_, i) => `big-${i + 1}`);
+  const n = countQueries(client);
+  const tags = await draftPoolTags(db, [...ids, ids[0], "it's {odd}, \"quoted\""], { live: null });
+  assert.equal(n.q, 1);
+  assert.equal(tags.size, 250);
+  assert.deepEqual(tags.get("big-2500"), { onIl: true, prospect: false });
 });

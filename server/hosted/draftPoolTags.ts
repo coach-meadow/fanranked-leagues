@@ -7,7 +7,7 @@
  * used at once; only a cold cache is raced against a short timeout, so it never holds up the room.
  */
 import { isMinorsLevel, isOutsideLevel } from "@shared/baseball/playerLevels";
-import { inArray } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { players } from "../../shared/models/players";
 import { getRosterStatuses, peekRosterStatuses, type PlayerStatus } from "./availability";
 import type { HostedDb } from "./core/db";
@@ -58,12 +58,9 @@ export async function draftPoolTags(db: HostedDb, ids: string[], opts: { live?: 
   const unique = Array.from(new Set(ids.filter(Boolean)));
   if (unique.length === 0) return out;
   const live = opts.live !== undefined ? opts.live : await liveStatuses();
-  const rows: any[] = [];
-  for (let i = 0; i < unique.length; i += 1000) {
-    const chunk = unique.slice(i, i + 1000);
-    rows.push(...await (db as any).select({ id: players.id, injuryStatus: players.injuryStatus, isProspect: players.isProspect, level: players.level, team: players.team, mlbamId: players.mlbamId })
-      .from(players).where(inArray(players.id, chunk)));
-  }
+  // The ids travel as one array, so a whole pool (14,500 players) is one query however long the list is.
+  const rows: any[] = await (db as any).select({ id: players.id, injuryStatus: players.injuryStatus, isProspect: players.isProspect, level: players.level, mlbamId: players.mlbamId })
+    .from(players).where(sql`${players.id} = any(${sql.param(unique)}::text[])`);
   for (const r of rows) {
     const mlbam = r.mlbamId != null && r.mlbamId !== "" ? Number(r.mlbamId) : null;
     const tag = draftTagFor(r, mlbam != null && live ? live.get(mlbam) ?? null : null);

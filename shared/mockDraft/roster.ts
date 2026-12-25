@@ -153,6 +153,20 @@ export function baseballFillsStarter(eligibility: string[][], slots: SlotCounts,
   return maxSeating([...eligibility, playerPositions], starters) > seated;
 }
 
+/**
+ * baseballFillsStarter for one roster, asked of many players: players who play the same positions share one answer, so
+ * a scan of the whole pool runs the matching once per position combination, not once per player.
+ */
+export function starterFiller(eligibility: string[][], slots: SlotCounts): (playerPositions: string[]) => boolean {
+  const answers = new Map<string, boolean>();
+  return (playerPositions) => {
+    const key = playerPositions.join("/");
+    let fills = answers.get(key);
+    if (fills == null) answers.set(key, (fills = baseballFillsStarter(eligibility, slots, playerPositions)));
+    return fills;
+  };
+}
+
 /** One seat in the room's My Team panel: its slot key and the roster index
  *  seated there (-1 = empty). */
 export interface LineupSeat { slot: string; player: number }

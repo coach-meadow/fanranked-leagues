@@ -14,7 +14,7 @@
  * at your next pick need the league's scoring; they join with that hookup, and nothing here models categories.
  */
 import { canPickPlayer, effectiveSlots, legalPositions, teamRoster } from "./engine";
-import { baseballFillsStarter, baseballLineup, rosterEligibility } from "./roster";
+import { baseballLineup, rosterEligibility, starterFiller } from "./roster";
 import { lastOfTier, type TierIndex } from "./tiers";
 import { positionsOf, type DraftState, type PoolPlayer, type SlotCounts } from "./types";
 import { ordinal } from "../hosted/ordinal";
@@ -106,7 +106,8 @@ export function bestOptions(x: BestOptionsInput): BestOption[] {
 
   // Best at a Need: a starting slot still open.
   if (baseball && hasStarters(slots)) {
-    const need = ranked.find((p) => !used.has(p.id) && baseballFillsStarter(elig, slots, positionsOf(p)));
+    const fillsStarter = starterFiller(elig, slots);
+    const need = ranked.find((p) => !used.has(p.id) && fillsStarter(positionsOf(p)));
     if (need) { const fills = fillsOf(need); take(option("need", need, fills ? `Fills ${fills}` : "Open Slot", null, tierLine(need) ? null : "Highest-ranked player for an open slot")); }
   }
 
