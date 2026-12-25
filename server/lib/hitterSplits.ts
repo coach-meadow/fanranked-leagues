@@ -298,7 +298,8 @@ export async function getHitterSplits(internalIds: string[]): Promise<Record<str
       }
       cache.set(keyOf(id), entry, DAY_KEYED_TTL_MS);
     }
-    for (const id of chunk) if (!cache.has(keyOf(id))) cache.set(keyOf(id), EMPTY, DAY_KEYED_TTL_MS);
+    // An answer without him is his "no splits" for the day; a failed call is not, so the next view asks again.
+    if (json) for (const id of chunk) if (!cache.has(keyOf(id))) cache.set(keyOf(id), EMPTY, DAY_KEYED_TTL_MS);
   }
 
   const segMap: SegMap = await getSegments(day, season).catch(() => new Map());

@@ -199,9 +199,16 @@ export async function syncMinorLeagueRosters(opts: RosterSyncOptions = {}): Prom
   // row that has no MLBAM id, his birth date is looked up first: it is the only thing that says whether he is that player.
   const outsideNames = new Set(rows.filter((r) => !r.mlbamId && (isOutsideSource(r.rosterSource) || isOutsideLevel(r.level))).map((r) => norm(r.name)));
   const undated = Array.from(rostered.values()).filter((p) => !p.birthDate && !byMlbam.has(String(p.mlbamId)) && outsideNames.has(norm(p.name)));
+  // No answer for him (the call failed): making a row now could make a second one of the same player, so he waits a night.
+  const unanswered = new Set<number>();
   if (undated.length) {
     const born = await hydratePeople(undated.map((p) => p.mlbamId), opts.fetchJson ?? defaultFetch);
-    for (const p of undated) p.birthDate = born.get(p.mlbamId)?.birthDate ?? null;
+    for (const p of undated) {
+      const found = born.get(p.mlbamId);
+      if (found) p.birthDate = found.birthDate;
+      else unanswered.add(p.mlbamId);
+    }
+    if (unanswered.size) log(`${season}: no birth date answer for ${unanswered.size} players who share a name with another row; left for the next run`);
   }
   for (const p of rostered.values()) {
     result.byLevel[p.level] = (result.byLevel[p.level] ?? 0) + 1;
@@ -209,7 +216,7 @@ export async function syncMinorLeagueRosters(opts: RosterSyncOptions = {}): Prom
     if (known) { refresh.push({ id: known.id, level: known.level === "MLB" ? "MLB" : p.level, org: p.org, mlbamId: p.mlbamId, birthDate: known.birthDate }); continue; }
     const cands = nameOnlyMatches(p, byName.get(norm(p.name)) ?? []);
     if (cands.length === 1) { backfill.push({ id: cands[0].id, mlbamId: p.mlbamId, level: p.level, org: p.org }); continue; }
-    if (cands.length > 1) { result.skipped += 1; continue; }
+    if (cands.length > 1 || unanswered.has(p.mlbamId)) { result.skipped += 1; continue; }
     create.push(p);
   }
   result.refreshed = refresh.length; result.idBackfilled = backfill.length; result.created = create.length;

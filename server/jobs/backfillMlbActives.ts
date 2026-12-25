@@ -119,7 +119,7 @@ export async function runBackfillMlbActives(opts: { apply: boolean; hittersOnly?
   // appear ONCE with a null mlbam id are linkable — ambiguous names (the two
   // Max Muncys) always get a fresh row instead of a guess.
   const unlinked: any = await db.execute(sql.raw(`
-    select id, name from players where mlbam_id is null and retired = false`));
+    select id, name from players where sport = 'baseball' and mlbam_id is null and retired = false`));
   const unlinkedByName = new Map<string, string[]>();
   for (const r of unlinked.rows as any[]) {
     const key = String(r.name).toLowerCase();

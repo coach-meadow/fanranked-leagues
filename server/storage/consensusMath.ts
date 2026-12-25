@@ -20,8 +20,13 @@
  * weekly redraft history, the dynasty move pill, Board Moves) is
  * ./consensusHistory.ts.
  */
+import type { SourceRanking } from "@shared/schema";
 import { twoWayPartnerId } from "@shared/baseball/twoWayPlayers";
 import { isSourceStale } from "@shared/constants/staleness";
+
+/** The rows that vote in a mode's consensus. A stale list stays in a player's breakdown, shown gray, and counts for nothing. */
+export const votingRankings = (rows: readonly SourceRanking[], mode: string, now: Date): SourceRanking[] =>
+  rows.filter((r) => !isSourceStale(r.source.lastChangedAt, now, mode));
 
 /** Winsorized mean of ranks, rounded for display. Undefined when empty.
  *  With fewer than 3 values there is nothing to clamp against, so it falls
