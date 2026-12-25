@@ -369,21 +369,6 @@ export function RunwayCol({ b, cap, h, on, values, label, room, plain }: { b: Fo
 // ── Contract blocks ──────────────────────────────────────────────────────────
 
 export type BlkKind = "sal" | "min" | "tgt" | "dead" | "ret";
-const BLK: Record<BlkKind, string> = {
-  sal: "bg-secondary text-white",
-  /** Counts nothing against the cap this season (a rookie deal in a Minors spot): an outline. */
-  min: "bg-background text-secondary shadow-[inset_0_0_0_1px_hsl(var(--secondary))] dark:text-foreground",
-  tgt: "bg-[#e9f2e4] text-[#2f6316] shadow-[inset_0_0_0_1px_hsl(var(--primary))] dark:bg-primary/15 dark:text-primary",
-  dead: "bg-[#c9463d] text-white",
-  ret: "bg-[#e3a13a] text-[#132339]",
-};
-
-/** One season of a deal as a block; the first and last seasons round their outer corners, so a deal reads as one bar. */
-export function Blk({ kind, st, en, children }: { kind: BlkKind | null; st?: boolean; en?: boolean; children?: ReactNode }) {
-  if (!kind) return <span className="block h-[22px]" />;
-  return <span className={cn("block h-[22px] text-center text-[11.5px] font-semibold leading-[22px]", BLK[kind], st && "ml-[5px] rounded-l-[4px]", en && "mr-[5px] rounded-r-[4px]")}>{children}</span>;
-}
-
 export interface BlockCell { season: number; kind: BlkKind | null; st: boolean; en: boolean; hit: number | null; value: number | null; dead: boolean }
 
 /** A contract's seasons as blocks. A what-if marks a cut's dead money; a target is green. */
@@ -402,21 +387,6 @@ export function contractBlocks(c: FoContract): BlockCell[] {
 /** Dead money or retained salary by season, each season its own block. */
 export function chargeBlocks(ch: FoCharge, seasons: readonly number[]): BlockCell[] {
   return seasons.map((season, i) => { const n = ch.bySeason[i] ?? 0; return { season, kind: n ? (ch.kind === "dead" ? "dead" : "ret") : null, st: true, en: true, hit: n || null, value: null, dead: ch.kind === "dead" }; });
-}
-
-/** A row's season cells as blocks: the cap hit in each block, a line under it when `sub` gives one, and the picked
- *  season's column (`on`) tinted for the whole height of the row. */
-export function SeasonBlocks({ cells, f, on, sub }: { cells: BlockCell[]; f: FoFmt; on?: number; sub?: (c: BlockCell) => ReactNode }) {
-  return (
-    <>
-      {cells.map((c, i) => (
-        <Cell key={c.season} c sep={i === 0} className={cn("flex flex-col justify-center self-stretch px-0", i === on && "bg-primary/[0.09]")}>
-          <Blk kind={c.kind} st={c.st} en={c.en}>{c.kind ? f.usd(c.hit) : null}</Blk>
-          {c.kind && sub && <Sub>{sub(c)}</Sub>}
-        </Cell>
-      ))}
-    </>
-  );
 }
 
 /** The type every Front Office page sets. */

@@ -289,9 +289,6 @@ export function DropButton({ label = "Drop", picked = false, tomorrow = false, s
   );
 }
 
-/** The short "eff." line for a drop that waits: the weekly lock's day ("eff. Sep 28"), else tomorrow. */
-export const dropWhenSub = (effectiveOn: string | null | undefined): string => (effectiveOn ? `eff. ${effectiveOn.replace(/^\w+, /, "")}` : "eff. tmrw");
-
 /**
  * Who goes, while an add waits on a drop. The desktop table picks with the same red dash as its standing drop, solid once picked; the phone row (`wide`)
  * keeps its Drop button, a thumb's width.

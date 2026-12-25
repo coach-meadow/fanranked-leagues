@@ -34,9 +34,6 @@ export function cardHeadLine(o: { positions: readonly string[]; age: number | nu
   return [o.positions.join(", "), ageText(o.age), o.status, owner].filter(Boolean).join(" · ");
 }
 
-/** Stats by Range on the Overview: the lead column and four more, then Value (the rest is on the Stats view). */
-export const RANGE_COLS: Record<"H" | "P", string[]> = { H: ["HAB", "HR", "RBI", "AVG", "OBP"], P: ["IP", "W", "K_P", "ERA", "WHIP"] };
-
 /** The Overview's ranges: the spans with a value, without the per-game row (it is on the Stats view). */
 export function cardRanges<T extends { key: string; value?: number | null }>(ranges: readonly T[]): T[] {
   return ranges.filter((r) => r.key !== "pergame" && r.value != null);

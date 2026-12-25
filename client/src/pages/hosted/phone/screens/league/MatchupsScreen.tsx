@@ -19,7 +19,6 @@ import { finalStatusLabel } from "@shared/hosted/commishOverrides";
 import { playoffRoundName, sideWon, scoreText } from "@shared/hosted/bracket";
 import { bracketGroups, bracketIntro, bracketPlaceLine, bracketStatusLine } from "../../../fun/bracketView";
 import { dayCategoryRows, dayGamesLine } from "@shared/hosted/teamDayTotals";
-import { NO_SCHEDULE_LINE } from "@shared/hosted/seasonSchedule";
 import { useQuery } from "@tanstack/react-query";
 import { etToday, fmtDay, fmtPts, fmtRecord, fmtStat, posList } from "../../../fun/AppShell";
 import { playoffRoundLabel } from "../../../fun/numbers";
@@ -416,6 +415,3 @@ function BoxTable({ title, cols, rows, total, pitcher, sctx }: { title: string; 
     </>
   );
 }
-
-/** A quiet line for a league without matchups (roto, season points), where the tab is not offered but a link lands. */
-export const NoMatchups = () => <HostedRoot><div className="body"><QuietLine>{NO_SCHEDULE_LINE}</QuietLine></div></HostedRoot>;

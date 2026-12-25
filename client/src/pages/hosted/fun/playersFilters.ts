@@ -74,8 +74,6 @@ export const RANGE_ITEMS: { key: Range; label: string; cap: string | null }[] = 
   { key: "proj", label: "Projected", cap: "proj" },
   { key: "post", label: "Postseason", cap: null },
 ];
-/** The range the server computes; Season is the default line and Postseason is already in the payload. */
-export const serverRange = (r: Range): string | null => (r === "l30" || r === "l14" || r === "l7" || r === "proj" ? r : null);
 
 export function defaultFilters(slot: Slot): Filters {
   return { slot, pos: "", show: "avail", level: "mlb", range: "season", team: "", hideIl: false, hideDtd: false, ageMax: null, gamesMin: 0, startsMin: 0, playingToday: false, rosMin: null, rosMax: null, conds: [], sort: null };

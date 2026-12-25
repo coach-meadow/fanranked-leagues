@@ -35,7 +35,6 @@ export function hasUnread(messages: ChatMsgLite[], seenAt: number, myUserId: str
 
 /** The phone bottom bar's More item covers the three tabs that live in its sheet. */
 export const MORE_TABS = ["chat", "rules", "settings"] as const;
-export type MoreTab = (typeof MORE_TABS)[number];
 /** The bottom bar key a tab lights up; `moreTabs` is the format's own list of tabs parked in the More sheet. */
 export function bottomKeyFor(tab: string, moreTabs: readonly string[] = MORE_TABS): string {
   return moreTabs.includes(tab) ? "more" : tab;

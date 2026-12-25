@@ -290,14 +290,6 @@ export function DeskControls({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-6 pt-2.5">{children}</div>;
 }
 
-export function PeriodTabs<T extends string>({ items, active, onChange }: { items: { key: T; label: string }[]; active: T; onChange?: (k: T) => void }) {
-  return (
-    <div className="flex gap-[18px] border-t border-border/70 bg-card px-6 py-[9px] text-[13px]">
-      {items.map((t) => <button key={t.key} type="button" onClick={() => onChange?.(t.key)} className={t.key === active ? "font-bold text-foreground" : "font-medium text-muted-foreground"}>{t.label}</button>)}
-    </div>
-  );
-}
-
 export function ActionRow({ left, right }: { left?: ReactNode; right?: ReactNode }) {
   return <div className="flex items-center justify-between px-6 py-3.5"><div className="flex gap-2">{left}</div><div className="flex gap-2">{right}</div></div>;
 }

@@ -3,7 +3,7 @@
  * season earned, next season's keeper cost with the raise, Frank's next season, the surplus), the Cost vs Value chart
  * for the next four seasons (Frank's value with his 25th to 75th percentile band, the keeper cost), and the table under
  * it. Every number and word comes from GET /keeper-outlook?player= (shared/hosted/keeperOutlook.ts); this file only
- * lays them out. The chart follows ProjectionConeChart's recharts conventions; its two colors are the --keeper-cost
+ * lays them out. The chart's two colors are the --keeper-cost
  * and --keeper-value tokens (index.css, validated light and dark).
  */
 import { useQuery } from "@tanstack/react-query";

@@ -95,7 +95,7 @@ import { payoutRows, payoutsLine } from "@shared/hosted/payouts";
 import { leagueLockHint, dailyChangesHint, startsMaxHint, IL_QUALIFIES_HINT, SHORT_PERIOD_NO_MINIMUM } from "@shared/hosted/rulesHints";
 import type { RulesPart } from "../RulesEditor";
 import {
-  type WizardState, type StepKey, type WizardAdvanced, type WizardProblem, STEP_LABEL, stepsFor, settle, stepStandard, withFanRankedStandard,
+  type WizardState, type StepKey, type WizardAdvanced, STEP_LABEL, stepsFor, settle, stepStandard, withFanRankedStandard,
   createBody, pointsCardWeights, leagueTypeLabel, scoringResetAsk, scoringForFormat, scoringStepCards, standardScoringShown, guillotineIpLine, guillotineLine, directionNotes,
   wizardTeamRange, teamRangeHint, seasonYearOptions, seasonUnderWay, wizardPlayoffs, wizardPlanFrom, wizardSideOptions, withPlayoffSides, wizardOpponents, medianGameOffered, medianGameHint, oddTeamsLine, buildScheduleHint, seasonStepSub,
   wizardCustomSlots, wizardSpotTotals, customSlotsHint, rosterRuleParts, rulesOf, autoStartApplies, isDraftAndHold,
@@ -215,8 +215,6 @@ const helpLabel = (k: SettingsHelpKey) => SETTINGS_HELP[k].label;
 // ── Patches the rows share ───────────────────────────────────────────────────
 
 const advPatch = (s: WizardState, patch: Partial<WizardAdvanced>): Partial<WizardState> => ({ adv: { ...(s.adv ?? {}), ...patch } });
-/** The rules as the league gets them with one change, saved whole as the rules editor saves them. */
-export const rulesPatch = (s: WizardState, change: (r: LeagueRules) => LeagueRules): Partial<WizardState> => advPatch(s, { rules: change(resolveRules(rulesOf(s))) });
 const waiversNow = (s: WizardState): WaiverSettings => resolveWaiverSettings({ waivers: waiversOf(s) }, "dynasty");
 const waiverPatch = (s: WizardState, patch: Partial<WaiverSettings>): Partial<WizardState> => withAdvancedWaivers(s, { ...waiversNow(s), ...patch });
 const tradeLimit = (s: WizardState, patch: NonNullable<WizardAdvanced["trades"]>): Partial<WizardState> => advPatch(s, { trades: { ...(s.adv?.trades ?? {}), ...patch } });
@@ -1317,6 +1315,3 @@ export function reviewLines(s: WizardState, ctx: RowContext = {}): ReviewLine[] 
     tag: g.step === "basics" ? "" : g.changed ? `${g.changed} changed from Standard` : "Standard",
   }));
 }
-
-/** The problems filed on a step, for its red box, its sheet section and the step list. */
-export const problemsOn = (problems: readonly WizardProblem[], step: StepKey): WizardProblem[] => problems.filter((p) => p.step === step);

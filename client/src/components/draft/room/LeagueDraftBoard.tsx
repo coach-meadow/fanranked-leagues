@@ -128,15 +128,6 @@ export function lookOf(c: BoardCell, color: BoardColor, sport: "baseball" | "foo
   return { cls: "bg-background", pick: FAINT, name: FAINT, meta: SUB };
 }
 
-/**
- * A cell's type at big-screen size (the TV board, by its fit): each line's font size and the cell's padding in stage
- * px. `dense` puts the position and club on the pick line so a short row holds both name lines; `via` adds who made a
- * traded pick under it (the room has the cell's hover text for that, a TV has none). Absent: the room's own sizes.
- */
-export interface BoardCellType { pad: number; pick: number; first: number; name: number; meta: number; dense: boolean; via: boolean }
-
-const sized = (px: number | undefined): CSSProperties | undefined => (px == null ? undefined : { fontSize: px });
-
 /** A chip's faint edge, and the green ring on your picks (outside the chip, inside the cell's 3px of space). */
 const CHIP_EDGE = "ring-1 ring-inset ring-black/[.07] dark:ring-white/10";
 const CHIP_PLAIN_EDGE = "ring-1 ring-inset ring-border";
@@ -206,41 +197,6 @@ function ChipBody({ c, look, color, sport, scale, nowLabel, clockLeft, trade }: 
           <ArrowLeftRight className={`h-3 w-3 shrink-0 ${TRADE_MARK}`} aria-hidden data-testid={`board-trade-mark-${c.overall}`} />
         </div>
       ) : <div className={`mt-auto whitespace-nowrap text-[10.5px] font-semibold tabular-nums ${look.pick}`} style={s(10.5)} data-testid={`board-pick-${c.overall}`}>{pickText}</div>}
-    </div>
-  );
-}
-
-/** The TV board's cell: the pick number, the first name over the last, then the position and club (or the cell's note),
- *  at the sizes the TV hands in as `type`. The room draws ChipBody. */
-export function CellBody({ c, look, color, sport, fit, nowLabel, clockLeft, trade = false, type }: { c: BoardCell; look: CellLook; color: BoardColor; sport: "baseball" | "football"; fit: boolean; nowLabel: string; clockLeft?: ReactNode; trade?: boolean; type?: BoardCellType }) {
-  const wrap = fit ? "break-words" : "whitespace-nowrap";
-  const p = c.player;
-  const name = cellName(c, nowLabel);
-  const badge = type ? { fontSize: type.meta, padding: `${Math.max(1, Math.round(type.meta / 8))}px ${Math.round(type.meta / 3)}px` } : undefined;
-  const meta: ReactNode = p ? (
-    <>
-      <span className="font-semibold">{p.pos}</span>
-      {p.team && (color === "club" ? <span>· {p.team}</span> : <TeamBadge team={p.team} sport={sport} size={badge} />)}
-    </>
-  ) : c.kind === "clock" && clockLeft ? clockLeft : c.note;
-  const metaLine = meta ? <div className={`flex flex-wrap items-center gap-1 text-[11px] ${look.meta}`} style={sized(type?.meta)} data-testid={`board-meta-${c.overall}`}>{meta}</div> : null;
-  // A keeper's pick line says so: "1.01 · Kept", or "3.01 · Kept · Moved Up" when a traded pick moved him.
-  const pickText = pickLine(c.pick, p);
-  const pickRow = trade ? (
-    <div className={`flex items-center justify-between gap-1 text-[10.5px] font-semibold tabular-nums ${look.pick}`}>
-      <span><span className="sr-only">Trade pick </span>{c.pick}</span>
-      <ArrowLeftRight className={`h-3 w-3 shrink-0 ${TRADE_MARK}`} aria-hidden data-testid={`board-trade-mark-${c.overall}`} />
-    </div>
-  ) : <div className={`${wrap} text-[10.5px] font-semibold tabular-nums ${look.pick}`} style={sized(type?.pick)} data-testid={`board-pick-${c.overall}`}>{pickText}</div>;
-  // Dense: a player's position and club ride on the pick line; a note (an open pick's trade line) keeps its own.
-  const top = !!type?.dense && !!p;
-  return (
-    <div className="flex min-h-[64px] flex-col gap-0.5 px-[7px] pb-1.5 pt-[7px]" style={type ? { minHeight: 0, padding: type.pad } : undefined}>
-      {top ? <div className="flex flex-wrap items-center justify-between gap-x-1">{pickRow}{metaLine}</div> : pickRow}
-      {p?.first && <div className={`text-[11px] leading-[1.2] ${wrap}`} style={sized(type?.first)}>{p.first}</div>}
-      {name && <div className={`text-[13px] font-bold leading-[1.15] ${wrap} ${look.name}`} style={sized(type?.name)} data-testid={`board-name-${c.overall}`}>{name}</div>}
-      {!top && metaLine}
-      {p && c.note && type?.via && <div className={`text-[11px] leading-[1.2] ${wrap} ${look.meta}`} style={sized(type.meta)} data-testid={`board-via-${c.overall}`}>{c.note}</div>}
     </div>
   );
 }

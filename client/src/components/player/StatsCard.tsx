@@ -1,5 +1,5 @@
 /**
- * MLB Stats — dense mono tables in the redesign style (projections: ProjectionsCard.tsx).
+ * MLB Stats — dense mono tables in the redesign style.
  * Stats: the stat sets (Standard / Advanced / Statcast / Minors) as underline
  * tabs at the top of the card, with no title row; per-season rows oldest first with the latest season
  * highlighted, and a career total row with a heavy top rule on the sets that

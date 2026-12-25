@@ -930,5 +930,3 @@ function AddsForm({ team, fname, seasonYear, left, onAdd }: { team: string; fnam
     </div>
   );
 }
-
-export const useTableInit = (init: TradeInit) => useMemo(() => init, [init]);

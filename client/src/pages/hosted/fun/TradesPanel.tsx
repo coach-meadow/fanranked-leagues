@@ -117,9 +117,6 @@ export function useTradesPanel(ctx: PanelCtx) {
 }
 export type TradesPanelState = ReturnType<typeof useTradesPanel>;
 
-/** One move on a trade, as a sheet or the trade page asks for it. */
-export type TradeCardAct = { key: string; label: string; variant: "primary" | "outline" | "ghost"; run: () => unknown };
-
 /**
  * A trade as the Trade Market lists it: its state from
  * tradeView.ts (the one mapping from a trade to the words the flow shows), the chip, the When clock (red only in its
