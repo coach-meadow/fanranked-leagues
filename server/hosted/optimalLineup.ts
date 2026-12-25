@@ -142,39 +142,61 @@ async function dailyLines(db: HostedDb, league: any, franchiseIds: string[], day
   };
 }
 
-const SEASON_TTL_MS = 10 * 60_000;
-const seasonCache = new Map<string, { at: number; rows: SeasonOptimalRow[] }>();
-export function resetOptimalCache() { seasonCache.clear(); seasonInFlight.clear(); }
-/** Forget one league's remembered bench and grade reads (every key starts with the league id): the demo advance. */
-export function forgetLeagueOptimal(leagueId: string) {
-  const prefix = `${leagueId}|`;
-  for (const k of Array.from(seasonCache.keys())) if (k.startsWith(prefix)) seasonCache.delete(k);
-  for (const k of Array.from(gradeCache.keys())) if (k.startsWith(prefix)) gradeCache.delete(k);
+/** A season read is worked out again after this. Finished days change only with a stat correction. */
+const HOLD_TTL_MS = 10 * 60_000;
+/** Past that and up to this age the last answer still serves, and one new one is worked out behind it. */
+export const HOLD_STALE_MS = 60 * 60_000;
+
+/**
+ * One season-long read held per key (every key starts with the league id): the bench points column and Lineup Grade,
+ * each seconds of work for every team's best lineup on every day of the season. Concurrent misses share one compute. A
+ * sample league's answer is held for hours: it is frozen, so only a write to it (onLeagueBump) changes it. Kept here and
+ * not in cachedLeagueRead, where a write anywhere on the site would drop every sample's answer.
+ */
+export function seasonHold<T>() {
+  const held = new Map<string, { at: number; frozen: boolean; value: T }>();
+  const running = new Map<string, Promise<T>>();
+  const forget = (leagueId: string, onlyFrozen = false) => {
+    for (const [k, h] of Array.from(held.entries())) if (k.startsWith(`${leagueId}|`) && (h.frozen || !onlyFrozen)) held.delete(k);
+  };
+  onLeagueBump((id) => { if (id) forget(id, true); });
+  return {
+    forget,
+    reset() { held.clear(); running.clear(); },
+    read(league: any, key: string, compute: () => Promise<T>): Promise<T> {
+      const start = (): Promise<T> => {
+        const pending = running.get(key);
+        if (pending) return pending;
+        const version = leagueVersion(league.id);
+        const run = compute()
+          // A write while it was worked out: kept no longer than any league's.
+          .then((value) => { held.set(key, { at: Date.now(), frozen: isSample(league) && leagueVersion(league.id) === version, value }); return value; })
+          .finally(() => { if (running.get(key) === run) running.delete(key); });
+        running.set(key, run);
+        return run;
+      };
+      const hit = held.get(key);
+      const age = hit ? Date.now() - hit.at : Infinity;
+      if (!hit || age >= (hit.frozen ? SAMPLE_TTL_MS : HOLD_STALE_MS)) return start();
+      if (!hit.frozen && age >= HOLD_TTL_MS) start().catch((err) => console.error("[optimal-lineup] refresh failed:", err));
+      return Promise.resolve(hit.value);
+    },
+  };
 }
+
+const seasonRows = seasonHold<SeasonOptimalRow[]>();
+export function resetOptimalCache() { seasonRows.reset(); }
+/** Forget one league's remembered bench and grade reads: the demo advance. */
+export function forgetLeagueOptimal(leagueId: string) { seasonRows.forget(leagueId); grades.forget(leagueId); }
 
 export interface SeasonOptimalRow extends OptimalSide { franchiseId: string }
 
-/**
- * Season to date for every team: the regular-season weeks' days through today. Remembered for ten
- * minutes per league, so the standings column costs one computation per window.
- */
+/** Season to date for every team: the regular-season weeks' days through today. Held per league (seasonHold). */
 export async function seasonOptimal(db: HostedDb, league: any, franchiseIds: string[], nowMs = clockNow()): Promise<SeasonOptimalRow[] | null> {
   if (!optimalApplies(league)) return null;
-  const key = `${league.id}|${exclusionKey(leagueScoringRead(league))}|${JSON.stringify(league.settings?.scoring?.weights ?? null)}`;
-  const hit = seasonCache.get(key);
-  if (hit && Date.now() - hit.at < SEASON_TTL_MS) return hit.rows;
-  // A cold cache hit by several managers at once computes once.
-  const flightKey = `${key}|${franchiseIds.join(",")}`;
-  const pending = seasonInFlight.get(flightKey);
-  if (pending) return pending;
-  const run = computeSeasonOptimal(db, league, franchiseIds, nowMs)
-    .then((rows) => { seasonCache.set(key, { at: Date.now(), rows }); return rows; })
-    .finally(() => seasonInFlight.delete(flightKey));
-  seasonInFlight.set(flightKey, run);
-  return run;
+  const key = `${league.id}|${exclusionKey(leagueScoringRead(league))}|${JSON.stringify(league.settings?.scoring?.weights ?? null)}|${franchiseIds.join(",")}`;
+  return seasonRows.read(league, key, () => computeSeasonOptimal(db, league, franchiseIds, nowMs));
 }
-
-const seasonInFlight = new Map<string, Promise<SeasonOptimalRow[]>>();
 
 async function computeSeasonOptimal(db: HostedDb, league: any, franchiseIds: string[], nowMs: number): Promise<SeasonOptimalRow[]> {
   const hasRound = await columnExists(db, "hosted_matchups", "playoff_round");
@@ -255,43 +277,19 @@ export interface LeagueLineupGrades {
   misses: Record<string, LineupGradeMiss | null>;
 }
 
-const GRADE_TTL_MS = 10 * 60_000;
-const gradeCache = new Map<string, { at: number; ttlMs: number; out: LeagueLineupGrades }>();
-/** The sample leagues with a grade held for hours: a write to one drops it. */
-const sampleGrades = new Set<string>();
-onLeagueBump((id) => {
-  if (id && sampleGrades.delete(id)) for (const k of Array.from(gradeCache.keys())) if (k.startsWith(`${id}|`)) gradeCache.delete(k);
-});
-const gradeInFlight = new Map<string, Promise<LeagueLineupGrades>>();
-export function resetLineupGradeCache() { gradeCache.clear(); gradeInFlight.clear(); sampleGrades.clear(); }
+const grades = seasonHold<LeagueLineupGrades>();
+export function resetLineupGradeCache() { grades.reset(); }
 
 /**
  * Every team's Lineup Grade over the season's finished days: season efficiency and rank, last finished week's
  * efficiency day by day, and that week's biggest miss; in head-to-head, what the bench cost each finished week.
- * Remembered for ten minutes per league (finished days change only with a stat correction), a sample league's for hours:
- * it is frozen, so only a write to it (onLeagueBump) changes it. Kept here and not in cachedLeagueRead, where a write
- * anywhere on the site would drop every sample's grade and have it worked out again. Null where it does not apply.
+ * Held per league (seasonHold). Null where it does not apply.
  */
 export async function leagueLineupGrades(db: HostedDb, league: any, franchiseIds: string[], nowMs = clockNow()): Promise<LeagueLineupGrades | null> {
   if (!lineupGradeApplies(league) || franchiseIds.length === 0) return null;
   const today = etDate(nowMs);
   const key = `${league.id}|${today}|${franchiseIds.join(",")}|${JSON.stringify(league.settings?.scoring ?? null)}|${JSON.stringify(league.settings?.rules ?? null)}`;
-  const hit = gradeCache.get(key);
-  if (hit && Date.now() - hit.at < hit.ttlMs) return hit.out;
-  const pending = gradeInFlight.get(key);
-  if (pending) return pending;
-  const version = leagueVersion(league.id);
-  const run = computeLineupGrades(db, league, franchiseIds, today)
-    .then((out) => {
-      // A write while it was worked out: kept no longer than any league's.
-      const frozen = isSample(league) && leagueVersion(league.id) === version;
-      if (frozen) sampleGrades.add(league.id);
-      gradeCache.set(key, { at: Date.now(), ttlMs: frozen ? SAMPLE_TTL_MS : GRADE_TTL_MS, out });
-      return out;
-    })
-    .finally(() => gradeInFlight.delete(key));
-  gradeInFlight.set(key, run);
-  return run;
+  return grades.read(league, key, () => computeLineupGrades(db, league, franchiseIds, today));
 }
 
 interface GradeWindow { week: number; startsOn: string; endsOn: string; opponents: Map<string, string[]> }
