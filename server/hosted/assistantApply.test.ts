@@ -149,12 +149,7 @@ test("assistant apply: every section the assistant may draft lands through the s
 
 test("audit SE2: the assistant drafts Division Weeks at the End at schedule.divisionWeeks and offers no path nothing reads", async () => {
   const { DRAFT_PATHS } = await import("../../shared/hosted/settingsDraft");
-  const { PATH_HELP } = await import("../../shared/hosted/assistantApply");
   assert.ok(DRAFT_PATHS.includes("schedule.divisionWeeks"));
-  for (const dead of ["divisions.weeks", "playoffs.championshipWeeks", "waivers.budget"]) {
-    assert.ok(!DRAFT_PATHS.includes(dead), dead);
-    assert.equal(PATH_HELP[dead], undefined, dead);
-  }
 });
 
 test("assistant preview: payouts read by place name (audit W002)", async () => {

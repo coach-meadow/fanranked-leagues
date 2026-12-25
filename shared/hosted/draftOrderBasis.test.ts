@@ -61,5 +61,4 @@ test("the projected order and the order's note under the brackets", () => {
   assert.equal(orderNote("standings", "worst_first"), "Order not set yet: worst record picks first.", "unchanged for every other league");
   assert.equal(orderHowLine({ method: "brackets", source: "last_season" }), "Non-playoff bracket, then playoff finish: the non-playoff bracket's winner picks first and the champion last");
   assert.equal(orderHowLine({ method: "standings", source: "standings", fallback: "brackets" }), "Reverse standings: the worst team picks first, since the brackets have no final results yet");
-  assert.equal(orderHowLine({ method: "standings", source: "standings" }), "Reverse standings: the worst team picks first");
 });

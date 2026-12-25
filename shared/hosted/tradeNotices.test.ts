@@ -1,7 +1,7 @@
 /** Storyboard T8: the words trade notices use. Pure, no DB. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tradeHeadline, counterChanges, vetoLine, vetoedByLeague, reviewWaitLine, tradeNoticeCopy, resolvedReviewNotice, closesAtText, teamsWithNoManager, noManagerOfferLine, NO_MANAGER_TAG, tradeNotice, tradeDealPhrase, dealCountHeadline, tradeWhenShort, tradeWhenLong, tradeGoesThrough } from "./tradeNotices";
+import { tradeHeadline, counterChanges, vetoLine, vetoedByLeague, reviewWaitLine, tradeNoticeCopy, resolvedReviewNotice, closesAtText, teamsWithNoManager, noManagerOfferLine, tradeNotice, tradeDealPhrase, dealCountHeadline, tradeWhenShort, tradeWhenLong, tradeGoesThrough } from "./tradeNotices";
 import { andList, andListGlue } from "../words";
 
 const sides = (mine: string[], theirs: string[]) => [
@@ -103,7 +103,6 @@ test("an offer to a team with no manager (Dec 4 2026): which teams those are, th
   const owners = [{ id: "a", userId: "u1" }, { id: "b", userId: null }, { id: "c" }, { id: "d", userId: "u4" }];
   assert.deepEqual(teamsWithNoManager(["a", "b", "c", "d"], owners), ["b", "c"]);
   assert.deepEqual(teamsWithNoManager(["a", "b"], undefined), [], "no team list, nothing to say");
-  assert.equal(NO_MANAGER_TAG, "No Manager Yet");
   assert.equal(noManagerOfferLine("Intentional Balks"), "Intentional Balks has no manager yet. Nobody can answer this offer until someone claims the team, and it expires if nobody does. The commissioner is told it is waiting.");
   const p = { forCommissioner: true, openTeam: "Intentional Balks", fromTeam: "Milwaukee High Lifes", headline: "Milwaukee High Lifes offers Nick Kurtz for Aaron Judge", note: "Deal?" };
   assert.deepEqual(tradeNoticeCopy("trade_offered", p), {

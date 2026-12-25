@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createTestDb } from "../testDb";
 import { hostedLeagues } from "../../../shared/models/hostedLeagues";
 import { DEFAULT_EMAIL, deliveryFor, draftScheduledEmailsByDefault, emailWanted, prefsOf, setPrefs } from "./notifyPrefs";
-import { FULL_SEASON_EMAIL, NOTIFY_NOTES, defaultPrefsFor, emailNoteFor, emailRowsFor } from "../../../shared/hosted/notifyDefaults";
+import { FULL_SEASON_EMAIL, NOTIFY_NOTES, defaultPrefsFor, emailNoteFor } from "../../../shared/hosted/notifyDefaults";
 
 const ON = ["trade_offered", "trade_vote_open", "trade_expiring", "trade_executed", "draft_scheduled", "draft_started", "draft_complete", "keeper_reminder", "keepers_locked"];
 // The clock notices sit under Draft Room but never email at all (notifySender NO_EMAIL_TYPES), so they are not listed here.
@@ -34,9 +34,4 @@ test("a saved switch wins over the default, either way", () => {
   const partial = prefsOf({ notifyPrefs: { bob: { email: { trades: false } } } }, "bob", "dynasty");
   assert.equal(emailWanted(partial, "trade_offered"), false);
   assert.equal(emailWanted(partial, "draft_scheduled"), true);
-});
-
-test("the email switches' words say what a full-season league starts with", () => {
-  assert.match(emailNoteFor("dynasty"), /^Draft Room and Trades emails start on/);
-  assert.match(emailRowsFor("dynasty").find((r) => r.key === "draft")!.hint, /keeper deadline, keepers locked$/);
 });

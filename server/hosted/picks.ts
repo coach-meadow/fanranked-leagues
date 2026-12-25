@@ -4,7 +4,7 @@
  * trades can move them; the commissioner generates them for the seasons
  * ahead, and cash owed between teams is read off executed trades.
  */
-import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { hostedDraftPicks, hostedFranchises, hostedLeagues, hostedLeagueAudit } from "../../shared/models/hostedLeagues";
 import { hostedTrades } from "../../shared/models/hostedTransactions";
 import { hostedDraftPicksV2 } from "../../shared/models/hostedDraftPicksV2";
@@ -34,18 +34,18 @@ export async function writeSlotNumbers(tx: HostedDb, draft: { leagueId: string; 
   if (!(await picksV2On(tx))) return 0;
   const order = draft.draftOrder as string[];
   if (!order?.length) return 0;
-  let written = 0;
+  const slots: { round: number; original: string; slot: number }[] = [];
   for (let round = 1; round <= Number(draft.rounds); round++) {
     for (let slot = 1; slot <= order.length; slot++) {
-      const pickNo = (round - 1) * order.length + slot;
-      const original = franchiseForDraftPick(pickNo, draft);
-      const rows = await tx.update(hostedDraftPicksV2).set({ slotNo: slot })
-        .where(and(eq(hostedDraftPicksV2.leagueId, draft.leagueId), eq(hostedDraftPicksV2.season, season), eq(hostedDraftPicksV2.round, round), eq(hostedDraftPicksV2.originalFranchiseId, original)))
-        .returning({ id: hostedDraftPicksV2.id });
-      written += rows.length;
+      slots.push({ round, original: franchiseForDraftPick((round - 1) * order.length + slot, draft), slot });
     }
   }
-  return written;
+  // One statement for the whole board: a 12-team, 25-round draft is 300 picks.
+  const rows = await tx.update(hostedDraftPicksV2).set({ slotNo: sql`s.slot` })
+    .from(sql`jsonb_to_recordset(${JSON.stringify(slots)}::jsonb) as s(round int, original uuid, slot int)`)
+    .where(and(eq(hostedDraftPicksV2.leagueId, draft.leagueId), eq(hostedDraftPicksV2.season, season), sql`${hostedDraftPicksV2.round} = s.round`, sql`${hostedDraftPicksV2.originalFranchiseId} = s.original`))
+    .returning({ id: hostedDraftPicksV2.id });
+  return rows.length;
 }
 
 /**

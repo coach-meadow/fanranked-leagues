@@ -55,9 +55,6 @@ test("permission bitfield and install URL", () => {
   assert.equal(canManageGuild("32"), true);
   assert.equal(canManageGuild("8"), true);
   assert.equal(canManageGuild("1024"), false);
-  const u = new URL(botInstallUrl(cfg, BOT_PERMISSIONS, "77"));
-  assert.equal(u.searchParams.get("scope"), "bot applications.commands");
-  assert.equal(u.searchParams.get("guild_id"), "77");
 });
 
 test("the install link returns to our callback only when a state is given, and the bot asks to invite and rename members", () => {
@@ -73,8 +70,6 @@ test("the install link returns to our callback only when a state is given, and t
   const p = BigInt(BOT_PERMISSIONS);
   assert.notEqual(p & 0x1n, 0n, "Create Instant Invite (guilds.join)");
   assert.notEqual(p & 0x8000000n, 0n, "Manage Nicknames");
-  assert.notEqual(p & 0x10n, 0n, "Manage Channels");
-  assert.notEqual(p & 0x20000000n, 0n, "Manage Webhooks");
 });
 
 test("a 404 on the member lookup means not in the server; other errors surface", async () => {

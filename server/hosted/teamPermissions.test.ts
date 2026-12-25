@@ -152,7 +152,7 @@ test("adds and drops inside the engine (Discord /claim) and at claim submit; the
   await assert.rejects(dynastyRosterMove(db, fresh, { id: fA.id, name: fA.name }, "u1", { add: null, drop: "a1" }, { byCommissioner: false }), moveOff(/drops/));
   await assert.rejects(submitWaiverClaim(db, { leagueId: league.id, franchiseId: fA.id, playerId: "fa-2", bid: 0, processAfterMs: MIDSEASON }), moveOff(/adds and claims/));
   // The commissioner working on the team (Edit a Roster, a claim for it) is not held.
-  await dynastyRosterMove(db, fresh, { id: fA.id, name: fA.name }, "commish", { add: null, drop: "a1" }, { byCommissioner: true }).catch((e: DraftEngineError) => assert.notEqual(e.code, "move_off"));
+  await dynastyRosterMove(db, fresh, { id: fA.id, name: fA.name }, "commish", { add: null, drop: "a1" }, { byCommissioner: true });
   const byCommish = await submitWaiverClaim(db, { leagueId: league.id, franchiseId: fA.id, playerId: "fa-3", bid: 0, processAfterMs: MIDSEASON, byCommissioner: true });
   assert.ok(byCommish.id);
 });

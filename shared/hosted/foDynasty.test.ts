@@ -114,7 +114,7 @@ test("the picks a team holds, the league's totals, the tiles and the charts", ()
   assert.deepEqual([page.league.seasons.value[0], page.league.total.value, page.league.earned, page.league.minors, page.league.picks, page.league.pickValue], [161, a.total.value! + team(page, "B").total.value! + c.total.value!, 116.5, 2, 12, 90]);
 
   assert.deepEqual(page.tiles.map((t) => [t.key, t.value, t.label]), [
-    ["now", "$161", "Frank $ on Rosters in 2027"], ["seven", "$931", "Seven-Year Frank $"], ["age", page.tiles[2].value, "Average Age, Weighted by Value"],
+    ["now", "$161", "Frank $ on Rosters in 2027"], ["seven", "$931", "Seven-Year Frank $"], ["age", "27.4", "Average Age, Weighted by Value"],
     ["minors", "2", "Players in the Minors"], ["picks", "1 of 12", "Rookie Picks Traded"], ["best", "$262", "Most Valuable Player"],
   ]);
   assert.deepEqual(page.tiles.map((t) => t.short), ["2027 Frank $", "Seven-Year Frank $", "Average Age", "In the Minors", "Picks Traded", "Juan Soto"], "one label a figure on the desktop's strip");
@@ -201,7 +201,7 @@ test("the what-if: a trade and a cut move both teams, the ledger prices each sid
   assert.deepEqual(out.team.seasons.map((s) => s.value), [71, 75, 82, 84, 82, 78, 72]);
   assert.deepEqual(out.team.seasons.map((s) => s.change?.value), [-19, -4, 10, 19.5, 24, 26, 26]);
   assert.deepEqual(out.partner!.seasons.map((s) => s.value), [65, 54, 46, 40.5, 36, 30, 25]);
-  assert.deepEqual(out.partner!.seasons[0].change, { value: 19, hit: 19, u25: -1, old: 20, age: out.partner!.seasons[0].change!.age, picks: -1, pickValue: -5 });
+  assert.deepEqual(out.partner!.seasons[0].change, { value: 19, hit: 19, u25: -1, old: 20, age: 2.1, picks: -1, pickValue: -5 });
   assert.deepEqual([out.team.seasons[0].picks, out.team.seasons[0].change?.picks, out.team.seasons[1].picks, out.team.seasons[1].firsts], [2, 1, 1, 0]);
   assert.deepEqual([out.team.picks!.held, out.partner!.picks!.held], [3, 4]);
   assert.deepEqual([out.team.seasons[2].rank.value, out.partner!.seasons[2].rank.value], [1, 2]);

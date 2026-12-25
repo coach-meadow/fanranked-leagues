@@ -48,13 +48,14 @@ test("playerGameLogOf: newest first, last 10 / last 30 / season windows", () => 
 });
 
 test("getGameLog maps the statsapi splits (one fetch per key)", async () => {
+  // An id no other test uses: game logs are cached, and test files share a process.
   let calls = 0;
   const fetcher = async () => {
     calls++;
     return { stats: [{ splits: [{ date: "2026-07-02", isHome: false, game: { gamePk: 9 }, stat: { plateAppearances: 4, atBats: 3, hits: 1, homeRuns: 1, sacFlies: 1 } }] }] };
   };
-  const a = await getGameLog(2026, 999001, "hitting", fetcher);
-  await getGameLog(2026, 999001, "hitting", fetcher);
+  const a = await getGameLog(2026, 999107, "hitting", fetcher);
+  await getGameLog(2026, 999107, "hitting", fetcher);
   assert.equal(calls, 1);
   assert.equal(a[0].stats.sf, 1);
   assert.equal(a[0].stats.tb, 4);

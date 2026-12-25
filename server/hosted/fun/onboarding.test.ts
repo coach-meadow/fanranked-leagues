@@ -117,7 +117,7 @@ test("draft reminders: a draft scheduled 20 minutes out says 20 minutes", async 
 
 test("draft poll: host proposes, members vote, tally leads; invite regenerates; card status counts", async () => {
   const { db } = await createTestDb();
-  const { league, frs } = await seed(db, "long_ball");
+  const { league } = await seed(db, "long_ball");
   await assert.rejects(setDraftPoll(db as any, league, "bob", ["2026-09-27T00:00:00Z", "2026-09-28T00:00:00Z"]), (e: any) => e.code === "bad_franchise");
   const poll = await setDraftPoll(db as any, league, "host", ["2026-09-27T00:00:00Z", "2026-09-28T00:00:00Z", "2026-09-29T00:00:00Z"]);
   assert.equal(poll.options.length, 3);
@@ -146,7 +146,6 @@ test("draft poll: host proposes, members vote, tally leads; invite regenerates; 
 
   const st = await leagueCardStatus(db as any, [league.id]);
   assert.deepEqual(st.get(league.id), { claimed: 2, members: 3, draftAt: null, draftStatus: null, draftId: null });
-  assert.equal(frs.length, 3);
 });
 
 test("picks open, season-long league: generic copy and chat line", async () => {

@@ -5,7 +5,7 @@
  */
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { HUB_BACK_KEYS, backInHub, deeperInHub, hubBackDepth, pushedHubState, writeHistoryRoute as setRoute } from "./useHistoryRoute";
+import { backInHub, deeperInHub, hubBackDepth, pushedHubState, writeHistoryRoute as setRoute } from "./useHistoryRoute";
 import type { HistoryRoute } from "./historyRoute";
 
 interface Entry { state: Record<string, unknown> | null; url: string }
@@ -29,7 +29,6 @@ function stubWindow(search = "?tab=history&hv=seasons") {
 afterEach(() => { delete (globalThis as { window?: unknown }).window; });
 
 test("pushedHubState drops the hub's back keys from the entry it leaves, keeps every other key, and adds what the push names", () => {
-  assert.deepEqual(HUB_BACK_KEYS, ["historySeason", "historyTeam"]);
   assert.deepEqual(pushedHubState({ historySeason: 1, historyTeam: 2, tradeReport: true, other: "x" }), { tradeReport: true, other: "x", tab: "history" });
   assert.deepEqual(pushedHubState({ historyTeam: 1 }, { historyTeam: 2 }), { historyTeam: 2, tab: "history" });
   assert.deepEqual(pushedHubState(null), { tab: "history" });

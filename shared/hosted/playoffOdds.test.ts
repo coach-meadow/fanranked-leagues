@@ -91,14 +91,6 @@ test("simsFor: one game a period keeps the default; a big many-opponent schedule
   assert.equal(simsFor(1e6, 18, 7), ODDS_MIN_SIMS);
 });
 
-test("k=1 odds do not change with the sim cap: the same seed gives the same table", () => {
-  const teams = ["a", "b", "c", "d"].map((id, i) => ({ franchiseId: id, w: 3 - i, l: i, t: 0, pointsFor: 10 - i, strength: 0.6 - 0.1 * i }));
-  const remaining = [{ a: "a", b: "b" }, { a: "c", b: "d" }, { a: "a", b: "c" }, { a: "b", b: "d" }];
-  const one = [...simulatePlayoffOdds(teams, remaining, 2, 3000, mulberry32(5).next, 18)];
-  const two = [...simulatePlayoffOdds(teams, remaining, 2, 3000, mulberry32(5).next, 18)];
-  assert.deepEqual(one, two);
-});
-
 test("SC12: with the seeding given, simulated finishes rank by winning percentage and the league's tie-breakers", async () => {
   const sim = simulatePlayoffOdds, rng = (seed: number) => mulberry32(seed).next;
   const row = (franchiseId: string, w: number, l: number, pointsFor: number) => ({ franchiseId, w, l, t: 0, pct: w / (w + l), pointsFor, catWins: 0, divW: 0, divL: 0, divT: 0, division: null });

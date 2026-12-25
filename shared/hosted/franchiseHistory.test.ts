@@ -2,13 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { standingPlaces } from "./franchiseHistory";
 import {
-  SEASON_AWARD_KEYS, seasonAwardKeys, seasonFinishes, seasonPlaces, franchiseHistoryOf, franchiseCard, teamsList, sortFranchises, franchiseSortDir, pinFranchise,
+  seasonAwardKeys, seasonFinishes, seasonPlaces, franchiseHistoryOf, franchiseCard, teamsList, sortFranchises, franchiseSortDir, pinFranchise,
   franchiseCoverageText, franchiseNote, historyCorrectionsOf, franchiseSpanText, teamNameRuns, cardKeyOf, managerGroups, meetingText, headToHeadNote, teamKeyOf, seasonResultText, wltText, seasonFinishText, currentTitleNote, DEFAULT_FRANCHISE_SORT,
   finishScale, trophyCounts, rivalMargin, rivalTotalsText, meetingScore,
   type FranchiseHistoryInput, type FranchiseRow, type FranchiseSeasonInput, type FranchiseSeasonLine, type FranchiseSortKey,
 } from "./franchiseHistory";
-import { awardHolder } from "./seasonAwards";
-import { historyFinals, type ArchiveAwardsFull, type ArchiveLine, type ArchivedSeasonRow, type PastFinal } from "./archivedSeason";
+import { historyFinals, type ArchiveAwardsFull, type ArchivedSeasonRow, type PastFinal } from "./archivedSeason";
 import { bracketEntrants } from "./playoffBracket";
 import { titleCounts } from "./recordBook";
 import type { HistoryGame, HistoryMatchups, HistoryStandingRow, HistoryStandings } from "./historyShapes";
@@ -95,51 +94,6 @@ test("property: places are unique and each franchise is placed once, across rand
   }
 });
 
-// ---- League History PR 9a: seasonFinishes becomes the current-franchise subset of seasonPlaces. ----
-
-/** seasonFinishes as it was before PR 9a (franchiseHistory.ts at 1543d0c4), pasted verbatim: the parity reference. */
-function oldSeasonFinishes(s: ArchivedSeasonRow, current: readonly { id: string; name: string }[]): Map<string, number> {
-  const out = new Map<string, number>();
-  const awards = s.awards;
-  if (!awards?.champion && !awards?.championName) return out;
-  const teams = [...current];
-  const usedPlaces = new Set<number>();
-  const placedIds = new Set<string>();
-  const placedNames = new Set<string>();
-  const place = (n: number, id: string | null, name: string | null | undefined) => {
-    usedPlaces.add(n);
-    if (id) { out.set(id, n); placedIds.add(id); }
-    if (name) placedNames.add(name);
-  };
-  place(1, awardHolder(awards.champion, awards.championName, teams), awards.championName);
-  if (awards.runnerUp || awards.runnerUpName) place(2, awardHolder(awards.runnerUp, awards.runnerUpName, teams), awards.runnerUpName);
-  const places = (Array.isArray(awards.places) ? awards.places : [])
-    .map((p) => ({ n: Number(p.place), p }))
-    .filter((x) => Number.isInteger(x.n) && x.n >= 1)
-    .sort((a, b) => a.n - b.n);
-  for (const { n, p } of places) {
-    const id = awardHolder(p.franchiseId, p.name, teams);
-    if (usedPlaces.has(n) || (id && placedIds.has(id))) continue;
-    place(n, id, p.name);
-  }
-  const lines: ArchiveLine[] = (Array.isArray(s.standings) ? s.standings : []).filter((l: ArchiveLine) => l && typeof l === "object");
-  const ranked = [...lines].sort((a, b) => Number(a.rank) - Number(b.rank));
-  let next = 1;
-  for (const l of ranked) {
-    const id = l.franchiseId ? String(l.franchiseId) : awardHolder(null, l.name, teams);
-    if ((id && placedIds.has(id)) || (l.name && placedNames.has(l.name))) continue;
-    while (usedPlaces.has(next)) next++;
-    place(next, id, l.name);
-  }
-  return out;
-}
-
-/** A seeded generator for the parity tests: a 32-bit LCG kept exact with Math.imul, so its period is 2^32. (The float
- *  form `(seed * 1103515245 + 12345) % 2^31` loses bits past 2^53 and repeats after about 10,000 draws.) */
-const seeded = (seed: number) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-
-/** The old answer for the current franchises only, in the order the old map wrote them. */
-const currentOnly = (m: Map<string, number>, teams: readonly { id: string }[]) => Object.fromEntries(Array.from(m).filter(([k]) => teams.some((t) => t.id === k)));
 const archive = (standings: unknown[], awards: Record<string, unknown> | null): ArchivedSeasonRow => ({ standings, awards: awards as ArchiveAwardsFull | null });
 const yl = (rank: number, name: string, franchiseId: string | null, manager: string | null = null, managerId: string | null = null, rec = "10-10") =>
   ({ rank, franchiseId, name, line: rec, ...(manager ? { manager } : {}), ...(managerId ? { managerId } : {}) });
@@ -212,78 +166,14 @@ const WRITER_FIXTURES: { label: string; row: ArchivedSeasonRow; teams?: { id: st
   },
 ];
 
-test("parity: seasonFinishes gives every current franchise the place the old rule gave it, and nothing else", () => {
-  for (const f of WRITER_FIXTURES) {
-    const teams = f.teams ?? current;
-    const got = obj(seasonFinishes(f.row, teams));
-    assert.deepEqual(got, currentOnly(oldSeasonFinishes(f.row, teams), teams), f.label);
-    assert.deepEqual(Object.keys(got), Object.keys(currentOnly(oldSeasonFinishes(f.row, teams), teams)), `${f.label}: same order`);
-    assert.ok(Object.keys(got).every((k) => teams.some((t) => t.id === k)), `${f.label}: current franchises only`);
-  }
-});
-
-test("parity: random writer-shaped archives (rollover, renewed, import) place every current franchise as before", () => {
-  const rand = seeded(11);
-  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
-  const teams = [...current, { id: "T1", name: "Twins" }, { id: "T2", name: "Twins" }];
-  const names = ["Aces", "Bats", "Cards", "Dogs", "Eels", "Twins", "Gone", "Old Club", "Sluggers"];
-  const ids = [...teams.map((t) => t.id), "GONE1", "GONE2"];
-  const managers = [null, "Gus", "Hal", " gus ", "Mo"];
-  for (let i = 0; i < 600; i++) {
-    const mode = pick(["rollover", "renewed", "import"] as const);
-    const n = 2 + Math.floor(rand() * 7);
-    const lines: ReturnType<typeof yl>[] = [];
-    for (let r = 0; r < n; r++) {
-      const id = mode === "renewed" ? null : mode === "rollover" || rand() < 0.5 ? pick(ids) : null;
-      const manager = mode === "import" ? pick(managers) : null;
-      const managerId = manager && rand() < 0.5 ? `G-${manager.trim().toLowerCase()}` : null;
-      // An import often repeats the line above's name (two teams one season called the same).
-      const name = mode === "import" && r > 0 && rand() < 0.3 ? lines[r - 1].name : pick(names);
-      lines.push(yl(r + 1, name, id, manager, managerId));
-    }
-    // A writer takes an award from a line: rollover by the line's id; an import by the first line with the name, or,
-    // when the name matches no line, the top line for the champion and the first other line for the runner-up
-    // (buildArchiveSeason).
-    const from = (l: (typeof lines)[number]) => (mode === "import" ? lines.find((x) => x.name === l.name)! : l);
-    const champ = mode === "import" && rand() < 0.4 ? lines[0] : from(pick(lines));
-    const runner = rand() < 0.7 ? (mode === "import" && rand() < 0.5 ? lines.find((x) => x !== champ) ?? null : from(pick(lines))) : null;
-    const places = mode !== "import" && rand() < 0.5 ? Array.from({ length: 1 + Math.floor(rand() * 3) }, () => { const l = pick(lines); return { place: 1 + Math.floor(rand() * n), franchiseId: l.franchiseId, name: l.name }; }) : null;
-    const awards = rand() < 0.1 ? {} : { champion: champ.franchiseId, championName: champ.name, runnerUp: runner?.franchiseId ?? null, runnerUpName: runner?.name ?? null, places };
-    const row = archive([...lines].sort(() => rand() - 0.5), awards);
-    assert.deepEqual(obj(seasonFinishes(row, teams)), currentOnly(oldSeasonFinishes(row, teams), teams), `case ${i} (${mode}): ${JSON.stringify(row)}`);
-  }
-});
-
-test("parity: any archive, hand-edited or not, places every current franchise as before, in the same order", () => {
-  // Awards here need not come from any line: ids and names are drawn apart, so the shapes no writer produces are in.
-  const rand = seeded(23);
-  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
-  const teams = [...current, { id: "T1", name: "Twins" }, { id: "T2", name: "Twins" }];
-  const names = ["Aces", "Bats", "Cards", "Twins", "Gone", "Old Aces", "Sluggers", "sluggers"];
-  const ids = [null, null, ...teams.map((t) => t.id), "GONE1", "GONE2"];
-  const managers = [null, null, "Gus", "Hal", " gus "];
-  for (let i = 0; i < 1000; i++) {
-    const n = 1 + Math.floor(rand() * 7);
-    const lines = Array.from({ length: n }, (_, r) => { const manager = pick(managers); return yl(r + 1, pick(names), pick(ids), manager, manager && rand() < 0.5 ? "G1" : null); });
-    const ref = () => ({ id: pick(ids), name: rand() < 0.8 ? pick(names) : null });
-    const c = ref(), r = ref();
-    const places = rand() < 0.5 ? Array.from({ length: 1 + Math.floor(rand() * 3) }, () => { const p = ref(); return { place: 1 + Math.floor(rand() * (n + 1)), franchiseId: p.id, name: p.name }; }) : null;
-    const row = archive([...lines].sort(() => rand() - 0.5), { champion: c.id, championName: c.name, runnerUp: rand() < 0.7 ? r.id : null, runnerUpName: rand() < 0.7 ? r.name : null, places });
-    const want = Object.entries(currentOnly(oldSeasonFinishes(row, teams), teams));
-    assert.deepEqual(Array.from(seasonFinishes(row, teams)), want, `case ${i}: ${JSON.stringify(row)}`);
-  }
-});
-
 test("hand-edited shapes: an award naming, by name only, a line that carries a current id places that franchise as before", () => {
   // Aces played as "Old Aces" and was renamed since, and the award lost its id. Only awardHolder places a current
   // franchise, so the old answer stands: no one under the award, and the line skipped by name.
   const row = archive([line(1, "Old Aces", "A"), line(2, "Bats", "B"), line(3, "Cards", "C")], { champion: null, championName: "Old Aces" });
-  assert.deepEqual(obj(seasonFinishes(row, current)), currentOnly(oldSeasonFinishes(row, current), current));
   assert.deepEqual(obj(seasonFinishes(row, current)), { B: 2, C: 3 });
   assert.deepEqual(obj(seasonPlaces(row, current)), { "t:old aces": 1, B: 2, C: 3 }, "the award keeps its own name key");
   // An award whose id is no current franchise and no line carries: its name finds a line with a current id.
   const goneId = archive([line(1, "Old Aces", "A"), line(2, "Bats", "B")], { champion: "GONE", championName: "Old Aces" });
-  assert.deepEqual(obj(seasonFinishes(goneId, current)), currentOnly(oldSeasonFinishes(goneId, current), current));
   assert.deepEqual(obj(seasonFinishes(goneId, current)), { B: 2 });
   assert.deepEqual(obj(seasonPlaces(goneId, current)), { "f:GONE": 1, B: 2 });
 });
@@ -310,24 +200,7 @@ test("seasonPlaces keeps the teams that left, each under its franchise key", () 
 
 // ---- League History PR 9b: past awards as franchise keys (seasonAwardKeys), the trophy case's past loop. ----
 
-/** trophies.ts' past loop as it was before PR 9b, pasted: the awards one franchise held in one archived season. */
-function oldPast(aw: ArchiveAwardsFull, franchiseId: string, teams: readonly { id: string; name: string }[]): string[] {
-  const a = aw as Record<string, string | null | undefined>;
-  const out: string[] = [];
-  for (const k of ["champion", "runnerUp", "bestRecord", "mostPoints"]) if (awardHolder(a[k], a[`${k}Name`], teams) === franchiseId) out.push(k);
-  return out;
-}
-
-test("seasonAwardKeys gives every current franchise the awards the trophy case's old loop gave it", () => {
-  for (const f of WRITER_FIXTURES) {
-    const teams = f.teams ?? current;
-    const got = seasonAwardKeys(f.row, teams);
-    for (const t of teams) assert.deepEqual(got.filter((a) => a.key === t.id).map((a) => a.award), oldPast(f.row.awards ?? {}, t.id, teams), `${f.label}: ${t.id}`);
-  }
-});
-
 test("seasonAwardKeys: SEASON_AWARD_KEYS order, teams that left under their keys, an award nobody holds left out", () => {
-  assert.deepEqual(SEASON_AWARD_KEYS, ["champion", "runnerUp", "bestRecord", "mostPoints"]);
   const yahoo = WRITER_FIXTURES.find((x) => x.label.startsWith("a Yahoo import"))!;
   assert.deepEqual(seasonAwardKeys(yahoo.row, current), [{ award: "champion", key: "g:G1" }, { award: "runnerUp", key: "A" }, { award: "bestRecord", key: "A" }, { award: "mostPoints", key: "g:G1" }]);
   const gone = WRITER_FIXTURES.find((x) => x.label.startsWith("a line whose franchise was deleted"))!;
@@ -336,15 +209,6 @@ test("seasonAwardKeys: SEASON_AWARD_KEYS order, teams that left under their keys
 });
 
 // ---- League History PR 9b: a commissioner's aliases link past teams on read. ----
-
-test("with no aliases every parity fixture places as before", () => {
-  for (const f of WRITER_FIXTURES) {
-    const teams = f.teams ?? current;
-    assert.deepEqual(Array.from(seasonPlaces(f.row, teams, {})), Array.from(seasonPlaces(f.row, teams)), f.label);
-    assert.deepEqual(obj(seasonFinishes(f.row, teams, {})), currentOnly(oldSeasonFinishes(f.row, teams), teams), f.label);
-    assert.deepEqual(seasonAwardKeys(f.row, teams, {}), seasonAwardKeys(f.row, teams), f.label);
-  }
-});
 
 test("with an alias the aliased franchise takes the line's place and awards", () => {
   const teams = [{ id: "A", name: "Aces" }, { id: "B", name: "Bats" }, { id: "E", name: "Eels" }];

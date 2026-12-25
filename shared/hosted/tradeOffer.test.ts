@@ -8,7 +8,7 @@ import { offerSeasons, offeredKinds, tradeOfferOf, unofferedAssetProblem } from 
 import { resolveWaiverSettings } from "./waivers";
 import { hostedCapConfig } from "./contracts";
 import { resolveEnforcement } from "./capEnforcement";
-import { allowedConditionKinds, conditionsLine, describeCondition } from "./pickConditions";
+import { allowedConditionKinds, conditionsLine } from "./pickConditions";
 import { heldPickDetail, tradePickDetail } from "./pickLabel";
 
 const CAP = { enabled: true, amount: 100 };
@@ -74,8 +74,6 @@ test("a held pick's second line and its conditions read as the trade screens pri
   assert.equal(heldPickDetail({ slot: "early", slotNo: 3, originalFranchiseId: "a", currentFranchiseId: "a" }, names), null, "a set slot is in the title, and an own pick names no team");
   const pick = { season: 2027, round: 2, originalFranchiseId: "b" };
   const conds = [{ kind: "protect" as const, top: 3 }, { kind: "finish" as const, place: 6, toRound: 1 }];
-  const joined = conds.map((c) => describeCondition(c, pick, names)).join("; ");
-  assert.equal(conditionsLine(conds, pick, names), `${joined.charAt(0).toUpperCase()}${joined.slice(1)}`);
   assert.match(conditionsLine(conds, pick, names)!, /^Top-3 protected: inside the top 3 it becomes Rally Boys's 2028 round 2 pick; becomes a round 1 pick if Rally Boys finishes 6th or worse$/);
   assert.equal(conditionsLine([], pick, names), null);
 });

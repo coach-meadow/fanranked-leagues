@@ -1,54 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { movesPerTeam, pastDivisionTable, pastStandingLines, regularSeasonResults, seasonGamesBackText, seasonPctText } from "./seasonStandings";
-import { weekLetter } from "./matchupOrder";
 import { matchupsFromFinals, standingsFromArchive, type SeasonFinal } from "./archivedSeason";
-import { regularSeasonOrder } from "./pastStandings";
 import type { HistoryGame, HistoryMatchups, HistoryMove, HistoryStandingRow, HistoryStandings, HistoryTransactions, HistoryWeek } from "./historyShapes";
 
-// ── The component's code before the move (PastSeasonHome.tsx PastStandings, Oct 14 2026), verbatim ─────────────
-// Every test below runs this oracle beside the shared module, so the move is shown to print the same table.
-
-const oldPct = (r: HistoryStandingRow) => { const g = r.wins + r.losses + r.ties; return g ? ((r.wins + r.ties / 2) / g).toFixed(3).replace(/^0/, "") : "-"; };
-const oldGb = (lead: HistoryStandingRow, r: HistoryStandingRow) => { if (lead.line != null || r.line != null) return "-"; const v = ((lead.wins - r.wins) + (r.losses - lead.losses)) / 2; return v <= 0 ? "-" : v % 1 === 0 ? String(v) : v.toFixed(1); };
-function oldTable(data: any) {
-  const st: HistoryStandings | null = data?.standings ?? null;
-  const rows: HistoryStandingRow[] = st?.rows ?? [];
-  const points = st?.format === "points";
-  const season_rows = regularSeasonOrder(rows, points);
-  const lead = season_rows[0];
-  const movesByTeam = (() => {
-    const out = new Map<string, number>();
-    for (const m of (data?.transactions?.items ?? []) as HistoryMove[]) {
-      if (m.type === "commish") continue;
-      const keys = m.type === "trade" && m.trade ? [m.trade.traderTeamKey, m.trade.tradeeTeamKey] : [m.teamKey];
-      for (const k of keys) if (k) out.set(k, (out.get(k) ?? 0) + 1);
-    }
-    return out;
-  })();
-  const weekSeq = (() => {
-    const out = new Map<string, string[]>();
-    for (const w of (data?.matchups?.weeks ?? []) as { playoff?: boolean; games: HistoryGame[] }[]) {
-      if (w.playoff) continue;
-      for (const g of w.games) {
-        const r: any = g.result;
-        if (!g.b || !r || r.kind === "bye") continue;
-        const a = r.kind === "h2h_points" ? Number(r.a) : Number(r.wins ?? 0), b = r.kind === "h2h_points" ? Number(r.b) : Number(r.losses ?? 0);
-        const push = (k: string, mine: number, theirs: number) => { const l = out.get(k) ?? []; l.push(mine > theirs ? "W" : mine < theirs ? "L" : "T"); out.set(k, l); };
-        push(g.a.teamKey, a, b); push(g.b.teamKey, b, a);
-      }
-    }
-    return out;
-  })();
-  const movesStored = !!data?.transactions;
-  return season_rows.map((r) => ({
-    key: r.teamKey,
-    pct: r.pct ?? oldPct(r),
-    gb: lead ? oldGb(lead, r) : "-",
-    moves: movesStored ? movesByTeam.get(r.teamKey) ?? 0 : "-",
-    dots: weekSeq.get(r.teamKey)?.length ? weekSeq.get(r.teamKey)! : null,
-  }));
-}
 /** The new module, read the way PastStandings now renders it. */
 const newTable = (data: any) => pastStandingLines(data).map((l) => ({ key: l.row.teamKey, pct: l.pct, gb: l.gb, moves: l.moves ?? "-", dots: l.results.length ? l.results : null }));
 
@@ -143,12 +98,8 @@ const ARCHIVED_POINTS = {
   ], null),
 };
 
-const SEASONS: [string, any][] = [["h2h", H2H], ["h2h points", H2H_POINTS], ["roto", ROTO], ["archived", ARCHIVED], ["archived raw leader", ARCHIVED_RAW_LEADER], ["archived points", ARCHIVED_POINTS], ["empty", {}], ["nothing", null], ["no standings", { matchups: H2H.matchups, transactions: H2H.transactions }]];
-
-// ── Output comparison ───────────────────────────────────────────────────────
-
-test("every season prints the table the component printed before the move", () => {
-  for (const [name, data] of SEASONS) assert.deepEqual(newTable(data), oldTable(data), name);
+test("a season with no standings has no rows", () => {
+  for (const none of [{}, null, undefined, { standings: null }]) assert.deepEqual(newTable(none), []);
 });
 
 test("a head-to-head categories season, pinned", () => {
@@ -216,17 +167,6 @@ test("the parts: percentage, games back, moves and weeks", () => {
   assert.deepEqual(movesPerTeam({ items: undefined as any }), new Map());
   assert.deepEqual(regularSeasonResults(null), new Map());
   assert.deepEqual(regularSeasonResults(H2H.matchups).get("E"), undefined, "a bye is no week");
-});
-
-test("weekLetter reads a week as the live dots (CatBoxes weekResults) and the past dots always did", () => {
-  const old = (r: any, side: "a" | "b") => { const a = r.kind === "h2h_points" ? Number(r.a) : Number(r.wins ?? 0); const b = r.kind === "h2h_points" ? Number(r.b) : Number(r.losses ?? 0); const mine = side === "a" ? a : b, theirs = side === "a" ? b : a; return mine > theirs ? "W" : mine < theirs ? "L" : "T"; };
-  const results: any[] = [
-    { kind: "h2h_points", a: 10, b: 9 }, { kind: "h2h_points", a: "9", b: "10" }, { kind: "h2h_points", a: 5, b: 5 }, { kind: "h2h_points", b: 3 }, { kind: "h2h_points", a: null, b: 0 },
-    { kind: "h2h_categories", wins: 6, losses: 4 }, { kind: "h2h_categories", wins: 4, losses: 6, ties: 2 }, { kind: "h2h_categories", wins: 5, losses: 5 }, { kind: "h2h_categories" },
-    { kind: "mystery", wins: 3, losses: 1 }, { wins: 1 }, {},
-  ];
-  for (const r of results) for (const s of ["a", "b"] as const) assert.equal(weekLetter(r, s), old(r, s), `${JSON.stringify(r)} ${s}`);
-  assert.equal(weekLetter({ kind: "h2h_points", b: 3 }, "a"), "T");
 });
 
 test("a season played here reads its moves per team; an import's own moves come first, and a team with none reads 0", () => {

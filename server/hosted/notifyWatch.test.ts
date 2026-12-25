@@ -9,8 +9,7 @@ import { createTestDb } from "./testDb";
 import { hostedLeagues, hostedNotifications } from "../../shared/models/hostedLeagues";
 import { NOTICE_LATE_AFTER_MS, WATCH_STALE_FLOOR_MS, checkLateNotices, lateNotices, lateNoticesLine, resetLateNoticeAlert } from "./notifyWatch";
 import { checkStaleWorkers, isStale, recordTick, registerWorker, resetWorkerStatuses, workerStatus } from "./workerStatus";
-import { SIDE_CHANNEL_TIMEOUT_MS, processPendingNotifications, sendSideChannels, type OutboxNotification } from "./notifySender";
-import { WEB_PUSH_TIMEOUT_MS } from "./webPush";
+import { processPendingNotifications, sendSideChannels, type OutboxNotification } from "./notifySender";
 
 const NOW = Date.UTC(2027, 2, 13, 22, 0, 0); // an hour before a 6 PM Eastern draft
 const MIN = 60_000;
@@ -97,7 +96,4 @@ test("side channels: one that never answers is left behind after the timeout; th
   await sendSideChannels([hung, failing, fine], n, 40);
   assert.deepEqual(got, ["n1"]);
   assert.ok(Date.now() - started < 2_000, "did not wait on the hung channel");
-  // The bounds a real send gets: ten seconds a channel, and the browser push's own request timeout.
-  assert.equal(SIDE_CHANNEL_TIMEOUT_MS, 10_000);
-  assert.equal(WEB_PUSH_TIMEOUT_MS, 10_000);
 });

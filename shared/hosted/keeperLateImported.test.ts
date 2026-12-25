@@ -5,12 +5,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { IMPORTED_LATE_POLICY, LATE_LABELS, resolveKeeperSettings, withImportedKeeperDefaults } from "./keeperCost";
+import { resolveKeeperSettings, withImportedKeeperDefaults } from "./keeperCost";
 import { keepersView } from "./keeperSections";
 
 test("an imported keeper or dynasty league saves Keep the Best Players by Value, beside the keepers it brought", () => {
-  assert.equal(IMPORTED_LATE_POLICY, "keep_top");
-  assert.equal(LATE_LABELS[IMPORTED_LATE_POLICY], "Keep the best players by value");
   const keeper = withImportedKeeperDefaults({ scoring: { format: "points" }, keepers: { min: 0, count: 3, prospectSpots: 0 } }, "keeper");
   assert.deepEqual(keeper.keepers, { min: 0, count: 3, prospectSpots: 0, late: "keep_top" });
   assert.deepEqual(keeper.scoring, { format: "points" }, "the rest of the settings stay as they were");

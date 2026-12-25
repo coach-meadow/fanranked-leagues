@@ -136,21 +136,6 @@ test("place labels: Title Case on screen, the stored and compared values unchang
 });
 
 test("bracketEntrants: who starts the bracket, moved from buildBracket unchanged", () => {
-  // playoffBracket.ts at 1543d0c4, buildBracket: the block bracketEntrants replaced, pasted as the parity reference.
-  const oldEntrants = (rows: HistoryStandingRow[], playoffTeams?: number | null, field?: readonly string[] | null) => {
-    const seeded = rows.filter((r) => r.playoffSeed != null && r.playoffSeed > 0);
-    const known = seeded.length >= 2 ? [] : Array.from(new Set(field ?? []));
-    const unseededField = known.length >= 2;
-    const n = unseededField ? known.length : playoffTeams && playoffTeams >= 2 ? playoffTeams : seeded.length >= 2 ? seeded.length : Math.min(rows.length, 6);
-    const seedOf = new Map<string, number>();
-    if (seeded.length >= 2) {
-      for (const r of seeded) if (r.playoffSeed! <= n) seedOf.set(r.teamKey, r.playoffSeed!);
-    } else if (!unseededField) {
-      for (const r of [...rows].sort((a, b) => a.rank - b.rank).slice(0, n)) seedOf.set(r.teamKey, r.rank);
-    }
-    const entrants = unseededField ? known : Array.from(seedOf.keys());
-    return { teams: entrants, seeds: seedOf, size: n };
-  };
   const plain = (e: { teams: string[]; seeds: Map<string, number>; size: number }) => ({ teams: e.teams, seeds: Array.from(e.seeds), size: e.size });
   const unseeded = rows.map((r) => ({ ...r, playoffSeed: null }));
 
@@ -165,17 +150,9 @@ test("bracketEntrants: who starts the bracket, moved from buildBracket unchanged
   // 5. Nothing else known: up to six by the final order, or every row when there are fewer.
   assert.deepEqual(bracketEntrants(unseeded, 1).teams, ["t2", "t1", "t3", "t4", "t5", "t6"], "a field of one is no field");
   assert.deepEqual(plain(bracketEntrants(unseeded.slice(0, 3), null)), { teams: ["t2", "t1", "t3"], seeds: [["t2", 1], ["t1", 2], ["t3", 3]], size: 3 });
-
-  // Parity with the old block over random seasons.
-  let seed = 5;
-  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  for (let i = 0; i < 500; i++) {
-    const n = 1 + Math.floor(rand() * 12);
-    const rs = Array.from({ length: n }, (_, k) => row(`t${k + 1}`, `T${k + 1}`, 1 + Math.floor(rand() * n), rand() < 0.5 ? Math.floor(rand() * (n + 2)) : null, 10, 10));
-    const field = rand() < 0.5 ? rs.filter(() => rand() < 0.5).map((r) => r.teamKey) : rand() < 0.5 ? null : undefined;
-    const teams = rand() < 0.3 ? null : rand() < 0.3 ? undefined : Math.floor(rand() * 10);
-    assert.deepEqual(plain(bracketEntrants(rs, teams, field)), plain(oldEntrants(rs, teams, field)), `case ${i}`);
-  }
+  // One seeded row, or a seed of 0, is no seeding: the final order decides.
+  const oneSeed = unseeded.map((r, i) => ({ ...r, playoffSeed: i === 0 ? 1 : i === 1 ? 0 : null }));
+  assert.deepEqual(plain(bracketEntrants(oneSeed, 4)), plain(bracketEntrants(unseeded, 4)));
 });
 
 const finishRow = (name: string, rank: number) => ({ teamKey: name, name, franchiseId: name, manager: null, rank, wins: 10 - rank, losses: rank, ties: 0, pct: null, pointsFor: null, gamesBack: null, playoffSeed: null, stats: {} });

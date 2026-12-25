@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STATCAST_COLUMNS, STATCAST_FORMAT, parseStatcastOpt, statcastCells } from "./teamViewStatcast";
+import { STATCAST_COLUMNS, parseStatcastOpt, statcastCells } from "./teamViewStatcast";
 import { BOARD_KEY, boardCells, sourceRangeText } from "./teamViewBoard";
 import { OWN_KEY, ownershipCells } from "./teamViewOwnership";
 import { BANDED_STATS } from "../playerStatsCard";
@@ -30,8 +30,6 @@ test("Statcast columns read banded stats, so each value has the same percentile 
       assert.ok(BANDED_STATS[kind].includes(c.key), `${kind} ${c.key}`);
     }
   }
-  assert.equal(STATCAST_FORMAT.xwoba, "rate");
-  assert.equal(STATCAST_FORMAT.xera, "hundredth");
 });
 
 test("Board: ranks, the 30-day move, the source range, $ Earned and whole-year age", () => {

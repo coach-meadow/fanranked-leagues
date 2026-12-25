@@ -19,7 +19,7 @@ import { canonicalJson } from "@shared/hosted/canonicalJson";
 import { resolveRules, moveAllowance, addKindLimitProblem, moveBudgetLine, addsThisPeriodLabel } from "@shared/hosted/rules";
 import { matchupDays, shortMatchupPeriod, standardIpMinimum } from "@shared/hosted/setup";
 import { periodUnit, periodUnitLabel, periodLimitLabel, matchupPhrase, withMatchupPhrase, thisPeriodPhrase, periodLimitReached, periodResetNote } from "@shared/hosted/scoringPeriods";
-import { shortPeriodInningsNote, shortPeriodMinimumNote, shortPeriodMinimumNotes, SHORT_PERIOD_NO_MINIMUM, addsPerPeriodHint } from "@shared/hosted/rulesHints";
+import { shortPeriodInningsNote, shortPeriodMinimumNote, shortPeriodMinimumNotes, addsPerPeriodHint } from "@shared/hosted/rulesHints";
 import { periodInForce, planPeriod } from "@shared/hosted/seasonPlan";
 import { settingLabelFor } from "@shared/hosted/settingsHelp";
 import { setupStepLabel, SETUP_STEP_LABEL } from "@shared/hosted/setupIndex";
@@ -70,7 +70,6 @@ test("1: a matchup's length by period, custom periods by their typical range, an
   assert.equal(standardIpMinimum("dynasty", "h2h_categories", PERIODS.custom7), 20);
   assert.equal(shortPeriodInningsNote({ ipMinimum: 12, format: "h2h_categories", period: PERIODS.custom3 }), "The innings minimum is 12 per matchup, and a matchup in this league lasts about 3 days. A team that misses it loses its pitching rate categories for that scoring period.");
   assert.equal(shortPeriodInningsNote({ ipMinimum: 12, format: "h2h_categories", period: PERIODS.custom7 }), null);
-  assert.equal(SHORT_PERIOD_NO_MINIMUM, "A scoring period shorter than a week starts with no innings minimum: the standard 20 is sized for a matchup of a week.");
 });
 
 test("1: League Settings reads the league's own period, custom ones included, until another is picked", () => {
@@ -160,7 +159,6 @@ test("4: the Keepers step reads Contracts in a Contract league, everywhere its n
   assert.equal(stepLabel(contract, "keepers"), "Contracts");
   assert.equal(setupStepLabel("keepers", "contract"), "Contracts");
   for (const t of ["dynasty", "keeper", "redraft", "guillotine", "best_ball"] as const) assert.equal(setupStepLabel("keepers", t), "Keepers", t);
-  assert.equal(setupStepLabel("keepers"), SETUP_STEP_LABEL.keepers);
   // Every other step keeps its name in a Contract league.
   for (const k of stepsFor(contract).filter((k) => k !== "keepers")) assert.equal(stepLabel(contract, k), SETUP_STEP_LABEL[k], k);
   // The League Sheet's section, Review's line, the phone head's problem line and the resume line.

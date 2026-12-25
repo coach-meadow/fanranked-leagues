@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STAT_LABEL, conditionStats, condLabel, condParam, isRateStat, modeValue, moreFilterChips, parseCond, per600Shown, shownMode, statLabel, statModeLabel, windowLabel, type MoreFilters } from "./playersFilters";
-import { STAT_CATALOG } from "./statCatalog";
+import { conditionStats, condLabel, condParam, isRateStat, modeValue, moreFilterChips, parseCond, per600Shown, shownMode, statLabel, statModeLabel, windowLabel, type MoreFilters } from "./playersFilters";
 import { scoringContext } from "./scoringFormats";
 
 const NONE: MoreFilters = { hideIl: false, hideDtd: false, ageMax: null, rosMin: null, rosMax: null, gamesMin: 0, startsMin: 0, playingToday: false, conds: [] };
@@ -60,7 +59,6 @@ test("stat labels: the league's own category by its label, every catalog key by 
   assert.equal(statLabel("KBB"), "K/BB"); assert.equal(statLabel("SVHD"), "SV+HLD"); assert.equal(statLabel("H_P"), "HA");
   assert.equal(statLabel("SVHLD"), "SV+HLD"); assert.equal(statLabel("K_P"), "K"); assert.equal(statLabel("PTS"), "Pts");
   assert.equal(statLabel("R_RBI", sctx), "Runs Plus RBI");
-  for (const s of STAT_CATALOG) assert.equal(statLabel(s.key, sctx), STAT_LABEL[s.key] ?? s.short, s.key);
   assert.equal(condLabel({ stat: "KPCT", op: "lte", value: 0.2 }), "K% at most 0.2");
   assert.deepEqual(moreFilterChips({ ...NONE, conds: [{ stat: "R_RBI", op: "gte", value: 100 }, { stat: "OAVG", op: "lte", value: 0.22 }] }, "x", sctx), [
     { id: "cond0", label: "Runs Plus RBI at least 100" },

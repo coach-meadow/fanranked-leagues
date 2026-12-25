@@ -12,7 +12,7 @@ import { hostedLeagues, hostedFranchises, hostedDrafts, hostedLeagueAudit } from
 import { hostedRosters, hostedContracts } from "../../shared/models/hostedRosters";
 import { rolloverPreview, rolloverSeason, rolloverUndoState, undoRollover } from "./rollover";
 import { DraftEngineError } from "./core/errors";
-import { ROLLOVER_UNDO_CONFIRM, rolloverUndoneNote } from "@shared/hosted/rolloverCopy";
+import { rolloverUndoneNote } from "@shared/hosted/rolloverCopy";
 import { runContractAutomation } from "./contractAutomation";
 
 const ROLL = Date.UTC(2027, 10, 5, 12, 0, 0);
@@ -82,7 +82,6 @@ test("the same refusals in every league: 48 hours, a draft started, a salary cha
   await d.insert(hostedDrafts).values({ leagueId: redraft.league.id, rounds: 1, pickClockSeconds: 60, status: "in_progress", draftOrder: redraft.ids, startedAt: new Date(ROLL + HOUR) });
   const r = await seasonOf(d, redraft.league.id);
   assert.match(String((await rolloverUndoState(d, r, ROLL + 2 * HOUR)).reason), /draft has started/);
-  assert.equal(ROLLOVER_UNDO_CONFIRM, "Rosters, keepers, salaries, contracts, picks and the season go back to how they were before the rollover. Sure?");
   void hostedContracts;
 });
 

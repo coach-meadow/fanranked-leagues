@@ -40,7 +40,6 @@ test("Fantasy Baseball Leagues Standard as league rules is the standard profile,
   const p = profileFromLeagueRules(STD);
   for (const k of ["hitterPrior", "hitterCurrent", "sp", "rp", "dhIsPosition", "priorIncludesMinors", "keepPrimary", "minorsGames"] as const) assert.deepEqual(p[k], PROFILES.standard[k], k);
   assert.equal(isStandardLeagueEligibility(STD), true);
-  assert.deepEqual(STD, { hitterPrior: 20, hitterCurrent: 10, spPrior: 5, spCurrent: 3, rpPrior: 8, rpCurrent: 5, countMinors: true, dhNeedsGames: false, primaryOnly: false });
   // players.positions = the standard profile's list (applyPositionEligibility), so the short-circuit is identical.
   for (const input of FIXTURES) assert.deepEqual(leaguePositions(input, STD), resolveEligibility(input, "standard").positions, JSON.stringify(input));
 });

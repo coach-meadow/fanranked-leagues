@@ -4,8 +4,6 @@ import { WEEKS_PER_ROUND_CHOICES, ROUND_WEEKS_CHOICES, MAX_WEEKS_PER_ROUND, MAX_
 import { sectionProblem } from "./settingsValidation";
 
 test("the playoff week choices are the limits the validator enforces", () => {
-  assert.deepEqual(WEEKS_PER_ROUND_CHOICES, [1, 2, 3]);
-  assert.deepEqual(ROUND_WEEKS_CHOICES, [1, 2, 3, 4]);
   assert.equal(WEEKS_PER_ROUND_CHOICES.at(-1), MAX_WEEKS_PER_ROUND);
   assert.equal(ROUND_WEEKS_CHOICES.at(-1), MAX_ROUND_WEEKS);
   assert.equal(sectionProblem("playoffs", { teams: 6, weeksPerRound: 3 }), null);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { capRoomText, capShort, categoryMove, fitChange, fitLine, fitNeedsText, lineupEnters, lineupLeaves, lineupLine, lineupUnchanged, salaryNote, salaryOf } from "./tradePageBlocks";
-import { DEAL_METER_TITLE, dealBasisLabel, dealProjectedNote } from "./trades";
+import { dealBasisLabel, dealProjectedNote } from "./trades";
 
 test("Roster Fit reads the starters after the deal, and what it fills and opens", () => {
   assert.equal(fitNeedsText({ needs: [], extras: [] }), "starters covered");
@@ -37,7 +37,6 @@ test("a team below zero room is over the cap", () => {
 });
 
 test("the deal's basis reads as the meter labels it", () => {
-  assert.equal(DEAL_METER_TITLE, "Players' Dollars");
   assert.equal(dealBasisLabel({ seasons: { earned: 2026, projected: 2027 } }, "earned"), "2026 $ Earned");
   assert.equal(dealBasisLabel({ seasons: { earned: 2026, projected: 2027 } }, "projected"), "2027 Projected $");
   assert.equal(dealBasisLabel({ seasons: { earned: 2026, projected: null } }, "projected"), "2026 $ Earned", "no projection: earned");

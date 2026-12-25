@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assignSlots, assignSlotsKeeping, planMove, draftableCount, validateRosterSlots, STANDARD_SLOTS, normalizeRosterSlots, ineligibleReason, isReserveSlot, isIlSlot, isMinorsSlot, pinSeats, slotCode, slotLabel, isPitcherSlot, isPitcherOnlyPos, rosterStarterProblem, ROSTER_NEEDS_STARTER, inSeatOrder, scoringStartersChanged, matchSeats } from "./rosterSlots";
+import { assignSlots, assignSlotsKeeping, planMove, draftableCount, validateRosterSlots, STANDARD_SLOTS, normalizeRosterSlots, ineligibleReason, isReserveSlot, isIlSlot, isMinorsSlot, pinSeats, slotCode, isPitcherSlot, rosterStarterProblem, ROSTER_NEEDS_STARTER, inSeatOrder, scoringStartersChanged, matchSeats } from "./rosterSlots";
 import { ROSTER_PRESETS } from "./setup";
 
 test("assignSlotsKeeping (A1/A2, Oct 12 2026): kept seats hold, departed kept players still fill theirs, the rest seat around them", () => {
@@ -186,7 +186,6 @@ test("slotCode shows the injured spots as IL and IL60 and every other key as its
   assert.equal(slotCode("IR60"), "IL60");
   assert.equal(slotCode("BN"), "BN");
   assert.equal(slotCode("MiLB"), "MiLB");
-  assert.equal(slotLabel("IR"), "Injured List");
 });
 
 // W134 (Oct 2026): draftableCount is the one "spots a draft fills" count, and isPitcherSlot the one pitcher seat list.
@@ -201,11 +200,6 @@ test("isPitcherSlot: SP, RP and P are pitcher seats; UTIL and a missing slot are
   for (const s of ["SP", "RP", "P"]) assert.equal(isPitcherSlot(s), true, s);
   assert.equal(isPitcherSlot("UTIL"), false);
   assert.equal(isPitcherSlot(null), false);
-});
-
-test("isPitcherOnlyPos agrees with the old keeper rule (every position SP, RP or P, any case, none empty)", () => {
-  const oldRule = (positions: string[]) => positions.length > 0 && positions.every((p) => ["SP", "RP", "P"].includes(p.toUpperCase()));
-  for (const positions of [["SP"], ["sp", "rp"], ["SP", "OF"], []]) assert.equal(isPitcherOnlyPos(positions), oldRule(positions), JSON.stringify(positions));
 });
 
 test("rosterStarterProblem (W040): a roster needs a spot that scores; bench, reserve and minor league spots do not", () => {

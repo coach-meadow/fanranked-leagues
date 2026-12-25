@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  contractWords, keptDealKind, keptDealLabel, keptMinorsDetail, typeLabelShown, KEPT_DEAL_WORDS, KEPT_KIND_LABELS, KEPT_ROSTER_FILTERS, type ContractFacts,
+  contractWords, keptDealKind, keptDealLabel, keptMinorsDetail, typeLabelShown, KEPT_DEAL_WORDS, KEPT_ROSTER_FILTERS, type ContractFacts,
 } from "./contractMode";
 import { isTitleCase } from "./titleCase";
 
@@ -73,5 +73,4 @@ test("My Team's filter: All shows every kind, Floating holds the Minors, Locked 
     ["floating", "Floating", ["floating", "minors"]],
     ["locked", "Locked", ["locked", "tagged"]],
   ]);
-  assert.deepEqual(Object.values(KEPT_KIND_LABELS), ["Floating", "Locked", "Tagged", "Minors"]);
 });

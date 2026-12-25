@@ -9,7 +9,6 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   MISSING_TABLE_BACKOFF_MS,
-  STALE_INTERVALS,
   checkStaleWorkers,
   inBackoff,
   isMissingTableError,
@@ -72,7 +71,6 @@ test("workerStatuses: sorted by name, every field plus the computed stale flag",
 
 test("isStale: more than STALE_INTERVALS intervals since the last OK (or since registration when it never ticked)", () => {
   const s = registerWorker("w", MIN, T0);
-  assert.equal(STALE_INTERVALS, 3);
   assert.equal(isStale(s, T0 + 3 * MIN), false, "exactly three intervals is still fine");
   assert.equal(isStale(s, T0 + 3 * MIN + 1), true, "never ticked: measured from registration");
   recordTick("w", true, undefined, T0 + 10 * MIN);

@@ -143,7 +143,8 @@ test("phoneMoreRows: League History first, the Front Office when the bar does no
   assert.equal(rows.find((r) => r.key === FRONT_OFFICE_TAB)?.sub, "Every roster as assets");
   // Front Office in the bar: no Front Office row.
   const home = phoneTabLayout(true, true, true, true, true);
-  if (home.bottom.includes(FRONT_OFFICE_TAB)) assert.ok(!keys(phoneMoreRows(home, { frontOffice: "dynasty", frontOfficeSub: "x", rosterTab: "Dynasty" })).includes(FRONT_OFFICE_TAB));
+  assert.ok(home.bottom.includes(FRONT_OFFICE_TAB));
+  assert.ok(!keys(phoneMoreRows(home, { frontOffice: "dynasty", frontOfficeSub: "x", rosterTab: "Dynasty" })).includes(FRONT_OFFICE_TAB));
   // No front office: only history plus the parked tab.
   const plain = phoneTabLayout(true, false);
   const p = phoneMoreRows(plain, { frontOffice: null, frontOfficeSub: null, rosterTab: "Keeper" });
@@ -151,7 +152,8 @@ test("phoneMoreRows: League History first, the Front Office when the bar does no
   assert.equal(p[1].label, "Keeper Management");
   // Off-season mode parks Matchups.
   const off = phoneTabLayout(true, true);
-  if (off.parked === "matchups") assert.deepEqual(keys(phoneMoreRows(off, { frontOffice: null, frontOfficeSub: null, rosterTab: null })), ["history", "matchups"]);
+  assert.equal(off.parked, "matchups");
+  assert.deepEqual(keys(phoneMoreRows(off, { frontOffice: null, frontOfficeSub: null, rosterTab: null })), ["history", "matchups"]);
 });
 
 test("phoneDockItems: the layout's order in Title Case, the roster tab's own word, the chat dot on More only", () => {
@@ -160,5 +162,5 @@ test("phoneDockItems: the layout's order in Title Case, the roster tab's own wor
   assert.equal(items.find((i) => i.key === "more")?.badge, true);
   assert.ok(items.filter((i) => i.key !== "more").every((i) => i.badge === undefined));
   const off = phoneDockItems(phoneTabLayout(true, true), { rosterTab: "Keeper", unreadChat: false });
-  if (off.some((i) => i.key === "dynasty")) assert.equal(off.find((i) => i.key === "dynasty")?.label, "Keeper");
+  assert.equal(off.find((i) => i.key === "dynasty")?.label, "Keeper");
 });

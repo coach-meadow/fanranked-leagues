@@ -75,7 +75,6 @@ test("moveModule moves, reorders, hides and refuses a zone without the version",
 
 test("League History (Oct 14 2026): the Record Book, Awards and Season History cards became one, and a saved layout keeps a card in their slot", () => {
   const retired = ["recordBook", "awards", "seasonHistory"];
-  for (const id of retired) assert.equal(leaguePageModule(id), undefined, `${id} left the catalog`);
   assert.equal(leaguePageModule("leagueHistory")?.title, "League History");
   // Shown where the first of them was, once.
   const a = normalizeLeaguePage({ zones: { moreMain: ["draft", "recordBook", "awards", "seasonHistory", "picks"] } });

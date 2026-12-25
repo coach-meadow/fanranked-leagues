@@ -10,7 +10,6 @@ test("the Front Office's place reads from the link: its view, the season and the
   assert.deepEqual(foRouteFrom(""), DEFAULT_FO_ROUTE);
   assert.deepEqual(foRouteFrom("?tab=front-office&view=charts&season=2029&team=f1"), { view: "charts", season: 2029, team: "f1" });
   assert.deepEqual(foRouteFrom("?tab=front-office&view=waivers&season=next&team="), DEFAULT_FO_ROUTE, "a League screen's view, a word for a season and an empty team");
-  assert.deepEqual(FO_VIEWS.map((v) => FO_VIEW_LABEL[v]), ["League Books", "Every Contract", "Free-Agent Market", "Free-Agent Auction", "Charts", "Team View"]);
 });
 
 test("the Free-Agent Auction is a view only where the league's auction is blind daily; a link to it anywhere else opens League Books", () => {
@@ -63,9 +62,8 @@ test("a what-if keeps the team's rows where they were, and its auction targets f
 });
 
 test("Pick My Keepers: the link every Declare button of a keeper league opens, and the view it names", async () => {
-  const { PICK_MY_KEEPERS_HREF, PICK_MY_KEEPERS_VIEW, KEEPER_VIEWS, KEEPER_VIEW_LABEL, foPlaceFrom } = await import("./foRoute");
+  const { PICK_MY_KEEPERS_HREF, PICK_MY_KEEPERS_VIEW, KEEPER_VIEWS, foPlaceFrom } = await import("./foRoute");
   assert.equal(PICK_MY_KEEPERS_HREF, "?tab=front-office&view=mine");
   assert.deepEqual(foPlaceFrom(PICK_MY_KEEPERS_HREF, KEEPER_VIEWS), { view: PICK_MY_KEEPERS_VIEW, season: null, team: null });
-  assert.equal(KEEPER_VIEW_LABEL[PICK_MY_KEEPERS_VIEW], "Pick My Keepers");
   assert.equal(KEEPER_VIEWS[0], "keepers", "the tab still opens on League Keepers");
 });

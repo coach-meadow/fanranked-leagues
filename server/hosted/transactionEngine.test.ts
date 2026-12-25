@@ -234,13 +234,6 @@ test("trades: commissioner review model parks accepted trades; veto and approve 
   const ok = await commissionerResolveTrade(db, trade2.id, "approve", "commish", NOW + 3000);
   assert.equal(ok.status, "accepted");
   assert.equal(await settleTrade(db, trade2.id, NOW + 3000), "executed");
-
-  // Expired offers can't be accepted.
-  const trade3 = await proposeTrade(db, {
-    leagueId: league.id, proposerFranchiseId: fB.id,
-    assets: [{ from: fB.id, to: fA.id, kind: "player", playerId: "p-x" }],
-  });
-  void trade3; // p-x now belongs to fA after trade2... proposal should have failed
 });
 
 test("trades: proposing an asset you do not own fails at propose time", async () => {
@@ -968,12 +961,12 @@ test("a sample league's trades stay out of the sweeps: an open offer does not ex
   await d.update(hostedTrades).set({ status: "accepted", payload: { ...(offer as any).payload, effectiveOn: "2026-01-01", heldFor: "day" } }).where(sql`${hostedTrades.id} = ${offer.id}`);
   const open = await proposeTrade(db, { leagueId: league.id, proposerFranchiseId: fC.id, expiresAtMs: NOW + 1000, assets: [
     { from: fC.id, to: fA.id, kind: "player", playerId: "p-3" }, { from: fA.id, to: fC.id, kind: "player", playerId: "p-1" },
-  ] }).catch(() => null);
+  ] });
   await d.update(hostedLeagues).set({ visibility: "sample" }).where(sql`${hostedLeagues.id} = ${league.id}`);
   const later = NOW + 30 * 86_400_000;
   assert.deepEqual(await expireTrades(db, later), { expired: 0 });
   assert.deepEqual(await processAllTradeWindows(db, later), { executed: 0, vetoed: 0 });
   const rows = await d.select({ id: hostedTrades.id, status: hostedTrades.status }).from(hostedTrades).where(sql`${hostedTrades.leagueId} = ${league.id}`);
   assert.equal(rows.find((r: any) => r.id === offer.id).status, "accepted", "the parked trade waits");
-  if (open) assert.equal(rows.find((r: any) => r.id === open.id).status, "offered", "the open offer stays open");
+  assert.equal(rows.find((r: any) => r.id === open.id).status, "offered", "the open offer stays open");
 });

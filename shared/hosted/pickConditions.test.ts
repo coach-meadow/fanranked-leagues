@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newPickCondition, validateCondition, conditionLimits, conditionTeams, CONDITION_KINDS, CONDITION_OPTIONS, CONDITION_ROUNDS, CONDITION_TERMS } from "./pickConditions";
+import { newPickCondition, validateCondition, conditionLimits, conditionTeams, CONDITION_KINDS, CONDITION_ROUNDS } from "./pickConditions";
 
 test("a new condition opens on one set of terms for each kind, from the trade table's menu or its + Condition button (X08)", () => {
   const at = { teams: 12, round: 3 };
@@ -33,8 +33,6 @@ test("the condition editor's terms and their bounds are the shape check's, one c
   assert.equal(conditionTeams(1), 2);
   assert.equal(conditionTeams(10), 10);
   assert.deepEqual(conditionLimits(10), { place: { min: 1, max: 10 }, toRound: { min: 1, max: CONDITION_ROUNDS }, top: { min: 1, max: 10 }, games: { min: 1, max: 162 }, innings: { min: 1, max: 300 } });
-  assert.deepEqual(CONDITION_TERMS, { finish: ["place", "toRound"], protect: ["top"], usage: ["games", "toRound"] });
-  assert.deepEqual(Object.keys(CONDITION_OPTIONS), ["finish", "protect", "usage"]);
   const ctx = { teams: 10, round: 3, rounds: CONDITION_ROUNDS, allowed: [...CONDITION_KINDS] };
   assert.equal(validateCondition({ kind: "finish", place: 11, toRound: 2 }, ctx), "finish place must be 1 to 10");
   assert.equal(validateCondition({ kind: "protect", top: 0 }, ctx), "protected top must be 1 to 10");

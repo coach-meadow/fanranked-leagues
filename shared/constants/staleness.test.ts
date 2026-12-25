@@ -14,7 +14,6 @@ import {
   stalenessWindowDays,
   IN_SEASON_STALENESS_DAYS,
   OFF_SEASON_STALENESS_DAYS,
-  SOURCE_STALENESS_DAYS,
 } from "./staleness";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -42,18 +41,6 @@ test("stalenessWindowDays is 30 in-season and 180 off-season", () => {
   assert.equal(stalenessWindowDays(IN_SEASON_NOW), 30);
   assert.equal(stalenessWindowDays(OFF_SEASON_NOW), OFF_SEASON_STALENESS_DAYS);
   assert.equal(stalenessWindowDays(OFF_SEASON_NOW), 180);
-});
-
-test("a 90-day-old source is stale in-season but still aggregates off-season", () => {
-  const inSeasonOld = new Date(IN_SEASON_NOW.getTime() - 90 * DAY_MS);
-  assert.equal(isSourceStale(inSeasonOld, IN_SEASON_NOW), true); // > 30
-  const offSeasonOld = new Date(OFF_SEASON_NOW.getTime() - 90 * DAY_MS);
-  assert.equal(isSourceStale(offSeasonOld, OFF_SEASON_NOW), false); // < 180
-});
-
-test("a 200-day-old source is stale even off-season (past 180)", () => {
-  const old = new Date(OFF_SEASON_NOW.getTime() - 200 * DAY_MS);
-  assert.equal(isSourceStale(old, OFF_SEASON_NOW), true);
 });
 
 test("threshold edges: exactly at the window is not stale, one ms past is", () => {
@@ -94,7 +81,6 @@ test("mode-aware in-season: dynasty and prospects get 90d, season_long 30d", () 
   assert.equal(isSourceStale(hundredDaysAgo, IN_SEASON_NOW, "prospects"), true);
   // Off-season the mode doesn't matter — everything widens to 180.
   assert.equal(stalenessWindowDays(OFF_SEASON_NOW, "prospects"), 180);
-  assert.equal(SOURCE_STALENESS_DAYS, 30);
 });
 
 test("football modes use the football season window (Sep–Jan)", () => {

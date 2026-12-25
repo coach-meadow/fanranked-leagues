@@ -67,8 +67,6 @@ test("the rate: spendable dollars over the pool's year-one points above replacem
   const poolPoints = [...top(HITTERS, 3), ...top(PITCHERS, 3)].reduce((s, x) => s + x.aboveReplacement, 0);
   assert.ok(poolPoints > 0);
   assert.ok(Math.abs(ctx.dollarsPerPoint - spendable / poolPoints) < 0.01 * ctx.dollarsPerPoint, `${ctx.dollarsPerPoint} vs ${spendable / poolPoints}`);
-  // One rate for both sides: a point is a point.
-  assert.equal(typeof ctx.dollarsPerPoint, "number");
   assert.equal(pointsContext({ weights: W, pool: POOL, seasons, valueLines }).dollarsPerPoint, 0, "built without a budget: no rate");
   assert.equal(pointsContext({ weights: W, pool: POOL, seasons, valueLines, spendable: 0 }).dollarsPerPoint, 0);
   assert.equal(pointsContext({ weights: W, pool: POOL, seasons, valueLines, spendable: -5 }).dollarsPerPoint, 0);

@@ -40,8 +40,3 @@ test("boxscoreToEvents: ingests the widened batting, fielding and pitching line"
   assert.ok(ev.every((e) => e.sourceEventKey === `823570:p1:${e.stat}`));
   assert.equal(new Set(ev.map((e) => e.stat)).size, ev.length);
 });
-
-test("boxscoreToEvents: the old five-argument call still works (no fielding line)", () => {
-  const ev = boxscoreToEvents(1, "2026-09-20", "p2", { atBats: 3, hits: 1 } as any, undefined);
-  assert.deepEqual(ev.map((e) => e.stat).sort(), ["AB", "H"]);
-});

@@ -30,7 +30,6 @@ test("DC5: the confirm keeps the pick it opened on and how it was made, after th
 });
 
 test("DC6: a stream with no frame for forty seconds counts as dead; the 25-second ping keeps it alive", () => {
-  assert.equal(STREAM_SILENCE_MS, 40_000);
   assert.equal(streamIsSilent(1_000, 1_000 + 25_000), false);
   assert.equal(streamIsSilent(1_000, 1_000 + 39_999), false);
   assert.equal(streamIsSilent(1_000, 1_000 + 40_000), true);

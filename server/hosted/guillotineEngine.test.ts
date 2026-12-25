@@ -161,7 +161,7 @@ test("guillotine board: periods, the live period with the team on the block, and
   assert.equal(live.live?.rows[0].categories?.HR.value, 4);
   await finalizeDueWeeks(db, { leagueId: league.id, nowMs: noonEt("2027-04-05"), gamesFor: async () => [finalOn("2027-04-04")] });
   const next = await guillotineBoard(db, await reload(db, league.id), noonEt("2027-04-07"));
-  if (!next.enabled) return;
+  assert.ok(next.enabled);
   assert.equal(next.periods[0].cut?.name, "Last");
   assert.equal(next.live?.period, 2);
   assert.deepEqual(next.alive.map((a) => a.name), ["Ace", "Middle"]);

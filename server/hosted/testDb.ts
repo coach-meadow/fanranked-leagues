@@ -3,13 +3,15 @@
  * schema, wrapped in drizzle. The engine runs the exact same code paths as
  * prod; only the driver differs. Never touches the real database.
  */
-import { PGlite } from "@electric-sql/pglite";
+import { MemoryFS, PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { migrationsAfterBaseline, NEW_DATABASE_BASELINE } from "../setup/newDatabase";
+import { deserialize, serialize } from "v8";
+import { resetSchemaProbe } from "./schemaProbe";
 
 /**
  * The Postgres every test uses, in place of pglite's own class. After a query, Postgres sets a 10 s timer to flush its
@@ -50,36 +52,66 @@ const schemaDdl = (opts: Record<string, unknown>): string[] => [...[NEW_DATABASE
   ...Object.entries(ASKED_FOR).filter(([part]) => !opts[part]).map(([, tables]) => `DROP TABLE ${tables}`)];
 
 /**
- * Booting pglite and running the migrations takes about 2 s; restoring a data directory that already holds the schema
- * takes about 0.4 s, and the suite builds about 800 test databases. So the schema is built once, dumped, and every
- * test database restores from the dump. The dump is cached on disk, keyed by the DDL itself and the pglite version, so
- * the suite's parallel test processes share it and any change to a migration or the options builds a new one.
+ * Booting pglite and running the migrations takes about 2 s, and the suite builds thousands of test databases. So the
+ * schema is built once, its data directory is kept on disk as a list of files, and every test database starts on a copy
+ * of those files, in about 0.1 s. The copy on disk is keyed by the DDL itself and the pglite version, so the suite's
+ * parallel test processes share it and any change to a migration or the options builds a new one.
  */
-const templates = new Map<string, Promise<Blob>>();
+type DataFile = { path: string; bytes: Uint8Array | null };
+const templates = new Map<string, Promise<DataFile[]>>();
+const DATA_DIR = "/pglite/data";
 const STARTUP_TIMER_OFF = "ALTER SYSTEM SET log_startup_progress_interval = 0";
+/** Postgres's two template databases are half the files and no test reads them; the checkpoint leaves a start nothing to replay. */
+const SLIM = ["UPDATE pg_database SET datistemplate = false", "DROP DATABASE template0", "DROP DATABASE template1", "CHECKPOINT"];
+/** A 1 MB write-ahead log file in place of 16 MB, and a small buffer cache: each database holds a few hundred rows. */
+const INITDB = ["--wal-segsize=1"];
+const SMALL_CACHE = [...PGlite.defaultStartParams, "-c", "shared_buffers=8MB"];
 
-function template(ddl: string[]): Promise<Blob> {
+/** Every folder (bytes null, before what it holds) and file under pglite's data directory. */
+function dataFiles(FS: PGlite["Module"]["FS"], dir = ""): DataFile[] {
+  return (FS.readdir(DATA_DIR + dir) as string[]).filter((name) => name !== "." && name !== "..").flatMap((name) => {
+    const path = `${dir}/${name}`;
+    if (FS.isDir(FS.stat(DATA_DIR + path).mode)) return [{ path, bytes: null }, ...dataFiles(FS, path)];
+    return [{ path, bytes: FS.readFile(DATA_DIR + path) as Uint8Array }];
+  });
+}
+
+/** pglite's in-memory disk, already holding a data directory when Postgres starts on it. */
+class CopiedFs extends MemoryFS {
+  constructor(private files: DataFile[]) { super(); }
+  override async initialSyncFs() {
+    const { FS } = this.pg!.Module;
+    if (!FS.analyzePath(DATA_DIR).exists) FS.mkdir(DATA_DIR);
+    for (const { path, bytes } of this.files) {
+      if (bytes) FS.writeFile(DATA_DIR + path, bytes.slice(), { canOwn: true } as object);
+      else FS.mkdir(DATA_DIR + path);
+    }
+  }
+}
+
+function template(ddl: string[]): Promise<DataFile[]> {
   const { version } = JSON.parse(readFileSync(join(process.cwd(), "node_modules", "@electric-sql", "pglite", "package.json"), "utf-8"));
-  const key = createHash("sha256").update(version).update([...ddl, STARTUP_TIMER_OFF].join("\n;\n")).digest("hex").slice(0, 32);
+  const key = createHash("sha256").update(version).update([...ddl, STARTUP_TIMER_OFF, ...SLIM, ...INITDB].join("\n;\n")).digest("hex").slice(0, 32);
   let pending = templates.get(key);
   if (!pending) {
     pending = (async () => {
       const dir = join(tmpdir(), "league-site-test-db");
-      const file = join(dir, `${key}.tar`);
-      if (existsSync(file)) return new Blob([readFileSync(file)]);
-      const client = new TestPg();
+      const file = join(dir, `${key}.files`);
+      if (existsSync(file)) return deserialize(readFileSync(file)) as DataFile[];
+      const client = new TestPg({ initDbStartParams: INITDB });
       for (const sql of ddl) await client.exec(sql);
-      // A restored data directory starts in recovery, and its 10 s startup-progress timer keeps re-arming, which holds
-      // the test process open after its last test. Off in the dump's config, every restore exits cleanly.
+      // A copied data directory starts in recovery, and its 10 s startup-progress timer keeps re-arming, which holds
+      // the test process open after its last test. Off in the copy's config, every start exits cleanly.
       await client.exec(STARTUP_TIMER_OFF);
-      const dump = await client.dumpDataDir("none");
+      for (const sql of SLIM) await client.exec(sql);
+      const files = dataFiles(client.Module.FS);
       await client.close();
       mkdirSync(dir, { recursive: true });
-      // Write then rename, so a parallel process never reads a half-written dump.
+      // Write then rename, so a parallel process never reads a half-written copy.
       const partial = `${file}.${process.pid}.partial`;
-      writeFileSync(partial, Buffer.from(await dump.arrayBuffer()));
+      writeFileSync(partial, serialize(files));
       renameSync(partial, file);
-      return dump;
+      return files;
     })();
     templates.set(key, pending);
   }
@@ -90,7 +122,8 @@ function template(ddl: string[]): Promise<Blob> {
  * `coManagers` and `keeperLedger` keep those tables; a test without them reads the older way. Every other part is always there.
  */
 export async function createTestDb(opts: { copies?: boolean; projections?: boolean; football?: boolean; grandPrize?: boolean; coManagers?: boolean; keeperLedger?: boolean; contractHistory?: boolean } = {}) {
-  const client = new TestPg({ loadDataDir: await template(schemaDdl(opts)) });
+  resetSchemaProbe();
+  const client = new TestPg({ fs: new CopiedFs(await template(schemaDdl(opts))), startParams: SMALL_CACHE });
   const db = drizzle(client);
   return { db, client };
 }

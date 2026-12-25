@@ -53,6 +53,5 @@ test("per-channel seen times and the first-look base are kept per league on the 
     writeSeenAt("L1", 900);
     assert.equal(channelSeenBase("L1"), 500);
     assert.equal(channelSeenBase("L2"), 0, "a chat never opened here has no base");
-    assert.equal(channelSeenBase("L2"), 0);
   } finally { g.localStorage = had; }
 });

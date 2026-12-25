@@ -18,7 +18,7 @@ import { tradePreview } from "./tradePreview";
 import { settleTrade, nextTradeRunAt } from "./testTrades";
 import { DraftEngineError } from "./core/errors";
 import { resetSchemaProbe } from "./schemaProbe";
-import { tradeFlowStatus, tradeActions, sharedDealAsset, proposedByOf, mayCommentOnTrade, tradeMoneyShort, OWN_OFFER_ANSWER, commissionerGatesOff } from "@shared/hosted/trades";
+import { tradeFlowStatus, tradeActions, sharedDealAsset, proposedByOf, mayCommentOnTrade, tradeMoneyShort, commissionerGatesOff } from "@shared/hosted/trades";
 import { blockedRetryDue, tradeUnderReview } from "@shared/hosted/transactions";
 
 const NOW = Date.UTC(2027, 4, 10, 16, 0, 0);
@@ -102,7 +102,6 @@ test("Must Fix 4: the proposer cannot counter or decline its own offer; the othe
   assert.equal((await tradeRow(db, t.id)).status, "offered");
   const mine = tradeActions(await tradeRow(db, t.id), { mine: A.id, teams: [A.id, B.id], expired: false, underReview: false, reviewMode: null });
   assert.deepEqual([mine.counter, mine.decline, mine.withdraw], [false, false, true]);
-  assert.equal(OWN_OFFER_ANSWER, "You made this offer, so you cannot counter or decline it. Withdraw it instead.");
   await declineTrade(db, t.id, B.id, null, NOW + 2000);
   assert.equal((await tradeRow(db, t.id)).status, "declined");
   // The commissioner's offer between A and B (made from C's seat): both teams answer it.

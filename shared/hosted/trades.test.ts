@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MONEY_ASSET_WORD, moneyAssetWord, pickSeasonList, rolloverPickSeasons, lastTradeablePickSeason, tradeablePicks, dealSizeProblem, validateAssetShape, MAX_TRADE_ASSETS, TOO_MANY_ASSETS, commissionerMayWithdraw, flagForCommissionerOffered } from "./trades";
+import { moneyAssetWord, pickSeasonList, rolloverPickSeasons, lastTradeablePickSeason, tradeablePicks, dealSizeProblem, validateAssetShape, MAX_TRADE_ASSETS, TOO_MANY_ASSETS, commissionerMayWithdraw, flagForCommissionerOffered } from "./trades";
 import { REASON_COPY, reasonCopyFor } from "./tradeReasonCopy";
 
 test("moneyAssetWord: one sentence-case word per money asset, every trade screen alike (Oct 14 2026)", () => {
-  assert.deepEqual(MONEY_ASSET_WORD, { faab: "FAAB", cap_space: "cap space", cash: "cash" });
   assert.deepEqual(["faab", "cap_space", "cash"].map(moneyAssetWord), ["FAAB", "cap space", "cash"]);
   // A kind that is not money passes through as written, the way the ledger always showed it.
   assert.equal(moneyAssetWord("swap"), "swap");

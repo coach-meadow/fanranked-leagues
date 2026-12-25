@@ -11,11 +11,6 @@ test("season-long leagues read the league type, Guillotine and Best Ball from th
   assert.equal(hostedFormatOf({ kind: null, leagueType: null }), "dynasty");
 });
 
-test("nine formats, season-long first", () => {
-  assert.equal(HOSTED_FORMATS.length, 9);
-  assert.deepEqual(HOSTED_FORMATS.slice(0, 5), ["dynasty", "keeper", "redraft", "guillotine", "best_ball"]);
-});
-
 test("editorKeyDateUses: the commissioner's editor lists what keyDateUses does, the Draft Date always", () => {
   const redraft = { kind: "dynasty", leagueType: "redraft", state: "in_season", hasPlayedASeason: false, settings: { scoring: { format: "roto_5x5" }, calendar: {} } };
   assert.equal(keyDateUses(redraft).draft, false, "no draft date stored");

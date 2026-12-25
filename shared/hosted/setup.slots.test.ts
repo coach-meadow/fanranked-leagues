@@ -75,8 +75,7 @@ test("roundsForRoster: one round per draftable spot, 23 for an empty roster, nev
 });
 
 test("standardDraftKey: a redraft-like league drafts live up to 16 teams and slow from 17; dynasty and keeper always slow (audit W085)", async () => {
-  const { standardDraftKey, defaultDraftPlan, LIVE_DRAFT_TEAMS_MAX } = await import("./setup");
-  assert.equal(LIVE_DRAFT_TEAMS_MAX, 16);
+  const { standardDraftKey, defaultDraftPlan } = await import("./setup");
   assert.equal(standardDraftKey("redraft", 16), "live_snake");
   assert.equal(standardDraftKey("redraft", 17), "slow_snake");
   assert.equal(standardDraftKey("guillotine", 16), "live_snake");

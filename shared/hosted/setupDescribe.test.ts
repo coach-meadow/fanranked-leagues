@@ -1,13 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_CATEGORIES, LEAGUE_TYPES, SLOT_ORDER } from "./setup";
+import { ALL_CATEGORIES, LEAGUE_TYPES } from "./setup";
 import { DESCRIBE_SCHEMA, describeSystem, parseDescribedSetup, validateDescription } from "./setupDescribe";
 
 test("the schema offers only the wizard's real options", () => {
   const p = DESCRIBE_SCHEMA.properties as any;
-  assert.deepEqual(p.leagueType.anyOf[0].enum, LEAGUE_TYPES.map((t) => t.key));
-  assert.deepEqual(p.categories.items.enum, ALL_CATEGORIES);
-  assert.deepEqual(p.slots.items.properties.slot.enum, SLOT_ORDER);
   assert.deepEqual([...DESCRIBE_SCHEMA.required].sort(), Object.keys(p).sort(), "every field present, null when not described");
 });
 

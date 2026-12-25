@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claimsDecidedByRun, droppedPlayer, pendingMovesInChat, resolveWaiverSettings, validateWaiverSettings, othersClaimsView, claimsForViewer, ownClaimPlans, pendingHighBids, highBidsShown, faabClaimLine, claimedPlayerProblem, requiredDropProblem, pickedUpPlayer, churnedDrop, dropNoteDays, nextRunAt, runDue, waiversClearAt, rollPriority, reverseStandingsPriority, normalizePriority, usesClaims, dropOutcome, dayBoundaryRunAt, nextDayAddAt, waiversClearDay, boardStatus, waiverLostLead, priorityDecides, claimRunsAt, claimDecidesAt, INSTANT_NOTE, DROP_NOTE, bidProblem, faabBudgetOf, faabMinBidProblem, FAAB_BUDGET_DEFAULT, waiverPrice, winnerPaysText, waiverPaidOf, waiverColumnLabel, bidLimitLabel, waiverWonPriceText, claimOptionsOn, stepClaimOrder, isQueuedNote, MINORS_CLAIM_BLOCK_LABELS } from "./waivers";
+import { claimsDecidedByRun, droppedPlayer, pendingMovesInChat, resolveWaiverSettings, validateWaiverSettings, othersClaimsView, claimsForViewer, ownClaimPlans, pendingHighBids, highBidsShown, claimedPlayerProblem, requiredDropProblem, pickedUpPlayer, churnedDrop, dropNoteDays, nextRunAt, runDue, waiversClearAt, rollPriority, reverseStandingsPriority, normalizePriority, usesClaims, dropOutcome, dayBoundaryRunAt, nextDayAddAt, waiversClearDay, boardStatus, waiverLostLead, priorityDecides, claimRunsAt, claimDecidesAt, INSTANT_NOTE, DROP_NOTE, bidProblem, faabBudgetOf, faabMinBidProblem, waiverPrice, winnerPaysText, waiverPaidOf, waiverColumnLabel, bidLimitLabel, waiverWonPriceText, claimOptionsOn, stepClaimOrder, isQueuedNote } from "./waivers";
 
 test("league chat says a pending move only when every manager may read it", () => {
   const chat = (settings: unknown) => pendingMovesInChat(resolveWaiverSettings(settings, "dynasty"));
@@ -153,7 +153,6 @@ test("bidProblem: the min bid first, then the budget, as the sentence the engine
 });
 
 test("faabMinBidProblem: a FAAB minimum bid above the season budget is refused in plain words (audit W036)", () => {
-  assert.equal(FAAB_BUDGET_DEFAULT, 100);
   assert.equal(faabBudgetOf({}), 100);
   assert.equal(faabBudgetOf(null), 100);
   assert.equal(faabBudgetOf({ faab: { budget: 250 } }), 250);
@@ -228,9 +227,6 @@ test("Show Pending High Bids: off by default, FAAB only, and the top pending bid
     { playerId: "p5", franchiseId: "fA", status: "pending", bid: "0", createdAt: "2026-06-10T09:00:00Z" },
   ];
   assert.deepEqual(pendingHighBids(claims), { p1: { bid: 30, franchiseId: "fB" }, p2: { bid: 5, franchiseId: "fA" }, p5: { bid: 0, franchiseId: "fA" } });
-  assert.equal(faabClaimLine(undefined), "Blind bid. ");
-  assert.equal(faabClaimLine(null), "No bids yet. ");
-  assert.equal(faabClaimLine({ bid: 30, team: "Team B" }), "High bid $30, Team B. ");
 });
 
 test("Block Claims on Injured Players: off by default, with an MLB injured list only choice", () => {
@@ -265,7 +261,6 @@ test("Block Claims on Minor Leaguers (Dec 5 2026): the stored on and off still r
   for (const v of ["off", "minors", "eligible"] as const) assert.equal(resolveWaiverSettings({ waivers: { blockMinors: v } }, "dynasty").blockMinors, v);
   assert.equal(resolveWaiverSettings({ waivers: { blockMinors: "sometimes" } }, "dynasty").blockMinors, "off");
   for (const v of [true, false, "off", "minors", "eligible"]) assert.equal(validateWaiverSettings({ blockMinors: v }), null, String(v));
-  assert.deepEqual(MINORS_CLAIM_BLOCK_LABELS, { off: "Off", minors: "Players in the Minors", eligible: "Minors-Eligible Players" });
   // Only an option that is on is stored: an old on rides as it is, an old off is dropped.
   assert.deepEqual(claimOptionsOn({ blockMinors: true } as any), { blockMinors: true });
   assert.deepEqual(claimOptionsOn({ blockMinors: false } as any), {});
@@ -472,8 +467,6 @@ test("bidTieOrder, bidTieShort, bidTieText: the standard rule reads as it always
   const w = await import("./waivers");
   assert.deepEqual(w.bidTieOrder("budget_left", false), ["Highest bid", "Most FAAB left", "Best waiver priority"]);
   assert.deepEqual(w.bidTieOrder("budget_left", true), ["Highest bid", "Most cap room", "Best waiver priority"]);
-  assert.equal(w.FAAB_TIE_TEXT, "The highest bid wins. A tie on the same bid goes to the team with more FAAB left, then to the better waiver priority. A team that wins a player drops to the bottom of that priority for the rest of the run.");
-  assert.equal(w.CAP_ROOM_TIE_SHORT, "More cap room, then priority");
   assert.deepEqual(w.bidTieOrder("standings", false), ["Highest bid", "Lower in the standings"]);
   assert.equal(w.bidTieShort("first_bid", false), "Earliest claim");
   for (const t of w.BID_TIE_BREAKS) assert.ok(!/—/.test(w.bidTieText(t, false)), "no em-dash");

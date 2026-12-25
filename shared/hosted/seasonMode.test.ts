@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveSeasonMode, seasonModeApplies, normalizeSeasonPatch, offseasonBanner, offseasonOpenLine, OFFSEASON_ALERT_HEAD } from "./seasonMode";
+import { resolveSeasonMode, seasonModeApplies, normalizeSeasonPatch, offseasonBanner, offseasonOpenLine } from "./seasonMode";
 
 const cal = { openingDay: "2026-03-26", playoffsStart: "2026-09-21", seasonEnd: "2026-09-27" };
 const league = (over: any = {}) => {
@@ -119,7 +119,6 @@ test("the settings patch takes booleans only", () => {
 });
 
 test("the phone's one-line offseason alert: the head, and what is open behind its info", () => {
-  assert.equal(OFFSEASON_ALERT_HEAD, "Offseason: Roster Rules Paused");
   assert.equal(offseasonOpenLine({ tradesOpen: true, addsOpen: false }), "Trades open, free agents closed.");
   assert.equal(offseasonOpenLine({ tradesOpen: false, addsOpen: true }), "Trades closed, free agents open.");
 });

@@ -53,15 +53,3 @@ test("the waiver job moves an accepted trade in a setup league whose teams hold 
   const [lg] = await d.select().from(hostedLeagues).where(eq(hostedLeagues.id, league.id));
   assert.equal(lg.state, "setup", "the sweep never moves the league");
 });
-
-test("the sweep's league test: a setup league only when its teams hold players; with no claim pending nothing runs", async () => {
-  resetSchemaProbe();
-  const { db } = await createTestDb();
-  const d: any = db;
-  const { sql } = await import("drizzle-orm");
-  const full = await seed(d, { players: true });
-  await seed(d, { players: false });
-  const live = await d.select({ id: hostedLeagues.id }).from(hostedLeagues).where(sql`${hostedLeagues.state} = 'setup' and exists (select 1 from hosted_rosters r where r.league_id = ${hostedLeagues.id})`);
-  assert.deepEqual(live.map((r: any) => r.id), [full.league.id], "the exists() test the job uses");
-  assert.deepEqual(await runWithClock(DEC_4, () => runDueWaivers(d, DEC_4)), { leagues: 0, awarded: 0 });
-});

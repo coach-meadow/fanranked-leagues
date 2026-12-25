@@ -39,7 +39,6 @@ test("the one rule: the standard innings minimum is none on Daily and Semi-Weekl
   assert.deepEqual(["weekly", "daily", "semiweekly", "biweekly", "monthly"].map((k) => standardIpMinimum("dynasty", "h2h_categories", period(k))), [20, 0, 0, 20, 20]);
   // No period stored is the Monday week, as every league was before the wizard asked.
   assert.equal(standardIpMinimum("dynasty", "h2h_categories"), 20);
-  assert.equal(standardIpMinimum("dynasty", "h2h_categories", undefined), 20);
   assert.equal(standardIpMinimum("dynasty", "h2h_categories", { kind: "weekly", startDay: 4 }), 20, "a week that starts on another day is still a week");
   // Custom periods with no ranges saved say nothing about their length (periodFollows.test.ts has the custom rule).
   assert.equal(standardIpMinimum("dynasty", "h2h_categories", { kind: "custom", ranges: [] }), 20);

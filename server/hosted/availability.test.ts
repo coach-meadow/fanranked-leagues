@@ -22,7 +22,7 @@ test("parseRosterStatuses: IL codes flagged, actives not, junk skipped", () => {
   assert.equal(statuses.get(592450)!.il, true);
   assert.equal(statuses.get(111111)!.il, false);
   assert.equal(statuses.get(999999)!.il, false);
-  assert.equal(statuses.has(0), false);
+  assert.equal(statuses.size, 5, "an entry with no player id is left out");
 });
 
 test("parseProbables: both sides collected, multi-date pitchers deduped per date", () => {

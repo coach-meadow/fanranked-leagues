@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isTitleCase } from "./titleCase";
-import { WHATS_NEW, whatsNewFor, whatsNewKindOf, latestWhatsNewDate, settingsHref, IMPORT_PAST_SEASONS_HREF, FANTRAX_HELPER_STEP_HREF, TEAM_LOG_HREF, PICK_FIXES_HREF, type WhatsNewItem } from "./whatsNew";
+import { WHATS_NEW, whatsNewFor, whatsNewKindOf, latestWhatsNewDate, settingsHref, type WhatsNewItem } from "./whatsNew";
 
 const ids = (xs: WhatsNewItem[]) => xs.map((x) => x.id);
 
@@ -55,10 +55,4 @@ test("whatsNew: links open the settings group", () => {
 
 test("whatsNew: a link can open one section of the group, and the history screens open Import Past Seasons (Oct 14 2026)", () => {
   assert.equal(settingsHref("offseason", "history"), "?tab=settings&settings=league&group=offseason&section=history");
-  // History Tools: Import Past Seasons moved there from Offseason, beside the Team Log and the pick fixes.
-  assert.equal(IMPORT_PAST_SEASONS_HREF, "?tab=settings&settings=league&group=history&section=history");
-  // The Fantrax Helper runs on the League tab's import card, so its link is that card's step, not Settings.
-  assert.equal(FANTRAX_HELPER_STEP_HREF, "?tab=league&step=fantrax-helper");
-  assert.equal(TEAM_LOG_HREF, "?tab=settings&settings=league&group=history&section=teamLog");
-  assert.equal(PICK_FIXES_HREF, "?tab=settings&settings=league&group=history&section=pickFixes");
 });

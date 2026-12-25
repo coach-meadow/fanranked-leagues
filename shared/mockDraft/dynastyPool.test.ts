@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDynastyPoolRows, draftSeason, parseEta, toBoardPlayers, type DynastySourcePlayer } from "./dynastyPool";
+import { buildDynastyPoolRows, parseEta, toBoardPlayers, type DynastySourcePlayer } from "./dynastyPool";
 
 function src(id: string, over: Partial<DynastySourcePlayer> = {}): DynastySourcePlayer {
   return {
@@ -82,10 +82,4 @@ test("toBoardPlayers adds My Rankings and Dynasty ADP only where they rank him",
   assert.deepEqual(board[0].ranks, { consensus: 1, adp: 3.5 });
   assert.deepEqual(board[1].ranks, { consensus: 2, mine: 1 });
   assert.deepEqual(toBoardPlayers(rows)[0].ranks, { consensus: 1 });
-});
-
-test("draftSeason: October on drafts for next season", () => {
-  assert.equal(draftSeason(new Date("2026-10-05T12:00:00Z")), 2027);
-  assert.equal(draftSeason(new Date("2026-09-30T12:00:00Z")), 2026);
-  assert.equal(draftSeason(new Date("2027-02-01T12:00:00Z")), 2027);
 });

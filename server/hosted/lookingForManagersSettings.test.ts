@@ -4,12 +4,10 @@ import { eq } from "drizzle-orm";
 import { createTestDb } from "./testDb";
 import { hostedLeagues } from "../../shared/models/hostedLeagues";
 import { validateSettingsSections, updateLeagueSettings } from "./leagueSettings";
-import { BLURB_MAX } from "../../shared/hosted/marketplace";
 
 const problem = (patch: any) => { try { validateSettingsSections(patch); return null; } catch (e: any) { return String(e?.message ?? e); } };
 
 test("looking for managers: one opt-in (marketplace.listed) with a 140-character, profanity-screened pitch", () => {
-  assert.equal(BLURB_MAX, 140);
   assert.equal(problem({ marketplace: { listed: true, blurb: "Keep five, weekly lineups, FAAB waivers." } }), null);
   assert.match(String(problem({ marketplace: { listed: "yes" } })), /boolean/);
   assert.equal(problem({ marketplace: { blurb: "x".repeat(140) } }), null);

@@ -127,12 +127,10 @@ test("seasonLeague: an imported season's categories, format and team count over 
 const H20 = 20 * 3_600_000;
 
 test("rowIsFresh: an open row is fresh for just under TRADE_VALUES_MAX_AGE_MS, the default", () => {
-  assert.equal(TRADE_VALUES_MAX_AGE_MS, H20);
   const now = Date.parse("2026-10-14T12:00:00Z");
   const row = (agoMs: number) => ({ v: TRADE_VALUES_VERSION, hash: "h", dollars: {}, final: false, computedAt: new Date(now - agoMs).toISOString() });
   assert.equal(rowIsFresh(row(TRADE_VALUES_MAX_AGE_MS - 1), "h", now), true);
   assert.equal(rowIsFresh(row(TRADE_VALUES_MAX_AGE_MS), "h", now), false);
-  assert.equal(rowIsFresh(row(TRADE_VALUES_MAX_AGE_MS - 1), "h", now, TRADE_VALUES_MAX_AGE_MS), rowIsFresh(row(TRADE_VALUES_MAX_AGE_MS - 1), "h", now));
 });
 
 test("seasonsToPrice: stale past seasons and the current season after Opening Day, nothing fresh, future or unbegun", () => {

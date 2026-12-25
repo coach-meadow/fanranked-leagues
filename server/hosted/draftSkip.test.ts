@@ -426,7 +426,6 @@ test("settings: Draft Settings switches it before the start; the plan sends it; 
   assert.equal((minorsDraftRequestOf(plan, 4)!.options as any)?.skipOnExpiry, undefined, "the MiLB draft stays as it was");
 
   const [rule] = draftRuleRows({ type: "startup", format: "snake", options: { skipOnExpiry: true } });
-  assert.equal(rule.label, "Skip the Pick When the Clock Expires");
   assert.match(rule.value, /can make that pick any time/);
   assert.deepEqual(draftRuleRows({ type: "startup", format: "auction", options: { skipOnExpiry: true } }), []);
 });

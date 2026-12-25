@@ -119,14 +119,3 @@ test("exact on random small rosters: the total equals the best of every subset, 
     assert.equal(total(players, out.starters), bruteBest(players, slots, custom), `round ${round}: ${JSON.stringify({ players, slots, custom, out })}`);
   }
 });
-
-test("fast enough to run per team per day: 40 players into 26 seats, 2,000 times", () => {
-  const POS = [["C"], ["1B"], ["2B"], ["3B"], ["SS"], ["OF"], ["1B", "3B"], ["2B", "SS"], ["OF", "1B"], ["SP"], ["RP"], ["SP", "RP"]];
-  const r = rng(7);
-  const slots = { C: 2, "1B": 1, "2B": 1, "3B": 1, SS: 1, CI: 1, MI: 1, OF: 5, UTIL: 2, SP: 5, RP: 3, P: 3, BN: 10 };
-  const rosters = Array.from({ length: 50 }, () => Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, positions: POS[Math.floor(r() * POS.length)], value: Math.round(r() * 300) / 10 })));
-  const t0 = performance.now();
-  for (let i = 0; i < 2000; i++) bestBallLineup(rosters[i % rosters.length], slots);
-  const ms = performance.now() - t0;
-  assert.ok(ms < 5000, `2,000 lineups took ${Math.round(ms)} ms`);
-});

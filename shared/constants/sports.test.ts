@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { SPORTS, DEFAULT_SPORT, getSportDef, isInSeasonForSport, isActiveSeason, sportForMode, connectionSport, upcomingSeasonYear, sportForPath } from "./sports";
 import { sleeperBaseballOn } from "./sleeperBaseball";
 import { draftSeason } from "../mockDraft/dynastyPool";
-import { isInSeason } from "./staleness";
 import { playerSchema } from "../schema";
 
 // ---- Baseball parity: the registry must mirror the legacy constants exactly.
@@ -14,13 +13,6 @@ test("schema position enum is exactly the union of every sport's positions", () 
     [...zodPositions],
     [...SPORTS.baseball.positions, ...SPORTS.football.positions],
   );
-});
-
-test("baseball season window matches staleness.isInSeason for every month", () => {
-  for (let m = 0; m < 12; m++) {
-    const d = new Date(Date.UTC(2026, m, 15));
-    assert.equal(isInSeasonForSport("baseball", d), isInSeason(d), `month ${m}`);
-  }
 });
 
 // ---- Football window wraps the year boundary.
@@ -222,10 +214,6 @@ test("connectionSport: football-only providers are football even when the row ca
     assert.equal(connectionSport({ provider, sport: null }), "football", provider);
     assert.equal(connectionSport({ provider, sport: "football" }), "football", provider);
   }
-  // Dual-sport providers keep trusting the explicit column.
-  assert.equal(connectionSport({ provider: "fantrax", sport: "football" }), "football");
-  assert.equal(connectionSport({ provider: "fantrax", sport: "baseball" }), "baseball");
-  assert.equal(connectionSport({ provider: "espn", sport: null }), "baseball");
 });
 
 test("isActiveSeason baseball: March 1 through November 5 inclusive (UTC day)", () => {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { issuesFor, lineupPeriodOpen, lineupsHidden, LINEUP_VISIBILITY_LABELS, maskedSeat, NO_LINEUP_VIEWER, seesLineup } from "./lineupVisibility";
+import { issuesFor, lineupPeriodOpen, lineupsHidden, maskedSeat, NO_LINEUP_VIEWER, seesLineup } from "./lineupVisibility";
 import { DEFAULT_RULES, resolveRules, validateRules } from "./rules";
 import { rosterRuleSentences } from "./rulesSummary";
 
@@ -16,7 +16,6 @@ test("off by default: an old league shows every lineup", () => {
 });
 
 test("the choices are All Teams and Own Team, and nothing else saves", () => {
-  assert.deepEqual(LINEUP_VISIBILITY_LABELS, { all: "All Teams", own: "Own Team" });
   assert.equal(validateRules({ roster: { lineupVisibility: "own" } }), null);
   assert.equal(validateRules({ roster: { lineupVisibility: "all" } }), null);
   assert.equal(validateRules({ roster: { lineupVisibility: "league" } }), 'Hide Rosters Until the Deadline must be "All Teams" or "Own Team".');

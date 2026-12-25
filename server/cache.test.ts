@@ -9,7 +9,6 @@ import {
   cacheGetOrCompute,
   dayKey,
   DAY_KEYED_TTL_MS,
-  DEFAULT_STORE_MAX_ENTRIES,
   sweepAllCaches,
   allCacheStats,
 } from "./cache";
@@ -232,11 +231,6 @@ test("eviction drops expired entries before any live one, then least recently us
   c.set("newer", "w", 60_000);    // over again: least recently used live entry ("other") goes
   assert.equal(c.get("other"), undefined);
   assert.equal(c.get("pool"), "big");
-});
-
-test("default store is bounded (generous cap, not Infinity)", () => {
-  assert.ok(Number.isFinite(DEFAULT_STORE_MAX_ENTRIES));
-  assert.ok(DEFAULT_STORE_MAX_ENTRIES >= 5_000);
 });
 
 test("ranking invalidators also drop the custom-consensus pools and the per-player reads", async () => {

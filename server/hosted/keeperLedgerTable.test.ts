@@ -190,7 +190,7 @@ test("spreadsheet import: a no-cap salary league keeps each salary as the price 
   for (const table of [false, true]) {
     const { db } = await createTestDb({ keeperLedger: table });
     const d: any = db;
-    const { league, ids: [A, B] } = await seed(d, { keepers: { count: 2, costType: "salary", raisePct: 10 } });
+    const { league } = await seed(d, { keepers: { count: 2, costType: "salary", raisePct: 10 } });
     await d.execute(`INSERT INTO players (id, name, team, positions) VALUES ('witt', 'Bobby Witt Jr.', 'KC', ARRAY['SS']), ('jobe', 'Jackson Jobe', 'DET', ARRAY['SP']) ON CONFLICT DO NOTHING`);
     const sheet = parseRosterImport("Team,Player,Salary,Round,Seasons Kept\nTeam 1,Bobby Witt Jr.,45,1,2\nTeam 2,Jackson Jobe,,4,");
     const r = await applyRosterImport(d, league.id, sheet.rows, {}, "c", NOW);
@@ -202,7 +202,6 @@ test("spreadsheet import: a no-cap salary league keeps each salary as the price 
     assert.equal(prices.get("jobe")!.base, 1, "no salary on the sheet: the minimum, as before");
     const facts = await keeperFactsFor(d, lg, roster);
     assert.deepEqual([facts.get("witt")!.round, facts.get("witt")!.kept, facts.get("jobe")!.round, facts.get("jobe")!.kept], [1, 2, 4, 0]);
-    assert.ok(A && B);
   }
 });
 

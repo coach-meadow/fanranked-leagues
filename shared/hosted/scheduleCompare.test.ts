@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_PLAY_EXPLAINER, allPlayLine, allPlayOf, scheduleMatrix, weekRecord, type CompareMatchup } from "./scheduleCompare";
+import { allPlayLine, allPlayOf, scheduleMatrix, weekRecord, type CompareMatchup } from "./scheduleCompare";
 import { h2hCategories } from "./scoringFormats";
 
 const LOW = new Set(["ERA", "WHIP", "L"]);
@@ -66,7 +66,6 @@ test("summary: average, luck and better or worse schedules", () => {
   assert.deepEqual(a.actual, m.cells[0][0]);
   const avgW = m.cells[0].reduce((s, c) => s + c.w, 0) / 4;
   assert.equal(a.luck, Math.round((a.actual.w - avgW) * 10) / 10);
-  assert.equal(a.better + a.worse <= 3, true);
 });
 
 test("a pairing that happened uses its stored winners, even when rounded numbers disagree", () => {
@@ -146,5 +145,4 @@ test("all-play: the line ready to print", () => {
   assert.equal(allPlayLine(allPlayOf({ w: 30, l: 12, t: 3 }, { w: 10, l: 4, t: 1 })), "All-Play 30-12-3 (.700). The real record matches that rate.");
   assert.equal(allPlayLine(allPlayOf({ w: 2, l: 2, t: 0 }, { w: 2, l: 0, t: 0 })), "All-Play 2-2-0 (.500). 1.0 win more than that rate gives over the real games.");
   assert.equal(allPlayLine(allPlayOf({ w: 3, l: 1, t: 0 }, { w: 0, l: 2, t: 0 })), "All-Play 3-1-0 (.750). 1.5 wins fewer than that rate gives over the real games.");
-  assert.match(ALL_PLAY_EXPLAINER, /^All-Play: /);
 });

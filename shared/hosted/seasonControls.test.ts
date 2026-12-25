@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playoffControls, playoffRoundLabel, scoringWeekLabel } from "./bracket";
 import { rescoreLine, scoringWeeks } from "./scoringPeriods";
-import { PLANNED_DATE_NOTE, SHOWN_CALENDAR_KEYS, calendarRulesLine, editorCalendarKeys } from "./calendar";
+import { SHOWN_CALENDAR_KEYS, calendarRulesLine, editorCalendarKeys } from "./calendar";
 import { duesRemindLine } from "./duesCollection";
 
 const round = (...statuses: string[]) => ({ matchups: statuses.map((status) => ({ status })) });
@@ -62,7 +62,6 @@ test("scoringWeeks: a week spans its matchups, is final only when all are, and k
 test("the League Calendar editor's keys, planned note and rules line", () => {
   assert.deepEqual(editorCalendarKeys(), [...SHOWN_CALENDAR_KEYS]);
   assert.ok(!editorCalendarKeys({ trades: false }).includes("tradeDeadline"));
-  assert.equal(PLANNED_DATE_NOTE, "Set by the Season Calendar.");
   assert.equal(calendarRulesLine({}, 2027), "Every rule that says \"after\" or \"until\" reads these dates: trade deadline, cut-down day, keeper deadline, rollover to next season. Blank means the default for 2027.");
   assert.equal(calendarRulesLine({ trades: false }, 2027), "Every rule that says \"after\" or \"until\" reads these dates: cut-down day, keeper deadline, rollover to next season. Blank means the default for 2027.");
 });

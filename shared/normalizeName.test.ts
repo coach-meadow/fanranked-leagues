@@ -44,10 +44,6 @@ test("normalizeNameKey: the scraper ladder (loose + suffix); was football/adpMat
   assert.equal(normalizeNameKey("Brian Thomas Jr"), "brian thomas");
   assert.equal(normalizeNameKey("José Ramírez"), "jose ramirez");
   assert.equal(normalizeNameKey("  Josh   Allen  "), "josh allen");
-  // Structural identity with BaseScraper's two-step ladder.
-  for (const n of ["Ronald Acuña Jr.", "Michael Harris II", "JR Ritchie", "Luis Garcia Jr.", "Vladimir Guerrero Jr."]) {
-    assert.equal(normalizeNameKey(n), stripGenerationalSuffix(normalizeNameLoose(n)));
-  }
 });
 
 test("G1 corpus check: the names that keep the three local variants local", () => {

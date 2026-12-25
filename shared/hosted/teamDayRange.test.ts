@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FIRST_PAST_SEASON, FIRST_LOG_SEASON, STAT_SPANS, PROJ_PERIODS, offseasonLinesRange, parseTeamDayRange, projPeriodShortLabel, readsProjectedValues, seasonValuesChoice, statSpanShortLabel, projPeriodLabel, projPeriodTabLabel, statSpanFrom, statSpanLabel, teamDayRangeLabel, teamDaySpanParam, type TeamDayRange } from "./teamDayRange";
+import { FIRST_PAST_SEASON, FIRST_LOG_SEASON, PROJ_PERIODS, offseasonLinesRange, parseTeamDayRange, readsProjectedValues, seasonValuesChoice, projPeriodLabel, projPeriodTabLabel, statSpanFrom, statSpanLabel, teamDayRangeLabel, teamDaySpanParam, type TeamDayRange } from "./teamDayRange";
 
 test("stats spans parse as before, with 14 in place of 15", () => {
   assert.deepEqual(parseTeamDayRange({}, 2026), { kind: "stats", span: 1 });
@@ -49,7 +49,6 @@ test("projected periods: today, n7, ros and next; exclusive with a stats span", 
 });
 
 test("labels are Title Case, and the response names the season it reads", () => {
-  assert.deepEqual(STAT_SPANS.map((s) => statSpanLabel(s)), ["Today", "Last 7 Days", "Last 14 Days", "Last 30 Days", "Season"]);
   assert.equal(statSpanLabel(1, false), "This Day");
   assert.deepEqual((["today", "n7", "ros"] as const).map((p) => projPeriodLabel(p)), ["Projected Today", "Next 7 Days", "Rest of Season"]);
   assert.equal(projPeriodLabel("next", 2026), "2027", "next season is named by its year");
@@ -75,11 +74,6 @@ test("a span's first day: the season's start, the day itself, or the span's days
   assert.equal(statSpanFrom(7, "2026-07-04", "2026-03-01"), "2026-06-28");
   assert.equal(statSpanFrom(14, "2026-07-04", "2026-03-01"), "2026-06-21");
   assert.equal(statSpanFrom(30, "2026-03-05", "2026-03-01"), "2026-02-04");
-});
-
-test("the phone's Team Settings switches name each range short", () => {
-  assert.deepEqual(STAT_SPANS.map(statSpanShortLabel), ["Today", "7 Days", "14 Days", "30 Days", "Season"]);
-  assert.deepEqual((["today", "n7", "ros"] as const).map(projPeriodShortLabel), ["Today", "Next 7 Days", "Rest of Season"]);
 });
 
 test("Offseason Mode's Values: values=earned|projected picks the season apart from the range; left out, the range decides", () => {

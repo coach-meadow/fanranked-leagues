@@ -5,7 +5,7 @@
  */
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { CHUNK_RELOAD_KEY, chunkReloadUnderway, startChunkReload } from "./chunkReload";
+import { chunkReloadUnderway, startChunkReload } from "./chunkReload";
 // The boundary reaches the Supabase client (through queryClient), which reads import.meta.env at load; nothing here signs in.
 mock.module("./supabase.ts", { namedExports: { supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } } } });
 const { ErrorBoundary } = await import("@/components/ErrorBoundary");
@@ -13,7 +13,6 @@ const { ErrorBoundary } = await import("@/components/ErrorBoundary");
 const lazyCrash = new TypeError("Cannot read properties of undefined (reading 'default')");
 
 test("before a reload, a crash is a crash: the boundary may retry once, and never says it is updating", () => {
-  assert.equal(CHUNK_RELOAD_KEY, "fr_chunk_reload");
   assert.equal(chunkReloadUnderway(), false);
   const state = ErrorBoundary.getDerivedStateFromError(lazyCrash);
   assert.equal(state.hasError, true);

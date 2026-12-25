@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.ADMIN_EMAILS = "boss@example.com";
-const { draftRoomOpensAt, draftRoomClosed, canBypassDraftGate, draftGateBlock, draftTabFields, ROOM_OPENS_BEFORE_MS } = await import("./draftGate");
+const { draftRoomOpensAt, draftRoomClosed, canBypassDraftGate, draftGateBlock, draftTabFields } = await import("./draftGate");
 const { withViewAs } = await import("../viewAs");
 
 const START = Date.parse("2026-09-29T02:00:00Z"); // Mon Sep 28, 7:00 PM PT
@@ -11,7 +11,6 @@ const league = { id: "L1", kind: "playoff_draft", commissionerUserId: "host", se
 const scheduled = { status: "scheduled", scheduledAt: new Date(START) };
 
 test("the room opens one hour before the start", () => {
-  assert.equal(ROOM_OPENS_BEFORE_MS, 60 * MIN);
   assert.equal(draftRoomOpensAt(scheduled)!.toISOString(), "2026-09-29T01:00:00.000Z");
   assert.equal(draftRoomOpensAt({ status: "scheduled", scheduledAt: "2026-09-29T02:00:00Z" })!.getTime(), START - 60 * MIN);
   assert.equal(draftRoomClosed(scheduled, START - 61 * MIN), true);

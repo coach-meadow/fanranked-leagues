@@ -6,8 +6,6 @@ import { createVerify } from "crypto";
 import { registerPushToken, pushToUser, fcmMessage, createFcmSender, fcmConfigFromEnv, senderFor, PushGoneError, fcmAssertion, fcmAccessToken, fcmTokenRequestBody, fcmTokenGone, resetFcmOffLogForTests, tokensForUser, type PushSender } from "./pushChannel";
 
 test("fcm: message shape, token exchange, send, and gone detection", async () => {
-  const msg = fcmMessage("dev-1", { title: "Trade offered", body: "Alpha offered you a trade.", url: "https://league.example.com/leagues/fun/x?tab=league" });
-  assert.equal(msg.message.token, "dev-1"); assert.equal(msg.message.notification.title, "Trade offered"); assert.equal(msg.message.data.url, "https://league.example.com/leagues/fun/x?tab=league"); assert.equal(msg.message.android.priority, "HIGH");
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
   const calls: { url: string; body: string; auth: string | undefined }[] = [];

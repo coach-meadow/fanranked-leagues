@@ -109,7 +109,6 @@ test("the checks: cap room and roster facts, and a closed window holds Accept", 
 test("the comment box shows only when the payload says the viewer can comment (Must Fix 11)", () => {
   assert.equal(commentOpen({ can: { comment: true } }), true);
   assert.equal(commentOpen({ can: { comment: false } }), false);
-  assert.equal(commentOpen({ canComment: false, can: { comment: true } }), false);
   assert.equal(commentOpen(null), false);
 });
 

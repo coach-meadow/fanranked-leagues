@@ -16,11 +16,6 @@ test("no categories leave the rank, the lead cell and the value", () => {
   assert.equal(playersGrid([]), "40px 60px 56px");
 });
 
-test("a long line never wraps: every category gets its own track", () => {
-  const keys = ["R", "H", "2B", "3B", "HR", "RBI", "SB", "BB", "K_B", "AVG", "OBP", "SLG"];
-  assert.equal(playersGrid(keys).split(" ").length, keys.length + 3);
-});
-
 test("a long head sets its track's least width; K% and BAA are rates", () => {
   assert.equal(playersGrid(["HR", "R_RBI", "KPCT"], { R_RBI: 71.4 }), "40px 60px minmax(40px,1fr) minmax(72px,1fr) 48px 56px");
   assert.equal(playersGrid(["OAVG"], { OAVG: 30 }), "40px 60px 48px 56px", "a head that fits keeps the track");

@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDynastyBoard, poolOf, type UniversePlayer } from "./dynastyUniverse";
-import { derivedStat, scoringContext } from "@shared/hosted/scoringFormats";
-import { valueLedgerLine } from "@shared/hosted/ledgerLines";
+import { scoringContext } from "@shared/hosted/scoringFormats";
 
 const U = (id: string, positions: string[], extra: Partial<UniversePlayer> = {}): UniversePlayer => ({
   id, name: id, team: "LAD", positions, isProspect: false, age: null, eta: null, mlbamId: null, consensusRank: null, ...extra,
@@ -160,7 +159,6 @@ test("a league's derived and custom categories read off the season line as the l
   const arm = buildDynastyBoard({ ...b, slot: "P" })[0].ytd;
   assert.equal(arm.IP, 62.1);
   assert.equal(arm.NSVH, 29, "NSVH = SV + HLD - BS");
-  assert.equal(arm.BB9, Math.round(derivedStat("BB9", valueLedgerLine(closer, "P"))! * 100) / 100, "BB/9 as the scorer derives it, to two places");
   assert.equal(arm.BB9, 3.19);
   assert.equal(arm.OAVG, 0.2, "BAA = hits against over at-bats against (45 / 225)");
   assert.equal(arm.ERA, 2.89, "ERA keeps the line's own figure");

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SETTINGS_HELP, type SettingsHelpKey } from "./settingsHelp";
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS, HELP_ELSEWHERE, allSettingsEntries, settingsIndexEntry, type SettingsSectionKey } from "./settingsCatalog";
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS, HELP_ELSEWHERE, settingsIndexEntry, type SettingsSectionKey } from "./settingsCatalog";
 
 const sections = Object.entries(SETTINGS_SECTIONS) as [SettingsSectionKey, (typeof SETTINGS_SECTIONS)[SettingsSectionKey]][];
 const inSections = new Set<SettingsHelpKey>(sections.flatMap(([, s]) => ("help" in s ? [...s.help] : [])));
@@ -33,12 +33,8 @@ test("settingsIndexEntry: the catalog entry with its key and group name, and a p
   assert.equal(e.groupLabel, "Offseason");
   assert.equal(e.acts, true);
   assert.equal(settingsIndexEntry("lineups", { help: ["ipMax"] }).help?.join(), "ipMax");
-  assert.equal(allSettingsEntries().length, sections.length);
 });
 
 test("SE1: no trade verdict setting anywhere until a verdict exists: no help entry, no Trade Desk field, no assistant path", () => {
-  const help = SETTINGS_HELP as Record<string, unknown>;
-  assert.equal(help.tradeConfidence, undefined);
-  assert.equal(help.verdictBasis, undefined);
   assert.deepEqual([...SETTINGS_SECTIONS.tradeDesk.help], ["nextSeasonFaab", "tradeAdds", "shopToMany"]);
 });

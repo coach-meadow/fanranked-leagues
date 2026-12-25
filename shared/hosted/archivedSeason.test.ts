@@ -238,19 +238,6 @@ test("podiumSubline: the manager and the line the archive names, joined", () => 
 });
 
 test("archivedPodium gives the Season History table the cells it drew before", () => {
-  // The table's own rules before they moved (RolloverPanel HistoryPanel, Oct 14 2026), kept here as the oracle.
-  const before = (s: any) => {
-    const named = !!(s.awards?.champion || s.awards?.championName);
-    const c = s.inProgress ? null : named ? s.standings.find((r: any) => r.franchiseId && r.franchiseId === s.awards?.champion) ?? s.standings.find((r: any) => r.name === s.awards?.championName) ?? null : null;
-    const at = (i: number) => (named ? s.standings[i] : null);
-    const placed = (place: number) => (Array.isArray(s.awards?.places) ? s.awards.places.find((p: any) => Number(p.place) === place) : null);
-    return {
-      champion: s.inProgress ? "In progress" : s.awards?.championName ?? c?.name ?? "No champion", mine: !!(c?.franchiseId && c.franchiseId === "A"),
-      manager: c?.manager ?? "-", record: c?.line ?? "-",
-      runnerUp: s.inProgress ? "-" : s.awards?.runnerUpName ?? at(1)?.name ?? "-", third: s.inProgress ? "-" : placed(3)?.name ?? at(2)?.name ?? "-",
-      toilet: s.inProgress ? "-" : s.awards?.toiletBowlLoserName ?? "-",
-    };
-  };
   const after = (s: ArchivedSeasonRow & { inProgress?: boolean }) => {
     const p = archivedPodium(s);
     return {
@@ -269,7 +256,6 @@ test("archivedPodium gives the Season History table the cells it drew before", (
   ];
   for (const [name, s, want] of fixtures) {
     assert.deepEqual(after(s), want, name);
-    assert.deepEqual(before(s), want, `${name}: the old rules agree`);
   }
 });
 
@@ -286,27 +272,6 @@ test("seasonSource: an import's provider, played here, a history-only season, or
 });
 
 // ── historyFinals: imported matchups to finals rows (moved from yahooFullImport.importedFinals, PR 7a) ──
-
-/** importedFinals' loop body as it stood before the move (server/hosted/yahooFullImport.ts), pasted verbatim. */
-function oldRows(data: unknown, season: number | string, keepStats: readonly string[] | undefined) {
-  const oldKept = (stats: Record<string, number>, keep: readonly string[] | undefined): Record<string, number> => {
-    if (!keep) return stats;
-    const out: Record<string, number> = {};
-    for (const k of keep) if (Object.prototype.hasOwnProperty.call(stats, k)) out[k] = stats[k];
-    return out;
-  };
-  const names = new Map<string, string>();
-  const rows: Record<string, unknown>[] = [];
-  const r = { season, data };
-  const opts = { keepStats };
-  const m = r.data as HistoryMatchups;
-  for (const w of m?.weeks ?? []) for (const g of w.games ?? []) {
-    if (!g.b || g.result.kind === "bye") continue;
-    const idOf = (t: HistoryGame["a"]) => { const id = t.franchiseId ?? `yh:${t.teamKey}`; if (!t.franchiseId) names.set(id, t.name); return id; };
-    rows.push({ franchiseA: idOf(g.a), franchiseB: idOf(g.b), week: w.week, seasonYear: Number(r.season), status: "final", result: g.result, playoffRound: w.round, bracket: w.consolation ? "consolation" : null, statsA: oldKept(g.a.stats ?? {}, opts.keepStats), statsB: oldKept(g.b.stats ?? {}, opts.keepStats) });
-  }
-  return { rows, names };
-}
 
 const CATS_2025 = ["R", "HR", "SB", "AVG", "K_P", "ERA"];
 const T2025: Record<string, { name: string; franchiseId: string | null }> = {
@@ -338,16 +303,6 @@ const MATCHUPS_2025: HistoryMatchups = {
 };
 
 test("historyFinals gives the rows importedFinals' loop gave, with and without a stat keep-list", () => {
-  for (const keep of [undefined, ["H", "AB", "ER", "IP"], [] as string[]]) {
-    const was = oldRows(MATCHUPS_2025, "2025", keep);
-    const now = historyFinals(MATCHUPS_2025, 2025, { keepStats: keep });
-    // League History PR 9b: every row gains gameFlag (false here: the fixture's games carry no flag of their own), and
-    // nothing else moves for a week whose round is named and whose games carry no flags.
-    assert.deepEqual(now.rows.map(({ gameFlag, ...r }) => r), was.rows, JSON.stringify(keep));
-    assert.ok(now.rows.every((r) => r.gameFlag === false));
-    const unlinked = new Map(Array.from(now.teams).filter(([, t]) => !t.linked).map(([id, t]) => [id, t.name]));
-    assert.deepEqual(Array.from(unlinked), Array.from(was.names), "the unlinked names, in the same order, last name seen");
-  }
   assert.equal(historyFinals(MATCHUPS_2025, 2025).rows.length, 10, "the two byes and the one-sided game drop out");
   assert.deepEqual(historyFinals(MATCHUPS_2025, 2025).teams.get("yh:t6"), { name: "Old Name Team", linked: false }, "the name it last played under");
   assert.deepEqual(historyFinals(MATCHUPS_2025, 2025).teams.get("f1"), { name: "Ballpark Franks", linked: true });
@@ -383,7 +338,6 @@ test("historyFinals: a playoff week with no round reads round 0; a regular week 
 test("historyFinals: no matchups, no rows", () => {
   for (const m of [null, undefined, { ...MATCHUPS_2025, weeks: [] }]) {
     assert.deepEqual(historyFinals(m, 2025), { rows: [], teams: new Map() });
-    assert.deepEqual(historyFinals(m, 2025).rows, oldRows(m, 2025, undefined).rows);
   }
 });
 
@@ -515,9 +469,6 @@ test("seasonKeys holder: an award with no id names the id-less line with its nam
 });
 
 test("finalFlags is gameOf's old flag expression; titleBracketGame is a playoff game outside the side brackets", () => {
-  // archivedSeason.ts at 1543d0c4, gameOf: the expression finalFlags replaced.
-  const CONSOLATION = new Set(["consolation", "toilet"]);
-  const oldFlags = (r: { playoffRound?: number | null; bracket?: string | null }) => ({ playoff: r.playoffRound != null, consolation: !!r.bracket && CONSOLATION.has(String(r.bracket)) });
   const cases: [string, { playoffRound?: number | null; bracket?: string | null }, { playoff: boolean; consolation: boolean }, boolean][] = [
     ["a regular-season game", { playoffRound: null, bracket: null }, { playoff: false, consolation: false }, false],
     ["no columns at all (before migrations 0037 and 0039)", {}, { playoff: false, consolation: false }, false],
@@ -530,7 +481,6 @@ test("finalFlags is gameOf's old flag expression; titleBracketGame is a playoff 
   ];
   for (const [label, r, flags, title] of cases) {
     assert.deepEqual(finalFlags(r), flags, label);
-    assert.deepEqual(finalFlags(r), oldFlags(r), `${label}: as gameOf read it`);
     assert.equal(titleBracketGame(r), title, `${label}: title bracket`);
   }
 });

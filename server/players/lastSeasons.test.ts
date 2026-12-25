@@ -18,11 +18,10 @@ mock.module("./actualLines.ts", {
     getActualLines: async (season: number, basis: string) => { asked.push({ season, basis }); return LINES[season] ?? { hitters: [], pitchers: [] }; },
   },
 });
-const { getLastSeasonsLedger, LAST_SEASONS_COUNT } = await import("./lastSeasons");
+const { getLastSeasonsLedger } = await import("./lastSeasons");
 
 test("each season's ungated lines, summed per player and side; a season with no lines yet is left out of the label", async () => {
   const out = await getLastSeasonsLedger([2024, 2025, 2026]);
-  assert.equal(LAST_SEASONS_COUNT, 3);
   assert.deepEqual(asked, [{ season: 2024, basis: "display" }, { season: 2025, basis: "display" }, { season: 2026, basis: "display" }]);
   assert.deepEqual(out.seasons, [2024, 2025]);
   assert.deepEqual([out.hitters.h.AB, out.hitters.h.H, out.hitters.h.HR, out.hitters.h.PA], [600, 170, 32, 670]);

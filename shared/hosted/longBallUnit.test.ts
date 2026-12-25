@@ -12,7 +12,6 @@ test("longBallUnit: feet at 1 point per foot (or no weight set), points at any o
 });
 
 test("longBallUnitWords: Title Case labels for each unit; a payload without a unit reads as feet", () => {
-  assert.deepEqual(longBallUnitWords("ft"), { short: "ft", word: "feet", title: "Feet", abbr: "Ft" });
   assert.deepEqual(longBallUnitWords("pts"), { short: "pts", word: "points", title: "Points", abbr: "Pts" });
   assert.equal(longBallUnitWords(undefined).title, "Feet");
 });

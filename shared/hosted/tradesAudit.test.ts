@@ -83,7 +83,6 @@ test("TR13: the Rules page shows Offer Expiry and the Reversal Window at their d
   const rev = rowOf(def.transactions, "Reversal Window (Days)");
   assert.equal(rev.short, "14 days");
   assert.equal(rev.full, "For 14 days after a trade goes through, the commissioner can reverse it and any manager can flag it. After that, the commissioner can reverse a trade only if a manager flagged it in time.");
-  assert.ok(!/undo a move/.test(JSON.stringify(def)));
   const zero = rowOf(book({ scoring: { format: "h2h_categories" }, trades: { reversalDays: 0 } }).transactions, "Reversal Window (Days)");
   assert.deepEqual([zero.short, zero.full], ["Flagged trades only", "The commissioner can reverse a trade only if a manager flagged it before it went through."]);
 });

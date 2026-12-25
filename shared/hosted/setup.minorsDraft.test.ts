@@ -53,7 +53,6 @@ test("unset reads as the startup draft's snake style (slow beside an auction)", 
   assert.equal(minorsPlanOf({ ...base, key: "live_snake" }).key, "live_snake");
   assert.equal(minorsPlanOf({ ...base, key: "auction" }).key, "slow_snake");
   assert.equal(minorsPlanOf(base).budget, MILB_AUCTION_BUDGET);
-  assert.equal(MILB_AUCTION_BUDGET, 50);
   // The first change pins the type the form showed.
   assert.deepEqual(withMinorsPlan({ ...base, key: "live_snake" }, { clockMinutes: 3 }), { key: "live_snake", clockMinutes: 3 });
   assert.deepEqual(withMinorsPlan({ ...base, minors: { key: "auction", budget: 80 } }, { minBid: 2 }), { key: "auction", budget: 80, minBid: 2 });

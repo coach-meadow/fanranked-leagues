@@ -129,13 +129,6 @@ test("statsapi adapter: Ohtani's one blob splits into his two records, both list
   assert.deepEqual([...(r.presentPlayers ?? [])].sort(), [`900:${DH}`, `900:${SP}`, "900:judge"].sort());
 });
 
-test("statsapi adapter: an old one-argument resolver still works and keys a two-way blob to one record", async () => {
-  stubStatsapi([{ id: MLBAM, name: "Shohei Ohtani", batting: BAT, pitching: PITCH }]);
-  const r = asDayFetch(await createStatsapiAdapter((m) => (m === MLBAM ? "solo" : null)).fetchDayEvents(D));
-  assert.ok(r.events.length > 0 && r.events.every((e) => e.playerId === "solo"));
-  assert.deepEqual(r.presentPlayers, ["900:solo"]);
-});
-
 const savantRow = (gamePk: number, batter: number, dist: string) => ({ events: "home_run", game_pk: String(gamePk), batter: String(batter), hit_distance_sc: dist });
 
 test("Statcast: a two-way batter's home runs land on his hitter record, and both records count as present", () => {

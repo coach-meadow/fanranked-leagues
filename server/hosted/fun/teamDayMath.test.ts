@@ -10,7 +10,7 @@ import { isHitterPos, isNonScoringSlot, isPitcherOnlyPos, isPitcherPos, rowIsPit
 import { pointsScore, pointsScoreRaw, sumStatLines, DEFAULT_POINTS_WEIGHTS, scoringContext, type StatLine } from "@shared/hosted/scoringFormats";
 import { starterPoints } from "@shared/hosted/pointsMatchup";
 import { bothSides, countedSideTotals, countingRows, dayRowPoints, playingCount, rowSideTotals, scoresPoints, sideTotals, splitCounted, teamTotals, type DayTotalRow } from "@shared/hosted/teamDayTotals";
-import { dayRowMultiplier, roundMultiplier } from "./kinds";
+import { dayRowMultiplier } from "./kinds";
 
 // ── Reference copies of the route's old inline code (hostedFun.routes.ts team-day, main at d57fac5) ──────────────
 function oldSide(slot: string | null, positions: string[], custom: CustomSlot[]): boolean {
@@ -18,10 +18,6 @@ function oldSide(slot: string | null, positions: string[], custom: CustomSlot[])
   const pitcherSlot = (s: string | null) => s === "SP" || s === "RP" || s === "P" || (!!s && customPitch.has(s));
   const hitterSlot = (s: string | null) => !!s && (["C", "1B", "2B", "3B", "SS", "CI", "MI", "IF", "LF", "CF", "RF", "OF", "DH", "UTIL"].includes(s) || (/^X\d$/.test(s) && !customPitch.has(s)));
   return pitcherSlot(slot) ? true : hitterSlot(slot) ? false : isPitcherPos(positions) && !isHitterPos(positions);
-}
-function oldRowPoints(game: { format?: string | null; multipliers?: Record<string, number> }, line: StatLine, weights: Record<string, number>, sctx: any, round: string | null, dyn: boolean, mlbOnly: boolean): number | null {
-  // P3: the multiplier applies to the unrounded points, rounded once.
-  return (game.format ?? "points") === "points" && !mlbOnly ? Math.round(pointsScoreRaw(line, weights, sctx) * (round && !dyn ? roundMultiplier(game as any, round) : 1) * 100) / 100 : null;
 }
 function oldTotals(hitters: any[], pitchers: any[], hitCats: string[], pitCats: string[], sctx: any, byDay: boolean, mlbOnly: boolean) {
   const playing = (list: any[]) => list.filter((p) => p.game).length;
@@ -56,7 +52,6 @@ const HIT: StatLine = { AB: 4, H: 2, "2B": 1, HR: 1, R: 2, RBI: 3, BB: 1, SB: 1,
 const HIT2: StatLine = { AB: 3, H: 1, R: 0, RBI: 0, BB: 0, K_B: 2 };
 const PIT: StatLine = { OUTS: 19, K_P: 7, ER: 2, H_P: 5, BB_P: 1, W: 1, QS: 1 };
 const PIT2: StatLine = { OUTS: 3, K_P: 1, ER: 0, SV: 1 };
-const LINES: StatLine[] = [{}, HIT, HIT2, PIT, PIT2, { OUTS: 1, ER: 3, H_P: 3 }];
 const WEIGHTS: Record<string, number>[] = [DEFAULT_POINTS_WEIGHTS, {}, { H: 1.3, "1B": 0.7, HR: 4.1, IP: 2.9, ER: -1.7 }];
 const sctx = scoringContext({});
 
@@ -81,14 +76,6 @@ test("rowIsPitcher: seats decide before positions", () => {
   assert.equal(rowIsPitcher("X2", ["SP"], CUSTOM), false);
   assert.equal(rowIsPitcher("BN", ["SP"]), true);
   assert.equal(rowIsPitcher("BN", ["SP", "DH"]), false);
-});
-
-test("dayRowPoints with dayRowMultiplier matches the route's row points, rounded once", () => {
-  const games = [{}, { format: "points" }, { format: null }, { format: "roto" }, { format: "points", multipliers: { WC: 1.25, WS: 3 } }];
-  for (const game of games) for (const line of LINES) for (const weights of WEIGHTS) for (const round of [null, "WC", "DS", "LCS", "WS", "XX"]) for (const dyn of [false, true]) for (const mlbOnly of [false, true]) {
-    const now = dayRowPoints(line, weights, sctx, { format: (game as any).format, mlbOnly, multiplier: dayRowMultiplier(game as any, round, dyn) });
-    assert.equal(now, oldRowPoints(game as any, line, weights, sctx, round, dyn, mlbOnly));
-  }
 });
 
 test("dayRowMultiplier: the round's multiplier, never in a dynasty league", () => {

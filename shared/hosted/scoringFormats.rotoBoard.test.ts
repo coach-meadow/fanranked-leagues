@@ -7,21 +7,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { rotoCategoryRanks, rotoPointsIn, rotoPointsOver, rotoRankBand, rotoSharedRanks, rotoStandings, rotoTeamCount, type StatLine } from "./scoringFormats";
 
-// ── Reference copies of CategoryStandings.tsx before the move (main at d57fac5) ────────────────────────────────
-function oldRankIn(data: any, cats: string[]) {
-  const rankIn = new Map<string, Map<string, { value: number | null; rank: number }>>();
-  for (const c of cats) {
-    const lines: { franchiseId: string; value: number | null; points: number }[] = data.standings.categories[c] ?? [];
-    const ordered = [...lines].sort((a, b) => b.points - a.points);
-    const m = new Map<string, { value: number | null; rank: number }>();
-    ordered.forEach((l, i) => m.set(l.franchiseId, { value: l.value, rank: i + 1 }));
-    rankIn.set(c, m);
-  }
-  return rankIn;
-}
-const oldPtsOf = (data: any, fid: string, cs: string[]) => cs.reduce((sum, c) => sum + Number((data.standings.categories[c] ?? []).find((l: any) => l.franchiseId === fid)?.points ?? 0), 0);
-const oldPointsOf = (data: any, c: string, fid: string) => Number((data.standings.categories[c] ?? []).find((l: any) => l.franchiseId === fid)?.points ?? 0);
-
 const CATS = ["R", "HR", "RBI", "SB", "AVG", "W", "SV", "K_P", "ERA", "WHIP"];
 function league(n: number, seed: number) {
   return Array.from({ length: n }, (_, i) => {
@@ -30,21 +15,6 @@ function league(n: number, seed: number) {
     return { franchiseId: `f${i}`, totals };
   });
 }
-
-test("roto board helpers match CategoryStandings' old inline math", () => {
-  for (const n of [2, 4, 8, 10, 12, 14]) for (let seed = 0; seed < 4; seed++) {
-    const standings = rotoStandings(league(n, seed), CATS);
-    const data = JSON.parse(JSON.stringify({ standings })); // the client reads it over JSON
-    const cats = [...CATS, "MISSING"];
-    assert.deepEqual(rotoCategoryRanks(data.standings.categories, cats), oldRankIn(data, cats));
-    const fids = [...standings.totals.map((t) => t.franchiseId), "nobody"];
-    for (const fid of fids) {
-      for (const c of cats) assert.equal(rotoPointsIn(data.standings.categories, c, fid), oldPointsOf(data, c, fid));
-      for (const cs of [CATS.slice(0, 5), CATS.slice(5), cats, []]) assert.equal(rotoPointsOver(data.standings.categories, fid, cs), oldPtsOf(data, fid, cs));
-    }
-    assert.equal(rotoTeamCount(data.standings), n);
-  }
-});
 
 test("rotoTeamCount: the team count the first place pays, from the totals or the category lines", () => {
   assert.equal(rotoTeamCount({ categories: {}, totals: [] }), 0);
@@ -58,6 +28,8 @@ test("rotoCategoryRanks: most points ranks first, a missing team is absent", () 
   assert.deepEqual(r.get("HR")?.get("b"), { value: 5, rank: 1 });
   assert.deepEqual(r.get("HR")?.get("a"), { value: 1, rank: 3 });
   assert.equal(r.get("SB")?.size, 0);
+  const tied = rotoCategoryRanks({ HR: [{ franchiseId: "x", value: 4, points: 1.5 }, { franchiseId: "y", value: 4, points: 1.5 }] }, ["HR"]);
+  assert.deepEqual([tied.get("HR")?.get("x")?.rank, tied.get("HR")?.get("y")?.rank], [1, 2], "a tie keeps the board's order");
   assert.equal(rotoPointsOver(cats, "c", ["HR", "SB"]), 2);
   assert.equal(rotoPointsIn(cats, "SB", "c"), 0);
 });

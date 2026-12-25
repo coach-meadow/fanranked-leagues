@@ -8,7 +8,6 @@ test("a DM is one embed with the push title and line, the league footer and a li
   assert.equal(dm.embeds[0].title, "New Trade Offer");
   assert.equal(dm.embeds[0].url, "https://league.example.com/leagues/fun/l?tab=league");
   assert.equal(dm.embeds[0].footer?.text, "SCV College Dynasty");
-  assert.equal(dm.embeds[0].color, 0xc2410c);
   assert.equal(dm.components[0].components[0].url, dm.embeds[0].url);
 });
 

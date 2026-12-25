@@ -7,23 +7,6 @@ const DAILY: WeekLockState = { weekly: false, locked: false, endsOn: null };
 const WEEK_OPEN: WeekLockState = { weekly: true, locked: false, startsOn: "2026-09-21", endsOn: "2026-09-27", lockAt: Date.parse("2026-09-23T23:05:00Z") };
 const WEEK_LOCKED: WeekLockState = { ...WEEK_OPEN, locked: true, lockAt: Date.parse("2026-09-21T17:05:00Z") };
 
-// The rule the team-day view used inline before L4, kept here so the move of the rule changes nothing on the page.
-function oldViewRule(date: string, today: string, bestBall: boolean, wl: WeekLockState): "none" | "all" | "per_player" {
-  if (bestBall) return "none";
-  if (wl.weekly) return date < today || (wl.locked && wl.endsOn != null && date <= wl.endsOn) ? "all" : "none";
-  return date > today ? "none" : date < today ? "all" : "per_player";
-}
-
-test("lineup lock: the shared rule reads exactly as the team-day view did, for daily, weekly and best ball leagues", () => {
-  for (const date of ["2026-09-20", "2026-09-22", TODAY, "2026-09-25", "2026-09-27", "2026-09-29"]) {
-    for (const wl of [DAILY, WEEK_OPEN, WEEK_LOCKED]) {
-      for (const bestBall of [false, true]) {
-        assert.equal(dayLockScope({ date, today: TODAY, bestBall, week: wl }), oldViewRule(date, TODAY, bestBall, wl), `${date} weekly=${wl.weekly} locked=${wl.locked} bb=${bestBall}`);
-      }
-    }
-  }
-});
-
 test("lineup lock: a daily league locks player by player today, everyone on a past day, nobody ahead", () => {
   assert.equal(dayLockScope({ date: TODAY, today: TODAY, week: DAILY }), "per_player");
   assert.equal(dayLockScope({ date: "2026-09-22", today: TODAY, week: DAILY }), "all");
@@ -35,6 +18,8 @@ test("lineup lock: a weekly league never uses the per-player lock; a locked week
   assert.equal(dayLockScope({ date: TODAY, today: TODAY, week: WEEK_LOCKED }), "all");
   assert.equal(dayLockScope({ date: "2026-09-26", today: TODAY, week: WEEK_LOCKED }), "all");
   assert.equal(dayLockScope({ date: "2026-09-28", today: TODAY, week: WEEK_LOCKED }), "none", "the next week is open");
+  assert.equal(dayLockScope({ date: "2026-09-27", today: TODAY, week: WEEK_LOCKED }), "all", "the week's last day");
+  assert.equal(dayLockScope({ date: "2026-09-22", today: TODAY, week: WEEK_OPEN }), "all", "a past day");
 });
 
 test("lineup lock: the next lock time on the day, for a page to refresh at", () => {

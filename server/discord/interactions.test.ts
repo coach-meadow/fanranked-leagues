@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { packCustomId, parseCustomId, optionValue, subcommand, disableAll, button, linkButton, row, ButtonStyle, interactionUser } from "./interactions";
-import { COMMANDS, commandsHash } from "./commands";
+import { COMMANDS } from "./commands";
 
 test("custom ids pack and parse, and stay under Discord's 100 chars", () => {
   const id = packCustomId({ kind: "trade", action: "accept", id: "7d3b4c1e-1111-2222-3333-444455556666" });
@@ -35,6 +35,5 @@ test("the command set is well-formed and its hash is stable", () => {
     assert.ok(c.description.length <= 100, c.name);
     for (const o of (c as any).options ?? []) assert.ok(o.description.length <= 100, `${c.name}.${o.name}`);
   }
-  assert.equal(commandsHash(), commandsHash());
   assert.equal(new Set(COMMANDS.map((c) => c.name)).size, COMMANDS.length);
 });

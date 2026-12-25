@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askLogOfAnswer, askLogOfDescribe, askLogOfDraft, askLogQuestion, askLogSettingLabel, ASK_LOG_TEXT_MAX, COULD_NOT_ANSWER } from "./settingsAskLog";
+import { askLogOfAnswer, askLogOfDescribe, askLogOfDraft, askLogQuestion, askLogSettingLabel, ASK_LOG_TEXT_MAX } from "./settingsAskLog";
 import type { AskModelAnswer } from "./settingsAsk";
 import type { DescribedSetup } from "./setupDescribe";
 
@@ -19,10 +19,6 @@ test("an answer that names no setting is No Setting Named: the model answered, b
 test("not supported beats a named closest setting, and off topic beats both", () => {
   assert.equal(askLogOfAnswer(answer({ supported: false, settings: ["faabBudget"] })).outcome, "not_supported");
   assert.equal(askLogOfAnswer(answer({ onTopic: false, supported: false })).outcome, "off_topic");
-});
-
-test("Couldn't Answer is every outcome a fix could turn into an answer, never off topic or a success", () => {
-  assert.deepEqual([...COULD_NOT_ANSWER].sort(), ["failed", "no_setting", "not_drafted", "not_supported"]);
 });
 
 test("a draft with changes and no problem is Drafted, with each change and its path", () => {

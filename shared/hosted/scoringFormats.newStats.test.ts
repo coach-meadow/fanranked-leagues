@@ -25,9 +25,7 @@ test("new hitting stats from a sample line", () => {
   const tb = 30 + 6 + 2 * 1 + 3 * 5;
   close(derivedStat("RC", LINE), (30 + 12) * tb / (100 + 12));
   const singles = 30 - 6 - 1 - 5;
-  const w = DEFAULT_SEASON_CONSTANTS.woba;
   close(derivedStat("WOBA", LINE), (0.691 * (12 - 2) + 0.722 * 2 + 0.882 * singles + 1.252 * 6 + 1.584 * 1 + 2.037 * 5) / (100 + 12 - 2 + 1 + 2));
-  assert.deepEqual(w, { uBB: 0.691, HBP: 0.722, "1B": 0.882, "2B": 1.252, "3B": 1.584, HR: 2.037 });
   close(derivedStat("FPCT", LINE), 50 / 52);
 });
 

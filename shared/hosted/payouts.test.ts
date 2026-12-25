@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolvePayouts, validatePayouts, payoutLines, DEFAULT_PAYOUTS, maxPayoutPlace, payoutTotal, payoutTotalLine, payoutChoices, payoutRows, payoutsLine, offeredPayouts, newLeagueDues, payoutKey, payoutLabel, placesPay, placeOrder, PAYOUTS_HEADING, PAYOUTS_LABEL, payoutPlacesNote, REGULAR_SEASON_LABEL, isRegularSeasonPayout, type PayoutRule } from "./payouts";
+import { resolvePayouts, validatePayouts, payoutLines, DEFAULT_PAYOUTS, maxPayoutPlace, payoutTotal, payoutTotalLine, payoutChoices, payoutRows, payoutsLine, offeredPayouts, newLeagueDues, payoutKey, payoutLabel, placesPay, placeOrder, payoutPlacesNote, REGULAR_SEASON_LABEL, isRegularSeasonPayout, type PayoutRule } from "./payouts";
 
 test("payout rules resolve, validate, and split the pot by the final order", () => {
   assert.deepEqual(resolvePayouts({}), DEFAULT_PAYOUTS);
@@ -132,8 +132,6 @@ test("a Regular Season payout, and places that pay the final finish in new leagu
   assert.deepEqual(placeOrder({ dues: { placesPay: "finish" }, playoffs: { champion: "C" } }, ["A", "B", "C"]), ["C", "A", "B"]);
   assert.deepEqual(placeOrder({ dues: { placesPay: "finish" } }, ["A", "B", "C"]), ["A", "B", "C"]);
   // The Dues box heading and the field label are one name for every league (W087 M2); the note says which order pays.
-  assert.equal(PAYOUTS_HEADING, "Payouts");
-  assert.equal(PAYOUTS_LABEL, "Payouts (% of the Pot)");
   assert.match(payoutPlacesNote("finish"), /1st is the champion/);
   assert.equal(payoutPlacesNote("standings"), "Places pay the standings.");
 });

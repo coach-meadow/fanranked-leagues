@@ -1,16 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  TREASURY_PARTNER_NAME, DUES_COLLECT_CHOICES, DUES_AMOUNT_HINT, collectsLabel, collectionFields, needsCollectionChoice,
+  TREASURY_PARTNER_NAME, DUES_COLLECT_CHOICES, collectsLabel, collectionFields, needsCollectionChoice,
 } from "./duesCollection";
 
 test("the two collection choices: the commissioner first, then the treasury partner by its one name", () => {
   assert.deepEqual(DUES_COLLECT_CHOICES.map((c) => c.key), ["self", "partner"]);
   assert.equal(DUES_COLLECT_CHOICES[1].label, TREASURY_PARTNER_NAME);
-});
-
-test("review and help copy follows the choice", () => {
-  assert.equal(DUES_AMOUNT_HINT, "0 means no dues.", "who collects is said once, under Collect Dues With");
 });
 
 test("collectionFields: partner keeps a trimmed link, an empty link is left out, self drops it", () => {

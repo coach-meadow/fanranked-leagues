@@ -152,7 +152,7 @@ test("a forfeited keeper slot reads as a forfeited pick", () => {
 });
 
 test("liveRoomSlots: starting slots kept, LF/CF/RF as their own seats, IF and custom slots to UTIL, reserves out, bench pads to rounds", async () => {
-  const { liveRoomSlots, liveRoomMode } = await import("./liveDraftState");
+  const { liveRoomSlots } = await import("./liveDraftState");
   assert.deepEqual(liveRoomSlots({ C: 2, "1B": 1, LF: 1, CF: 1, RF: 1, IF: 1, SP: 5, RP: 2, BN: 4, IR: 3, MiLB: 10, NA: 1, TAXI: 2 }, [{ count: 1 }], 23),
     { C: 2, "1B": 1, LF: 1, CF: 1, RF: 1, UTIL: 2, SP: 5, RP: 2, BN: 8 });
   // Cousin Eddie's RV Park: LF/CF/RF + 2 OF stays that shape, never 5 OF.
@@ -162,10 +162,6 @@ test("liveRoomSlots: starting slots kept, LF/CF/RF as their own seats, IF and cu
   assert.equal(liveRoomSlots(null, [], 23), null);
   assert.equal(liveRoomSlots({ BN: 10, MiLB: 5 }, [], 23), null, "no starting slots");
   assert.deepEqual(liveRoomSlots({ C: 1, SP: 1 }, null, 1), { C: 1, SP: 1, BN: 0 }, "fewer rounds than starters: no bench");
-  assert.equal(liveRoomMode("rookie", "dynasty"), "rookie");
-  assert.equal(liveRoomMode("startup", "dynasty"), "startup");
-  assert.equal(liveRoomMode("startup", "keeper"), "redraft");
-  assert.equal(liveRoomMode("startup", "redraft"), "redraft");
 });
 
 test("Best Value (Nov 2026): a pool row's market ADP rides apart as marketAdp; adp stays the board rank, so tiers hold", () => {

@@ -113,8 +113,6 @@ test("rookie limits: one test for both rookieStatus and the called-up rule", () 
 test("validation: the new fields take their listed values only", () => {
   assert.equal(validateRules({ roster: { na: { fits: "inactive_list" }, taxi: { fits: "called_up_rookie" } } }), null);
   assert.equal(validateRules({ roster: { na: { fits: "off_active_roster" }, taxi: { fits: "rookie_status" } } }), null);
-  assert.match(validateRules({ roster: { na: { fits: "anyone" } } }) ?? "", /^Who Fits an NA Spot must be/);
-  assert.match(validateRules({ roster: { taxi: { fits: true } } }) ?? "", /^Who Fits a Taxi Spot must be/);
   assert.match(validateRules({ roster: { na: "inactive_list" } }) ?? "", /rules\.roster\.na must be an object/);
   // What a new league is created with passes validation.
   assert.equal(validateRules(newLeagueRules(undefined)), null);

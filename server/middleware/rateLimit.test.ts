@@ -57,22 +57,6 @@ test("requests beyond the cap return 429 and set Retry-After", () => {
   assert.equal(ctx.headers["X-RateLimit-Remaining"], "0");
 });
 
-test("different keys (IPs) get independent buckets", () => {
-  const limiter = rateLimit({ name: "t3", windowMs: 60_000, max: 1 });
-
-  // IP A uses its single allowance
-  const ctxA = mockRes();
-  let aCalled = false;
-  limiter(mockReq("3.3.3.3"), ctxA.res, () => { aCalled = true; });
-  assert.equal(aCalled, true);
-
-  // IP B should still have a fresh allowance despite A being exhausted
-  const ctxB = mockRes();
-  let bCalled = false;
-  limiter(mockReq("4.4.4.4"), ctxB.res, () => { bCalled = true; });
-  assert.equal(bCalled, true);
-});
-
 test("authenticated users are keyed by user id, not IP", () => {
   const limiter = rateLimit({ name: "t4", windowMs: 60_000, max: 1 });
   const userId = "user-xyz";

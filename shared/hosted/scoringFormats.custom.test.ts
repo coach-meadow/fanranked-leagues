@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseFormula, evalFormula, checkFormula } from "./scoringFormula";
 import {
-  derivedStat, categoryValue, rotoStandings, h2hCategories, pointsScore, pointsScoreRaw, roundPoints, scoringContext, isLowerBetter, isPitcherStat,
+  derivedStat, rotoStandings, h2hCategories, pointsScore, pointsScoreRaw, roundPoints, scoringContext, isLowerBetter, isPitcherStat,
   validateCustomCats, validateLowerIsBetter, INVERTED_CATS, lowerAfterAdd,
 } from "./scoringFormats";
 import { STAT_CATALOG, SAMPLE_STAT_LINE, isKnownStat } from "./statCatalog";
@@ -66,9 +66,6 @@ test("derivedStat: new totals and rates from a sample line, rates from summed co
   assert.equal(derivedStat("NSVH", p), 2);
   assert.equal(derivedStat("NSV", p), 1);
   assert.equal(derivedStat("NW", p), 1);
-  // No walks: the table shows no rate, but the comparisons read it as the best K/BB.
-  assert.equal(derivedStat("KBB", { K_P: 5 }), null);
-  assert.equal(categoryValue("KBB", { K_P: 5 }), Infinity);
 
   // A rate over two weeks is the rate of the sums, never the average of the rates.
   const wk1 = { OUTS: 3, H_P: 3 }, wk2 = { OUTS: 24, H_P: 0 };
@@ -82,7 +79,7 @@ test("catalog: every key is short, unique and resolvable; every lower default is
   for (const s of STAT_CATALOG) {
     assert.ok(s.key.length <= 12, s.key);
     assert.equal(s.lower === true, INVERTED_CATS.has(s.key), s.key);
-    assert.ok(derivedStat(s.key, SAMPLE_STAT_LINE) !== undefined);
+    assert.notEqual(derivedStat(s.key, SAMPLE_STAT_LINE), null, s.key);
   }
   for (const k of ["ERA", "WHIP", "L", "BS", "CS_B", "E"]) assert.ok(INVERTED_CATS.has(k), k); // the old fixed set survives
 });

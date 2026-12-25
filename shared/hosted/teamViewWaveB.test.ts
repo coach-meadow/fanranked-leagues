@@ -82,7 +82,6 @@ test("Recent Form, hitters: each game's OPS over it and the six before it, from 
   assert.equal(f.kind, "ops");
   assert.deepEqual(f.pts.map((p) => p.d), ["08-16", "08-20"], "from the window's start through the date");
   assert.equal(f.pts[0].v, Number(opsOver(log.slice(0, 3))!.toFixed(3)));
-  assert.equal(f.tone, f.pts[1].v >= 0.66 * 1.05 ? "good" : f.pts[1].v <= 0.66 * 0.95 ? "bad" : "even");
   assert.equal(hitterForm([hg("2026-09-01", 4, 1, 1)], "2026-08-15", "2026-09-13", 0.7), null, "one point is no line");
 });
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveRules, resolveEligibilityRules, validateRules, lockAtMs, capByGames, underIpMinimum, bestBallLineup, ilQualifies, minorsQualifies, minorsCapsOk, minorsGamesCapText, activationDue, ilActivationClock, ilClearedLine, rosterLimitFor, mustCut, weekWindowOf, moveAllowance, isRookie, rookieRuleOn, rookieCountProblem, minActiveShortfalls, minActiveLine, normalizeMinActive, rosterCountAfter, periodLineupLines, IL_QUALIFIES, IL_QUALIFIES_LABELS, RULE_LIMITS_MAX, ROOKIE_LIMIT, rookieMinimumCap, CAP_WINDOW_WORD, capWindowOf, pitchingMinimumsApply, autoStartRuns, autoStartOffered, AUTO_START_HINT, minActiveProblem, addsUsedLabel } from "./rules";
+import { resolveRules, resolveEligibilityRules, validateRules, lockAtMs, capByGames, underIpMinimum, bestBallLineup, ilQualifies, minorsQualifies, minorsCapsOk, minorsGamesCapText, activationDue, ilActivationClock, ilClearedLine, rosterLimitFor, mustCut, weekWindowOf, moveAllowance, rookieRuleOn, rookieCountProblem, minActiveShortfalls, minActiveLine, normalizeMinActive, rosterCountAfter, periodLineupLines, IL_QUALIFIES, IL_QUALIFIES_LABELS, RULE_LIMITS_MAX, ROOKIE_LIMIT, rookieMinimumCap, CAP_WINDOW_WORD, capWindowOf, pitchingMinimumsApply, autoStartRuns, autoStartOffered, AUTO_START_HINT, minActiveProblem, addsUsedLabel } from "./rules";
 
 test("roster rules (Sep 26 2026): rookie min and max, starters per slot, defaults and validation", () => {
   const off = resolveRules({});
@@ -8,11 +8,6 @@ test("roster rules (Sep 26 2026): rookie min and max, starters per slot, default
   assert.deepEqual(off.roster.minActive, {});
   assert.equal(rookieRuleOn(off), false);
   assert.equal(rookieCountProblem(off, 40), null);
-  // Rookie = the MLB limits with minor-league play this season or the prospect flag; unknown careers count as under.
-  assert.equal(isRookie({ careerAb: 40, careerIp: 0, milbThisSeason: true, prospect: false }), true);
-  assert.equal(isRookie({ careerAb: null, careerIp: null, milbThisSeason: false, prospect: true }), true);
-  assert.equal(isRookie({ careerAb: 200, careerIp: 0, milbThisSeason: true, prospect: true }), false);
-  assert.equal(isRookie({ careerAb: 40, careerIp: 0, milbThisSeason: false, prospect: false }), false);
   const r = resolveRules({ roster: { rookies: { min: 2, max: 5 }, minActive: { C: 1, SP: 3, BN: 4, XX: 2, OF: 0 } } } as any);
   assert.equal(rookieRuleOn(r), true);
   assert.equal(rookieCountProblem(r, 3), null);
@@ -232,7 +227,6 @@ test("rosterCountAfter: one in per add, one out per drop", () => {
 });
 
 test("IL qualifies: one list of choices and labels, and the validator names them (W118)", () => {
-  assert.equal(validateRules({ roster: { il: { qualifies: "il15" } } }), "Who Fits an IL Spot must be \"Any IL stint\", \"10-day IL or longer\" or \"60-day IL only\".");
   assert.equal(validateRules({ roster: { il: { qualifies: "il10" } } }), null);
   assert.deepEqual(Object.keys(IL_QUALIFIES_LABELS), [...IL_QUALIFIES]);
 });

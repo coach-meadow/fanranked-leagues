@@ -13,7 +13,6 @@ test("registerTradeSummaryWarmJobs: trade-summary-warm every 10 minutes, off the
   registerTradeSummaryWarmJobs();
   const job = listJobs().find((j) => j.name === TRADE_SUMMARY_WARM_JOB);
   assert.ok(job, "registered");
-  assert.equal(TRADE_SUMMARY_WARM_CRON, "7,17,27,37,47,57 * * * *");
   assert.equal(job.schedule, TRADE_SUMMARY_WARM_CRON, "no boot part, no gate");
   assert.equal(job.runs, 0);
   assert.ok(TRADE_SUMMARY_WARM_TIMEOUT_MS < 10 * 60_000, "a tick ends before the next one");

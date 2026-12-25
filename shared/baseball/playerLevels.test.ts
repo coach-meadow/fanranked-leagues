@@ -37,7 +37,6 @@ test("clubLabel: the school or overseas club when it is on file, as stored", () 
 });
 
 test("clubLabel: the plain word for his level when no school or club is on file", () => {
-  assert.deepEqual(OUTSIDE_LEVEL_LABELS, { NCAA: "College", HS: "High School", NPB: "Japan", KBO: "Korea", CPBL: "Taiwan" });
   // Every outside level has a label, so the pill is never blank.
   for (const lv of [...AMATEUR_LEVELS, ...OVERSEAS_LEVELS]) {
     assert.equal(clubLabel({ level: lv }), OUTSIDE_LEVEL_LABELS[lv], lv);
