@@ -176,12 +176,12 @@ async function tradesOfTheWeek(db: HostedDb, league: any, from: string, to: stri
   const inWeek = rows.filter((t) => { const d = t.executedAt ? etDate(new Date(t.executedAt).getTime()) : null; return d && d >= String(from) && d <= String(to); });
   if (!inWeek.length) return [];
   const ids = Array.from(new Set(inWeek.flatMap((t) => ((t.payload as any)?.assets ?? []).map((a: any) => a.playerId).filter(Boolean))));
-  const pnames = await playerNamesFor(db, ids).catch(() => ({} as Record<string, any>));
+  const pnames = await playerNamesFor(db, ids).catch(() => ({} as Record<string, string>));
   const grades = await retroGrades(db, league, { tradeIds: inWeek.map((t) => t.id) }).catch(() => ({} as Record<string, any>));
   return inWeek.map((t) => {
     const assets: any[] = (t.payload as any)?.assets ?? [];
     const teams = Array.from(new Set(assets.filter((a) => a.kind !== "drop").flatMap((a) => [a.from, a.to])));
-    const label = (a: any) => a.kind === "player" ? (pnames as any)[a.playerId]?.name ?? "a player" : a.kind === "pick" ? "a pick" : a.kind === "drop" ? null : amountAssetText(a);
+    const label = (a: any) => a.kind === "player" ? pnames[a.playerId] ?? "a player" : a.kind === "pick" ? "a pick" : a.kind === "drop" ? null : amountAssetText(a);
     const parts = teams.map((fid) => `${names.get(fid) ?? "Team"} sent ${assets.filter((a) => a.from === fid).map(label).filter(Boolean).join(", ") || "nothing"}`);
     const g = grades[t.id];
     return { line: `${parts.join("; ")}.${g ? ` ${g.line}` : ""}` };

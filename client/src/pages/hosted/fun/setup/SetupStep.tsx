@@ -170,7 +170,7 @@ export function ReviewStep({ s, go, problems, warnings, ctx, look, constitution 
         {wizardContracts(s) && (
           <>
             <div className="sh"><span className="h3">Contracts in Plain Words</span><span className="m2" /></div>
-            <div className="stack"><div className="card"><ul className="cb sm" style={{ display: "grid", gap: 4, paddingLeft: 30, listStyle: "disc" }}>{contractPlainWords({ keepers: s.keeperSettings }).map((line) => <li key={line}>{line}</li>)}</ul></div></div>
+            <div className="stack"><div className="card"><ul className="cb sm" style={{ display: "grid", gap: 4, paddingLeft: 30, listStyle: "disc" }}>{contractPlainWords({ keepers: s.keeperSettings }, s.teamCount).map((line) => <li key={line}>{line}</li>)}</ul></div></div>
           </>
         )}
         <div className="hpo-today" style={{ margin: "12px 10px 0" }}><GrandPrizeReviewNote body={createBody(s)} /></div>
@@ -197,7 +197,7 @@ export function ReviewStep({ s, go, problems, warnings, ctx, look, constitution 
       {wizardContracts(s) && (
         <div className="rounded-lg border border-border px-3 py-2.5 text-[13px]">
           <div className="font-semibold">Contracts in Plain Words</div>
-          <ul className="mt-1 grid list-disc gap-1 pl-5 text-muted-foreground">{contractPlainWords({ keepers: s.keeperSettings }).map((line) => <li key={line}>{line}</li>)}</ul>
+          <ul className="mt-1 grid list-disc gap-1 pl-5 text-muted-foreground">{contractPlainWords({ keepers: s.keeperSettings }, s.teamCount).map((line) => <li key={line}>{line}</li>)}</ul>
         </div>
       )}
       {/* The Grand Prize: the server says whether this league would be eligible, and to whom it shows. */}

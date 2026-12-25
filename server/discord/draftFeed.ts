@@ -13,7 +13,7 @@ import { siteName, siteAddress } from "../../league-site/identity";
  * never replays and a draft already underway when a server connects starts from
  * its latest events only. Nothing here throws into the engine.
  */
-import { and, asc, desc, eq, gt, inArray, like, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, like, notInArray } from "drizzle-orm";
 import { discordText as md } from "@shared/hosted/discordChat";
 import { hostedDrafts, hostedDraftSelections, hostedFranchises, hostedLeagues, hostedDraftEvents } from "../../shared/models/hostedLeagues";
 import { hostedDiscordMessages, userDiscordLinks } from "../../shared/models/hostedDiscord";
@@ -122,7 +122,8 @@ export async function mirrorDraft(db: HostedDb, draftId: string): Promise<{ post
   const since = await lastMirroredSeq(db, draft.leagueId, draftId);
   // Room Chat reactions never post, so they stay out of the read: a run of them would fill the 100-row
   // batch, post nothing, leave the cursor where it was and hold back the pick behind them.
-  const mirrored = ne(hostedDraftEvents.type, "reaction");
+  // An auction's nominations and bids are the same.
+  const mirrored = notInArray(hostedDraftEvents.type, ["reaction", "nomination_open", "lot_opened", "bid"]);
   const rows: DraftEventRow[] = since != null
     ? await db.select({ seq: hostedDraftEvents.seq, type: hostedDraftEvents.type, payload: hostedDraftEvents.payload, createdAt: hostedDraftEvents.createdAt }).from(hostedDraftEvents).where(and(eq(hostedDraftEvents.draftId, draftId), gt(hostedDraftEvents.seq, since), mirrored)).orderBy(asc(hostedDraftEvents.seq)).limit(100)
     // First time for this draft: only what just happened, never the whole history.

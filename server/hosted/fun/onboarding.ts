@@ -138,11 +138,12 @@ function draftScheduledPayload(league: { name: string; kind?: string | null }, d
  * draft has no time to announce, and a draft whose time has passed is not news.
  */
 export async function enqueueDraftScheduledForJoiner(db: HostedDb, league: { id: string; name: string; kind?: string | null }, userId: string, nowMs = clockNow()) {
-  const drafts: HostedDraft[] = await db.select().from(hostedDrafts).where(and(eq(hostedDrafts.leagueId, league.id), eq(hostedDrafts.status, "scheduled"), gt(hostedDrafts.scheduledAt, new Date(nowMs)), notSeededDraft(hostedDrafts.poolFilter)));
+  const drafts: ScheduledDraftFacts[] = await db.select({ id: hostedDraftsV2.id, scheduledAt: hostedDraftsV2.scheduledAt, mode: hostedDraftsV2.mode, rounds: hostedDraftsV2.rounds, format: hostedDraftsV2.format }).from(hostedDraftsV2)
+    .where(and(eq(hostedDraftsV2.leagueId, league.id), eq(hostedDraftsV2.status, "scheduled"), gt(hostedDraftsV2.scheduledAt, new Date(nowMs)), notSeededDraft(hostedDraftsV2.poolFilter)));
   let notified = 0;
   for (const d of drafts) {
     if (d.mode === "offline") continue;
-    const payload = draftScheduledPayload(league, { id: d.id, scheduledAt: d.scheduledAt, mode: d.mode, rounds: d.rounds, format: (d as { format?: string | null }).format ?? "snake" });
+    const payload = draftScheduledPayload(league, d);
     const told: { id: string }[] = await db.select({ id: hostedNotifications.id }).from(hostedNotifications)
       .where(and(eq(hostedNotifications.userId, userId), eq(hostedNotifications.leagueId, league.id), eq(hostedNotifications.draftId, d.id), eq(hostedNotifications.type, "draft_scheduled"), sql`${hostedNotifications.payload}->>'scheduledAt' = ${payload.scheduledAt}`)).limit(1);
     if (told.length) continue;

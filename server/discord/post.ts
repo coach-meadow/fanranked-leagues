@@ -14,7 +14,7 @@ import { channelByDiscordId, channelPair, channelsReady, pairedChannels, setChan
 import { decryptToken, encryptToken } from "../crypto";
 import { sendMessage, editMessage, executeWebhook, startThread, deleteMessage, deleteWebhookMessage, addOwnReaction, removeOwnReaction, getReactionUsers, createWebhook, discordConfig, DiscordApiError, thrownMessage, thrownText, type MessagePayload } from "./api";
 import { fieldAt } from "../../shared/hosted/jsonRead";
-import { guildConnection, channelFor, noteGuildPost, markGuildGone, type ChannelKey, type GuildConnection } from "./guild";
+import { guildConnection, channelFor, forgetGuildWebhook, noteGuildPost, markGuildGone, type ChannelKey, type GuildConnection } from "./guild";
 import { discordIdsForUsers } from "./link";
 
 export interface CardResult { sent: boolean; messageId?: string; reason?: string }
@@ -87,20 +87,16 @@ export async function postChatLine(db: HostedDb, leagueId: string, author: { nam
   const remember = opts.remember ? { ...opts.remember, channelId: dest.channelId } : undefined;
   const allowed_mentions = opts.pings ?? { parse: [] };
   const line = { content: body, username: author.name.slice(0, 80) || "League chat", avatar_url: author.avatarUrl ?? undefined, allowed_mentions };
-  if (dest.webhook && dest.pairId) {
-    // A paired channel's own webhook: when Discord no longer knows it, forget it and let the bot post the line.
+  if (dest.webhook) {
+    // When Discord no longer knows the webhook, forget it and let the bot post the line. The server is still connected.
     const hook = dest.webhook;
     try {
       const m = await executeWebhook(hook.id, hook.token, line);
       return deliver(db, c, async () => m, remember);
     } catch (e) {
-      if (e instanceof DiscordApiError && (e.status === 404 || e.status === 401)) await setChannelWebhook(db, dest.pairId, null, null).catch(() => undefined);
+      if (e instanceof DiscordApiError && (e.status === 404 || e.status === 401)) await (dest.pairId ? setChannelWebhook(db, dest.pairId, null, null) : forgetGuildWebhook(db, leagueId)).catch(() => undefined);
       else console.warn("[discord] channel webhook did not take the line, the bot posts it:", thrownMessage(e));
     }
-  } else if (dest.webhook) {
-    const hook = dest.webhook;
-    const r = await deliver(db, c, () => executeWebhook(hook.id, hook.token, line), remember);
-    if (r.sent || c.status !== "connected") return r;
   }
   return deliver(db, c, () => sendMessage(dest.channelId, { content: `**${md(author.name.slice(0, 80))}**: ${body}`, allowed_mentions }), remember);
 }

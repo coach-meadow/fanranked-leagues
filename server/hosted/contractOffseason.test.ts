@@ -23,6 +23,9 @@ import { populateRostersFromDraft } from "./rosterEngine";
 import { activityFeed } from "./fun/commish";
 import { EXTENSIONS_REMOVED, TENDERS_REMOVED } from "@shared/hosted/contractOffseason";
 
+/** The rollover reads each player's dollars earned and stops when it cannot; here nobody has any on file. */
+const NONE_EARNED = { earned: async () => new Map<string, number>() };
+
 const DAY = 86_400_000;
 const ROLL = Date.UTC(2027, 10, 5, 16, 0, 0);
 let uniq = 7300;
@@ -64,7 +67,7 @@ test("the Decision Window: the rollover holds what ran out; Tag priced and Let G
   for (const p of ["x1", "x2", "x3"]) await sign(d, league.id, A, p, 10, 3);
   await sign(d, league.id, B, "skenes", 25, 1);
 
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const lg = await leagueRow(d, league.id);
   assert.equal(lg.seasonYear, 2028);
   assert.equal(lg.settings.calendar.decisionClose, "2027-11-19");
@@ -149,7 +152,7 @@ test("the tag: not two years running, and again after a year off; the commission
     { leagueId: league.id, actorUserId: "u1", action: "contract_tagged", payload: { playerId: "judge", franchiseId: A, forSeason: 2027 } },
     { leagueId: league.id, actorUserId: "u2", action: "contract_tagged", payload: { playerId: "skenes", franchiseId: B, forSeason: 2026 } },
   ]);
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const lg = await leagueRow(d, league.id);
   const read = await offseasonRead(d, lg, A, { nowMs: ROLL + DAY });
   const judge = read.players.find((p) => p.playerId === "judge")!;
@@ -175,7 +178,7 @@ test("the tag: not two years running, and again after a year off; the commission
 
   const off = await seed(d, CONTRACTS({ tags: false }), 2);
   await sign(d, off.league.id, off.ids[0], "soto", 20, 1);
-  await rolloverSeason(d, off.league.id, "c", {}, ROLL);
+  await rolloverSeason(d, off.league.id, "c", NONE_EARNED, ROLL);
   const soto = (await offseasonRead(d, await leagueRow(d, off.league.id), off.ids[0], { nowMs: ROLL + DAY })).players[0];
   assert.deepEqual([soto.choices.tag.allowed, soto.choices.tag.why], [false, "This league does not use the Franchise Tag."]);
 });
@@ -186,7 +189,7 @@ test("the notices: the window's opening once a team, then its closing; nothing f
   const { league, ids: [A, B] } = await seed(d, CONTRACTS(), 3);
   await sign(d, league.id, A, "judge", 40, 1);
   await sign(d, league.id, B, "witt", 30, 2);
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const notices = async (stage: string) => (await d.select().from(hostedNotifications).where(and(eq(hostedNotifications.leagueId, league.id), eq(hostedNotifications.type, "contract_offseason")))).filter((n: any) => n.payload.stage === stage);
   assert.equal((await runContractOffseason(d, ROLL + DAY)).notices, 1);
   assert.equal((await runContractOffseason(d, ROLL + DAY + 3_600_000)).notices, 0, "once");
@@ -220,7 +223,7 @@ test("rookie deals: $1 for every pick for 3 seasons, nothing on the cap in the M
     const sheets = (await capSheets(d, league.id, 2027)).sheets;
     assert.equal(sheets.find((s) => s.franchiseId === A)!.salaries, 0, "$0 in the Minors");
     assert.equal(sheets.find((s) => s.franchiseId === B)!.salaries, 1);
-    await rolloverSeason(d, league.id, "c", {}, ROLL);
+    await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
     assert.equal((await deal(d, league.id, "kid"))!.startSeason, 2028, "a Minors season does not count");
     assert.equal((await deal(d, league.id, "kid2"))!.startSeason, 2027);
     const rows = await contractHistoryRows(d, league.id, "kid");
@@ -236,7 +239,7 @@ test("a keeper league and a non-contract league are unchanged: no Decision Windo
   const read = await offseasonRead(d, league, A, { nowMs: ROLL });
   assert.deepEqual([read.on, read.players.length, read.calendar], [false, 0, null]);
   assert.equal(await code(decideContract(d, league, A, "judge", { action: "let_go" }, "u1", ROLL)), "no_contracts");
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const lg = await leagueRow(d, league.id);
   assert.equal(lg.settings.calendar.decisionClose, undefined, "no Decision Window written");
   assert.equal((await runContractOffseason(d, ROLL + DAY)).leagues, 0);
@@ -259,7 +262,7 @@ test("the rookie clock reads where a rookie deal spent most of the season: up al
   // 150 days of the season: upkid in the outfield on 140 of them, downkid in MiLB on 140.
   const days = Array.from({ length: 150 }, (_, i) => new Date(Date.UTC(2027, 3, 1) + i * DAY).toISOString().slice(0, 10));
   await d.insert(hostedLineups).values(days.map((day, i) => ({ leagueId: league.id, franchiseId: A, periodKey: `D${day}`, assignments: i < 140 ? { OF: ["upkid"], MiLB: ["downkid"] } : { MiLB: ["upkid"], BN: ["downkid"] } })));
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   assert.equal((await deal(d, league.id, "upkid"))!.startSeason, 2027, "he was up all year: the season counts");
   assert.equal((await deal(d, league.id, "downkid"))!.startSeason, 2028, "he was down all year: his years wait");
 });

@@ -381,6 +381,12 @@ export async function restoreTradeDrop(tx: HostedDb, leagueId: string, franchise
   return restored;
 }
 
+/** Hold the row for this reversal: a second reversal of the same move waits here, then finds it already reversed. */
+async function lockExecuted(tx: HostedDb, txId: string): Promise<void> {
+  const [cur] = await tx.select({ status: hostedTransactions.status }).from(hostedTransactions).where(eq(hostedTransactions.id, txId)).for("update");
+  if (cur?.status !== "executed") throw err("bad_state", `transaction is ${cur?.status ?? "gone"}`);
+}
+
 /**
  * Reverse an executed add / drop / add-drop / commissioner edit: the added
  * player leaves the roster if he is still there, the dropped player comes
@@ -395,6 +401,7 @@ export async function reverseRosterMove(db: HostedDb, txId: string, actorUserId:
   const p = row.payload as RosterMovePayload;
   const notes: string[] = [];
   await db.transaction(async (tx) => {
+    await lockExecuted(tx, row.id);
     // Copies of each player: this team's own copy is the one the move touched.
     if (p.add) {
       const [cur] = await tx.select().from(hostedRosters).where(and(eq(hostedRosters.leagueId, row.leagueId), eq(hostedRosters.franchiseId, p.franchiseId), eq(hostedRosters.playerId, p.add)));
@@ -445,6 +452,7 @@ export async function reverseWaiverAward(db: HostedDb, txId: string, actorUserId
   const nm = (id: string) => names[id] ?? id;
   const notes: string[] = [];
   await db.transaction(async (tx) => {
+    await lockExecuted(tx, row.id);
     if (p.playerId) {
       const [cur] = await tx.select().from(hostedRosters).where(and(eq(hostedRosters.leagueId, row.leagueId), eq(hostedRosters.franchiseId, p.franchiseId), eq(hostedRosters.playerId, p.playerId)));
       if (cur) {

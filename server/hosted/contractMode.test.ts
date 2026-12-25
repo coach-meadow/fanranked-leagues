@@ -24,6 +24,9 @@ import { activityFeed } from "./fun/commish";
 import { contractHistoryRows, rolloverDealsFor } from "./contractHistory";
 import { CONTRACT_YEARS_UNSET } from "@shared/hosted/contractMode";
 
+/** The rollover reads each player's dollars earned and stops when it cannot; here nobody has any on file. */
+const NONE_EARNED = { earned: async () => new Map<string, number>() };
+
 const NOW = Date.UTC(2027, 3, 1, 18, 0, 0);
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -250,7 +253,7 @@ test("rollover: contracts that run out are held for the Decision Window, the res
   assert.equal(pv.keeperLeague, false);
 
   const ROLL = Date.UTC(2027, 10, 5, 12, 0, 0);
-  const r = await rolloverSeason(d, league.id, "c", {}, ROLL);
+  const r = await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   assert.equal(r.released, 0);
   const held = (await d.select().from(hostedRosters).where(eq(hostedRosters.leagueId, league.id))).map((x: any) => x.playerId).sort();
   assert.deepEqual(held, ["next", "one", "three", "two"], "the deals that ran out stay on their teams for the Decision Window");
@@ -352,7 +355,7 @@ test("Undo Rollover: refused once contracts change; a keeper league's rollover c
   const { league, ids } = await seed(d, { ...CONTRACTS(), calendar: { rollover: "2027-11-01" } }, 2);
   await sign(d, league.id, ids[0], "three", 40, 3, 2027);
   const ROLL = Date.UTC(2027, 10, 5, 12, 0, 0);
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const [lg] = await d.select().from(hostedLeagues).where(eq(hostedLeagues.id, league.id));
   await d.insert(hostedLeagueAudit).values({ leagueId: league.id, actorUserId: "c", action: "contract_edited", payload: {}, createdAt: new Date(ROLL + HOUR) });
   const st = await rolloverUndoState(d, lg, ROLL + 2 * HOUR);

@@ -63,6 +63,14 @@ test("a finish condition rides on the pick after the trade, prices as an expecte
   const cond = await valueTrade(db, lg, [{ from: fB, to: fA, kind: "pick", pickId: r2.id, condition: { kind: "finish", place: 3, toRound: 1 } }], { ranks });
   assert.ok(cond.assets[0].value > plain.assets[0].value, `${cond.assets[0].value} > ${plain.assets[0].value}`);
   assert.match(cond.assets[0].note ?? "", /becomes a round 1 pick if T2 finishes 3rd or worse/);
+  // The worst team is likelier to finish 3rd or worse than the best one, so its pick gains more.
+  const gain = async (fid: string) => {
+    const p = await pick(fid, SEASON + 1, 2);
+    const asset = { from: fid, to: fid === fA ? fB : fA, kind: "pick", pickId: p.id };
+    const [a] = (await valueTrade(db, lg, [{ ...asset, condition: { kind: "finish", place: 3, toRound: 1 } }], { ranks })).assets;
+    return Number(/(\d+)% becomes/.exec(a.note ?? "")?.[1]);
+  };
+  assert.deepEqual([await gain(fA), await gain(ids[2])], [10, 50]);
   await acceptAndSettle(db, t.id, fB, NOW);
   const after = await pick(fB, SEASON + 1, 2);
   assert.equal(after.currentFranchiseId, fA);

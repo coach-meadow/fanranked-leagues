@@ -24,6 +24,9 @@ import { proposeTrade, acceptTrade, reverseTrade } from "./transactionEngine";
 import { settleTrade } from "./testTrades";
 import { runWithClock } from "../lib/clock";
 
+/** The rollover reads each player's dollars earned and stops when it cannot; here nobody has any on file. */
+const NONE_EARNED = { earned: async () => new Map<string, number>() };
+
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const ROLL = Date.UTC(2027, 10, 5, 16, 0, 0);
@@ -64,7 +67,7 @@ test("arbitration: allocations within the budget and per-team limits, hidden tot
   await sign(d, league.id, B, "soto", 20, 3);
   await sign(d, league.id, C, "skenes", 25, 3);
   await sign(d, league.id, D, "ohtani", 50, 3);
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const lg = await leagueRow(d, league.id);
   // The window: Jan 15 to Feb 1 of the season it leads into, after the Decision Window and before the Roster Deadline.
   const OPEN = Date.UTC(2028, 0, 20, 17), BEFORE = Date.UTC(2028, 0, 10, 17), AFTER = Date.UTC(2028, 1, 3, 17);
@@ -157,7 +160,7 @@ test("restricted free agency left the rules (Nov 17 2026): a league that saved i
   await sign(d, league.id, A, "judge", 40, 1);
   await sign(d, league.id, A, "witt", 30, 1);
   for (const [season, round] of [[2028, 1], [2028, 2]]) await d.insert(hostedDraftPicks).values({ leagueId: league.id, season, round, originalFranchiseId: B, currentFranchiseId: B });
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const lg = await leagueRow(d, league.id);
   const T = ROLL + DAY;
 
@@ -273,7 +276,7 @@ test("a locked or cut team cannot put arbitration dollars down, Tag or Let Go; t
   const [A, B] = ids;
   await sign(d, league.id, A, "judge", 40, 1);
   await sign(d, league.id, B, "witt", 30, 3);
-  await rolloverSeason(d, league.id, "c", {}, ROLL);
+  await rolloverSeason(d, league.id, "c", NONE_EARNED, ROLL);
   const OPEN = Date.UTC(2028, 0, 20, 17);
   const lockA = async () => { const lg = await leagueRow(d, league.id); await d.update(hostedLeagues).set({ settings: { ...lg.settings, teamLocks: { [A]: { at: new Date(ROLL).toISOString(), by: "c", note: null } } } }).where(eq(hostedLeagues.id, league.id)); return leagueRow(d, league.id); };
   const lg = await lockA();

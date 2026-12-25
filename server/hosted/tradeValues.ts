@@ -27,6 +27,7 @@ import { amountAssetText, dealSizeProblem, type TradeDollars, type TradeDealAsse
 import { resolveEnforcement, retainedAssetLine } from "@shared/hosted/capEnforcement";
 import { conditionChance, conditionalValue, conditionsLine, describeCondition, swapValue } from "@shared/hosted/pickConditions";
 import { projectPickValues } from "@shared/hosted/pickProjection";
+import { ordinal } from "@shared/hosted/ordinal";
 import { seasonOrder, buildSeasonBoard, withOrderFrom } from "@shared/hosted/pickBoard";
 import { projectedDraftRanking, rankedFranchiseIds } from "./draftOrder";
 import { listPicks, loadPicks, pickLabel } from "./picks";
@@ -56,7 +57,8 @@ async function projectedPicks(db: HostedDb, leagueId: string, pickIds: string[],
   const ranked = picks.length ? await rankedFranchiseIds(db, leagueId).catch(() => ({ ranked: [] as string[], source: "draft_position" as const })) : { ranked: [] as string[], source: "draft_position" as const };
   const projected = new Map(projectPickValues(picks.map((p: any) => ({ id: String(p.id), season: p.season, round: p.round, originalFranchiseId: p.originalFranchiseId, currentFranchiseId: p.currentFranchiseId, slotNo: p.slotNo ?? null })), ranked.ranked, teams, now).map((p) => [p.id, p]));
   const pickById = new Map<string, any>(picks.map((p: any) => [String(p.id), p]));
-  return { picks, projected, pickById };
+  const placeById = new Map(ranked.ranked.map((id, i) => [id, i + 1]));
+  return { picks, projected, pickById, placeById };
 }
 
 /** Price a set of trade assets for a league. Internal only (see the module note). */
@@ -69,7 +71,7 @@ export async function valueTrade(db: HostedDb, league: { id: string; teamCount?:
   const playerIds = assets.filter((a) => a?.kind === "player" && a.playerId).map((a) => String(a.playerId));
   const pickIds = assets.filter((a) => (a?.kind === "pick" || a?.kind === "swap") && a.pickId).flatMap((a) => [String(a.pickId), ...(a.otherPickId ? [String(a.otherPickId)] : [])]);
   const names = playerIds.length ? await playerNamesFor(db, playerIds) : {};
-  const { projected, pickById } = await projectedPicks(db, league.id, pickIds, teams, now);
+  const { projected, pickById, placeById } = await projectedPicks(db, league.id, pickIds, teams, now);
   const [lgRow] = await (db as any).select({ seasonYear: hostedLeagues.seasonYear }).from(hostedLeagues).where(eq(hostedLeagues.id, league.id));
   const currentSeason = Number(lgRow?.seasonYear ?? now.getUTCFullYear());
   const priced: AssetValue[] = [];
@@ -86,6 +88,7 @@ export async function valueTrade(db: HostedDb, league: { id: string; teamCount?:
       const p = pickById.get(String(a.pickId));
       if (!p) continue;
       const pv = projected.get(String(p.id));
+      const place = placeById.get(String(p.originalFranchiseId)) ?? null; // in the standings, 1 is the best team
       let v = pv ? { rank: pv.rank, value: pv.value, lo: pv.lo, hi: pv.hi } : pickValue(Number(p.season), Number(p.round), teams, "mid", now);
       // Trade engine plan 6.1: a condition (on the asset, or already on the pick) prices as its expected outcome.
       const conds: any[] = [...(((p.conditions as any[]) ?? []).filter((c) => !c.resolved)), ...(a.condition ? [a.condition] : [])];
@@ -93,11 +96,11 @@ export async function valueTrade(db: HostedDb, league: { id: string; teamCount?:
       for (const c of conds) {
         const slot = pv?.slot ?? "mid";
         const upgraded = c.kind === "protect" ? pickValue(Number(p.season) + 1, Number(p.round), teams, "mid", now) : pickValue(Number(p.season), Number(c.toRound ?? p.round), teams, slot, now);
-        const chance = conditionChance(c, { place: pv?.position ?? null, teams, projectedSlot: pv?.position ?? null });
+        const chance = conditionChance(c, { place, teams, projectedSlot: pv?.position ?? null });
         v = { rank: v.rank, ...conditionalValue(v, upgraded, chance) };
         condNote += `; ${Math.round(chance * 100)}% ${describeCondition(c, p, (id) => fname.get(id) ?? "a team")}`;
       }
-      priced.push({ kind: "pick", id: String(p.id), label: `${pickLabel(p)}${p.originalFranchiseId !== p.currentFranchiseId ? ` (from ${fname.get(p.originalFranchiseId) ?? "a team"})` : ""}`, from: a.from, to: a.to, value: v.value, rank: v.rank, frv: v.value, lo: v.lo, hi: v.hi, note: `${p.slotNo != null ? `pick ${p.round}.${String(p.slotNo).padStart(2, "0")}, ${pv?.slot ?? "mid"} slot` : pv ? `projected ${pv.slot} pick${pv.position ? ` (${fname.get(p.originalFranchiseId) ?? "team"} sits ${pv.position}${["st", "nd", "rd"][pv.position - 1] ?? "th"})` : ""}` : "mid-round pick"}${condNote}` });
+      priced.push({ kind: "pick", id: String(p.id), label: `${pickLabel(p)}${p.originalFranchiseId !== p.currentFranchiseId ? ` (from ${fname.get(p.originalFranchiseId) ?? "a team"})` : ""}`, from: a.from, to: a.to, value: v.value, rank: v.rank, frv: v.value, lo: v.lo, hi: v.hi, note: `${p.slotNo != null ? `pick ${p.round}.${String(p.slotNo).padStart(2, "0")}, ${pv?.slot ?? "mid"} slot` : pv ? `projected ${pv.slot} pick${place ? ` (${fname.get(p.originalFranchiseId) ?? "team"} sits ${ordinal(place)})` : ""}` : "mid-round pick"}${condNote}` });
     } else if (a.kind === "swap" && a.pickId && a.otherPickId) {
       const mine = pickById.get(String(a.pickId)), theirs = pickById.get(String(a.otherPickId));
       if (!mine || !theirs) continue;

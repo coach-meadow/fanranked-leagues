@@ -810,6 +810,8 @@ function RecapTool({ leagueId, compact }: { leagueId: string; compact?: boolean 
   const [posted, setPosted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // The recap on screen is the one that posts: another week's text goes away until that week is read.
+  const changeWeek = (next: string) => { setWeek(next); setText(null); setPosted(false); setMsg(null); };
   const load = async () => {
     setBusy(true); setMsg(null);
     try {
@@ -830,7 +832,7 @@ function RecapTool({ leagueId, compact }: { leagueId: string; compact?: boolean 
   return (
     <Tool title="Weekly Recap" hint="The recap posts itself the morning after a week goes final. Read any week here, or post it yourself." compact={compact}>
       <div className="flex flex-wrap items-center gap-2">
-        <input className={`${inputCls} w-20`} inputMode="numeric" value={week} onChange={(e) => setWeek(e.target.value)} aria-label="Week" />
+        <input className={`${inputCls} w-20`} inputMode="numeric" value={week} disabled={busy} onChange={(e) => changeWeek(e.target.value)} aria-label="Week" />
         <SmallButton variant="outline" onClick={load} disabled={busy}>Read the Recap</SmallButton>
         {text && <SmallButton onClick={post} disabled={busy || posted}>{posted ? "Posted to Chat" : "Post to Chat"}</SmallButton>}
       </div>

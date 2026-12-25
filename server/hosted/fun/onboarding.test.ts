@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../testDb";
 import { hostedLeagues, hostedFranchises, hostedDrafts, hostedNotifications } from "../../../shared/models/hostedLeagues";
+import { hostedDraftsV2 } from "../../../shared/models/hostedDraftsV2";
 import { hostedLeagueChat } from "../../../shared/models/hostedLeagueChat";
 import { enqueueLeagueCreated, enqueueLeagueJoined, enqueueDraftScheduled, enqueueDraftScheduledForJoiner, enqueuePicksOpen, picksOpenOnStart, enqueueDraftReminders, DRAFT_REMINDER_LEAD, setDraftPoll, voteDraftPoll, pollTally, regenerateInviteCode, leagueCardStatus, finishLeagueCreate } from "./onboarding";
 import { renderNotificationEmail } from "../notifySender";
@@ -254,6 +255,9 @@ test("join after the draft is scheduled: the new manager is told the draft time,
   await d.update(hostedDrafts).set({ scheduledAt: moved }).where(eq(hostedDrafts.id, draft.id));
   assert.equal((await enqueueDraftScheduledForJoiner(d, league, "dave", NOW)).notified, 1, "a new manager hears the new time");
   assert.equal((await told("dave"))[0].payload.scheduledAt, moved.toISOString());
+  await d.update(hostedDraftsV2).set({ format: "auction" }).where(eq(hostedDraftsV2.id, draft.id));
+  assert.equal((await enqueueDraftScheduledForJoiner(d, league, "fay", NOW)).notified, 1);
+  assert.equal((await told("fay"))[0].payload.line, "live auction, 28 roster spots");
 
   // Nothing to announce: an offline draft, a draft already under way, a start time that has passed, or no draft.
   await d.update(hostedDrafts).set({ mode: "offline" }).where(eq(hostedDrafts.id, draft.id));

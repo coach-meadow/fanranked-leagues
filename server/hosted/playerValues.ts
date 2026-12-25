@@ -393,17 +393,24 @@ function pricingKey(league: any): string {
  * back to an earlier year the way the live board does.
  */
 export async function leaguePlayerValues(league: any, exactSeason?: number): Promise<Map<string, PlayerValue>> {
+  try {
+    return await readPlayerValues(league, exactSeason);
+  } catch (err) {
+    console.error("[playerValues] valuation failed:", err);
+    return new Map();
+  }
+}
+
+/** leaguePlayerValues, throwing when the lines cannot be read: a failed read is never cached or taken for a season with no stats. */
+async function readPlayerValues(league: any, exactSeason?: number): Promise<Map<string, PlayerValue>> {
   const key = `${pricingKey(league)}${exactSeason != null ? `|${exactSeason}` : ""}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.map;
+  const { season, lines } = await seasonWithValueLines(exactSeason ?? league.seasonYear);
   let out = new Map<string, PlayerValue>();
-  try {
-    const { season, lines } = await seasonWithValueLines(exactSeason ?? league.seasonYear);
-    if (exactSeason != null && season !== exactSeason) { cache.set(key, { at: Date.now(), map: out }, TTL); return out; }
-    out = priceLeagueLines(lines, league);
-  } catch (err) {
-    console.error("[playerValues] valuation failed:", err);
-  }
+  // seasonWithValueLines also answers with an older year when this one's read failed, so ask for this one: it throws then.
+  if (exactSeason != null && season !== exactSeason) await getValueLines(exactSeason, "actuals");
+  else out = priceLeagueLines(lines, league);
   cache.set(key, { at: Date.now(), map: out }, TTL);
   return out;
 }
@@ -475,10 +482,10 @@ export async function rangePlayerValues(league: any, season: number, from: strin
 
 /**
  * Each player's dollars earned in exactly `season`, in the league's own scoring (Player Values, never a projection); an
- * empty map when that season has no stats. The Front Office's Earned column and the contract rollover's escalator read it.
+ * empty map when that season has no stats. Throws when they cannot be read, so a rollover stops instead of raising nothing. The Front Office's Earned column and the contract rollover's escalator read it.
  */
 export async function earnedDollarsFor(league: any, season: number): Promise<Map<string, number>> {
-  return new Map(Array.from(await leaguePlayerValues(league, season), ([id, v]) => [id, Number(v.dollars)] as [string, number]));
+  return new Map(Array.from(await readPlayerValues(league, season), ([id, v]) => [id, Number(v.dollars)] as [string, number]));
 }
 
 /**

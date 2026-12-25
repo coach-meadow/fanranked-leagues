@@ -39,20 +39,26 @@ export async function searchFreeAgents(db: HostedDb, league: { id: string; kind?
   const lp = resolvePool(league.settings);
   const moves = poolMovesOf(league.settings);
   const out: FreeAgentHit[] = [];
+  // The blind auction leaves prospects out before the list is cut to its limit, a batch at a time.
+  let batch: FreeAgentHit[] = [];
+  const keepBatch = async () => {
+    const prospects = opts.auction === "blind" ? await auctionProspectIds(db, league, batch.map((p) => String(p.id))) : new Set<string>();
+    out.push(...batch.filter((p) => !prospects.has(String(p.id))));
+    batch = [];
+  };
   for (let i = 0; i < (all as any[]).length; i++) {
     const p: any = (all as any[])[i];
     if (taken.has(p.id)) continue;
     if (!playerInLeaguePool(p, lp, moves)) continue;
     if (q && !String(p.name ?? "").toLowerCase().includes(q)) continue;
-    out.push({
+    batch.push({
       id: p.id, name: p.name, team: p.team, positions: positionOverrideOf(league.settings, p.id) ?? p.positions ?? [],
       rank: i + 1, frv: p.dynastyFrv ?? p.frvRating ?? null,
     });
+    if (batch.length < FREE_AGENT_SEARCH_LIMIT) continue;
+    await keepBatch();
     if (out.length >= FREE_AGENT_SEARCH_LIMIT) break;
   }
-  if (opts.auction === "blind") {
-    const prospects = await auctionProspectIds(db, league, out.map((p) => String(p.id)));
-    if (prospects.size) return { players: out.filter((p) => !prospects.has(String(p.id))) };
-  }
-  return { players: out };
+  if (batch.length) await keepBatch();
+  return { players: out.slice(0, FREE_AGENT_SEARCH_LIMIT) };
 }

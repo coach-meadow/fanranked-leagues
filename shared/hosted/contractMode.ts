@@ -595,7 +595,8 @@ export function salaryRuleSentences(settings: unknown): string[] {
 }
 
 /** How a contract league's contracts work, for the setup wizard's Review: the length, the salary rules and the rookie deals. */
-export function contractPlainWords(settings: unknown): string[] {
+export function contractPlainWords(settings: unknown, teamCount: number): string[] {
+  if (keptModel(settings)) return keptPlainWords(settings, teamCount);
   const c = resolveContracts(settings);
   return [
     c.yearsBy === "same" ? `Every player won at the auction signs a ${c.sameYears}-year contract at his auction price.`

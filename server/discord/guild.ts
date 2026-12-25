@@ -410,6 +410,11 @@ async function postsOf(db: HostedDb, leagueId: string): Promise<number> {
   return r?.posts ?? 0;
 }
 
+/** The connection's own webhook was deleted in Discord: later chat lines make a new one or go through the bot. */
+export async function forgetGuildWebhook(db: HostedDb, leagueId: string): Promise<void> {
+  await db.update(hostedDiscordGuilds).set({ webhookId: null, webhookToken: null, updatedAt: new Date() }).where(eq(hostedDiscordGuilds.leagueId, leagueId));
+}
+
 export async function markGuildGone(db: HostedDb, leagueId: string, why: string): Promise<void> {
   await db.update(hostedDiscordGuilds).set({ status: "disconnected", lastError: why.slice(0, 500), updatedAt: new Date() }).where(eq(hostedDiscordGuilds.leagueId, leagueId)).catch(() => {});
 }

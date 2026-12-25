@@ -20,8 +20,8 @@ import { DRAFT_SETTINGS_LOCKED, AUCTION_BUDGET_LINES } from "@shared/hosted/draf
 import { hostedDraftEvents, hostedDraftQueues, hostedLeagueAudit } from "../../shared/models/hostedLeagues";
 import { hostedRosters, hostedContracts } from "../../shared/models/hostedRosters";
 import { columnExists } from "./schemaProbe";
-import { wakeDraftStream } from "./draftStream";
-import { startDraft as startSnakeDraft, undoLastPick, reopenDraftRosters, rostersFilledFor, assertFinishedUndoOpen, assertUndoTarget, legalCandidates, poolCheckFor, type UndoTarget, nextEventSeq } from "./draftEngine";
+import { startDraft as startSnakeDraft, undoLastPick, reopenDraftRosters, rostersFilledFor, assertFinishedUndoOpen, assertUndoTarget, legalCandidates, poolCheckFor, type UndoTarget } from "./draftEngine";
+import { appendEvent } from "./draftEvents";
 import { err } from "./core/errors";
 import type { HostedDb } from "./core/db";
 import { computePickDeadline, autopickChoice, compareDraftsNewestFirst, draftOptionsOf } from "./draftMath";
@@ -48,13 +48,6 @@ import { leagueById } from "./rows";
 type DraftRow = typeof hostedDraftsV2.$inferSelect;
 
 export const auctionOn = (db: HostedDb) => columnExists(db, "hosted_drafts", AUCTION_PROBE_COLUMN);
-
-async function appendEvent(tx: HostedDb, draftId: string, type: string, payload: unknown) {
-  const seq = await nextEventSeq(tx, draftId);
-  await tx.insert(hostedDraftEvents).values({ draftId, seq, type, payload });
-  wakeDraftStream(draftId, seq);
-  return seq;
-}
 
 /** The draft row, locked for this transaction (as the snake engine's loadDraft), so two lot writes never overwrite each other. */
 async function loadAuction(tx: HostedDb, draftId: string) {
