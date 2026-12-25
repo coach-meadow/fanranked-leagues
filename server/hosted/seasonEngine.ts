@@ -133,7 +133,7 @@ import {
 import { twoWayRule, expandForScoring } from "./twoWay";
 import { FIELDING_KEYS } from "../../shared/hosted/statCatalog";
 import { franchiseStints, heldLineupDays } from "./rosterHistory";
-import { scoresByDay, countedSeatsByDay, countedFromSeats, countedDaySettled, daysBetween, seatsOn, bestBallOn, bestBallStartersByDay, type DaySeats } from "./dayLineups";
+import { scoresByDay, countedSeatsByDay, countedFromSeats, countedDaySettled, daysBetween, seatsOnDays, bestBallOn, bestBallStartersByDay, type DaySeats } from "./dayLineups";
 import { gameFor, customSlotsFor } from "./fun/dynastyShell";
 import { etDate } from "./scoring/statSync";
 
@@ -1258,8 +1258,9 @@ async function slotCappedFranchiseTotals(db: HostedDb, league: ScoringLeague, fr
     const seatDays: { date: string; seats: Record<string, string[]> }[] = [];
     const all = new Set<string>();
     const picks = best ? await bestBallStartersByDay(db, league, fid, days, today, { exclude: opts.exclude }) : null;
+    const seated = picks ? null : await seatsOnDays(db, league, fid, days.filter((d) => !skip?.has(d)), today);
     for (const day of days) {
-      const seats = skip?.has(day) ? {} : picks ? picks.get(day)?.bySlot ?? {} : await seatsOn(db, league, fid, day, today);
+      const seats = skip?.has(day) ? {} : picks ? picks.get(day)?.bySlot ?? {} : seated?.get(day) ?? {};
       seatDays.push({ date: day, seats });
       for (const ids of Object.values(seats)) for (const id of ids ?? []) all.add(id);
     }

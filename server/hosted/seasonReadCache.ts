@@ -9,14 +9,14 @@
  * - cachedSeasonStandings: a Rotisserie or Season Points league's whole-season standings, a minute per league.
  *   seasonStandings recomputes the season from the stat ledger (about 450 ms warm and 2 to 4 s cold measured on a
  *   sample Roto league), and the app's Standings tab, its My Leagues card, Category Targets and the matchup
- *   preview's category edges each called it on every request.
+ *   preview's category edges each called it on every request, as did the website's standings and Category Standings.
  * - cachedWeekPreview: one week's games with their live scores, as long as the scoreboard keeps them. The Matchups
  *   tab and the My Leagues card read the same entry, so the card's score and the tab's agree.
  */
 import { etDate } from "@shared/hosted/etTime";
 import { clockNow } from "../lib/clock";
 import type { HostedDb } from "./core/db";
-import { cachedLeagueRead } from "./leagueReadCache";
+import { cachedLeagueRead, leagueVersion } from "./leagueReadCache";
 import { SCOREBOARD_TTL_MS } from "./liveStream";
 import { isSample } from "./leagueViewer";
 import { previewWeek, seasonStandings } from "./seasonEngine";
@@ -27,7 +27,9 @@ export type SeasonStandings = Awaited<ReturnType<typeof seasonStandings>>;
 
 export function cachedSeasonStandings(db: HostedDb, league: { id: string; seasonYear: number; visibility?: string | null }): Promise<SeasonStandings> {
   return cachedLeagueRead(
-    "season-standings", league.id, [league.seasonYear, etDate(clockNow())],
+    "season-standings", league.id,
+    // The version: a read after a correction starts its own compute, never joins one that began before it.
+    [league.seasonYear, etDate(clockNow()), leagueVersion(league.id)],
     { ttlMs: SEASON_STANDINGS_TTL_MS, ledger: true, sample: isSample(league) },
     () => seasonStandings(db, league.id, `${league.seasonYear}-01-01`, `${league.seasonYear}-12-31`),
   );

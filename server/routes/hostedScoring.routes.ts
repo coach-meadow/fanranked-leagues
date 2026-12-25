@@ -29,6 +29,7 @@ import { bestBallLineupView } from "../hosted/bestBallLineupView";
 import { seasonOptimal, lineupGradeView } from "../hosted/optimalLineup";
 import { winLinesView } from "../hosted/winLines";
 import { cachedLeagueRead } from "../hosted/leagueReadCache";
+import { cachedSeasonStandings } from "../hosted/seasonReadCache";
 import { teamActivity } from "../hosted/teamActivity";
 import { replyFailed } from "./hostedMember";
 import { loadMembership, leagueAction } from "./hostedRequest";
@@ -104,7 +105,10 @@ router.get("/api/hosted/leagues/:id/standings", isAuthenticated, leagueAction("m
   }
   const from = String(req.query.from ?? `${m.league.seasonYear}-01-01`);
   const to = String(req.query.to ?? `${m.league.seasonYear}-12-31`);
-  return { ...await seasonStandings(db as any, m.league.id, from, to), notes: readsWholeSeason(from, to, m.league.seasonYear) ? notes : [] };
+  // The default range is the app's shared season read (seasonReadCache.ts); any other range is computed for this request.
+  const shared = from === `${m.league.seasonYear}-01-01` && to === `${m.league.seasonYear}-12-31`;
+  const table = shared ? await cachedSeasonStandings(db as any, m.league) : await seasonStandings(db as any, m.league.id, from, to);
+  return { ...table, notes: readsWholeSeason(from, to, m.league.seasonYear) ? notes : [] };
 }));
 
 /** Guillotine leagues: the Chopping Block, with the live period's scores. Viewers share one read a minute. */
@@ -165,8 +169,7 @@ router.get("/api/hosted/leagues/:id/team-activity", isAuthenticated, leagueActio
 
 /** Hardening plan 4.4: every team's season totals and rank in every category, whatever the head-to-head format. */
 router.get("/api/hosted/leagues/:id/fun/category-standings", isAuthenticated, leagueAction("member", async (m) => {
-  const from = `${m.league.seasonYear}-01-01`, to = `${m.league.seasonYear}-12-31`;
-  return { ...await seasonStandings(db as any, m.league.id, from, to), notes: seasonAdjustmentNotes(m.league.settings, m.league.seasonYear, (id) => m.franchises.find((f) => f.id === id)?.name) };
+  return { ...await cachedSeasonStandings(db as any, m.league), notes: seasonAdjustmentNotes(m.league.settings, m.league.seasonYear, (id) => m.franchises.find((f) => f.id === id)?.name) };
 }));
 
 export default router;
