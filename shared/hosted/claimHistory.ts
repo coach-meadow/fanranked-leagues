@@ -127,3 +127,12 @@ export function claimContests(rows: readonly ContestLedgerRow[], hasBid: (r: { s
     };
   });
 }
+
+/** Why a claim that was turned down lost, in a few words. The run writes "outbid" for a claim lost on waiver order too,
+ *  where nobody bid. */
+export function lostClaimText(reason: string | null | undefined, bid: unknown): string {
+  const r = String(reason ?? "").trim();
+  if (!r) return "Turned down";
+  if (r === "outbid" && !Number(bid)) return "Went to another team";
+  return r.charAt(0).toUpperCase() + r.slice(1);
+}

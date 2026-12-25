@@ -389,40 +389,40 @@ function tilesOf(x: KfoInput, works: readonly TeamWork[], teams: KfoTeam[], play
   const declaredTeams = x.teams.filter((t) => t.status === "declared").length;
   const locks = x.deadline.away ? ` · locks ${x.deadline.away === "today" ? "today" : `in ${x.deadline.away}`}` : "";
   const out: FoTile[] = [];
-  if (x.locked) out.push({ key: "kept", value: String(now.n), label: "Players Kept", sub: `Keepers are locked for ${n}` });
-  else if (shape.hidden) out.push({ key: "kept", value: `${declaredTeams} of ${N}`, label: "Teams Declared", sub: `Keepers stay hidden until ${x.deadline.day ?? "the deadline"}` });
-  else out.push({ key: "kept", value: String(x.teams.reduce((a, t) => a + t.players.filter((p) => p.keeper).length, 0)), label: "Keepers Declared", sub: `${declaredTeams} of ${N} teams declared${locks}` });
+  if (x.locked) out.push({ key: "kept", value: String(now.n), label: "Players Kept", short: "Keepers", sub: `Keepers are locked for ${n}` });
+  else if (shape.hidden) out.push({ key: "kept", value: `${declaredTeams} of ${N}`, label: "Teams Declared", short: "Teams Declared", sub: `Keepers stay hidden until ${x.deadline.day ?? "the deadline"}` });
+  else out.push({ key: "kept", value: String(x.teams.reduce((a, t) => a + t.players.filter((p) => p.keeper).length, 0)), label: "Keepers Declared", short: "Keepers", sub: `${declaredTeams} of ${N} teams declared${locks}` });
   if (shape.cost === "salary") {
     const capTotal = sum(works.map((w) => w.t.caps[0]));
-    out.push({ key: "cost", value: usd0(now.cost, u), label: `${n} Kept Salary`, sub: capTotal != null ? `Of ${usd0(capTotal, u)} in cap` : money ? `Of ${usd0(money.budgetTotal, u)} in auction budgets` : null });
+    out.push({ key: "cost", value: usd0(now.cost, u), label: `${n} Kept Salary`, short: `${n} Kept Salary`, sub: capTotal != null ? `Of ${usd0(capTotal, u)} in cap` : money ? `Of ${usd0(money.budgetTotal, u)} in auction budgets` : null });
   }
   if (shape.cost === "pick") {
     const used = teams.reduce((a, t) => a + ((t.books[0].earlyOf ?? 0) - (t.books[0].earlyHeld ?? 0)), 0), of = teams.reduce((a, t) => a + (t.books[0].earlyOf ?? 0), 0);
-    out.push({ key: "early", value: String(used), label: `Picks Used in Rounds 1 to ${shape.earlyRounds}`, sub: `Of ${of}${now.cost != null ? ` · Round Value ${usd0(now.cost, u)}` : ""}` });
+    out.push({ key: "early", value: String(used), label: `Picks Used in Rounds 1 to ${shape.earlyRounds}`, short: `Picks Used, Rounds 1 to ${shape.earlyRounds}`, sub: `Of ${of}${now.cost != null ? ` · Round Value ${usd0(now.cost, u)}` : ""}` });
   }
   // No team has saved yet: every figure is a suggestion, and the tile says so.
   const noneSaved = !x.locked && N > 0 && works.every((w) => w.set === "suggested");
   if (shape.values) {
     const perTeam = finite(now.value) && N ? usd0(now.value / N, u) : null;
     out.push({
-      key: "value", value: usd0(now.value, u), label: noneSaved ? "Frank $ Suggested" : "Frank $ Kept",
+      key: "value", value: usd0(now.value, u), label: noneSaved ? "Frank $ Suggested" : "Frank $ Kept", short: noneSaved ? "Frank $ Suggested" : "Frank $ Kept",
       sub: shape.cost === "none" ? (perTeam ? (noneSaved ? `${perTeam} a team if every team saves its ${shape.count}` : `${perTeam} a team`) : null)
         : now.net != null ? `${signed0(now.net, u)} over ${shape.cost === "salary" ? "their salary" : "their Round Value"}` : null,
     });
   }
-  if (money) out.push({ key: "money", value: usd0(money.moneyLeft, u), label: "Money Left for the Auction", sub: N ? `Average ${usd0(money.moneyLeft / N, u)} a team` : null });
+  if (money) out.push({ key: "money", value: usd0(money.moneyLeft, u), label: "Money Left for the Auction", short: "Auction Money Left", sub: N ? `Average ${usd0(money.moneyLeft / N, u)} a team` : null });
   const back = players.filter((p) => !p.kept);
   const backValue = sum(back.map((p) => (finite(p.seasons[0]?.value) ? Math.max(0, p.seasons[0].value!) : null)));
-  out.push({ key: "back", value: String(back.length), label: "Players Thrown Back", sub: shape.values && backValue != null ? `${usd0(backValue, u)} of Frank $ goes back to the ${x.auction ? "auction" : "draft"}` : `Back to the ${x.auction ? "auction" : "draft"}` });
+  out.push({ key: "back", value: String(back.length), label: "Players Thrown Back", short: "Thrown Back", sub: shape.values && backValue != null ? `${usd0(backValue, u)} of Frank $ goes back to the ${x.auction ? "auction" : "draft"}` : `Back to the ${x.auction ? "auction" : "draft"}` });
   // The best player thrown back (a draft, not an auction, where the inflation tile stands instead).
   const best = shape.values && !money ? [...back].sort((a, b) => (b.seasons[0]?.value ?? -Infinity) - (a.seasons[0]?.value ?? -Infinity))[0] : undefined;
-  if (money && shape.values) out.push({ key: "inflation", value: money.inf.label, label: "Auction Inflation", sub: money.inf.example ?? "Frank has no projection to price it yet" });
+  if (money && shape.values) out.push({ key: "inflation", value: money.inf.label, label: "Auction Inflation", short: "Auction Inflation", sub: money.inf.example ?? "Frank has no projection to price it yet" });
   else if (best && finite(best.seasons[0]?.value)) {
     const by = teams.find((t) => t.franchiseId === best.franchiseId)?.abbr;
-    out.push({ key: "bestBack", value: fmtValue(best.seasons[0].value, u), label: "Best Player Thrown Back", sub: `${best.name}${by ? `, by ${by}` : ""}` });
+    out.push({ key: "bestBack", value: fmtValue(best.seasons[0].value, u), label: "Best Player Thrown Back", short: best.name, sub: `${best.name}${by ? `, by ${by}` : ""}` });
   }
   const later = shape.cost === "none" && shape.values && lg[1] && finite(lg[1].value) && finite(now.value) ? lg[1] : null;
-  if (later) out.push({ key: "later", value: usd0(later.value, u), label: `Their Frank $ in ${later.season}`, sub: `${signed0(later.value! - now.value!, u)} from ${n}` });
+  if (later) out.push({ key: "later", value: usd0(later.value, u), label: `Their Frank $ in ${later.season}`, short: `Kept $ in ${later.season}`, sub: `${signed0(later.value! - now.value!, u)} from ${n}` });
   const facts: KfoFacts = {
     declaredTeams, teams: N,
     keptValue: shape.values && finite(now.value) ? now.value : null,

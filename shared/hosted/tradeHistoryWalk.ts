@@ -605,6 +605,23 @@ export function tradeWinner(lines: TradeLine[]): { win: TradeLine | null; edge: 
   const win = lines.reduce<TradeLine | null>((a, l) => (!a || l.net > a.net ? l : a), null);
   return { win, edge: win ? win.net : 0 };
 }
+/** Where a trade stands for its report's head: the side ahead and by how much, or why nobody is called ahead yet. */
+export interface TradeStanding {
+  kind: "early" | "even" | "ahead";
+  /** The side with the better net, and that net; null when the nets are even. */
+  owner: string | null; up: number;
+  /** What to read beside it: "3 weeks of games in", or a pick still to be drafted. */
+  note: string | null;
+}
+/** `early`: why the trade is too early to call ("3 weeks of games in, too early to call"). `pending`: a pick in it is
+ *  still to be drafted, and picks count. */
+export function tradeStanding(lines: TradeLine[], early: string | null, pending: boolean): TradeStanding {
+  const { win, edge } = tradeWinner(lines);
+  const ahead = !!win && tradeVerdict(edge) === "won";
+  const at = { owner: ahead ? win!.owner : null, up: ahead ? edge : 0 };
+  if (early) return { kind: "early", ...at, note: early.replace(/, too early to call$/i, "") };
+  return { kind: ahead ? "ahead" : "even", ...at, note: pending ? "A pick in it is still to be drafted" : null };
+}
 /** A team's Lifetime Trade Balance row: trades made, nets summed in both modes, and trades won and lost. */
 export interface TradeBalance { owner: string; trades: number; team: number; total: number; won: number; lost: number }
 /** A balance's net in the mode, to the tenth. */

@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Card, CardHead } from "../../../DesktopShell";
 import { TextTabs, FO_FRAME } from "../../foParts";
-import { Dates, Tiles } from "../../kdParts";
+import { Dates, FigureStrip } from "../../kdParts";
 import { useFoEndpoints } from "../../foEndpoints";
 import { KEEPER_VIEW_LABEL, type KeeperView } from "../../foRoute";
 import { LeagueKeepers } from "../LeagueKeepers";
@@ -40,7 +40,7 @@ export function KeeperDesk({ fo, items, view, pick }: { fo: DeskProps; items: re
   return (
     <div className={cn("mx-auto", salary ? "max-w-[1296px]" : "max-w-[1280px]", FO_FRAME)} data-testid="front-office" data-fo-kind="keeper" data-fo-frame="navy">
       <Dates dates={page.dates} />
-      {salary ? <SalaryHead tiles={page.tiles} items={items} view={view} pick={pick} /> : <Tiles tiles={page.tiles} />}
+      {salary ? <SalaryHead tiles={page.tiles} items={items} view={view} pick={pick} /> : <FigureStrip tiles={page.tiles} />}
       <div className="mt-4">
         {view === "keepers" && (page.shape.cost === "none"
           ? card({ info: <><span>{page.copy.leagueNote}</span><span>{page.copy.leagueFoot}</span>{values}</>, children: <LeagueKeepersDesk fo={fo} /> })

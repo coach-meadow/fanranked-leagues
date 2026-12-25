@@ -77,7 +77,7 @@ import { LegalityPanel, LegalityNotice } from "./LegalityPanel";
 import { teamInitials } from "./teamInitials";
 // Speed pass: everything off the Team tab loads by tab from its own chunk; see ./lazyParts.
 import {
-  SeasonPicker, PastPodium, PastStandings, TeamSettings, TeamSettingsDesk, LedgerMovesPage, TradeTable, MatchupDetail, MatchupsDesktop, NoScheduleSteps,
+  SeasonPicker, PastPodium, PastStandings, TeamSettings, TeamSettingsDesk, LedgerMovesPage, MovesDesk, TradeTable, MatchupDetail, MatchupsDesktop, NoScheduleSteps,
   KeyDatesLine, HomeMatchups, CommissionerCard, RecentMoves, MyTeamSnapshot, BestAvailable, ChatPreview, PlayoffAvailable, TradesPanel, TradeMarketPage, WaiversPanel,
   TradeBlockPanel, ChatTab, ChatDesk, CapSheet, CapSheetCard, CapDesk, ContractDesk, KeptDesk, DynastySettings, DiscordSetup, DraftHub, DraftSetupPage, SetupChecklist, RoomHouseVote, WhatsNewCard, ImportReview, FantraxLiveDraftCard, WelcomeSheet,
   NewsFeed, YourClaims, IntlBoard, MatchupSheet, BracketPanel, WindowCard, TargetsPanel, CategoryTargetsCard, LineupGradeCard, LineupGradesTable, WinLinesCard, GrandPrizeLeagueCard, RulesTab, InboxSheet, InboxBell, SeasonSchedule, MySeason, DynastyTab, CategoryStandings, ProspectsCard, SeasonLineCard, PowerCard, HotCard,
@@ -1317,7 +1317,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
       case "grades": return <GradesScreen leagueId={league.id} myFranchiseId={myFranchiseId ?? null} fname={d.fname} flogo={d.flogo} onTeam={openTeam} back={back} />;
       case "members": return <Card>{membersCard({ season: memberSeason(d, ta, weeks.length), back })}</Card>;
       case "trades": return <LeagueFrameProvider value="navy"><TradeMarketPage ctx={d.ctx} view={deskTradeView} onView={setDeskTradeView} onTeam={openTeam} /></LeagueFrameProvider>;
-      case "transactions": return <Card><CardHead title="Transactions" /><LedgerMovesPage leagueId={league.id} /></Card>;
+      case "transactions": return <MovesDesk leagueId={league.id} />;
       // The full sheet, never the League tab's framed summary of it.
       case "cap": return box(LEAGUE_SCREENS.cap, <CapSheet ctx={d.ctx} />);
       case "draftSetup": return <DraftSetupPage leagueId={league.id} />;
@@ -1445,10 +1445,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
           ) : movesPage ? (
             <>
             <button type="button" onClick={closeMoves} className="mb-3 inline-flex h-9 items-center gap-1 rounded-md border border-border bg-background px-3 text-[13px] font-semibold hover:bg-muted"><span aria-hidden>‹</span> Back to League</button>
-            <Card>
-              <CardHead title="Transactions" right={<button type="button" onClick={closeMoves} className="text-[12px] font-semibold text-primary hover:underline"><span aria-hidden>‹</span> Back to League</button>} />
-              <LedgerMovesPage leagueId={league.id} />
-            </Card>
+            <LeagueFrameProvider value="navy"><MovesDesk leagueId={league.id} /></LeagueFrameProvider>
             </>
           ) : (<>
           {(() => {

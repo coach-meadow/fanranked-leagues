@@ -19,7 +19,7 @@ import type { PanelCtx } from "../../TradesPanel";
 import { DYNASTY_VIEWS, DYNASTY_VIEW_LABEL, foPlaceFor, type DynastyView, type FoPlace } from "../foRoute";
 import { useFoPlace, writeFoPlace, type SetFoPlace, usePutRight } from "../useFoRoute";
 import { GridButton, Head, TextTabs, FO_FRAME, FoWaitingCard } from "../foParts";
-import { Dates, Tiles, kdFmt } from "../kdParts";
+import { Dates, FigureStrip, Tiles, kdFmt } from "../kdParts";
 import { FoDraftPicks } from "../FoDraftPicks";
 import { useRankBy } from "../RankBy";
 import { hostedFoUrl, useFoEndpoints, useFoPage } from "../foEndpoints";
@@ -125,7 +125,7 @@ function DynastyPageView({ page, leagueId, compact, place, setPlace, logoOf, fra
       <div className={`mx-auto max-w-[1280px] ${FO_FRAME}`} data-testid="front-office">
         <Dates dates={page.dates} />
         {!ep.bare && <Notes notes={page.notes} />}
-        <Tiles tiles={page.tiles} />
+        <FigureStrip tiles={page.tiles} />
         <div className="mt-4"><DeskFrontOffice view={view} fo={{ ...fo, title: ep.title, logoOf, nav: <TextTabs items={items} active={view} onChange={pick} label="Front Office views" /> }} /></div>
       </div>
     );
@@ -135,7 +135,7 @@ function DynastyPageView({ page, leagueId, compact, place, setPlace, logoOf, fra
     <div className={`mx-auto max-w-[1280px] ${FO_FRAME}`} data-testid="front-office">
       <Dates dates={page.dates} />
       {!ep.bare && <Notes notes={page.notes} />}
-      <Tiles tiles={page.tiles} />
+      {framed ? <FigureStrip tiles={page.tiles} /> : <Tiles tiles={page.tiles} />}
       <Panel className="mt-3.5">
         <Head title={ep.title} bare={own}><TextTabs items={items} active={view} onChange={pick} label="Front Office views" /></Head>
         {view === "assets" && <LeagueAssets fo={fo} />}

@@ -289,22 +289,22 @@ export function dynastyPage(x: DfoInput): DynastyFrontOffice {
   // ── tiles ──
   const tiles: FoTile[] = [];
   if (shape.values) {
-    tiles.push({ key: "now", value: usd0(leagueSeasons.value[0]), label: `Frank $ on Rosters in ${first}`, sub: `${plural(players.length, "player")} on ${plural(teams.length, "team")}` });
-    tiles.push({ key: "seven", value: usd0(leagueTotal.value), label: "Seven-Year Frank $", sub: `${first} to ${last} · ${usd0(leagueSeasons.value[seasons.length - 1])} of it in ${last}` });
+    tiles.push({ key: "now", value: usd0(leagueSeasons.value[0]), label: `Frank $ on Rosters in ${first}`, short: `${first} Frank $`, sub: `${plural(players.length, "player")} on ${plural(teams.length, "team")}` });
+    tiles.push({ key: "seven", value: usd0(leagueTotal.value), label: "Seven-Year Frank $", short: "Seven-Year Frank $", sub: `${first} to ${last} · ${usd0(leagueSeasons.value[seasons.length - 1])} of it in ${last}` });
     const aged = teams.filter((t) => t.age != null);
     const young = aged.reduce<DfoTeam | null>((a, t) => (a == null || t.age! < a.age! ? t : a), null);
-    if (young) tiles.push({ key: "age", value: averageTeamAge(aged)!.toFixed(1), label: "Average Age, Weighted by Value", sub: `Youngest: ${young.name}, ${young.age!.toFixed(1)}` });
-  } else tiles.push({ key: "players", value: String(players.length), label: "Players on Rosters", sub: `On ${plural(teams.length, "team")}` });
+    if (young) tiles.push({ key: "age", value: averageTeamAge(aged)!.toFixed(1), label: "Average Age, Weighted by Value", short: "Average Age", sub: `Youngest: ${young.name}, ${young.age!.toFixed(1)}` });
+  } else tiles.push({ key: "players", value: String(players.length), label: "Players on Rosters", short: "Players on Rosters", sub: `On ${plural(teams.length, "team")}` });
   if (shape.cost === "salary") {
     const caps = teams.map((t) => x.salary!.caps.get(t.franchiseId)?.[0] ?? null);
     const capTotal = sumOf(caps);
-    tiles.push({ key: "salary", value: usd0(leagueSeasons.salary[0]), label: `${first} Salaries`, sub: capTotal != null ? `Of ${usd0(capTotal)} in caps, if every player stays` : "If every player stays" });
+    tiles.push({ key: "salary", value: usd0(leagueSeasons.salary[0]), label: `${first} Salaries`, short: `${first} Salaries`, sub: capTotal != null ? `Of ${usd0(capTotal)} in caps, if every player stays` : "If every player stays" });
   }
-  if (shape.minors) tiles.push({ key: "minors", value: String(minorsAll.length), label: "Players in the Minors", sub: shape.values ? `${usd0(sumOf(minorsAll.map((p) => counted(p.values[2]))) ?? 0)} of Frank $ by ${seasons[2]}` : null });
-  if (shape.picks) tiles.push({ key: "picks", value: `${moved} of ${pickCount}`, label: `${x.picks.draftWord === "Rookie Draft" ? "Rookie " : ""}Picks Traded`, sub: `Through the ${pickSeasons[pickSeasons.length - 1]} ${x.picks.draftWord.toLowerCase()}` });
+  if (shape.minors) tiles.push({ key: "minors", value: String(minorsAll.length), label: "Players in the Minors", short: "In the Minors", sub: shape.values ? `${usd0(sumOf(minorsAll.map((p) => counted(p.values[2]))) ?? 0)} of Frank $ by ${seasons[2]}` : null });
+  if (shape.picks) tiles.push({ key: "picks", value: `${moved} of ${pickCount}`, label: `${x.picks.draftWord === "Rookie Draft" ? "Rookie " : ""}Picks Traded`, short: "Picks Traded", sub: `Through the ${pickSeasons[pickSeasons.length - 1]} ${x.picks.draftWord.toLowerCase()}` });
   if (shape.values) {
     const best = players.reduce<DfoPlayer | null>((a, p) => (p.total != null && (a == null || p.total > a.total!) ? p : a), null);
-    if (best) tiles.push({ key: "best", value: usd0(best.total), label: "Most Valuable Player", sub: `${best.name}, ${teams.find((t) => t.franchiseId === best.franchiseId)?.name ?? ""}` });
+    if (best) tiles.push({ key: "best", value: usd0(best.total), label: "Most Valuable Player", short: best.name, sub: `${best.name}, ${teams.find((t) => t.franchiseId === best.franchiseId)?.name ?? ""}` });
   }
 
   // ── charts ──

@@ -117,6 +117,7 @@ test("the picks a team holds, the league's totals, the tiles and the charts", ()
     ["now", "$161", "Frank $ on Rosters in 2027"], ["seven", "$931", "Seven-Year Frank $"], ["age", page.tiles[2].value, "Average Age, Weighted by Value"],
     ["minors", "2", "Players in the Minors"], ["picks", "1 of 12", "Rookie Picks Traded"], ["best", "$262", "Most Valuable Player"],
   ]);
+  assert.deepEqual(page.tiles.map((t) => t.short), ["2027 Frank $", "Seven-Year Frank $", "Average Age", "In the Minors", "Picks Traded", "Juan Soto"], "one label a figure on the desktop's strip");
   assert.equal(page.tiles[0].sub, "8 players on 3 teams");
   assert.equal(page.tiles[3].sub, "$14 of Frank $ by 2029");
   assert.equal(page.tiles[5].sub, "Juan Soto, Bats");

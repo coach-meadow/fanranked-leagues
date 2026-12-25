@@ -68,6 +68,8 @@ export interface MoveModel {
   waiting?: boolean;
   /** Shown beside the chip when the move is not simply done: "Under review", "Reversed". */
   status?: { text: string; dead?: boolean } | null;
+  /** Why a waiver claim that was turned down lost, in a few words: "Outbid", "Over the cap". */
+  lost?: string | null;
   /** A small tag beside the chip (League History: Exact or Estimated). */
   tag?: ReactNode;
   /** A line under the card: the vote count, the review window, a commissioner's reason. */

@@ -6,15 +6,14 @@ import { useState, type ReactNode } from "react";
 import { MOVES_PER_PAGE, type MoveCardData, type MoveKind, type MovesQuery } from "@shared/hosted/historyMoves";
 import { fmtMoney } from "@shared/hosted/money";
 import { plural } from "@shared/words";
-import { TeamBadge } from "@/components/ui/team-badge";
 import { LoadError, SeasonBody } from "./AppShell";
 import { Card, CardHead } from "./DesktopShell";
 import { DeskCircle } from "./historyDesk";
 import { TeamName } from "./seasonDesk";
 import { useSeasonMoves } from "./historyQueries";
 import { FrameBand, FrameTabs } from "./leagueFrame";
-import { MOVE_TABS, PageNav, type MoveAsset } from "./MoveCard";
-import { PlayerName } from "./PlayerCard";
+import { MOVE_TABS, PageNav } from "./MoveCard";
+import { MovePiece } from "./movePieces";
 import type { SeasonFinalProps } from "./SeasonFinal";
 import { inputCls } from "./Sheet";
 import { reportHref, useOpenTradeReport } from "./tradeReportNav";
@@ -22,17 +21,6 @@ import { reportHref, useOpenTradeReport } from "./tradeReportNav";
 const KIND: Record<MoveKind, string> = { add: "Add", drop: "Drop", add_drop: "Add and drop", claim: "Claim won", trade: "Trade", commish: "Commissioner edit", other: "Move" };
 const FIRST_PAGE: MovesQuery = { filter: "all", team: null, page: 1 };
 const dayOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "Undated");
-
-/** One player, pick or sum of money, on one line. Where a player came from or went is his hover text. */
-function Piece({ a }: { a: Pick<MoveAsset, "kind" | "name" | "playerId" | "pos" | "mlb"> & { note?: string | null } }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-1.5 leading-[19px]" title={a.note ?? undefined}>
-      <span className={`whitespace-nowrap font-semibold ${a.kind === "player" ? "text-primary" : ""}`}>{a.playerId ? <PlayerName id={a.playerId} name={a.name} /> : a.name}</span>
-      {a.pos && <span className="whitespace-nowrap text-[12px] text-muted-foreground">{a.pos}</span>}
-      {a.mlb && <TeamBadge team={a.mlb} className="text-[11px]" />}
-    </span>
-  );
-}
 
 function Row({ m, my, flogo, onTeam }: { m: MoveCardData; my: string | null; flogo: SeasonFinalProps["flogo"]; onTeam?: (id: string) => void }) {
   const open = useOpenTradeReport();
@@ -48,7 +36,7 @@ function Row({ m, my, flogo, onTeam }: { m: MoveCardData; my: string | null; flo
         {m.sides.map((s) => (
           <span key={s.teamId} className="flex min-w-0 items-center gap-2.5">
             <DeskCircle id={linked(s.teamId) ?? null} former={!linked(s.teamId)} name={s.teamName} flogo={flogo} size={28} />
-            <span className="min-w-0"><span className="block leading-[19px]"><TeamName id={linked(s.teamId)} name={s.teamName} onTeam={onTeam} /> gets</span>{s.assets.length ? s.assets.map((a) => <Piece key={a.key} a={a} />) : <span className="text-muted-foreground">Nothing</span>}</span>
+            <span className="min-w-0"><span className="block leading-[19px]"><TeamName id={linked(s.teamId)} name={s.teamName} onTeam={onTeam} /> gets</span>{s.assets.length ? s.assets.map((a) => <MovePiece key={a.key} a={a} />) : <span className="text-muted-foreground">Nothing</span>}</span>
           </span>
         ))}
         <span className="text-right">{open && m.tradeId && <a href={reportHref(m.tradeId)} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); open(m.tradeId!); }} className="font-semibold text-primary hover:underline">Analyze</a>}</span>
@@ -56,7 +44,7 @@ function Row({ m, my, flogo, onTeam }: { m: MoveCardData; my: string | null; flo
     );
   }
   const side = (word: string, cls: string, list: MoveCardData["added"]) => (
-    <span className="flex min-w-0 items-start gap-1.5">{list.length > 0 && <><b className={`leading-[19px] ${cls}`}>{word}</b><span className="min-w-0">{list.map((a) => <Piece key={a.key} a={a} />)}</span></>}</span>
+    <span className="flex min-w-0 items-start gap-1.5">{list.length > 0 && <><b className={`leading-[19px] ${cls}`}>{word}</b><span className="min-w-0">{list.map((a) => <MovePiece key={a.key} a={a} />)}</span></>}</span>
   );
   const empty = !m.added.length && !m.dropped.length;
   return (

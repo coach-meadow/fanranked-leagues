@@ -25,8 +25,9 @@ import { Box } from "./historyParts";
 import { Card, CardHead } from "./DesktopShell";
 import { FRAME_TH, FrameBand, InfoPop, LeagueFrameProvider } from "./leagueFrame";
 import { AccuracyTag, ValueCounted, VALUE_MODE_LABEL, useReportMode, useReportPicks } from "./tradeReportNav";
+import { TradeReportHead, useTradeList } from "./TradeReportHead";
 import { fmtTradeDate, teamThenNow, tradeMove, type TradeAsset } from "./tradeMove";
-import { activeLineText, earnedThrough, isoMs, runningTotal, sideWithoutPicks, tradeLines, tradeTreeShown, tradeWinner, type Mode, type Segment, type TradeLine } from "@shared/hosted/tradeHistoryWalk";
+import { activeLineText, earnedThrough, isoMs, runningTotal, sideWithoutPicks, tradeLines, tradeStanding, tradeTreeShown, tradeWinner, type Mode, type Segment, type TradeLine } from "@shared/hosted/tradeHistoryWalk";
 import { andList } from "@shared/words";
 import { fmtDollarTenths, fmtMoney } from "./numbers";
 import { PlayerName } from "./PlayerCard";
@@ -408,6 +409,8 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
   const [mode, setMode] = useReportMode();
   // Opened from a League History list that leaves draft picks out, the report leaves them out too.
   const [noPicks, setNoPicks] = useReportPicks();
+  // The desktop head picks among the league's trades, and that read carries each player's positions and club.
+  const list = useTradeList(leagueId, !compact);
   const r = q.data;
   const pad = compact ? "px-4" : "px-0";
   // Each side's assets in its own color, shaded in the order the deal lists them, the same shade in both modes.
@@ -470,7 +473,9 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
       mode, noPicks, nameOf: (o) => r.owners[o]?.name ?? nameOf(o), leagueId, isCommissioner: r.isCommissioner,
       // The pace counts the picks, so it shows only while they count.
       pace: r.early && !noPicks ? (o) => r.early!.pace[mode]?.[o] ?? null : undefined,
-      swatch: (k, part) => { const sw = swatches.get(part === "back" ? `${k}#ret` : k); return sw ? <Dot sw={sw} compact={compact} /> : null; },
+      players: compact ? undefined : list?.players,
+      // The desktop's head leaves the chart colors to the charts.
+      swatch: !compact ? undefined : (k, part) => { const sw = swatches.get(part === "back" ? `${k}#ret` : k); return sw ? <Dot sw={sw} compact={compact} /> : null; },
     },
   );
   deal.when = `Traded ${r.date}`;
@@ -682,18 +687,39 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
     </>
   );
 
+  /** The desktop's head: the deal and how far it leans (TradeReportHead). */
+  const head = () => (
+    <div className="mt-3">
+      <LeagueFrameProvider value="navy">
+        <TradeReportHead
+          tradeId={r.id} date={r.date} sides={r.sides.map((s) => ({ id: s.id, name: s.nameThen ?? s.name }))}
+          deal={deal} flogo={(id) => look(id).logo} lines={lines}
+          standing={tradeStanding(lines, r.early?.text ?? null, !noPicks && r.sides.some((s) => s.assets?.some((a) => a.status === "pending")))}
+          pace={(o) => (r.early && !noPicks ? r.early.pace[mode]?.[o] ?? null : null)}
+          mode={mode} onMode={setMode} list={list} onTrade={onOpenTrade}
+          notes={[
+            `Dollars are this league's auction dollars, ${r.budgetText}, from ${pricedWith}.`,
+            ...(mode === "team" && r.accuracy ? [r.accuracy.kind === "exact" ? "Counted from each day's real lineups: bench, injured and minors days count nothing." : `Partly estimated${r.accuracy.reasons.length ? `: ${r.accuracy.reasons.join("; ")}` : ""}.`] : []),
+          ]}>
+          {noPicks && <p className="mt-2 text-[12px] text-muted-foreground">Draft picks are left out, as on the list: only the players count. <button type="button" onClick={() => setNoPicks(false)} className="font-semibold text-primary hover:underline">Count the Picks</button></p>}
+        </TradeReportHead>
+      </LeagueFrameProvider>
+    </div>
+  );
+
   // The sections are League History's own cards: framed on the desktop (Navy Bar in the main column,
   // Open Sheet in the rail), bands running edge to edge on the phone, where
   // only the title keeps the page's edge (brand pass, Oct 14 2026).
   return (
     <div className="pb-10">
+      {!compact ? head() : <>
       <div className={pad}>
-        <div className="pt-3 text-[13px] font-bold text-primary">{compact ? r.league.name : `${r.league.name} · Trade Report`}</div>
+        <div className="pt-3 text-[13px] font-bold text-primary">{r.league.name}</div>
         <h1 className="mt-1 font-display text-[26px] leading-none sm:text-[30px]">{title}</h1>
       </div>
 
-      <div className={compact ? "mt-3 border-t border-border" : "mb-4 mt-3"}>
-        <ValueCounted value={mode} onChange={setMode} compact={compact}>
+      <div className="mt-3 border-t border-border">
+        <ValueCounted value={mode} onChange={setMode} compact>
           {noPicks && (
             <p className="mt-2 border-t border-border/70 pt-2 text-[12px] text-muted-foreground">Draft picks are left out, as on the list: only the players count. <button type="button" onClick={() => setNoPicks(false)} className="font-semibold text-primary hover:underline">Count the Picks</button></p>
           )}
@@ -707,8 +733,9 @@ export function TradeReport({ leagueId, tradeId, compact = false, onOpenTrade }:
         </ValueCounted>
       </div>
 
-      {/* The deal: on the phone in the list's grey strip, on the desktop as the list's own card. */}
-      <div className={compact ? "bg-muted/40 px-3 py-3" : "mb-4"}><MoveCard m={deal} compact={compact} look={look} /></div>
+      {/* The deal, in the list's grey strip. */}
+      <div className="bg-muted/40 px-3 py-3"><MoveCard m={deal} compact look={look} /></div>
+      </>}
 
       {compact ? charts : (
         <div className={inRail ? "grid gap-x-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start" : ""}>

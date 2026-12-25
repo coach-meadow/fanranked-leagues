@@ -15,6 +15,7 @@ import { useToolToast } from "./ToolLine";
 import { apiRequest } from "@/lib/queryClient";
 import { SmallButton, fmtMoney } from "./AppShell";
 import { ledgerFootnote, txStatusLabel, TX_KIND_LABELS, reviewModeName, type TxKind, type ReviewMode } from "@shared/hosted/transactions";
+import { lostClaimText } from "@shared/hosted/claimHistory";
 import { ledgerMoveKind } from "@shared/hosted/historyMoves";
 import { amountAssetText, moneyAssetWord } from "@shared/hosted/trades";
 import { fmtIsoMonthDay } from "@shared/hosted/etTime";
@@ -74,7 +75,8 @@ export function toMove(t: any, fname: (id: string) => string, lk: Lookups, myFid
     // A pending claim has won nothing yet; its status chip says where it stands.
     const add = player(p.playerId, t.status === "executed" ? `Won off Waivers${p.bid ? ` for ${fmtMoney(Number(p.bid))}` : ""}` : null, t.status === "executed" ? `waivers${p.bid ? ` ${fmtMoney(Number(p.bid))}` : ""}` : p.bid ? `bid ${fmtMoney(Number(p.bid))}` : undefined, p.bid ? fmtMoney(Number(p.bid)) : undefined);
     const drop = player(p.dropPlayerId);
-    return { ...base, ...team, kind: "claim", added: add ? [add] : [], dropped: drop ? [drop] : [] };
+    const lost = t.status === "rejected" ? lostClaimText(t.review?.reason, p.bid) : null;
+    return { ...base, ...team, kind: "claim", ...(lost ? { lost } : {}), added: add ? [add] : [], dropped: drop ? [drop] : [] };
   }
   const commish = t.kind === "commissioner";
   // Retroactive moves name the date they count from.
@@ -144,14 +146,12 @@ export function useLedgerMoves(leagueId: string, max?: number) {
     return m;
   });
   const policy = data?.policy;
-  const policyLine = policy && policy.mode !== "none" ? (
-    <div className="px-0.5 pt-2 text-[11px] text-muted-foreground">
-      Trade review: {reviewModeName({ mode: policy.mode as ReviewMode, windowHours: policy.windowHours })}{policy.mode === "vote" ? `, ${policy.votesToVeto} vote${policy.votesToVeto === 1 ? "" : "s"} to veto, ${policy.windowHours}-hour review window` : ""}.
-    </div>
-  ) : undefined;
+  const review = policy && policy.mode !== "none"
+    ? `${reviewModeName({ mode: policy.mode as ReviewMode, windowHours: policy.windowHours })}${policy.mode === "vote" ? `, ${policy.votesToVeto} vote${policy.votesToVeto === 1 ? "" : "s"} to veto, ${policy.windowHours}-hour review window` : ""}` : null;
+  const policyLine = review ? <div className="px-0.5 pt-2 text-[11px] text-muted-foreground">Trade review: {review}.</div> : undefined;
   const vetoSheet = vetoId ? <TradeReasonSheet {...REASON_COPY.veto} onConfirm={(reason) => act(vetoId, "resolve", { action: "veto", reason }, REASON_COPY.veto.done).then((ok) => { if (ok) setVetoId(null); })} onClose={() => setVetoId(null)} />
     : reverseId ? <TradeReasonSheet {...REVERSE_COPY} onConfirm={(reason) => act(reverseId, "reverse", { reason }, REVERSE_COPY.done).then((ok) => { if (ok) setReverseId(null); })} onClose={() => setReverseId(null)} /> : null;
-  return { data, isLoading, moves, look, policyLine, vetoSheet, ledgerOff: !!data && data.ledger === false };
+  return { data, isLoading, moves, look, review, policyLine, vetoSheet, ledgerOff: !!data && data.ledger === false };
 }
 
 /** The newest moves as cards (the Recent Moves card). `filter` keeps one kind; `onMore` puts an All Moves link under
@@ -178,7 +178,7 @@ export function TransactionLedger({ leagueId, compact = false, limit = 60, filte
   );
 }
 
-/** Every move in the league, 25 a page, by type and by team. */
+/** Every move in the league, 25 a page, by type and by team. The desktop's page is ./MovesDesk. */
 export function LedgerMovesPage({ leagueId, compact = false }: { leagueId: string; compact?: boolean }) {
   const { isLoading, moves, look, policyLine, vetoSheet, ledgerOff } = useLedgerMoves(leagueId, 300);
   if (ledgerOff) return <div className={`${compact ? "px-4" : "px-6"} py-4 text-[13px] text-muted-foreground`}>The transaction log starts once the league database is updated. Adds, drops and trades still work.</div>;

@@ -10,7 +10,11 @@ import { ordinal } from "./ordinal";
 /** A date over the page: "Keeper Deadline", "Mon, Mar 1", "9 days". */
 export interface FoDate { key: string; label: string; iso: string; day: string; /** "9 days", "today"; null once it has passed. */ away: string | null }
 /** A tile: a figure over its Title Case label and a line of detail. */
-export interface FoTile { key: string; value: string; label: string; sub: string | null }
+export interface FoTile {
+  key: string; value: string; label: string; sub: string | null;
+  /** The label where nothing else goes with the figure (the desktop's navy strip): "In the Minors"; the best player's is his name. */
+  short: string;
+}
 /** One measure across the league: each team a dot at its real total. */
 export interface FoStrip {
   key: string; label: string;

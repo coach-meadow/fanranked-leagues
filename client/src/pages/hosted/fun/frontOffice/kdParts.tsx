@@ -149,6 +149,20 @@ export function Tiles({ tiles, phone }: { tiles: readonly FoTile[]; phone?: bool
   return <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3" data-testid="fo-tiles">{tiles.map((t) => <div key={t.key} data-testid={`fo-tile-${t.key}`}><Tile value={t.value} label={t.label} sub={t.sub ?? undefined} /></div>)}</div>;
 }
 
+/** The figures over every view on the desktop league page: one navy strip, a figure and one label each. */
+export function FigureStrip({ tiles }: { tiles: readonly FoTile[] }) {
+  return (
+    <section className="grid auto-cols-fr grid-flow-col divide-x divide-[#3A4F78] rounded-[10px] bg-secondary text-secondary-foreground" data-testid="fo-tiles">
+      {tiles.map((t) => (
+        <div key={t.key} className="min-w-0 px-3 pb-3.5 pt-4 text-center" data-testid={`fo-tile-${t.key}`}>
+          <div className="font-display text-[38px] leading-none">{t.value}</div>
+          <div className="mt-[5px] text-[13px] leading-tight text-[#D3DBE8] [overflow-wrap:anywhere]">{t.short}</div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // ── The team picker ──────────────────────────────────────────────────────────
 
 /** The team picker. A hosted league (team marks "avatar", the default) shows each team's abbreviation on a tile; a synced

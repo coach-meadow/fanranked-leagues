@@ -58,6 +58,7 @@ export const SeasonPicker = lazyPart(pastSeason, "SeasonPicker", "none");
 export const PastPodium = lazyPart(pastSeason, "PastPodium", "none");
 export const PastStandings = lazyPart(pastSeason, "PastStandings", "none");
 export const LedgerMovesPage = lazyPart(() => import("./TransactionLedger"), "LedgerMovesPage", "tab");
+export const MovesDesk = lazyPart(() => import("./MovesDesk"), "MovesDesk", "tab");
 export const TransactionLedger = lazyPart(() => import("./TransactionLedger"), "TransactionLedger", "panel");
 export const TradesPanel = lazyPart(() => import("./TradesPanel"), "TradesPanel", "panel");
 export const TradeMarketPage = lazyPart(() => import("./TradeMarketDesk"), "TradeMarketPage", "panel");
@@ -227,7 +228,7 @@ export const InboxBell = lazyPart(() => import("./Inbox"), "InboxBell", "none");
 export const DYNASTY_TAB_PARTS: Preloadable[][] = [
   [{ preload: preloadPlayerProfile }, PlayoffAvailable, MatchupDetail, SeasonSchedule, MySeason, BracketPanel, MatchupSheet],
   [MatchupsDesktop, HomeMatchups, KeyDatesLine, SeasonPicker, TradesPanel, TradeBlockPanel, RecentMoves, DraftHub, HotPanel, PowerTable, LeagueHistoryCard],
-  [DynastyTab, RulesTab, ChatTab, TeamSettings, DynastySettings, WaiversPanel, NewsFeed, DuesPanel, PicksBoard, CapSheet, CategoryStandings, LedgerMovesPage, LeagueHistoryHub, LeagueHistoryTab, TradeReport, RecordBook, AllTimeStandings],
+  [DynastyTab, RulesTab, ChatTab, TeamSettings, DynastySettings, WaiversPanel, NewsFeed, DuesPanel, PicksBoard, CapSheet, CategoryStandings, LedgerMovesPage, MovesDesk, LeagueHistoryHub, LeagueHistoryTab, TradeReport, RecordBook, AllTimeStandings],
 ];
 
 /** A contract league's shell warms the Front Office last; no other league downloads it. */

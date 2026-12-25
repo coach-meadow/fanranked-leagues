@@ -5,19 +5,16 @@
  */
 import type { ReactNode } from "react";
 import { ArrowLeftRight } from "lucide-react";
-import { Link } from "wouter";
-import { TeamBadge } from "@/components/ui/team-badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { HAS_PLAYER_PAGES } from "@/lib/sitePages";
 import { balanceNet, tradeVerdict, VALUE_MODE_HINT, VALUE_MODE_LABEL, VALUE_MODES, type Mode, type NotableTrade, type TradeBalance, type TradeHistoryFilters } from "@shared/hosted/tradeHistoryWalk";
 import { FOCUS } from "./AppShell";
 import { Card, CardHead, DeskTable } from "./DesktopShell";
 import { DeskCircle, DeskLink, DeskSelect, type TeamLogo } from "./historyDesk";
 import { InfoPop, LeagueFrameProvider, MY_ROW, Segmented } from "./leagueFrame";
-import type { MoveAsset, MoveModel, MoveSide } from "./MoveCard";
+import type { MoveModel, MoveSide } from "./MoveCard";
+import { TradeAssetRow } from "./movePieces";
 import { fmtDollarTenths, fmtSignedDollarTenths as signed } from "./numbers";
 import { PicksNeedALookLine } from "./PickFixSheet";
-import { usePlayerCard } from "./PlayerCard";
 import { TeamLogStatusLine } from "./TeamLogPanel";
 import { NET_CLASS, type TradeCardRow } from "./tradeMove";
 
@@ -38,23 +35,6 @@ export interface TradesDeskProps {
   refreshing: boolean;
 }
 
-/** One thing a side got: a player's name opens his card. */
-function Asset({ a }: { a: MoveAsset }) {
-  const openCard = usePlayerCard();
-  const cls = "whitespace-nowrap font-semibold";
-  const link = `${cls} text-left text-primary hover:underline ${FOCUS}`;
-  const name = !a.playerId ? <span className={a.kind === "player" ? cls : "font-semibold"}>{a.name}</span>
-    : openCard ? <button type="button" onClick={() => openCard(a.playerId!, a.name)} className={link}>{a.name}</button>
-    : HAS_PLAYER_PAGES ? <Link href={`/player/${a.playerId}`} className={link}>{a.name}</Link>
-    : <span className={cls}>{a.name}</span>;
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1 text-[13px]">
-      <span className="min-w-0 leading-snug"><span className="inline-flex flex-wrap items-center gap-x-1.5">{name}{a.pos && <span className="text-[12px] text-muted-foreground">{a.pos}</span>}{a.mlb && <TeamBadge team={a.mlb} size={{ fontSize: 11 }} />}</span>{a.note && <span className="block text-[11.5px] text-muted-foreground">{a.note}</span>}</span>
-      {a.value != null && <span className="shrink-0 font-semibold tabular-nums">{a.value}</span>}
-    </div>
-  );
-}
-
 function Side({ s, x, flogo, wide }: { s: MoveSide; x: DeskTrade["x"]; flogo: TeamLogo; wide: boolean }) {
   const line = x.lines.find((l) => l.owner === s.teamId);
   return (
@@ -64,7 +44,7 @@ function Side({ s, x, flogo, wide }: { s: MoveSide; x: DeskTrade["x"]; flogo: Te
         <span className="min-w-[7rem] flex-1 [overflow-wrap:anywhere]"><b className="font-semibold">{s.teamName}</b> gets</span>
         {line && <span className={`whitespace-nowrap tabular-nums text-muted-foreground ${wide ? "" : "w-full"}`}>Got {fmtDollarTenths(line.received)}, net <b className={`font-semibold ${x.t.early ? "text-foreground" : NET_CLASS[tradeVerdict(line.net)]}`}>{signed(line.net)}</b></span>}
       </div>
-      {s.assets.length ? s.assets.map((a) => <Asset key={a.key} a={a} />) : <div className="py-1 text-[12px] text-muted-foreground">Nothing</div>}
+      {s.assets.length ? s.assets.map((a) => <TradeAssetRow key={a.key} a={a} />) : <div className="py-1 text-[12px] text-muted-foreground">Nothing</div>}
     </div>
   );
 }
