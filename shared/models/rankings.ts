@@ -282,6 +282,8 @@ export const rankingHistory = pgTable("ranking_history", {
   // 0096
   index("idx_ranking_history_source_scraped").on(table.sourceId, table.scrapedAt.desc()),
   index("idx_ranking_history_player_mode_scraped").on(table.playerId, table.mode, table.scrapedAt),
+  // 0162 adds idx_ranking_history_player_covering, the same three columns INCLUDE (source_id, rank), which Drizzle
+  // cannot write here. One player's reads take their columns from it alone; selecting another column undoes that.
 ]);
 
 export const consensusSnapshots = pgTable("consensus_snapshots", {

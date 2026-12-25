@@ -21,6 +21,10 @@ const one = (id: PlayerIdArg) => `/api/players/${id}`;
 export const playerUrls = {
   /** `/api/players?mode=<mode>`; bare `/api/players` when no mode (Feed search). */
   list: (mode?: string) => (mode ? `/api/players?mode=${mode}` : "/api/players"),
+  /** The rows ranked in `mode` only: all a consensus board draws, a tenth or less of the full list. */
+  ranked: (mode: string) => `/api/players?mode=${mode}&ranked=1`,
+  /** `ranked`, plus the rows a list ranks that the consensus leaves out: they still have a source range to show. */
+  listed: (mode: string) => `/api/players?mode=${mode}&listed=1`,
   customConsensus: (mode: string, sources: readonly string[] | null | undefined) =>
     `/api/players/custom-consensus?mode=${mode}&sources=${sources?.join(",") ?? ""}`,
   bySlug: (idOrSlug: string | undefined, sport: "baseball" | "football") =>
@@ -81,6 +85,8 @@ const key = <F extends UrlFn>(fn: F): KeyOf<F> => ((...args) => [fn(...args)] as
 
 export const playerKeys = {
   list: key(playerUrls.list),
+  ranked: key(playerUrls.ranked),
+  listed: key(playerUrls.listed),
   customConsensus: key(playerUrls.customConsensus),
   bySlug: key(playerUrls.bySlug),
   page: key(playerUrls.page),

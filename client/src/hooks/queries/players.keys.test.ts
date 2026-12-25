@@ -21,6 +21,15 @@ test("list: one string per mode, bare list without a mode", () => {
   assert.deepEqual(playerKeys.list(undefined), ["/api/players"]);
 });
 
+test("ranked + listed: the list's own URL with one flag, refreshed with every mode list", () => {
+  assert.deepEqual(playerKeys.ranked("dynasty"), ["/api/players?mode=dynasty&ranked=1"]);
+  assert.deepEqual(playerKeys.listed("season_long"), ["/api/players?mode=season_long&listed=1"]);
+  for (const k of [playerKeys.ranked("dynasty"), playerKeys.listed("season_long")]) {
+    assert.equal(playerKeyPredicates.any(k), true);
+    assert.equal(playerKeyPredicates.lists(k), true);
+  }
+});
+
 test("per-player sub-resources", () => {
   assert.deepEqual(playerKeys.comparison(ID), [`/api/players/${ID}/comparison`]);
   assert.deepEqual(playerKeys.consensusHistory(ID, "dynasty"), [`/api/players/${ID}/consensus-history?mode=dynasty`]);

@@ -22,6 +22,18 @@ export function usePlayers<T = PlayerListItem[]>(mode?: string, options?: QueryH
   return useQuery(withQueryFn<T>(playerKeys.list(mode), options));
 }
 
+/** `GET /api/players?mode=<mode>&ranked=1` — `usePlayers` cut to the rows ranked in the mode, for a page that shows
+ *  only its board. A page that searches or joins unranked players needs `usePlayers`. */
+export function useRankedPlayers<T = PlayerListItem[]>(mode: string, options?: QueryHookOptions<T>) {
+  return useQuery(withQueryFn<T>(playerKeys.ranked(mode), options));
+}
+
+/** `GET /api/players?mode=<mode>&listed=1` — the ranked rows plus the ones too few lists rank for a consensus rank,
+ *  for a page that shows their source range. */
+export function useListedPlayers<T = PlayerListItem[]>(mode: string, options?: QueryHookOptions<T>) {
+  return useQuery(withQueryFn<T>(playerKeys.listed(mode), options));
+}
+
 /** `GET /api/players/:id/comparison` */
 export function usePlayerComparison<T>(id: PlayerIdArg, options?: QueryHookOptions<T>) {
   return useQuery(withQueryFn<T>(playerKeys.comparison(id), options));
