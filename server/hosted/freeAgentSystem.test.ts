@@ -288,3 +288,18 @@ test("the next lineup lock: a daily league's first game day, a fixed lock hour, 
   assert.equal(resolveWaiverSettings(lg.settings, "dynasty").openPickups, false);
   await s.client.close?.();
 });
+
+test("two systems on one list: rolling waivers and FAAB free agents whose ties go by priority roll the same list, and both pools' wins are saved", async () => {
+  const s = await seed({ mode: "rolling", freeAgents: "claim", freeAgentSystem: "faab", bidTieBreak: "priority" });
+  // The list starts C, B, A. C wins w1 on waivers and drops to the bottom: B, A, C. Then A and C tie at $5 on fa1:
+  // A is ahead of C on the list as the waiver pool left it, wins him, and drops to the bottom: B, C, A.
+  await at(SAT, async () => {
+    await s.move(s.C, "w1");
+    await s.move(s.A, "fa1", 5);
+    await s.move(s.C, "fa1", 5);
+  });
+  const run = await at(SUN_RUN + 60_000, async () => runLeagueWaivers(s.d, await s.fresh(), SUN_RUN + 60_000));
+  assert.deepEqual(run.awarded.map((a) => [a.playerId, a.franchiseId]), [[s.id("w1"), s.C.id], [s.id("fa1"), s.A.id]]);
+  assert.deepEqual((await s.fresh()).settings.waiverOrder, [s.B.id, s.C.id, s.A.id], "the free agent win rolled the list too");
+  await s.client.close?.();
+});

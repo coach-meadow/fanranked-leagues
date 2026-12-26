@@ -57,3 +57,21 @@ export function fillSettings(env: NodeJS.ProcessEnv): MissingSetting[] {
   need("PUBLIC_SITE_URL", isUrl(env.PUBLIC_SITE_URL), "This site's own address. Render fills it in by itself.");
   return missing;
 }
+
+/**
+ * A database the site could not reach because DATABASE_URL itself is wrong, worded for the host, or null for anything that
+ * may pass by itself (a database still starting, a network blip), which the host's restart tries again.
+ */
+export function databaseProblem(e: unknown, env: NodeJS.ProcessEnv): MissingSetting | null {
+  const { code, message, address } = (e ?? {}) as { code?: unknown; message?: unknown; address?: unknown };
+  const said = typeof message === "string" ? message : "";
+  const why = code === "28P01" ? "The database turned down its password. Put your database password where the connection string says [YOUR-PASSWORD], without the brackets. If it has symbols in it, reset it in Supabase to letters and numbers only."
+    : code === "3D000" ? "There is no database by the name at the end of this connection string. Copy it again from Supabase."
+    : code === "ENOTFOUND" ? "There is no server at the address in this connection string. Copy it again from Supabase: press Connect and choose Session pooler."
+    : (code === "ENETUNREACH" || code === "EHOSTUNREACH") && typeof address === "string" && address.includes(":") ? "This is the direct connection, which this host cannot reach. In Supabase, press Connect and choose Session pooler instead."
+    : /tenant or user not found/i.test(said) ? "Supabase does not know this project or user. Copy the Session pooler string again. If your Supabase project is paused, press Restore there first, then restart the site."
+    : null;
+  // The connection string came in SITE_KEY, so that is the setting to fix.
+  const inKey = Boolean(env.SITE_KEY) && readSiteKey(env.SITE_KEY ?? "").databaseUrl === env.DATABASE_URL;
+  return why ? { name: inKey ? "SITE_KEY" : "DATABASE_URL", why } : null;
+}

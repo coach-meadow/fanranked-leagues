@@ -48,6 +48,14 @@ export function consequenceLine(mine: readonly NoticeIssue[]): string {
   return line.charAt(0).toUpperCase() + line.slice(1) + ".";
 }
 
+/**
+ * My open issues as sentences, one after another (RS-05): the sweep words an issue as a phrase ("2 over the roster limit
+ * of 25"), some with a full stop and most without, so each gets one before the next issue and the consequence follow.
+ */
+export function issuesLine(mine: readonly Pick<NoticeIssue, "text">[]): string {
+  return mine.map((i) => String(i.text ?? "").trim()).filter(Boolean).map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(" ");
+}
+
 /** My team's sweep issues the reserve lines do not already say (the reserve line says it better). */
 export function myOpenIssues<T extends NoticeIssue>(issues: readonly T[], reserve: readonly NoticeLapse[], franchiseId: string | null): T[] {
   const covered = new Set(reserve.map((l) => `${l.kind}:${l.playerId}`));

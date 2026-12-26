@@ -25,6 +25,11 @@ test("milb scoring settings, stat mapping by level and weight, innings to outs, 
   assert.equal(line.K_P, 25); assert.equal(line.OUTS, 61); assert.equal(line.ER, 6); assert.equal(line.H_P, 15); assert.equal(line.BB_P, 8);
   const half = milbToStatLine(rows, { enabled: true, levels: ["AAA"], weight: 0.5 });
   assert.equal(half.HR, 4); assert.equal(half.AB, 50); assert.equal(half.K_P, undefined);
+  assert.equal(half.G, 30, "games played are a count of games, never weighted: the games cap reads them (NF-2)");
+  const halfPitch = milbToStatLine(rows, { enabled: true, levels: ["AA"], weight: 0.5 });
+  assert.equal(halfPitch.GS, 4, "starts are not weighted: the starts cap reads them");
+  assert.equal(halfPitch.G_P, 5);
+  assert.equal(halfPitch.K_P, 12.5, "counting stats still are");
   assert.equal(rookieStatus({ careerAb: 40, careerIp: 0, milbThisSeason: true, prospect: false }), true);
   assert.equal(rookieStatus({ careerAb: 200, careerIp: 0, milbThisSeason: true, prospect: true }), false);
   assert.equal(rookieStatus({ careerAb: null, careerIp: null, milbThisSeason: false, prospect: false }), false);

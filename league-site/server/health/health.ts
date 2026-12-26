@@ -1,7 +1,7 @@
 /** How the site is doing, for its admins (shared/hosted/siteHealth.ts). Every figure is read as it is asked for. */
 import { readFile } from "fs/promises";
 import { sql } from "drizzle-orm";
-import { BACKUP_DUE_AFTER_DAYS, type SiteHealth } from "../../../shared/hosted/siteHealth";
+import { addressProblem, BACKUP_DUE_AFTER_DAYS, type SiteHealth } from "../../../shared/hosted/siteHealth";
 import { db } from "../../../server/db";
 import { workerStatuses } from "../../../server/hosted/workerStatus";
 import { readPlayerLoad } from "../../../server/players/loadProgress";
@@ -69,5 +69,6 @@ export async function siteHealth(nowMs = Date.now()): Promise<SiteHealth> {
     version: { ...SITE_VERSION, newer, updateEmail: sendsEmail() ? !noUpdateEmail : null, sourceUrl: sourceUrl ?? null },
     dailyCount: !noDailyCount,
     failedJobs: failed.map((r) => ({ job: r.job, at: iso(r.at)!, error: r.error })),
+    address: { url: process.env.PUBLIC_SITE_URL ?? "", problem: addressProblem(process.env.PUBLIC_SITE_URL ?? "") },
   };
 }

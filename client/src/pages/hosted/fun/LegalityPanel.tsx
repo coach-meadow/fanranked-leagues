@@ -15,7 +15,7 @@ import { smallInputCls, errMsg, when } from "./Sheet";
 import { InfoTip } from "./InfoTip";
 import { useGrandPrizeHold } from "@/lib/siteContest";
 import { LEGALITY_ISSUE_KINDS, LEGALITY_ISSUE_LABELS, ENFORCEMENT_MODES, ENFORCEMENT_LABELS, ENFORCEMENT_HELP, DEFAULT_PENALTY_POINTS, defaultModeFor, modesFor, type EnforcementMode, type LegalityIssueKind } from "@shared/hosted/legalityEnforcement";
-import { consequenceLine, myOpenIssues, reserveLine, reserveLineBlocks, RESERVE_FIX_LINE } from "@shared/hosted/legalityNotice";
+import { consequenceLine, issuesLine, myOpenIssues, reserveLine, reserveLineBlocks, RESERVE_FIX_LINE } from "@shared/hosted/legalityNotice";
 import { moveBudgetLine } from "@shared/hosted/rules";
 
 /** My Team's roster line (usability plan piece 5, hardening plan 3.3): the open issue when there is one, and the move budget whenever the league sets a limit. */
@@ -48,7 +48,7 @@ export function legalityNoticeLines(data: any, myFranchiseId: string | null): Le
   return {
     offseason: null,
     reserve: reserve.length > 0 ? { lines: reserve.map((l) => ({ key: `${l.kind}:${l.playerId}`, text: reserveLine(l), ...reserveAlertHead(l) })), blocks: reserve.some(reserveLineBlocks), fix: RESERVE_FIX_LINE } : null,
-    fix: mine.length > 0 ? { issues: mine.map((i) => i.text).join(" "), consequence: consequenceLine(mine) } : null,
+    fix: mine.length > 0 ? { issues: issuesLine(mine), consequence: consequenceLine(mine) } : null,
     budgetLine,
   };
 }
@@ -111,7 +111,7 @@ export function LegalityPanel({ leagueId, myFranchiseId, isCommissioner, franchi
         : issues.length === 0 ? <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Every roster is legal{data?.at ? ` as of ${when(data.at)}` : ""}.</div>
         : issues.map((i, n) => (
           <div key={`${i.franchiseId}:${i.code}`} className={`grid min-h-[46px] items-center gap-3 border-b border-border/70 ${pad} py-2 ${n % 2 === 1 ? "bg-card" : ""}`} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
-            <div className="truncate text-sm"><span className={i.franchiseId === myFranchiseId ? "font-bold text-primary" : "font-semibold"}>{fname(i.franchiseId)}</span> <span className={i.severity === "block" ? "text-destructive" : "text-amber-700"}>{i.text}</span></div>
+            <div className="min-w-0 break-words text-sm"><span className={i.franchiseId === myFranchiseId ? "font-bold text-primary" : "font-semibold"}>{fname(i.franchiseId)}</span> <span className={i.severity === "block" ? "text-destructive" : "text-amber-700"}>{i.text}</span></div>
             {isCommissioner && (
               <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); override(i.franchiseId, i.code); }}>
                 <input className={`${smallInputCls} w-36`} placeholder="Reason to excuse" value={reason[`${i.franchiseId}:${i.code}`] ?? ""} onChange={(e) => setReason((r) => ({ ...r, [`${i.franchiseId}:${i.code}`]: e.target.value }))} maxLength={200} />

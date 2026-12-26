@@ -185,6 +185,8 @@ export function countLine(f: Pick<TradeFacts, "assets">, side: string | null): s
 const acceptedAt = (f: TradeFacts): string | null => (f.timeline ?? []).filter((e) => / accepted$/.test(e.text)).map((e) => e.at).sort().pop() ?? null;
 /** The commissioner's veto reason, as the timeline carries it. */
 const vetoReason = (f: TradeFacts): string | null => (f.timeline ?? []).find((e) => e.text.startsWith("Vetoed: "))?.text.slice(8) ?? f.review?.reason ?? null;
+/** The commissioner vetoed it (commissionerResolveTrade writes "Vetoed: <reason>" on the thread as the commissioner); a league vote's veto writes none. */
+const commissionerVetoed = (f: TradeFacts): boolean => f.thread.some((m) => m.by === "commissioner" && m.text.startsWith("Vetoed: "));
 /** Why the engine closed an offer, from its own note on the thread ("Closed: Bryan Reynolds is no longer on ..."). */
 const closedReason = (f: TradeFacts): string | null => { const m = [...f.thread].reverse().find((x) => x.by === "system" && x.text.startsWith("Closed: ")); return m ? m.text.slice(8).replace(/\.$/, "") : null; };
 const lastOf = (f: TradeFacts, kind: TradeMessage["kind"]) => [...f.thread].reverse().find((m) => m.kind === kind) ?? null;
@@ -221,7 +223,8 @@ export function tradeView(f: TradeFacts, c: ViewCtx): TradeView {
     offeredOthers: { word: `Waiting on ${waitingNames || bothName}`, tone: "open" },
     countered: { word: "Countered", tone: "counter" },
     vote: { word: "League Vote", tone: "review" },
-    review: { word: "Commissioner Review", tone: "review" },
+    // A timed window is not the commissioner's review: its chip names the league's review, as the tracker does.
+    review: { word: REVIEW_LABEL[mode === "window" ? "window" : "commissioner"], tone: "review" },
     tonight: { word: goesWord, tone: "review" },
     held: { word: effDay ? `Goes Through ${weekdayName(effDay)}` : "Goes Through Next Week", tone: "review" },
     done: { word: "Done", tone: "done" },
@@ -284,7 +287,7 @@ export function tradeView(f: TradeFacts, c: ViewCtx): TradeView {
     case "expired": meta = [[{ t: `It ran out of time ${etLong(f.expiresAt ?? f.updatedAt)} with no answer. Nothing moved.` }]]; break;
     case "closed": { const r = closedReason(f); meta = [[{ t: `${r ? `${r}, so this offer closed ${etMonthDay(f.updatedAt)}` : `This offer closed ${etMonthDay(f.updatedAt)} because a player in it moved`}. Nothing moved.` }]]; break; }
     case "taken": meta = [[{ t: "Another team accepted this package first, so this offer closed. Nothing moved." }]]; break;
-    case "vetoed": { const r = vetoReason(f); meta = [[{ t: `Vetoed${policy.mode === "vote" ? " by a league vote" : " by the commissioner"} ${etMonthDayAt(f.updatedAt)}${r ? `: “${r}”` : "."} Nothing moved.` }]]; break; }
+    case "vetoed": { const r = vetoReason(f); meta = [[{ t: `Vetoed${policy.mode === "vote" && !commissionerVetoed(f) ? " by a league vote" : " by the commissioner"} ${etMonthDayAt(f.updatedAt)}${r ? `: “${r}”` : "."} Nothing moved.` }]]; break; }
     case "reversed": meta = [[{ t: `Reversed by the commissioner ${etMonthDayAt(f.updatedAt)}. Every player and pick went back.` }]]; break;
   }
 

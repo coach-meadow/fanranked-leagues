@@ -22,7 +22,7 @@ import { setPending, peekPending, openTradeForOthers } from "./pending";
 import { useIntent, teamDayKey, matchupRecapKey, type IntentProps } from "./prefetch";
 import { PlayerCardProvider, type CardActions } from "./PlayerCard";
 import { useTeamActivity } from "./useTeamActivity";
-import { tradeWindowOpen, tradeEntryBlock, tradeWindowMessage } from "@shared/hosted/trades";
+import { tradeWindowOpen, tradeEntryBlock, tradeDeadlineLine } from "@shared/hosted/trades";
 import { tradesClosedMessage } from "@shared/hosted/seasonMode";
 import { bestBallLeagueOn } from "@shared/hosted/bestBallLeague";
 import { resolveCalendar as leagueCalendarOf } from "@shared/hosted/calendar";
@@ -174,16 +174,6 @@ export function useTradeWindow(league: any, myFranchiseId?: string | null) {
   const window = seasonClosed ? { ...w, open: false, message: tradesClosedMessage(league.seasonMode) } : w;
   const block = tradeEntryBlock({ settings: league.settings, franchiseId: myFranchiseId ?? null, window });
   return { open: !block, message: block ?? "" };
-}
-/** "Deadline Fri, Aug 20, 2027" with the year, so an offseason deadline never reads as past. Closed, it
- *  says why (TRADE-12): the deadline, Offseason Mode or best ball.
- */
-function deadlineLine(w: any): string {
-  if (w && !w.open) return tradeWindowMessage(w);
-  if (!w?.deadline) return "";
-  const d = new Date(`${String(w.deadline).slice(0, 10)}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return "";
-  return `Deadline ${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}`;
 }
 
 /** The season shell's shared reads and team in view; the hosted phone screens get it as ctx.d (pages/hosted/phone/types.ts). */
@@ -364,8 +354,12 @@ function StandingsRows({ d, myFranchiseId, compact, onTeam, view = "full" }: { d
 }
 
 /** "Playoff Round 2" once the week belongs to the bracket, else "Week 5". */
-/** A signed-in person looking at their own league: not a visitor, the sample league or an admin viewing as someone. */
-const signedInHere = (meta: any): boolean => !!meta.userId && !meta.viewer && !meta.sample && !meta.viewAs;
+/**
+ * A signed-in person looking at their own league: a seat (the commissioner or a team's manager, as the server's
+ * hasSeat), not a public league's visitor, the sample league or an admin viewing as someone.
+ */
+const signedInHere = (meta: any): boolean =>
+  !!meta.userId && !meta.viewer && !meta.sample && !meta.viewAs && (!!meta.isCommissioner || !!meta.myFranchiseId || (meta.myFranchiseIds ?? []).length > 0);
 
 /** What the phone Standings screen's marks mean, behind the "i". */
 function PhoneStandingsInfo({ d }: { d: ReturnType<typeof useDynasty> }) {
@@ -1247,7 +1241,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
         );
         return (
           <Card>
-            <CardHead title="Trade Block" right={<span className="flex items-center gap-4 text-[12px]"><span className="text-muted-foreground">{deadlineLine(tradesQ.data?.window)}</span><button type="button" onClick={() => setOffersOpen((v) => !v)} disabled={mineOpen} className="font-semibold text-primary hover:underline disabled:no-underline">{openTrades.length} Open Offer{openTrades.length === 1 ? "" : "s"}{mineOpen ? null : <span aria-hidden>{showOffers ? " ‹" : " ›"}</span>}</button>{myFranchiseId && <SmallButton size="xs" variant="navy" disabled={tradesQ.data?.window?.open === false || !tradeWin.open} onClick={() => setBlockPropose(tableInit({ me: myFranchiseId }))}>Propose Trade</SmallButton>}</span>} />
+            <CardHead title="Trade Block" right={<span className="flex items-center gap-4 text-[12px]"><span className="text-muted-foreground">{tradeDeadlineLine(tradesQ.data?.window)}</span><button type="button" onClick={() => setOffersOpen((v) => !v)} disabled={mineOpen} className="font-semibold text-primary hover:underline disabled:no-underline">{openTrades.length} Open Offer{openTrades.length === 1 ? "" : "s"}{mineOpen ? null : <span aria-hidden>{showOffers ? " ‹" : " ›"}</span>}</button>{myFranchiseId && <SmallButton size="xs" variant="navy" disabled={tradesQ.data?.window?.open === false || !tradeWin.open} onClick={() => setBlockPropose(tableInit({ me: myFranchiseId }))}>Propose Trade</SmallButton>}</span>} />
             <TradeBlockPanel leagueId={league.id} myFranchiseId={myFranchiseId ?? null} franchises={d.ctx.franchises} ctx={d.ctx} onTeam={openTeam} />
             {showOffers && <div className="border-t border-border"><div className="px-5 pb-1 pt-3 font-display text-[20px] leading-none text-secondary">Offers</div><TradesPanel ctx={d.ctx} embedded /></div>}
             {blockPropose && <TradeTable ctx={d.ctx} init={blockPropose} picks={picksQ.data?.picks ?? []} onClose={() => setBlockPropose(null)} />}

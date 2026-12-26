@@ -57,7 +57,7 @@ import { valuesSinceAcquisition } from "./valueSnapshots";
 import { valuesFor, seasonValuesFor, type SeasonValueWhich } from "../playerValues";
 import { bestBallOn, daysBetween, plannedSeat, scoresByDay, seatsOn } from "../dayLineups";
 import { floorRead } from "@shared/hosted/scoringExtras";
-import { splitCounted, dayGameCounts, dayRowScore, countingRows, playingCount, countedSideTotals, rowSideTotals, teamTotals, scoresPoints, type DayGameCounts } from "@shared/hosted/teamDayTotals";
+import { splitCounted, dayGameCounts, dayRowScore, countingRows, playingCount, countedSideTotals, rowSideTotals, rowsLine, teamTotals, bestRatioCats, scoresPoints, type DayGameCounts } from "@shared/hosted/teamDayTotals";
 import { readsProjectedValues, seasonValuesChoice } from "@shared/hosted/teamDayRange";
 import { windowFor } from "./standingsRows";
 import type { Membership } from "../membership";
@@ -383,7 +383,7 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
   // it: the Total adds the page's rows then. The Team Log is a whole-season view and shows the whole season's dates.
   const imported = importedRead && importedRead.days.length && (logOn || sel.kind === "past" || date >= importedRead.days[importedRead.days.length - 1]) ? importedRead : null;
   let log: LineupLog | null = null;
-  let totals: { hitters: any; pitchers: any; starterPoints: number | null; games?: DayGameCounts };
+  let totals: { hitters: any; pitchers: any; starterPoints: number | null; best?: string[]; games?: DayGameCounts };
   if (!projAvailable) {
     // No lines to add up, but the day's play counts still read on the table heads ("12 of 13 play today").
     totals = { hitters: { playing: playingCount(hitters) }, pitchers: { playing: playingCount(pitchers) }, starterPoints: null };
@@ -401,6 +401,7 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
     totals = teamTotals(
       countedSideTotals(split.hitters, hitCats, sctx, { format: game.format, weights, playing: playingCount(hitters) }),
       countedSideTotals(split.pitchers, pitCats, sctx, { format: game.format, weights, playing: playingCount(pitchers) }),
+      [...bestRatioCats(split.hitters.line, hitCats, sctx), ...bestRatioCats(split.pitchers.line, pitCats, sctx)],
     );
     // The Team Log: the same counted lines, player by player, on the sides the Total split them.
     if (logOn) {
@@ -417,6 +418,7 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
     totals = teamTotals(
       countedSideTotals(split.hitters, hitCats, sctx, { format: game.format, weights, playing: playingCount(hitters) }),
       countedSideTotals(split.pitchers, pitCats, sctx, { format: game.format, weights, playing: playingCount(pitchers) }),
+      [...bestRatioCats(split.hitters.line, hitCats, sctx), ...bestRatioCats(split.pitchers.line, pitCats, sctx)],
     );
     if (logOn) {
       log = importedLineupLog(imported, {
@@ -427,7 +429,8 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
   } else {
     // A projected period's totals carry the lead columns too (PA, starts), summed from the same starters' lines.
     const leadH = sel.kind === "proj" ? PROJECTED_LEAD.hitters : [], leadP = sel.kind === "proj" ? PROJECTED_LEAD.pitchers : [];
-    totals = teamTotals(rowSideTotals(hitters, [...hitCats, ...leadH], sctx, { startersOnly, mlbOnly: rowsMlbOnly }), rowSideTotals(pitchers, [...pitCats, ...leadP], sctx, { startersOnly, mlbOnly: rowsMlbOnly }));
+    totals = teamTotals(rowSideTotals(hitters, [...hitCats, ...leadH], sctx, { startersOnly, mlbOnly: rowsMlbOnly }), rowSideTotals(pitchers, [...pitCats, ...leadP], sctx, { startersOnly, mlbOnly: rowsMlbOnly }),
+      [...bestRatioCats(rowsLine(hitters, startersOnly), hitCats, sctx), ...bestRatioCats(rowsLine(pitchers, startersOnly), pitCats, sctx)]);
   }
   // The categories matchup's Day view: the games the rows that count still have that day.
   totals.games = dayGameCounts(countingRows([...hitters, ...pitchers], startersOnly));

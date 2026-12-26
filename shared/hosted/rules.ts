@@ -994,7 +994,8 @@ export const firstGameDayLock = (rules: LeagueRules): boolean => !lineupLocksPer
 
 /**
  * How one day's lock works where the lock is read by the day (lockedPlayerIds: a daily lineup, and the game-under-way
- * check every add, drop, claim and trade makes). time: every spot at the day's fixed Eastern time. first_game: every
+ * check every add, drop, claim and trade makes). time: every spot at the day's fixed Eastern time, and before it each
+ * player at his own game (lockAtMs). first_game: every
  * spot when the day's first game starts (a daily league that chose it). player: each player at his own game. A weekly
  * or per-period lineup reads the day player by player whatever it chose: its choice is about the week's lock.
  */
@@ -1002,6 +1003,17 @@ export type DayLockMode = "player" | "first_game" | "time";
 export function dayLockMode(rules: LeagueRules, dateIso: string): DayLockMode {
   if (lockFor(rules, dateIso) !== "first_pitch") return "time";
   return lineupLocksPerWindow(rules) ? "player" : lockScopeOf(rules);
+}
+
+/**
+ * The day's lock as it stands at a moment, for its words: a fixed-time day locks each player at his own game until its
+ * hour (lockAtMs, RS-07), so before the hour a locked player is locked because his game started.
+ */
+export function dayLockModeAt(rules: LeagueRules, dateIso: string, nowMs: number): DayLockMode {
+  const mode = dayLockMode(rules, dateIso);
+  if (mode !== "time") return mode;
+  const at = lockAtMs(rules, dateIso, null);
+  return at != null && nowMs < at ? "player" : "time";
 }
 
 /** The morning auto-start pass (server/hosted/fun/startActive.ts runAutoStart) runs only for daily lineups. */
@@ -1125,15 +1137,18 @@ export const moveResetNote = (settings: unknown) => periodResetNote(periodOf(set
 
 /**
  * When a player's lineup spot locks on a date: at first pitch by default, or
- * at the league's fixed Eastern hour. Returns ms since epoch, or null when
- * there is nothing to lock (no game and no fixed hour).
+ * at the league's fixed Eastern hour, or his first pitch when that comes sooner
+ * (RS-07, Dec 26 2026: a game played before the lock time can no longer be
+ * benched or added after the fact). Returns ms since epoch, or null when there
+ * is nothing to lock (no game and no fixed hour). Pass null for the fixed hour alone.
  */
 export function lockAtMs(rules: LeagueRules, dateIso: string, firstPitchMs: number | null): number | null {
   const lock = lockFor(rules, dateIso);
   if (lock && lock !== "first_pitch" && TIME.test(lock)) {
     // The Eastern wall time through the time zone, so the daylight-saving change lands on its real date.
     const [hh, mm] = lock.split(":").map(Number);
-    return etWallMs(dateIso, `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`);
+    const fixed = etWallMs(dateIso, `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`);
+    return firstPitchMs != null && firstPitchMs < fixed ? firstPitchMs : fixed;
   }
   return firstPitchMs;
 }
@@ -1430,11 +1445,11 @@ export const RATE_PITCHING: readonly string[] = STAT_CATALOG
   .map((s) => s.key);
 const RATE_PITCHING_SET: ReadonlySet<string> = new Set(RATE_PITCHING);
 
-/** Does a formula divide, or read a pitching rate? Then it is a rate and the minimums void it. */
-function formulaIsRate(node: FormulaNode): boolean {
-  if (node.t === "key") return RATE_PITCHING_SET.has(node.k);
-  if (node.t === "neg") return formulaIsRate(node.a);
-  if (node.t === "op") return node.op === "/" || formulaIsRate(node.a) || formulaIsRate(node.b);
+/** Does a formula divide, or read one of `rates` (its own side's built-in rates)? Then it is a rate and the minimums void it. */
+function formulaIsRate(node: FormulaNode, rates: ReadonlySet<string>): boolean {
+  if (node.t === "key") return rates.has(node.k);
+  if (node.t === "neg") return formulaIsRate(node.a, rates);
+  if (node.t === "op") return node.op === "/" || formulaIsRate(node.a, rates) || formulaIsRate(node.b, rates);
   return false;
 }
 
@@ -1446,7 +1461,7 @@ function formulaIsRate(node: FormulaNode): boolean {
 export function ratePitchingCats(ctx?: ScoringContext | null): readonly string[] {
   if (!ctx?.custom.size) return RATE_PITCHING;
   const out = RATE_PITCHING.filter((k) => !ctx.custom.has(k));
-  for (const [key, { def, node }] of ctx.custom) if (def.pitcher === true && formulaIsRate(node)) out.push(key);
+  for (const [key, { def, node }] of ctx.custom) if (def.pitcher === true && formulaIsRate(node, RATE_PITCHING_SET)) out.push(key);
   return out;
 }
 
@@ -1454,12 +1469,13 @@ export function ratePitchingCats(ctx?: ScoringContext | null): readonly string[]
 export const RATE_HITTING: readonly string[] = STAT_CATALOG
   .filter((s) => !s.pitcher && (s.format === "rate2" || s.format === "rate3" || s.format === "pct"))
   .map((s) => s.key);
+const RATE_HITTING_SET: ReadonlySet<string> = new Set(RATE_HITTING);
 
 /** The categories a team under the Games Minimum reads null in: the built-in hitting rates plus the league's own hitter categories that divide. A custom category keyed like a built-in rate follows its own definition. */
 export function rateHittingCats(ctx?: ScoringContext | null): readonly string[] {
   if (!ctx?.custom.size) return RATE_HITTING;
   const out = RATE_HITTING.filter((k) => !ctx.custom.has(k));
-  for (const [key, { def, node }] of ctx.custom) if (def.pitcher !== true && formulaIsRate(node)) out.push(key);
+  for (const [key, { def, node }] of ctx.custom) if (def.pitcher !== true && formulaIsRate(node, RATE_HITTING_SET)) out.push(key);
   return out;
 }
 
@@ -1469,7 +1485,7 @@ export function rateHittingCats(ctx?: ScoringContext | null): readonly string[] 
  */
 export function isRateCategory(cat: string, ctx?: ScoringContext | null): boolean {
   const custom = ctx?.custom.get(cat);
-  if (custom) return formulaIsRate(custom.node);
+  if (custom) return formulaIsRate(custom.node, custom.def.pitcher === true ? RATE_PITCHING_SET : RATE_HITTING_SET);
   const f = STAT_BY_KEY.get(cat)?.format;
   return f === "rate2" || f === "rate3" || f === "pct" || cat.toUpperCase() === "K/9";
 }

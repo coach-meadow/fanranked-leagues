@@ -6,6 +6,7 @@
 import { roundWeeksLine } from "@shared/hosted/scoringPeriods";
 import { toiletBowlFormatOf, TOILET_BOWL_RULE } from "@shared/hosted/bracket";
 import { ordinal, plural } from "@shared/hosted/ordinal";
+import { playoffTieSentence } from "@shared/hosted/standings";
 
 /** What the bracket's marks mean, for the League tab's "i". */
 export const BRACKET_INFO = "The number beside a team is its seed. Open a game to see the matchup.";
@@ -18,7 +19,7 @@ export function bracketIntro(data: any, fmtDay: (iso: string) => string): string
   if ((data?.rounds ?? []).length > 0) return null;
   const cfg = data.config ?? {};
   const teams = Number(cfg.teams ?? 0);
-  return `Playoffs: ${plural(teams, "team")}, ${roundWeeksLine({ ...cfg, teams })}${cfg.consolation ? ", with a consolation bracket" : ""}${cfg.toiletBowl ? `, ${TOILET_BOWL_RULE[toiletBowlFormatOf(data)].phrase}` : ""}${cfg.placement === "third" ? ", a third-place game" : cfg.placement === "all" ? ", placement games for every place" : ""}. They start ${data.startsOn ? `on ${fmtDay(data.startsOn)}` : "after the last regular-season week"} once every regular-season week is final${data.regularOpen ? ` (${plural(data.regularOpen, "matchup")} still to score)` : ""}. Ties advance the higher seed.${data.datesNote ? ` ${data.datesNote}` : ""}`;
+  return `Playoffs: ${plural(teams, "team")}, ${roundWeeksLine({ ...cfg, teams })}${cfg.consolation ? ", with a consolation bracket" : ""}${cfg.toiletBowl ? `, ${TOILET_BOWL_RULE[toiletBowlFormatOf(data)].phrase}` : ""}${cfg.placement === "third" ? ", a third-place game" : cfg.placement === "all" ? ", placement games for every place" : ""}. They start ${data.startsOn ? `on ${fmtDay(data.startsOn)}` : "after the last regular-season week"} once every regular-season week is final${data.regularOpen ? ` (${plural(data.regularOpen, "matchup")} still to score)` : ""}. ${playoffTieSentence(data.tiebreakers ?? [], data.format)}${data.datesNote ? ` ${data.datesNote}` : ""}`;
 }
 
 /** The bracket's size as a card head says it: "4 Teams, 1 Week per Round", or "6 Teams, Rounds of 1, 1 and 2 Weeks". */

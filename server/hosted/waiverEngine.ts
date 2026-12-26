@@ -16,7 +16,8 @@ import {
 } from "@shared/hosted/waivers";
 import { applyWaiverOverrides, liveWaiverOverrides, waiverSetIds } from "@shared/hosted/commishOverrides";
 import { processWaivers, processInstantAdds, processAllTradeWindows, type WaiverProcessResult } from "./transactionEngine";
-import { h2hStandings, seasonStandings } from "./seasonEngine";
+import { h2hStandings, nothingScoredYet, seasonStandings } from "./seasonEngine";
+import { lastSeasonRanked } from "./draftOrder";
 import { type HostedDb } from "./core/db";
 import { DraftEngineError } from "./core/errors";
 import { guillotineOn, cutHoldDays, longestHoldDays } from "@shared/hosted/guillotine";
@@ -39,18 +40,25 @@ export function waiverSettingsOf(league: { settings?: unknown; kind?: string | n
   return resolveWaiverSettings(league.settings, league.kind);
 }
 
-/** Franchise ids best-first for a league, from whatever standings it keeps. */
+/**
+ * Franchise ids best-first for a league, from whatever standings it keeps. Until this season has standings (no final
+ * matchup, nothing scored) the order is last season's final standings, so a reverse-standings league's offseason and
+ * opening week go by how last season ended, not by draft order.
+ */
 async function rankedFranchises(db: HostedDb, league: WaiverLeague): Promise<string[]> {
   const franchises: { id: string }[] = await db.select({ id: hostedFranchises.id }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, league.id)).orderBy(hostedFranchises.draftPosition);
   const ids: string[] = franchises.map((f) => f.id);
   try {
     const format = fieldAt(league.settings, "scoring", "format") ?? "h2h_categories";
     if (league.kind && league.kind !== "dynasty") return ids; // fun kinds rank by draft order until their standings feed this
+    const lastSeason = async () => lastSeasonRanked(db, league.id, ids, league.settings).catch(() => null);
     if (format === "h2h_categories" || format === "h2h_points") {
       const table = await h2hStandings(db, league.id);
+      if (table.every((r) => r.w + r.l + r.t === 0)) { const last = await lastSeason(); if (last) return last; }
       const ranked = table.map((r) => r.franchiseId);
       return normalizePriority(ranked, ids);
     }
+    if (await nothingScoredYet(db, league)) { const last = await lastSeason(); if (last) return last; }
     const s = await seasonStandings(db, league.id, `${league.seasonYear}-01-01`, `${league.seasonYear}-12-31`);
     const ranked = s.kind === "points" ? s.standings.map((r) => r.franchiseId) : s.standings.totals.map((r) => r.franchiseId);
     return normalizePriority(ranked, ids);
@@ -145,7 +153,10 @@ export async function runLeagueWaivers(db: HostedDb, league: WaiverLeague, nowMs
   const result = await processWaivers(db, league.id, splitSystems(ws) ? { waivers: order, free_agents: faOrder } : order, nowMs);
   const settings = { ...spreadOf(league.settings) };
   if (usesRolling(ws)) {
-    const rollingPool: ClaimPool = ws.mode === "rolling" ? "waivers" : "free_agents";
+    // A FAAB pool whose ties go by priority rolls the same list after the rolling pool (processWaivers), so the list the
+    // run ended on is the later pool's.
+    const sharedWithFaab = splitSystems(ws) && usesFaab(ws) && ws.bidTieBreak === "priority";
+    const rollingPool: ClaimPool = ws.mode === "rolling" && !sharedWithFaab ? "waivers" : "free_agents";
     settings.waiverOrder = result.priorityAfter?.[rollingPool] ?? (ws.mode === "rolling" ? order : faOrder);
   } else if (ws.bidTieBreak === "priority" && usesFaab(ws)) {
     // A FAAB league whose ties go by rolling priority keeps that list between runs, rolled by each win.
@@ -176,6 +187,18 @@ export async function runLeagueWaivers(db: HostedDb, league: WaiverLeague, nowMs
     } catch (e) { console.warn("[waivers] announce failed:", fieldAt(e, "message") ?? e); }
   }
   return result;
+}
+
+/**
+ * The claims a run now would not reach: pending claims whose run time is still ahead, and the first of
+ * those times. Queued adds and drops are left out; they land at the day boundary, not at a run. The commissioner's
+ * Process Claims says them when nothing was due (shared/hosted/waivers.ts processClaimsToast).
+ */
+export async function claimsWaiting(db: HostedDb, leagueId: string, nowMs: number): Promise<{ waiting: number; nextClaimAt: string | null }> {
+  const rows: { processAfter: Date | string; note: string | null }[] = await db.select({ processAfter: hostedWaiverClaims.processAfter, note: hostedWaiverClaims.note }).from(hostedWaiverClaims)
+    .where(and(eq(hostedWaiverClaims.leagueId, leagueId), eq(hostedWaiverClaims.status, "pending"), sql`${hostedWaiverClaims.processAfter} > ${new Date(nowMs)}`));
+  const ahead = rows.filter((r) => !isQueuedNote(r.note)).map((r) => new Date(r.processAfter).getTime()).sort((a, b) => a - b);
+  return { waiting: ahead.length, nextClaimAt: ahead.length ? new Date(ahead[0]).toISOString() : null };
 }
 
 /**
@@ -210,6 +233,16 @@ async function runsClaims(db: HostedDb, league: { id: string; state: string }): 
   return (await db.select({ id: hostedLeagues.id }).from(hostedLeagues).where(and(eq(hostedLeagues.id, league.id), setupWithRosters)).limit(1)).length > 0;
 }
 
+/**
+ * What the commissioners' "waiver run failed" notice says for a run that threw, or null where nothing failed: the
+ * league's run was already in progress (the commissioner's Process Claims beside the cron tick, processWaivers' "busy"),
+ * and that run decides the claims.
+ */
+export function runFailedNotice(err: unknown): string | null {
+  if (err instanceof DraftEngineError && err.code === "busy") return null;
+  return String(fieldAt(err, "message") ?? err);
+}
+
 /** Cron entry: every league with pending claims whose scheduled run has passed. */
 export async function runDueWaivers(db: HostedDb, nowMs = clockNow(), scope: JobScope = {}): Promise<{ leagues: number; awarded: number }> {
   // Demo leagues (server/hosted/demo) run on their own clock: only their advance runs their claims (scope).
@@ -233,9 +266,11 @@ export async function runDueWaivers(db: HostedDb, nowMs = clockNow(), scope: Job
       const r = await runLeagueWaivers(db, league, nowMs);
       leagues++; awarded += r.awarded.length;
     } catch (err) {
+      const notice = runFailedNotice(err);
+      if (notice == null) { console.warn(`[waivers] league ${league.id}: a run is already in progress; this tick leaves it be`); continue; }
       console.error(`[waivers] league ${league.id} run failed:`, err);
       // WAIV-8: the commissioners hear it, once a day per league; the claims stay pending and the next tick retries.
-      await notifyWaiverRunFailed(db, league.id, String(fieldAt(err, "message") ?? err), nowMs);
+      await notifyWaiverRunFailed(db, league.id, notice, nowMs);
     }
   }
   // Hardening plan 1.2: a trade whose review window or vote has closed executes on this tick, not

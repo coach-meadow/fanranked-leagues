@@ -18,7 +18,7 @@ const sections = (plan: unknown, calendar: Record<string, string> = {}) => ({ sc
 test("a plan's weeks choice gives Aug 1 for this league; a chosen date inside the regular season is the deadline", () => {
   const weeks = buildSeasonPlan(PLAN, PLAYOFFS, 2027);
   assert.equal(weeks.tradeDeadline, "2027-08-01");
-  assert.deepEqual(weeks.calendar, { openingDay: "2027-03-25", tradeDeadline: "2027-08-01", playoffsStart: "2027-08-30", seasonEnd: "2027-09-19" });
+  assert.deepEqual(weeks.calendar, { openingDay: "2027-03-24", tradeDeadline: "2027-08-01", playoffsStart: "2027-08-30", seasonEnd: "2027-09-19" });
   const dated = buildSeasonPlan({ ...PLAN, deadlineDate: "2027-07-15" }, PLAYOFFS, 2027);
   assert.equal(dated.tradeDeadline, "2027-07-15");
   assert.equal(dated.calendar.tradeDeadline, "2027-07-15");
@@ -28,7 +28,7 @@ test("a plan's weeks choice gives Aug 1 for this league; a chosen date inside th
 });
 
 test("a chosen date outside the regular season is refused on save, and a plan built with one keeps the weeks choice", () => {
-  assert.match(seasonPlanProblem({ ...PLAN, deadlineDate: "2027-09-05" }, PLAYOFFS, 2027) ?? "", /trade deadline has to fall in the regular season \(Mar 25 to Aug 29\)/);
+  assert.match(seasonPlanProblem({ ...PLAN, deadlineDate: "2027-09-05" }, PLAYOFFS, 2027) ?? "", /trade deadline has to fall in the regular season \(Mar 24 to Aug 29\)/);
   assert.equal(seasonPlanProblem({ ...PLAN, deadlineDate: "2027-07-15" }, PLAYOFFS, 2027), null);
   assert.equal(buildSeasonPlan({ ...PLAN, deadlineDate: "2027-09-05" }, PLAYOFFS, 2027).tradeDeadline, "2027-08-01");
   assert.match(validateSeasonPlan({ ...PLAN, deadlineDate: "July 15" }) ?? "", /deadlineDate must be YYYY-MM-DD/);
@@ -50,12 +50,12 @@ test("the plan in force: a deadline the calendar stores apart from the plan's we
 });
 
 test("an import's deadline on a planned league goes into the plan, and the plan writes the calendar", () => {
-  // The Helper merged Fantrax's calendar (opening day Mar 24, deadline Jul 15) over the plan's dates.
-  const merged = sections(PLAN, { draftDate: "2027-03-13", openingDay: "2027-03-24", tradeDeadline: "2027-07-15", playoffsStart: "2027-08-30", seasonEnd: "2027-09-19" });
+  // The Helper merged Fantrax's calendar (opening day Mar 23, a day before the plan's, deadline Jul 15) over the plan's dates.
+  const merged = sections(PLAN, { draftDate: "2027-03-13", openingDay: "2027-03-23", tradeDeadline: "2027-07-15", playoffsStart: "2027-08-30", seasonEnd: "2027-09-19" });
   const out = planAfterImport(merged, { tradeDeadline: "2027-07-15" }, 2027);
   assert.equal(out.schedule.plan.deadlineDate, "2027-07-15");
   // The season starts on the plan's first scored day, MLB's Opening Day, not a day before it (SE5).
-  assert.deepEqual(out.calendar, { draftDate: "2027-03-13", openingDay: "2027-03-25", tradeDeadline: "2027-07-15", playoffsStart: "2027-08-30", seasonEnd: "2027-09-19" });
+  assert.deepEqual(out.calendar, { draftDate: "2027-03-13", openingDay: "2027-03-24", tradeDeadline: "2027-07-15", playoffsStart: "2027-08-30", seasonEnd: "2027-09-19" });
   // Applying the saved plan again (any later settings save) keeps the date.
   const again = applySeasonPlan(out, 2027);
   assert.ok(again && !("problem" in again));
@@ -74,7 +74,7 @@ test("the Trade Deadline field offers a chosen date, and a weeks choice clears i
   const field = deadlineField(built, { playoffs: true });
   assert.equal(field.value, "4");
   assert.deepEqual(field.options.map((o) => o.label), ["1 week before the playoffs (Aug 22)", "2 weeks before the playoffs (Aug 15)", "3 weeks before the playoffs (Aug 8)", "4 weeks before the playoffs (Aug 1)", "On a chosen date"]);
-  assert.deepEqual([field.min, field.max], ["2027-03-25", "2027-08-29"]);
+  assert.deepEqual([field.min, field.max], ["2027-03-24", "2027-08-29"]);
   // Picking On a Chosen Date starts from the date in force, so nothing moves until a day is typed.
   const picked = withDeadlineChoice(PLAN, DEADLINE_ON_DATE, built);
   assert.equal(picked.deadlineDate, "2027-08-01");

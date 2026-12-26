@@ -129,5 +129,10 @@ test("a target's chart sorts the teams, scales the bars and names the team the c
   const kbb = targetChart(t("KBB", "push", Infinity, 1), [row("A", Infinity, 3), row("B", 4, 2), row("C", 3, 1)], "B", false);
   assert.deepEqual(kbb.bars.map((b) => b.share), [1, 1, 0]);
   assert.deepEqual(kbb.rival, { franchiseId: "C", side: "ahead", gap: 1 });
+  // NF-3: after JSON the best ratio's value is null and its line says best; it still stands first and full height.
+  const wire = [{ franchiseId: "A", value: null, points: 3, best: true as const }, row("B", 4, 2), row("C", 3, 1)];
+  const kbbWire = targetChart(t("KBB", "push", null, 1), wire, "B", false);
+  assert.deepEqual(kbbWire.bars.map((b) => [b.franchiseId, b.share]), [["A", 1], ["B", 1], ["C", 0]]);
+  assert.equal(kbbWire.rank, 2);
   assert.deepEqual((["push", "hold", "safe", "even", "punt"] as const).map(targetView), ["push", "hold", "safe", "safe", "safe"]);
 });

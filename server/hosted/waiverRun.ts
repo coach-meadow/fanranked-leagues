@@ -6,7 +6,7 @@ import { hostedLeagueAudit, type HostedLeague } from "../../shared/models/hosted
 import { waiversUrl } from "@shared/hosted/transactions";
 import {
 resolveWaiverSettings,waiverPrice,INSTANT_NOTE,DROP_NOTE,bidProblem,nextDayAddAt,dayBoundaryRunAt,
-claimPoolOf,claimSystemOf,splitSystems,rollPriority,rollsInRun,type ClaimPool,type WaiverMode,WON_NOTE,runsInLockedWeek,isQueuedNote,
+claimPoolOf,claimSystemOf,splitSystems,rollPriority,rollsInRun,type ClaimPool,type WaiverMode,WON_NOTE,runsInLockedWeek,isQueuedNote,CLAIM_REFUSAL,
 } from "@shared/hosted/waivers";
 import { waiverBidsFromCapRoom } from "@shared/hosted/keeperSalaryCap";
 import { teamLockOf, teamLockMessage, cantDropEntry, teamMoveOff, teamMoveOffMessage } from "@shared/hosted/leagueGuards";
@@ -104,8 +104,10 @@ async function resolve(tx: HostedDb, claim: ClaimRow, status: string, note: stri
     .set({ status, note, resolvedAt: new Date(now) })
     .where(eq(hostedWaiverClaims.id, claim.id));
   // Claim results beyond won and lost: a claim that could not run, or that its group passed on, tells its manager why.
+  // A contract league whose bids come from cap room says so where the notice speaks of the bid (bidUntouchedLine).
   if (status === "invalid" || status === "skipped") await notifyFranchise(tx, claim.leagueId, claim.franchiseId, status === "invalid" ? "waiver_invalid" : "waiver_skipped",
-    { playerId: claim.note === DROP_NOTE ? (claim.dropPlayerId ?? claim.playerId) : claim.playerId, dropPlayerId: claim.dropPlayerId ?? null, bid: Number(claim.bid ?? 0), reason: note, ...(opts.limit ? { limit: true } : {}), move: claim.note === DROP_NOTE ? "drop" : claim.note === INSTANT_NOTE ? "add" : "claim", url: waiversUrl(claim.leagueId) }, now);
+    { playerId: claim.note === DROP_NOTE ? (claim.dropPlayerId ?? claim.playerId) : claim.playerId, dropPlayerId: claim.dropPlayerId ?? null, bid: Number(claim.bid ?? 0), reason: note, ...(opts.limit ? { limit: true } : {}), move: claim.note === DROP_NOTE ? "drop" : claim.note === INSTANT_NOTE ? "add" : "claim", url: waiversUrl(claim.leagueId),
+      ...(Number(claim.bid) > 0 && waiverBidsFromCapRoom((await leagueById(tx, claim.leagueId))?.settings) ? { bidFrom: "cap_room" } : {}) }, now);
   await transitionByRef(tx, "claimId", claim.id, status === "won" ? "executed" : "rejected", {
     review: { reason: note ?? (status === "lost" ? "outbid" : null) },
     ...(opts.payload ? { payload: opts.payload } : {}),
@@ -190,7 +192,7 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
     { const off = teamMoveOff(lg?.settings, claim.franchiseId, claimMoveKinds({ dropPlayerId: claim.dropPlayerId })); if (off) { await resolve(tx, claim, "invalid", teamMoveOffMessage(off), nowMs); result.invalid++; return false; } }
     // Off-Season Mode: a claim made before the season ended does not run while adds are closed.
     if (lg) { const season = await seasonModeFor(tx, lg, nowMs); if (season && !season.addsOpen) { await resolve(tx, claim, "invalid", addsClosedMessage(season), nowMs); result.invalid++; return false; } }
-    if (claim.dropPlayerId && cantDropEntry(lg?.settings, claim.dropPlayerId, etDate(nowMs))) { await resolve(tx, claim, "invalid", "drop player is on the can't-drop list", nowMs); result.invalid++; return false; }
+    if (claim.dropPlayerId && cantDropEntry(lg?.settings, claim.dropPlayerId, etDate(nowMs))) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.dropCantDrop, nowMs); result.invalid++; return false; }
     // Reserve spot rule: a team with a player left in a reserve spot he no longer fits wins no claims.
     if (lg) { const rb = await reserveBlockProblem(tx, lg, claim.franchiseId, nowMs); if (rb) { await resolve(tx, claim, "invalid", rb, nowMs); result.invalid++; return false; } }
     // RO7: Block Moves on any other roster problem holds at the run too, read fresh as it is when the claim is made.
@@ -199,7 +201,7 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
       catch (e) { if (!(e instanceof DraftEngineError)) throw e; await resolve(tx, claim, "invalid", e.message, nowMs); result.invalid++; return false; }
     }
     // Player pool: a pool change or a trade to the other league between claim and run.
-    if (!(await checkPool(tx, lg?.settings, playerId)).ok) { await resolve(tx, claim, "invalid", "player is outside the league's pool", nowMs); result.invalid++; return false; }
+    if (!(await checkPool(tx, lg?.settings, playerId)).ok) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.outsidePool, nowMs); result.invalid++; return false; }
     // PD2: a split league's MiLB draft still to finish holds every player its pool would offer, at the run too.
     { const milb = await milbHoldProblem(tx, leagueId, playerId); if (milb) { await resolve(tx, claim, "invalid", milb, nowMs); result.invalid++; return false; } }
     // Claim options: a player hurt since the claim, or a rule added since, is refused here. No FAAB moves.
@@ -221,7 +223,7 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
     // WA6: a $0 claim always fits, even on a balance a lowered budget has put below zero.
     if (owned || (!settled && !byCapRoom && offered > 0 && offered > remaining)) {
       // PD1: a player a running draft holds says so, as the claim refusal does.
-      await resolve(tx, claim, "invalid", owned ? (await draftHoldProblem(tx, leagueId, claim.franchiseId, playerId, resolveCopies(lg?.settings))) ?? "player already rostered" : "insufficient FAAB", nowMs);
+      await resolve(tx, claim, "invalid", owned ? (await draftHoldProblem(tx, leagueId, claim.franchiseId, playerId, resolveCopies(lg?.settings))) ?? CLAIM_REFUSAL.taken : CLAIM_REFUSAL.noFaab, nowMs);
       result.invalid++;
       return false;
     }
@@ -229,7 +231,7 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
     // The roster every check below reads: as it stands, or as it will when the new week opens.
     const mine = (waiting ?? await rosterAt(tx, claim, null)).rows;
     if (ceiling != null && !claim.dropPlayerId && !allowIllegal) {
-      if (mine.length >= ceiling) { await resolve(tx, claim, "invalid", "roster full", nowMs); result.invalid++; return false; }
+      if (mine.length >= ceiling) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.rosterFull, nowMs); result.invalid++; return false; }
     }
     // Dynasty leagues with a roster shape: the same active-roster ceiling a trade checks, so two claims
     // without a drop cannot both land on a team one spot under the limit.
@@ -249,7 +251,7 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
       if (!claim.dropPlayerId || (dropRowNow && activeCountOf([dropRowNow], reserve) === 0)) {
         const after = rows.filter((r) => r !== dropRowNow);
         if (activeCountOf(after, reserve) >= ceilingForRows(lg, after, nowMs)) {
-          if (!openReserveSpots(landingSlots, after, reserve)) { await resolve(tx, claim, "invalid", "roster full", nowMs); result.invalid++; return false; }
+          if (!openReserveSpots(landingSlots, after, reserve)) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.rosterFull, nowMs); result.invalid++; return false; }
           limitFull = true;
         }
       }
@@ -276,11 +278,11 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
           eq(hostedRosters.playerId, claim.dropPlayerId),
         ));
       if (!dropRow) {
-        await resolve(tx, claim, "invalid", "drop player no longer rostered", nowMs);
+        await resolve(tx, claim, "invalid", CLAIM_REFUSAL.dropGone, nowMs);
         result.invalid++;
         return false;
       }
-      if (waiting?.leaving.has(claim.dropPlayerId)) { await resolve(tx, claim, "invalid", "drop player already leaves in another move", nowMs); result.invalid++; return false; }
+      if (waiting?.leaving.has(claim.dropPlayerId)) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.dropLeaving, nowMs); result.invalid++; return false; }
     }
     // Cost source (plan 3.1): a cap league signs the award at the bid (FAAB source) or the undrafted default, or under
     // Salary Stays All Season at the salary he had earlier this season (rosterEngine.pickupCost).
@@ -299,7 +301,7 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
       const landsActive = !countsAsReserve(landing, reserve);
       // A contract league's bid is limited by cap room whatever the league does over the cap (a hard cap also refuses the salary).
       const bidOver = byCapRoom && offered > Math.max(0, landsActive ? roomUnderCaps(e, sheet, reserve) : sheet.room);
-      if (bidOver || !addAllowed(e, sheet.room, cost.salary, "$", landsActive ? sheet.active : null).ok) { await resolve(tx, claim, "invalid", "over the cap", nowMs); result.invalid++; return false; }
+      if (bidOver || !addAllowed(e, sheet.room, cost.salary, "$", landsActive ? sheet.active : null).ok) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.overCap, nowMs); result.invalid++; return false; }
     }
     const charged = Number(claim.bid) > 0 && !byCapRoom ? Number(claim.bid) : 0;
     const season = Number(lg?.seasonYear ?? new Date(nowMs).getUTCFullYear());
@@ -371,7 +373,7 @@ async function releaseForClaim(tx: HostedDb, lg: HostedLeague, claim: ClaimRow, 
     return released;
   } catch (e) {
     if (!(e instanceof DraftEngineError) || e.code !== "under_floor") throw e;
-    await resolve(tx, claim, "invalid", "drop would put the team under the salary floor", nowMs);
+    await resolve(tx, claim, "invalid", CLAIM_REFUSAL.underFloor, nowMs);
     result.invalid++;
     return false;
   }
@@ -383,12 +385,12 @@ async function runQueuedDrop(tx: HostedDb, lg: HostedLeague, claim: ClaimRow, no
   const playerId: string = claim.dropPlayerId ?? claim.playerId;
   const [dropRow] = await tx.select().from(hostedRosters)
     .where(and(eq(hostedRosters.leagueId, leagueId), eq(hostedRosters.franchiseId, claim.franchiseId), eq(hostedRosters.playerId, playerId)));
-  if (!dropRow) { await resolve(tx, claim, "invalid", "drop player no longer rostered", nowMs); result.invalid++; return false; }
+  if (!dropRow) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.dropGone, nowMs); result.invalid++; return false; }
   if (await deferIfLocked(tx, lg, claim, [playerId], nowMs, result)) return false;
   // A sweep lock leaves drops open (sweepLockAllows), so a queued drop still runs under it; any other lock stops it.
   { const lock = teamLockOf(lg?.settings, claim.franchiseId); if (lock && lock.by !== LEGALITY_LOCK_BY) { await resolve(tx, claim, "invalid", teamLockMessage(null, lock, true), nowMs); result.invalid++; return false; } }
   if (teamMoveOff(lg?.settings, claim.franchiseId, ["drops"])) { await resolve(tx, claim, "invalid", teamMoveOffMessage("drops"), nowMs); result.invalid++; return false; }
-  if (cantDropEntry(lg?.settings, playerId, etDate(nowMs))) { await resolve(tx, claim, "invalid", "player is on the can't-drop list", nowMs); result.invalid++; return false; }
+  if (cantDropEntry(lg?.settings, playerId, etDate(nowMs))) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.cantDrop, nowMs); result.invalid++; return false; }
   { const rb = await reserveBlockProblem(tx, lg, claim.franchiseId, nowMs, { dropOnly: true, drops: [playerId] }); if (rb) { await resolve(tx, claim, "invalid", rb, nowMs); result.invalid++; return false; } }
   // Force a Claim for Each Drop: a rule added after the drop was queued still holds when it runs.
   { const alone = await dropAloneProblem(tx, lg, claim.franchiseId, nowMs); if (alone) { await resolve(tx, claim, "invalid", alone, nowMs); result.invalid++; return false; } }
@@ -537,10 +539,10 @@ export async function processWaivers(
      *
      * Every other mode (rolling, reverse standings, first come): priority rounds.
      *  1. Each manager's pending claims form a queue: their claimOrder first, then any unranked claims oldest first.
-     *  2. A round takes every manager's head claim (their first still-pending claim) and nothing else, so a
-     *     manager is decided on at most once per round and nobody's second choice runs before everyone's first.
-     *  3. The round's head claims are walked by waiver priority alone, then age. A claim that fails validation is invalid and uses up that manager's
-     *     turn for the round.
+     *  2. A round gives every manager one turn, so a manager wins at most one player per round.
+     *  3. The turns are walked by waiver priority alone, then age. In a priority order (rolling, reverse standings) a turn runs down the manager's queue until
+     *     a claim wins: a claim that fails validation, waits on a live game or names a player just taken passes the turn
+     *     to the next one. First come takes one claim a turn.
      *  4. Repeat until no claim is pending.
      *
      * The order moves during the run. In a rolling pool each win drops the team to the bottom at once,
@@ -583,9 +585,13 @@ export async function processWaivers(
       }
     };
 
+    // The league keeps one stored list (settings.waiverOrder). Where both pools roll it, a rolling pool and a FAAB pool
+    // whose ties go by priority, the second pool starts from the list as the first left it, and the run ends on one list.
+    const rollsStoredList = (system: WaiverMode) => system === "rolling" || (system === "faab" && ws.bidTieBreak === "priority");
+    let storedList: string[] | null = null;
     for (const { pool, claims, system, order } of pools) {
       // WA4: the order as it stands in the run; a win in a pool that rolls moves the team to the bottom of it.
-      let live = [...order];
+      let live: string[] = storedList && rollsStoredList(system) ? [...storedList] : [...order];
       let prio = new Map(live.map((id, i) => [id, i]));
       const prioOf = (c: ClaimRow) => prio.get(c.franchiseId) ?? 999;
       const rolls = rollsInRun(system, ws.bidTieBreak);
@@ -639,15 +645,23 @@ export async function processWaivers(
           // WA4: each round reads the order as earlier wins left it. A win inside the round moves only the winner, whose
           // turn this round is spent, so the rest of the round keeps its order.
           heads.sort((a, b) => (system === "continual" ? 0 : prioOf(a) - prioOf(b)) || ageOf(a) - ageOf(b));
-          for (const claim of heads) {
-            if (done.has(claim.id)) continue;
-            done.add(claim.id);
-            const left = await bidLeftTx(tx, lg, leagueId, claim.franchiseId);
-            if (await awardClaim(tx, lg, leagueId, claim, left, ceiling, nowMs, result, joinsAt.get(claim.id) ?? null)) await won(claim);
+          // Dec 26 2026: in a priority order (rolling, reverse standings) a team's turn is spent only by a win. A claim that
+          // fails its checks, waits on a live game or names a player just taken passes the turn to the team's next claim,
+          // as Yahoo and Fantrax do. First come, first served keeps one claim a turn, in each claim's own time.
+          const tryNext = system !== "continual";
+          for (const head of heads) {
+            const queue = queues.get(head.franchiseId) ?? [];
+            for (let claim: ClaimRow | undefined = head; claim; claim = tryNext ? queue.find((c) => !done.has(c.id)) : undefined) {
+              if (done.has(claim.id)) continue;
+              done.add(claim.id);
+              const left = await bidLeftTx(tx, lg, leagueId, claim.franchiseId);
+              if (await awardClaim(tx, lg, leagueId, claim, left, ceiling, nowMs, result, joinsAt.get(claim.id) ?? null)) { await won(claim); break; }
+            }
           }
         }
       }
       (result.priorityAfter ??= {})[pool] = live;
+      if (rollsStoredList(system)) storedList = live;
     }
     await pruneResolvedClaimSettings(tx, leagueId, decidedIds(due, result), groupWins);
     return result;

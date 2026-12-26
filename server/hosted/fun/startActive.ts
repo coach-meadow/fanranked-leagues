@@ -23,6 +23,7 @@ import { etDate } from "../../../shared/hosted/etTime";
 import { autoStartRuns } from "../../../shared/hosted/rules";
 import type { HostedDb } from "../core/db";
 import { currentRows, plannedSeat, savePlannedSeat, refreshTeamDay } from "../dayLineups";
+import { rosterStatusFor } from "../rosterStatus";
 import { eligiblePositionsFor, leagueRules } from "../eligibility";
 import { lineupLockRead, lineupWriteFor } from "../weeklyRoster";
 import { gamesOn, isCalledOffStatus } from "./daySchedule";
@@ -70,35 +71,45 @@ export async function startActivePlayers(db: HostedDb, league: HostedLeague, fra
   if (write.refusal) return { date, seated: [], reason: "one_lineup", note: write.refusal };
   const ahead = write.ahead;
   const planned = ahead ? await plannedSeat(db, franchiseId, date) : null;
-  const [people, elig, games] = await Promise.all([
+  const [people, elig, games, status] = await Promise.all([
     db.select({ id: players.id, name: players.name, team: players.team, positions: players.positions }).from(players).where(inArray(players.id, ids)) as Promise<{ id: string; name: string; team: string; positions: string[] }[]>,
     eligiblePositionsFor(db, league, ids),
     gamesOn(db, date),
+    // A failed status read fills by the schedule alone, as before.
+    rosterStatusFor(db, league, rows, { today: date, write: false }).catch((e) => { console.warn("[start-active] status unavailable:", e); return new Map(); }),
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
   const playing = new Set<number>();
   // A postponed or cancelled game is no game (as Optimize Lineup reads it).
   for (const g of games) { if (isCalledOffStatus(g.status)) continue; playing.add(Number(g.homeTeamId)); playing.add(Number(g.awayTeamId)); }
-  const hasGame = (pid: string) => { const t = teamIdFor(byId.get(pid)?.team ?? ""); return t != null && playing.has(Number(t)); };
+  // RS-01: a player on the injured list (or under an IL-eligible custom status) has no game even when his club plays, as
+  // Optimize Lineup reads it: the fill never starts him, and auto-start benches him for a bench player who plays.
+  const hasGame = (pid: string) => { if (status.get(pid)?.onIl) return false; const t = teamIdFor(byId.get(pid)?.team ?? ""); return t != null && playing.has(Number(t)); };
   const seatNow = (r: { playerId: string; slot: string | null }) => planned?.[r.playerId] ?? (dyn ? toFunSlot(r.slot) : (r.slot ?? "auto"));
-  const base = rows.map((r) => {
+  const people0 = rows.map((r) => {
     const parked = seatNow(r);
-    const candidate = (parked === "BN" || parked === "auto") && hasGame(r.playerId) && !locked.has(r.playerId);
     // A player parked in a reserve spot (IR, NA, TAXI, MiLB) keeps it: the fill only seats bench players.
     const hold = isReserveSlot(parked) ? { onIl: true, onIl60: true, prospect: true, notActive: true, taxiOk: true } : {};
-    return { id: r.playerId, positions: elig.get(r.playerId) ?? byId.get(r.playerId)?.positions ?? [], parked, candidate, hold };
+    return { id: r.playerId, positions: elig.get(r.playerId) ?? byId.get(r.playerId)?.positions ?? [], parked, hold };
   });
   // The Active Roster Cap the fill holds where the Bench counts as reserve: a bench player is seated only
   // while the active roster's salary stays under it. Null elsewhere.
   const budget = (await seatBudgetsFor(db, league, nowMs))?.(franchiseId) ?? null;
-  // Where everyone sits before the fill, so nobody else moves.
-  const before = assignSlots(base.map((p) => ({ id: p.id, positions: p.positions, parked: p.candidate ? "BN" : p.parked, ...p.hold })), slots, custom, budget).slotOf;
+  // Where everyone sits before the fill: the seats the lineup shows, so nobody else moves. RS-02: the candidates are not
+  // benched first, so a player without a game seated by automatic seating (a row straight off the draft or an add) never
+  // takes the seat a candidate shows; the candidates then float and keep, or get, the seats nobody else holds.
+  const before = assignSlots(people0.map((p) => ({ id: p.id, positions: p.positions, parked: p.parked, ...p.hold })), slots, custom, budget).slotOf;
+  const base = people0.map((p) => ({ ...p, candidate: (p.parked === "BN" || p.parked === "auto") && hasGame(p.id) && !locked.has(p.id) }));
   // The fill: candidates float, everyone else stays pinned.
   const after = assignSlots(base.map((p) => ({ id: p.id, positions: p.positions, parked: p.candidate ? "auto" : (before[p.id] ?? p.parked), ...p.hold })), slots, custom, budget).slotOf;
   const scoring = (slot: string | undefined) => isScoringSlot(slot ?? "", custom);
-  let seated = base.filter((p) => p.candidate && scoring(after[p.id])).map((p) => ({ playerId: p.id, name: byId.get(p.id)?.name ?? p.id, slot: String(after[p.id]) }));
+  const placed = base.filter((p) => p.candidate && scoring(after[p.id]));
   const final: Record<string, string> = { ...before };
-  for (const s of seated) final[s.playerId] = s.slot as SlotKey;
+  for (const p of placed) final[p.id] = after[p.id] as SlotKey;
+  // RS-06: the answer names only real changes. A candidate automatic seating already showed starting keeps (and now
+  // holds) his seat, but he is not newly started.
+  let seated = placed.filter((p) => !scoring(before[p.id])).map((p) => ({ playerId: p.id, name: byId.get(p.id)?.name ?? p.id, slot: String(after[p.id]) }));
+  let writes = placed.length;
   // Swap idle starters (auto-start): bench players with a game float first, idle starters after them, everyone
   // else stays pinned. The matching seats as many as it can, so an idle starter only loses a seat someone takes.
   const benched: { playerId: string; name: string }[] = [];
@@ -109,14 +120,14 @@ export async function startActivePlayers(db: HostedDb, league: HostedLeague, fra
       const floating = new Set([...idle, ...waiting].map((p) => p.id));
       const order = [...base.filter((p) => !floating.has(p.id)), ...waiting, ...idle];
       const swapped = assignSlots(order.map((p) => ({ id: p.id, positions: p.positions, parked: floating.has(p.id) ? "auto" : (final[p.id] ?? p.parked), ...p.hold })), slots, custom, budget).slotOf;
-      for (const p of waiting) if (scoring(swapped[p.id])) { final[p.id] = swapped[p.id]; seated = [...seated, { playerId: p.id, name: byId.get(p.id)?.name ?? p.id, slot: String(swapped[p.id]) }]; }
+      for (const p of waiting) if (scoring(swapped[p.id])) { final[p.id] = swapped[p.id]; writes++; seated = [...seated, { playerId: p.id, name: byId.get(p.id)?.name ?? p.id, slot: String(swapped[p.id]) }]; }
       for (const p of idle) {
         final[p.id] = swapped[p.id] ?? "BN";
         if (!scoring(final[p.id])) benched.push({ playerId: p.id, name: byId.get(p.id)?.name ?? p.id });
       }
     }
   }
-  if (seated.length === 0) return { date, seated: [] };
+  if (writes === 0) return { date, seated: [] };
   if (ahead) {
     await savePlannedSeat(db, league.id, franchiseId, date, final, nowMs);
   } else {

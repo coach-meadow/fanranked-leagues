@@ -426,8 +426,8 @@ export const TRADE_STATUS_LABELS: Record<TradeStatus, string> = {
   offered: "Open", accepted: "Under Review", executed: "Executed", declined: "Declined", countered: "Countered", withdrawn: "Withdrawn",
   expired: "Expired", vetoed: "Vetoed", reversed: "Reversed", closed: "Closed", taken: "Taken",
 };
-/** An accepted trade held only for the day boundary is not under review (TRADE-15): its chip says when it goes through. */
-export const tradeStatusLabel = (s: string, heldFor?: string | null) => (s === "accepted" && heldFor === "day" ? "Goes Through at Midnight" : (TRADE_STATUS_LABELS as Record<string, string>)[s] ?? s.charAt(0).toUpperCase() + s.slice(1));
+/** An accepted trade held only for the day boundary, or for a weekly league's next lineups, is not under review (TRADE-15): its chip says when it goes through. */
+export const tradeStatusLabel = (s: string, heldFor?: string | null) => (s === "accepted" && heldFor === "day" ? "Goes Through at Midnight" : s === "accepted" && heldFor === "week" ? "Goes Through Next Week" : (TRADE_STATUS_LABELS as Record<string, string>)[s] ?? s.charAt(0).toUpperCase() + s.slice(1));
 
 /**
  * May the trade sweep try a blocked trade again now (respec Must Fix 10)? A trade that could not go through

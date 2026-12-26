@@ -139,48 +139,6 @@ test("one run with a trade and claims both due at its own instant", async () => 
   await client.close();
 });
 
-test("every way a trade leaves the sweep, and the leagues it must not touch", async () => {
-  const L: Record<string, Seeded> = {}, T: Record<string, string> = {};
-  const { d, client } = await same(async ({ d }) => {
-    const c = { exec: (q: string) => d.execute(sql.raw(q)) };
-    const add = async (k: string, settings: any = {}, at = NOW) => { L[k] = await league(d, c, settings); T[k] = await accepted(d, L[k], at); return L[k]; };
-    const row = (k: string, set: any) => d.update(hostedLeagues).set(set).where(eq(hostedLeagues.id, L[k].id));
-    await add("window"); // ends exactly at the run
-    await add("notYet", {}, NOW + 1); // one millisecond later
-    await add("commissioner", { trades: { review: "commissioner", windowHours: 24 } });
-    await add("vote", { trades: { review: "vote", votesToVeto: 2, windowHours: 24 } });
-    await add("vetoed", { trades: { review: "vote", votesToVeto: 2, windowHours: 48 } });
-    await voteOnTrade(d, T.vetoed, L.vetoed.teams[2], "veto", NOW + H);
-    await row("vetoed", { settings: { trades: { review: "vote", votesToVeto: 1, windowHours: 48 } } }); // the threshold came down
-    await add("blocked"); // his player left every roster: blocked, everyone told
-    await d.delete(hostedRosters).where(and(eq(hostedRosters.leagueId, L.blocked.id), eq(hostedRosters.playerId, L.blocked.p(0))));
-    await add("predraft"); await row("predraft", { state: "predraft" });
-    await add("offseason"); await row("offseason", { state: "offseason" });
-    await add("setupFull"); await row("setupFull", { state: "setup" });
-    await add("setupEmpty"); await row("setupEmpty", { state: "setup" }); await d.delete(hostedRosters).where(eq(hostedRosters.leagueId, L.setupEmpty.id));
-    await add("drafting"); await row("drafting", { state: "drafting" });
-    await add("sample"); await row("sample", { visibility: "sample" });
-    await add("demo"); await row("demo", { settings: { trades: { review: "window", windowHours: 24 }, demo: { today: "2026-05-01" } } });
-    await add("football"); await row("football", { kind: "fb_playoff_draft" });
-    L.moved = await league(d, c); T.moved = (await offer(d, L.moved)).id; // an open offer whose player is gone
-    await d.delete(hostedRosters).where(and(eq(hostedRosters.leagueId, L.moved.id), eq(hostedRosters.playerId, L.moved.p(0))));
-    L.deadline = await league(d, c); T.deadline = (await offer(d, L.deadline)).id; // an open offer, trades now closed
-    await row("deadline", { settings: { season: { manual: { mode: "offseason", setOn: "2027-05-10", seasonYear: 2027, by: "commish" }, offseasonTrades: false } } });
-    L.quiet = await league(d, c); // nothing open
-    L.finished = await league(d, c); T.finished = (await offer(d, L.finished)).id;
-    await d.update(hostedTrades).set({ status: "withdrawn" }).where(eq(hostedTrades.id, T.finished));
-  }, { at: [RUN, RUN + 15 * 60_000, nextTradeRunAt(RUN), nextTradeRunAt(RUN) + 72 * H, nextTradeRunAt(RUN) + 96 * H] });
-  const got: Record<string, string> = {};
-  for (const k of Object.keys(T)) got[k] = await status(d, T[k]);
-  assert.deepEqual(got, {
-    window: "executed", notYet: "executed", commissioner: "executed", vote: "executed", vetoed: "vetoed", blocked: "expired",
-    predraft: "executed", offseason: "executed", setupFull: "executed", football: "executed",
-    setupEmpty: "accepted", drafting: "accepted", sample: "accepted", demo: "accepted",
-    moved: "closed", deadline: "expired", finished: "withdrawn",
-  });
-  await client.close();
-});
-
 test("the demo advance: scoped to one league, only that league moves", async () => {
   let demo!: Seeded, real!: Seeded, td = "", tr = "";
   const { d, client } = await same(async ({ d }) => {

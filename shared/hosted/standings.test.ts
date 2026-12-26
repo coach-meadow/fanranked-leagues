@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { h2hModeOfHostLabel, resolveDivisions, validateDivisions, resolveTiebreakers, validateTiebreakers, tiebreakerList, rankStandings, seedOrder, divisionStandings, divisionStandingsNote, playoffsUnderWay, finishOrder, byeCount, PLAYOFF_TEAM_OPTIONS, playoffTeamChoices, playoffTeamsLabel, validateCustomMatchups, divisionPairings, h2hModeOf, DEFAULT_TIEBREAKERS, tiebreakerChoices, withTiebreaker, tiebreakersToSave, tiebreakerLabel, tiebreakerOrder, tiebreakerHint, tidyDivisions, DEFAULT_DIVISION_NAMES, h2hStandingsApply, tiebreakersInPlay, tiebreakersShown, type StandingRow } from "./standings";
+import { h2hModeOfHostLabel, resolveDivisions, validateDivisions, resolveTiebreakers, validateTiebreakers, tiebreakerList, rankStandings, seedOrder, divisionStandings, divisionStandingsNote, playoffsUnderWay, finishOrder, byeCount, PLAYOFF_TEAM_OPTIONS, playoffTeamChoices, playoffTeamsLabel, validateCustomMatchups, divisionPairings, h2hModeOf, DEFAULT_TIEBREAKERS, tiebreakerChoices, withTiebreaker, tiebreakersToSave, tiebreakerLabel, tiebreakerOrder, tiebreakerHint, tidyDivisions, DEFAULT_DIVISION_NAMES, h2hStandingsApply, tiebreakersInPlay, tiebreakersShown, playoffTieSentence, type StandingRow } from "./standings";
 import { defaultPlayoffs } from "./setup";
 
 const row = (id: string, w: number, l: number, extra: Partial<StandingRow> = {}): StandingRow => ({ franchiseId: id, w, l, t: 0, pct: w / (w + l), pointsFor: 0, catWins: 0, divW: 0, divL: 0, divT: 0, division: null, ...extra });
@@ -285,4 +285,13 @@ test("the week editor's words: how pairings work, and why a week stays as it is"
   assert.equal(weekEditorNote("Period", 3), "Pick the two teams in each matchup. Each team plays up to 3 a period.");
   assert.equal(scheduleLockedLine("Week", false), "A week that has been scored cannot change.");
   assert.equal(scheduleLockedLine("Period", true), "A playoff period is set by the bracket, so it cannot change here.");
+});
+
+test("playoffTieSentence says the league's Playoff Tie-Breakers before the higher seed", () => {
+  assert.equal(playoffTieSentence([], "h2h_points"), "Ties advance the higher seed.");
+  assert.equal(playoffTieSentence(["highest_seed"], "h2h_points"), "Ties advance the higher seed.");
+  assert.equal(playoffTieSentence(["points_for", "h2h"], "h2h_points"), "Ties go to points scored, then head-to-head results, then the higher seed.");
+  assert.equal(playoffTieSentence(["points_for"], "h2h_categories"), "Ties go to category wins, then the higher seed.");
+  // Highest Seed always separates two seeds: nothing after it is read.
+  assert.equal(playoffTieSentence(["draft_position", "highest_seed", "points_for"], "h2h_points"), "Ties go to reverse draft position, then the higher seed.");
 });

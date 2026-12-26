@@ -6,7 +6,7 @@ import { Router } from "express";
 import { and, eq } from "drizzle-orm";
 import { hostedTrades } from "@shared/schema";
 import {
-  tradeVisibleTo, commissionerMayEdit, commissionerMayResolve, commissionerMayVeto, commissionerMayWithdraw,
+  tradeVisibleTo, tradeThreadFor, commissionerMayEdit, commissionerMayResolve, commissionerMayVeto, commissionerMayWithdraw,
   flagForCommissionerOffered, viewerIsParty, shopToManyOn, SHOP_TO_MANY_OFF, commentsAsTeam, tradeFlowStatus,
   proposedByOf,
 } from "@shared/hosted/trades";
@@ -182,6 +182,8 @@ router.get("/api/hosted/leagues/:id/trades", isAuthenticated, leagueAction("memb
     const expired = offerExpired(t, nowMs);
     return {
       ...t,
+      // Comments stay with the trade's teams and the commissioner once it is public (tradeThreadFor).
+      payload: { ...((t.payload as any) ?? {}), thread: tradeThreadFor((t.payload as any)?.thread ?? [], t, viewer) },
       // Past its deadline but not yet swept: show it as expired, with no Accept, Counter or Reject.
       expired,
       // Respec: one state per chip (shared/hosted/trades.ts tradeFlowStatus), for the viewer's acting team.

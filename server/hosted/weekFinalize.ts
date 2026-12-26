@@ -13,7 +13,7 @@
  * what is due" calls it for one.
  */
 import { asc, eq, inArray } from "drizzle-orm";
-import { clockNow } from "../lib/clock";
+import { asOfClockMs, clockNow } from "../lib/clock";
 import { inSeasonLive } from "./leagueScope";
 import { hostedLeagues, hostedLeagueAudit } from "../../shared/models/hostedLeagues";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
@@ -23,7 +23,7 @@ import { matchupColumns, matchupScope, scoreWeek, rescoreWeek, resetDayTotalsCac
 import { captureWeekRules } from "../../shared/hosted/weekRules";
 import { startPlayoffs, advancePlayoffs } from "./playoffEngine";
 import { gamesBetween, isFinalStatus, isVoidStatus, type ScheduleGame } from "./fun/daySchedule";
-import { etDate } from "./scoring/statSync";
+import { boxScoreSyncTimes, etDate } from "./scoring/statSync";
 import { resolveCalendar } from "../../shared/hosted/calendar";
 import { hostedDaySchedule } from "../../shared/models/hostedFun";
 import { hostedScoringEvents } from "../../shared/models/hostedScoring";
@@ -33,7 +33,7 @@ import { postSystemMessage } from "./fun/onboarding";
 import { afterPlayoffStep, notifyWeekUnscored, WEEK_UNSCORED_AFTER_DAYS } from "./notifyEvents";
 import { seasonOver } from "../../shared/hosted/seasonOver";
 import { closeSeason } from "./fun/commish";
-import { finalStandingsRows } from "./rollover";
+import { closeLeaders, finalStandingsRows } from "./rollover";
 import { runGuillotine } from "./guillotineEngine";
 import { guillotineOn } from "../../shared/hosted/guillotine";
 import { recapLeague } from "./fun/weeklyRecap";
@@ -70,11 +70,32 @@ const weekLabel = (rows: MatchupRow[]) => {
   return round ? `Playoff round ${round}` : `Week ${rows[0]?.week}`;
 };
 
-/** Every game in the window is final or void; a window with no mirrored games counts once it is two days old. */
+/**
+ * Every game in the window is final or void, and every final game's box score was read after it went final (TM-04); a
+ * window with no mirrored games counts once it is two days old.
+ */
 async function weekReady(db: HostedDb, games: NonNullable<FinalizeOpts["gamesFor"]>, startsOn: string, endsOn: string, nowMs: number): Promise<boolean> {
   const list = await games(db, startsOn, endsOn);
   if (list.length === 0) return endsOn < etDate(nowMs, -1);
-  return list.every((g) => isFinalStatus(g.status) || isVoidStatus(g.status));
+  if (!list.every((g) => isFinalStatus(g.status) || isVoidStatus(g.status))) return false;
+  // A demo league's clock reads a season already in the ledger; its mirror and sync times are today's, not the clock's.
+  if (asOfClockMs() != null) return true;
+  const checked = list.filter((g) => isFinalStatus(g.status) && g.updatedAt != null);
+  return boxScoresReadAfterFinal(checked, await boxScoreSyncTimes(db, checked.map((g) => String(g.gameDate).slice(0, 10))));
+}
+
+/**
+ * TM-04: the stat sync started a run over each final game's date after the schedule mirror saw the game final (the
+ * mirror row's updatedAt, which moves only on a change), so the box score it read holds the final plays. The in-game
+ * sync stops once the mirror says Final, so a late last game could otherwise be scored a few plays short, and a final
+ * week is never re-scored. A void game has no box score, and a game with no mirror time is not held.
+ */
+export function boxScoresReadAfterFinal(games: readonly Pick<ScheduleGame, "gameDate" | "status" | "updatedAt">[], syncedAt: ReadonlyMap<string, number>): boolean {
+  return games.every((g) => {
+    if (!isFinalStatus(g.status) || g.updatedAt == null) return true;
+    const at = syncedAt.get(String(g.gameDate).slice(0, 10));
+    return at != null && at > new Date(g.updatedAt).getTime();
+  });
 }
 
 /** What keeps a week from scoring, in one sentence for the commissioner (WP10 10.2). */
@@ -260,8 +281,14 @@ export async function finalizeDueWeeks(db: HostedDb, opts: FinalizeOpts = {}): P
       await closeAtSeasonEnd(db, league, games, today, nowMs, report);
       continue;
     }
+    const teams = Number((league.settings as any)?.playoffs?.teams ?? 0);
     let rows = await loadMatchups(db, league);
-    if (rows.length === 0) continue;
+    if (rows.length === 0) {
+      // A head-to-head league with no schedule and no playoffs has no week or bracket to end on either: it closes at
+      // Season Ends on its standings (SP4), or it would stay in season forever.
+      if (!(teams > 0) && league.kind === "dynasty" && league.state === "in_season") await closeAtSeasonEnd(db, league, games, today, nowMs, report);
+      continue;
+    }
     report.leagues++;
 
     for (const [week, ms] of byWeek(rows)) {
@@ -290,7 +317,6 @@ export async function finalizeDueWeeks(db: HostedDb, opts: FinalizeOpts = {}): P
     }
 
     // Playoffs: start on the calendar date once the regular season is final; advance when a round is final.
-    const teams = Number((league.settings as any)?.playoffs?.teams ?? 0);
     rows = await loadMatchups(db, league);
     if (!(teams > 0)) {
       // SP4: a head-to-head league with no playoffs has no bracket to end on. Its final standings decide the champion, so it
@@ -353,7 +379,7 @@ async function closeAtSeasonEnd(db: HostedDb, league: any, games: NonNullable<Fi
   if (!(await weekReady(db, games, cal.seasonEnd, cal.seasonEnd, nowMs))) { report.skipped.push({ leagueId: league.id, week: 0, why: "season end: games not final" }); return; }
   if (opts.recap) await recapBeforeClose(db, league, nowMs);
   try {
-    await closeSeason(db, league, "system", await finalStandingsRows(db, league), { reason: over.reason, nowMs });
+    await closeSeason(db, league, "system", await finalStandingsRows(db, league), { reason: over.reason, nowMs, leaders: await closeLeaders(db, league) });
     report.closed.push(league.id);
   } catch (e: any) {
     report.skipped.push({ leagueId: league.id, week: 0, why: `season close: ${e?.code ?? e?.message ?? e}` });
@@ -381,7 +407,7 @@ async function closeCrowned(db: HostedDb, leagueId: string, report: FinalizeRepo
   // SP8: the final's recap goes out before the league leaves the season, or the recap sweep (in-season leagues only) never sends it.
   await recapBeforeClose(db, league, nowMs);
   try {
-    await closeSeason(db, league, "system", await finalStandingsRows(db, league), { reason: "The playoffs are over.", nowMs });
+    await closeSeason(db, league, "system", await finalStandingsRows(db, league), { reason: "The playoffs are over.", nowMs, leaders: await closeLeaders(db, league) });
     report.closed.push(leagueId);
     return true;
   } catch (e: any) {

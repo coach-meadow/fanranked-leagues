@@ -261,6 +261,34 @@ test("validateDraftConfig: options are checked against the rest of the config", 
   assert.ok(validateDraftConfig({ ...base, mode: "live", pickClockSeconds: 90, options: { pauseDays: [6] } }).some((e) => e.includes("days off")));
 });
 
+test("validateDraftConfig: a slow clock that could outlast the deadline walk is refused (DR-03)", () => {
+  const base = { teamCount: 12, rounds: 23, mode: "slow" as const };
+  const refused = validateDraftConfig({ ...base, pickClockSeconds: 48 * 3600, pauseStartMinutes: 0, pauseEndMinutes: 19 * 60, options: { pauseDays: [0, 1, 2, 3, 4, 5] } });
+  assert.ok(refused.some((e) => e.includes("too long for the overnight pause")), refused.join("; "));
+  // A round clock counts too.
+  assert.ok(validateDraftConfig({ ...base, pickClockSeconds: 3600, pauseStartMinutes: null, pauseEndMinutes: null, options: { roundClocks: [{ throughRound: 2, seconds: 48 * 3600 }], pauseDays: [0, 1, 2, 3, 4, 5] } }).some((e) => e.includes("too long")));
+  // Ordinary slow drafts still pass.
+  assert.deepEqual(validateDraftConfig({ ...base, pickClockSeconds: 48 * 3600, pauseStartMinutes: 0, pauseEndMinutes: 19 * 60, options: {} }), []);
+  assert.deepEqual(validateDraftConfig({ ...base, pickClockSeconds: 12 * 3600, pauseStartMinutes: 23 * 60, pauseEndMinutes: 8 * 60, options: { pauseDays: [0, 6] } }), []);
+});
+
+test("clock fit: every accepted long clock burns its whole time inside the walk (DR-03)", () => {
+  const tz = "America/New_York";
+  const cases = [
+    { secs: 48 * 3600, ps: 0, pe: 19 * 60, days: [] as number[] },
+    { secs: 48 * 3600, ps: null, pe: null, days: [1, 2, 3, 4, 5] },
+    { secs: 24 * 3600, ps: 22 * 60, pe: 9 * 60, days: [0, 3, 6] },
+  ];
+  for (const c of cases) {
+    assert.deepEqual(validateDraftConfig({ teamCount: 12, rounds: 23, mode: "slow", pickClockSeconds: c.secs, pauseStartMinutes: c.ps, pauseEndMinutes: c.pe, options: c.days.length ? { pauseDays: c.days } : {} }), [], JSON.stringify(c));
+    for (let d = 0; d < 7; d++) {
+      const start = Date.UTC(2026, 6, 12 + d, 4, 1); // just past midnight Eastern, each weekday
+      const deadline = computePickDeadline(start, c.secs, c.ps, c.pe, tz, c.days);
+      assert.equal(remainingClockSeconds(start, deadline, c.ps, c.pe, tz, c.days), c.secs, `${JSON.stringify(c)} from day ${d}`);
+    }
+  }
+});
+
 test("normalizeDraftOptions: keeps only the known keys and drops empty lists", () => {
   assert.deepEqual(normalizeDraftOptions({ order: "linear", roundClocks: [], pauseDays: ["6", 6, 9], instantPick: { x: true }, junk: 1 }), { order: "linear", pauseDays: [6] });
   assert.deepEqual(normalizeDraftOptions({ order: "snake" }), {});

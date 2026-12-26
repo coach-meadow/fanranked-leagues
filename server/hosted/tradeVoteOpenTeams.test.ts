@@ -63,3 +63,20 @@ test("with only the two trading managers in the league nobody can vote, so the t
   assert.deepEqual(await processTradeWindows(db, league.id, NOW + 25 * 3_600_000), { executed: 0, vetoed: 0 });
   assert.deepEqual(await settleTrades(db, league.id, NOW + 25 * 3_600_000), { executed: 1, vetoed: 0 });
 });
+
+test("a co-manager of a team in the deal is no voter, even from a team of their own outside it", async () => {
+  const { db } = await createTestDb({ coManagers: true });
+  resetSchemaProbe();
+  const { hostedTeamManagers } = await import("../../shared/models/hostedTeamManagers");
+  // Four managed teams, Votes to Veto 4: u3 owns T3 and helps run T1, so only u4 may vote on a T1-T2 deal.
+  const { league, franchises } = await seed(db, 4);
+  const [fA, fB, fC, fD] = franchises;
+  await db.insert(hostedTeamManagers).values({ leagueId: league.id, franchiseId: fA.id, userId: "u3", addedBy: "u1" });
+  for (const [f, p] of [[fA, "p-1"], [fB, "p-2"]] as const) await addPlayer(db, league.id, f.id, p, { season: SEASON });
+  const assets = pair(fA, "p-1", fB, "p-2");
+  assert.equal(await vetoesNeededFor(db, league, assets), 1, "one person can vote, so one veto blocks it");
+  const t = await proposeTrade(db, { leagueId: league.id, proposerFranchiseId: fA.id, assets });
+  await acceptTrade(db, t.id, fB.id, NOW);
+  await assert.rejects(voteOnTrade(db, t.id, fC.id, "veto", NOW + 3_600_000, league.id, "u3"), /run a team in this trade/);
+  assert.equal((await voteOnTrade(db, t.id, fD.id, "veto", NOW + 2 * 3_600_000, league.id, "u4")).status, "vetoed");
+});

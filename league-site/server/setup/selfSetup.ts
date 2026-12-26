@@ -20,13 +20,29 @@ export async function setItselfUp(hooks: Pick<SetupHooks, "build" | "isBuilt" | 
   if (!name || !code || siteOwned()) return;
   try {
     if (!hooks.isBuilt()) await hooks.build();
-    if (!siteSettings().choices.steps) await saveSiteSettings({ name, choices: { steps: { name: true, values: true, notices: true } } });
+    await takeKey();
     if ((await readPlayerLoad()).status === "never") hooks.loadPlayers();
   } catch (e) {
     // The setup page has the same button, and says there what is wrong.
     reportError(e, { msg: "the site could not set itself up" });
   }
   void tell(siteTicket(code));
+}
+
+/**
+ * Builds the database, then takes what the site key chose. The setup page's and an agent's Build press go through here,
+ * so a first boot that could not build leaves nothing undone once the owner builds by hand.
+ */
+export async function buildAndTakeKey(build: () => Promise<void>): Promise<void> {
+  await build();
+  await takeKey().catch((e) => reportError(e, { msg: "the site could not take its key's name" }));
+}
+
+/** The key's name and the free choice for each step, once, on a site with no owner and no step chosen yet. */
+async function takeKey(): Promise<void> {
+  const name = process.env.NEW_SITE_NAME;
+  if (!name || !process.env.SETUP_CODE || siteOwned() || siteSettings().choices.steps) return;
+  await saveSiteSettings({ name, choices: { steps: { name: true, values: true, notices: true } } });
 }
 
 /** Its address and a ticket only that page can match, never the code. Said again until it has an owner, in case nobody was listening. */

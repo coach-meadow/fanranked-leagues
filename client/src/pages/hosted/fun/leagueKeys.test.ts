@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isLeagueKey, leagueKeyPrefixes, registerLeagueAlias } from "./leagueKeys";
+import { invalidateLeagueMeta, isLeagueKey, isLeagueMetaKey, leagueKeyPrefixes, registerLeagueAlias, updateLeagueMeta } from "./leagueKeys";
 
 const UUID = "b7c09a1b-9e38-4647-9da9-ecf7ec11dd73";
 
@@ -29,4 +29,20 @@ test("aliases equal to the id or empty are ignored", () => {
   registerLeagueAlias("x", "");
   registerLeagueAlias("x", null);
   assert.deepEqual(leagueKeyPrefixes("x"), ["/api/hosted/leagues/x"]);
+});
+
+test("the league page's read is found under the number the page fetched it by, not just the internal id", async () => {
+  const { QueryClient } = await import("@tanstack/react-query");
+  const id = "c1d2e3f4-0000-4000-8000-000000000001";
+  registerLeagueAlias(id, 2600123);
+  const qc = new QueryClient();
+  qc.setQueryData(["/api/hosted/leagues/2600123/fun"], { teamRail: null });
+  qc.setQueryData([`/api/hosted/leagues/${id}/fun/roster`], { rows: [] });
+  assert.equal(isLeagueMetaKey("/api/hosted/leagues/2600123/fun", id), true);
+  assert.equal(isLeagueMetaKey(`/api/hosted/leagues/${id}/fun/roster`, id), false);
+  updateLeagueMeta<{ teamRail: unknown }>(qc, id, (old) => (old ? { ...old, teamRail: { hidden: ["news"] } } : old));
+  assert.deepEqual(qc.getQueryData(["/api/hosted/leagues/2600123/fun"]), { teamRail: { hidden: ["news"] } });
+  await invalidateLeagueMeta(qc, id);
+  assert.equal(qc.getQueryState(["/api/hosted/leagues/2600123/fun"])?.isInvalidated, true);
+  assert.equal(qc.getQueryState([`/api/hosted/leagues/${id}/fun/roster`])?.isInvalidated, false);
 });

@@ -7,7 +7,7 @@ import { hostedWaiverClaims, hostedTrades, type TradeAsset } from "../../shared/
 import { hostedLeagues, hostedDraftPicks, hostedFranchises } from "../../shared/models/hostedLeagues";
 import { offerExpired } from "@shared/hosted/transactions";
 import { FREE_AGENT_NOTE, CLAIM_CANCELLED, WON_NOTE } from "@shared/hosted/waivers";
-import { tradeWindowOpen } from "@shared/hosted/trades";
+import { tradeWindowOpen, tradeClosureKey } from "@shared/hosted/trades";
 import { tradeClosedMessage } from "@shared/hosted/leagueGuards";
 import { tradesClosedMessage } from "@shared/hosted/seasonMode";
 import { resolveCopies } from "@shared/hosted/playerPool";
@@ -227,12 +227,16 @@ export async function closeOffersPastDeadline(db: HostedDb, leagueId: string, no
   const seasonClosed = !!season && !season.tradesOpen;
   if (w.open && !seasonClosed) return { closed: 0 };
   const why = w.open ? tradesClosedMessage(season) : tradeClosedMessage(w, w.reopens);
+  // A For Other Teams offer the commissioner sent during this same closure waits for trades to reopen, as they were told.
+  const closure = tradeClosureKey(w, seasonClosed);
   const open = (await db.select().from(hostedTrades).where(and(eq(hostedTrades.leagueId, leagueId), eq(hostedTrades.status, "offered")))) as TradeRow[];
   let closed = 0;
+  const sentThisClosure = (t: TradeRow) => !!closure && (t.payload as { sentWhileClosed?: unknown } | null)?.sentWhileClosed === closure;
   for (const trade of open) {
+    if (sentThisClosure(trade)) continue;
     await db.transaction(async (tx: HostedDb) => {
       const [fresh] = (await tx.select().from(hostedTrades).where(eq(hostedTrades.id, trade.id)).for("update")) as TradeRow[];
-      if (!fresh || fresh.status !== "offered") return;
+      if (!fresh || fresh.status !== "offered" || sentThisClosure(fresh)) return;
       await tx.update(hostedTrades).set({ status: "expired", updatedAt: new Date(nowMs), payload: { ...fresh.payload, closedBy: w.open ? "trades_closed" : "trade_deadline" } }).where(eq(hostedTrades.id, trade.id));
       await transitionByRef(tx, "tradeId", trade.id, "expired", { review: { reason: w.open ? "trades closed for the offseason" : "trade deadline passed" } }, nowMs);
       for (const f of involvedFranchises(fresh.payload.assets)) await notifyFranchise(tx, fresh.leagueId, f, "trade_expired", { tradeId: trade.id, reason: w.open ? "trades_closed" : "deadline" }, nowMs);

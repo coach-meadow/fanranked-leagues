@@ -8,7 +8,7 @@ import { hostedRosters } from "../../shared/models/hostedRosters";
 import { hostedLeagues, hostedDraftPicks, hostedFranchises, type HostedLeague } from "../../shared/models/hostedLeagues";
 import { resolveReviewPolicy, vetoesNeeded } from "@shared/hosted/transactions";
 import { waiverBidsFromCapRoom, NO_WAIVER_BUDGET, capLoansOn, retainedOn } from "@shared/hosted/keeperSalaryCap";
-import { tradeWindowOpen, pickHorizonProblem, tradeMoneyShort, sharedDealAsset, type TradeBlocker, tradeAddsShort } from "@shared/hosted/trades";
+import { tradeWindowOpen, tradeClosureKey, pickHorizonProblem, tradeMoneyShort, sharedDealAsset, type TradeBlocker, tradeAddsShort } from "@shared/hosted/trades";
 import { tradeClosedMessage, teamLockOf, teamLockMessage, teamMoveOff, teamMoveOffMessage } from "@shared/hosted/leagueGuards";
 import { hostedCapConfig, buildCapSheet } from "@shared/hosted/contracts";
 import { tradesClosedMessage } from "@shared/hosted/seasonMode";
@@ -46,6 +46,7 @@ import { assertDroppable } from "./moveGates";
 import { faabBySeasonOn, faabRemainingTx } from "./faab";
 import { teamNames } from "./moveNotices";
 import { tradeAddsOn } from "@shared/hosted/tradedAdds";
+import { teamManagerIds } from "@shared/hosted/coManagers";
 
 /**
  * Is every player and pick still where the deal expects it (trade engine hardening, Oct 11 2026)? Returns the first
@@ -308,11 +309,16 @@ export async function assertTradeWindow(tx: HostedDb, leagueId: string, nowMs: n
 
 /** Why trading is closed today (the calendar, or Off-Season Mode), or null when it is open. */
 export async function tradeWindowProblem(tx: HostedDb, leagueId: string, nowMs: number): Promise<string | null> {
+  return (await tradeClosure(tx, leagueId, nowMs))?.message ?? null;
+}
+
+/** Trading's closure today: why, and which closure it is (tradeClosureKey), or null when trades are open. */
+export async function tradeClosure(tx: HostedDb, leagueId: string, nowMs: number): Promise<{ message: string; key: string } | null> {
   const league = await leagueById(tx, leagueId);
   const w = tradeWindowOpen(savedCalendarOf(league?.settings), league?.seasonYear ?? new Date(nowMs).getUTCFullYear(), league?.mode === "postseason" ? "postseason" : "season", etDate(nowMs), league?.settings as WindowSettings);
-  if (!w.open) return tradeClosedMessage(w, w.reopens);
+  if (!w.open) return { message: tradeClosedMessage(w, w.reopens), key: tradeClosureKey(w, false)! };
   // Off-Season Mode: trades stay open unless the commissioner closed them.
-  if (league) { const season = await seasonModeFor(tx, league, nowMs); if (season && !season.tradesOpen) return tradesClosedMessage(season); }
+  if (league) { const season = await seasonModeFor(tx, league, nowMs); if (season && !season.tradesOpen) return { message: tradesClosedMessage(season), key: tradeClosureKey(w, true)! }; }
   return null;
 }
 
@@ -494,9 +500,10 @@ export async function inAnotherTradeProblem(tx: HostedDb, leagueId: string, trad
  * teams claimed, Votes to Veto 6) from ever reaching the vetoes a trade needed, so no trade could be stopped.
  */
 export async function eligibleVoterCount(tx: HostedDb, leagueId: string, involved: string[]): Promise<number> {
-  const all: { id: string; userId: string | null }[] = await tx.select({ id: hostedFranchises.id, userId: hostedFranchises.userId }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, leagueId));
+  const all: TeamRow[] = await attachCoManagers(tx, await tx.select({ id: hostedFranchises.id, userId: hostedFranchises.userId }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, leagueId)), [leagueId]);
   // Multiple teams per manager: one vote per person, and nobody who runs a team in the deal votes.
-  const inDeal = new Set(all.filter((f) => involved.includes(f.id) && f.userId).map((f) => f.userId));
+  // Co-managers count as voteOnTrade counts them: someone who helps run a team in the deal casts no vote.
+  const inDeal = new Set(all.filter((f) => involved.includes(f.id)).flatMap((f) => teamManagerIds(f)));
   const people = new Set<string>();
   for (const f of all) {
     if (involved.includes(f.id) || !f.userId) continue;

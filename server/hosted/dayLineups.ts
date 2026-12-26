@@ -891,17 +891,23 @@ export async function applyPlannedSeat(db: HostedDb, league: DayLeague, franchis
   const elig = touchesReserve ? await eligiblePositionsFor(db, league, rows.map((r) => r.playerId)).catch(() => new Map<string, string[]>()) : new Map<string, string[]>();
   const slots = gameFor(league).rosterSlots, custom = customSlotsFor(league);
   const now = rows.map((r) => ({ ...r }));
-  for (const r of rows) {
+  const storedOf = (slot: string) => (dyn ? fromFunSlot(slot) : slot);
+  // Lock Players in Minors Slots: a plan saved before he was parked never moves him out.
+  const planMoves = (r: { playerId: string }) => { const slot = plan[r.playerId]; return !!slot && !locked.has(r.playerId) && !(minorsHeld.has(r.playerId) && !isMinorsSlot(storedOf(slot))); };
+  // RS-04: a planned swap (one player into a reserve spot, the one holding it back to the active roster, as the lineup
+  // move saves it) lands whole. The moves into reserve spots go first, each counting the spot a planned leaver gives up,
+  // so the leaver's return then finds the active spot the other one left.
+  const leavers = new Set(rows.filter((r) => planMoves(r) && isReserveSlot(r.slot) && !reserveFamily(storedOf(plan[r.playerId])).includes(String(r.slot ?? ""))).map((r) => r.playerId));
+  const order = [...rows].sort((a, b) => Number(!intoReserve(a, plan[a.playerId] ?? "")) - Number(!intoReserve(b, plan[b.playerId] ?? "")));
+  for (const r of order) {
+    if (!planMoves(r)) continue;
     const slot = plan[r.playerId];
-    if (!slot || locked.has(r.playerId)) continue;
-    const stored = dyn ? fromFunSlot(slot) : slot;
-    // Lock Players in Minors Slots: a plan saved before he was parked never moves him out.
-    if (minorsHeld.has(r.playerId) && !isMinorsSlot(stored)) continue;
+    const stored = storedOf(slot);
     if (stored !== r.slot) {
       if (intoReserve(r, slot)) {
         const s = status.get(r.playerId);
         const p = { id: r.playerId, positions: elig.get(r.playerId) ?? [], onIl: !!s?.ilOk, onIl60: !!s?.il60Ok, prospect: !!s?.minorsOk, notActive: !!s?.notActive, taxiOk: !!s?.taxiOk };
-        if (!s || reserveRoomProblem(slot, capacityOf(slots, slot, custom), now, r.playerId) || ineligibleReason(p, slot, custom)) continue;
+        if (!s || reserveRoomProblem(slot, capacityOf(slots, slot, custom), now.filter((x) => !leavers.has(x.playerId)), r.playerId) || ineligibleReason(p, slot, custom)) continue;
       } else if (isReserveSlot(r.slot) && !isReserveSlot(stored)) {
         const { activationRoomProblem } = await import("./fun/dynastyMoves");
         if (await activationRoomProblem(db, league, franchiseId, nowMs, r.playerId)) continue;

@@ -371,6 +371,30 @@ test("daily, a fixed lock time: the move, the spot, a drop and the park say the 
   assert.equal(await parkLockRefusal(d, league, "yankee", now), "Today's lock time has passed (1:00 PM ET). Roster moves reopen tomorrow.");
 });
 
+test("RS-07: a fixed lock time later than a player's game locks him at his first pitch, and the words say his game started", async () => {
+  const { d, league, A } = await seed({ cadence: "daily", lock: "19:30" });
+  const rules = resolveRules(league.settings.rules);
+  // Monday 2:00 PM ET: the Red Sox's 1:05 PM game is under way, the 7:30 PM lock and the Dodger's 7:10 PM game are ahead.
+  const now = T("2026-09-21T18:00:00Z");
+  assert.deepEqual(sorted(await lockedPlayerIds(d, IDS, now, rules)), ["redsox"]);
+  const m = await loadMembership(d, league.id, "u-a");
+  const move = await runWithClock(now, () => rosterSlotMove(d, m, { playerId: "redsox", slot: "BN" }, { actor: "u-a" }));
+  assert.deepEqual([move.status, move.body.error], [409, "Red Sox's game has started. Lineup changes reopen tomorrow."]);
+  const drop = await checkDynastyMove(d, league, A.id, { drop: "redsox", nowMs: now }, { names: async () => ({ redsox: "Red Sox" }) });
+  assert.equal(drop.problem, "Red Sox's game has started. Drop him effective tomorrow, or wait for tomorrow.");
+  assert.equal(await parkLockRefusal(d, league, "redsox", now), "That player's game has started. Roster moves reopen tomorrow.");
+  const open = await runWithClock(now, () => rosterSlotMove(d, m, { playerId: "yankee", slot: "1B" }, { actor: "u-a" }));
+  assert.equal(open.status, 200, "a player whose game has not started still moves before the lock time");
+  // His row's lock: the Dodger's 7:10 PM game comes before the 7:30 PM lock.
+  const wl = await weekLock(d, league, T("2026-09-21T12:00:00Z"));
+  const dodgerGames = GAMES.filter((g) => g.gameDate === "2026-09-21" && (g.homeTeamId === 119 || g.awayTeamId === 119));
+  assert.equal(playerUpcomingLockAt(league, wl, "2026-09-21", T("2026-09-21T12:00:00Z"), dodgerGames), T("2026-09-21T23:10:00Z"));
+  // 7:30 PM ET: the lock time has passed, so everyone is locked and the words say so.
+  const late = T("2026-09-21T23:31:00Z");
+  assert.deepEqual(sorted(await lockedPlayerIds(d, IDS, late, rules)), sorted(new Set(IDS)));
+  assert.equal(await parkLockRefusal(d, league, "yankee", late), "Today's lock time has passed (7:30 PM ET). Roster moves reopen tomorrow.");
+});
+
 // ── Daily Lineup Changes: weekly moves, a lineup set by the day ─────────────────────────────────────────────────────
 
 const WEEKLY_DAILY_CHANGES = { cadence: "weekly", lock: "first_pitch", dailyChanges: true };

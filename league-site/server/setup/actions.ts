@@ -7,7 +7,7 @@ import { players } from "../../../shared/schema";
 import { isSiteColor, SITE_NAME_MAX, DEFAULT_SITE_NAME, type PlayerLoadView, type SiteDiscordSaved, type SiteEmailSaved, type SiteFacts } from "../../../shared/hosted/siteSetup";
 import { db } from "../../../server/db";
 import { isLoading, readPlayerLoad } from "../../../server/players/loadProgress";
-import { AccountError, createAccount, type NewAccount } from "../accounts/accounts";
+import { AccountError, ownerAccount, type NewAccount } from "../accounts/accounts";
 import { saveSiteSettings, siteFacts, siteSettings, type SiteChoices } from "../settings";
 import { siteOwned } from "./access";
 import { readDiscordKeys, readEmailKeys, tryDiscordKeys, tryEmailKeys } from "./noticeKeys";
@@ -27,7 +27,7 @@ export async function whileUnowned<T>(work: () => Promise<T>): Promise<T> {
 /** Makes the owner's account and answers its id. `agent`: the AI agent making it, which may then finish the setup. */
 export const makeOwner = (account: NewAccount, isBuilt: () => boolean, agent: SiteChoices["agent"] = null): Promise<string> => whileUnowned(async () => {
   if (!isBuilt()) throw new AccountError("Build the database first.", 409);
-  const id = await createAccount(account);
+  const id = await ownerAccount(account);
   await saveSiteSettings({ adminEmails: [account.email], choices: { agent } });
   await ensureBrowserAlerts();
   return id;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyAssetWord, pickSeasonList, rolloverPickSeasons, lastTradeablePickSeason, tradeablePicks, dealSizeProblem, validateAssetShape, MAX_TRADE_ASSETS, TOO_MANY_ASSETS, commissionerMayWithdraw, flagForCommissionerOffered } from "./trades";
+import { moneyAssetWord, pickSeasonList, rolloverPickSeasons, lastTradeablePickSeason, tradeablePicks, dealSizeProblem, validateAssetShape, MAX_TRADE_ASSETS, TOO_MANY_ASSETS, commissionerMayWithdraw, flagForCommissionerOffered, tradeDeadlineLine } from "./trades";
 import { REASON_COPY, reasonCopyFor } from "./tradeReasonCopy";
 
 test("moneyAssetWord: one sentence-case word per money asset, every trade screen alike (Oct 14 2026)", () => {
@@ -56,4 +56,12 @@ test("an offer the commissioner sent for other teams: any commissioner withdraws
   assert.equal(reasonCopyFor("withdraw", { byCommissioner: true }).lead, "The offer closes and nothing moves. Both teams are told.");
   assert.deepEqual(reasonCopyFor("withdraw", { byCommissioner: false }), REASON_COPY.withdraw);
   assert.deepEqual(reasonCopyFor("decline", { byCommissioner: true }), REASON_COPY.decline);
+});
+
+test("the Trade Block's deadline names the year and the day as stored, in any time zone", () => {
+  assert.equal(tradeDeadlineLine({ open: true, deadline: "2027-08-20" }), "Deadline Fri, Aug 20, 2027");
+  assert.equal(tradeDeadlineLine({ open: true, deadline: "2027-08-20T00:00:00.000Z" }), "Deadline Fri, Aug 20, 2027");
+  assert.equal(tradeDeadlineLine({ open: true }), "");
+  assert.equal(tradeDeadlineLine(null), "");
+  assert.equal(tradeDeadlineLine({ open: false, message: "Trades are closed for the offseason." }), "Trades are closed for the offseason.");
 });

@@ -35,7 +35,7 @@ export async function startDuesCheckout(leagueId: string, toast: ReturnType<type
 export function useDues(ctx: PanelCtx) {
   const key = `/api/hosted/leagues/${ctx.leagueId}/dues`;
   const payKey = `/api/hosted/leagues/${ctx.leagueId}/dues/payouts`;
-  const { data } = useQuery<any>({ queryKey: [key] });
+  const { data, error, refetch } = useQuery<any>({ queryKey: [key] });
   const { data: pay } = useQuery<any>({ queryKey: [payKey] });
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -70,7 +70,7 @@ export function useDues(ctx: PanelCtx) {
   };
   const remind = () => run(() => apiRequest("POST", `${key}/remind`, {}), "Reminders not sent", (j) => duesRemindLine({ sent: Number(j.sent) || 0, skipped: Number(j.skipped) || 0 }));
   const checkout = () => startDuesCheckout(ctx.leagueId, toast, setBusy);
-  return { data, pay, amount, setAmount, busy, edit, setEdit, part, setPart, fname, open, markPaid, setStatus, saveAmount, recordPart, remind, checkout };
+  return { data, error, refetch, pay, amount, setAmount, busy, edit, setEdit, part, setPart, fname, open, markPaid, setStatus, saveAmount, recordPart, remind, checkout };
 }
 
 /** The phone's Dues screen; the desktop League tab draws DuesCard. */

@@ -22,6 +22,8 @@ import { hostedRosters, hostedContracts } from "../../shared/models/hostedRoster
 import { columnExists } from "./schemaProbe";
 import { startDraft as startSnakeDraft, undoLastPick, reopenDraftRosters, rostersFilledFor, assertFinishedUndoOpen, assertUndoTarget, legalCandidates, poolCheckFor, type UndoTarget } from "./draftEngine";
 import { appendEvent } from "./draftEvents";
+import { draftablePlayer } from "./draftPicks";
+import { takenTracker } from "./draftTaken";
 import { err } from "./core/errors";
 import type { HostedDb } from "./core/db";
 import { computePickDeadline, autopickChoice, compareDraftsNewestFirst, draftOptionsOf } from "./draftMath";
@@ -29,7 +31,7 @@ import { roomSettingsOf } from "@shared/hosted/draftRoomSettings";
 import { ROOM_COMMISH_ONLY } from "@shared/hosted/auctionRoom";
 import { draftKindOf, type DraftKind } from "@shared/hosted/setup";
 import type { StartupDrafts } from "@shared/hosted/keeperPreview";
-import { resolveAuctionSettings, AUCTION_CLOCK_MIN_SECONDS, bidClockAfterBid, maxBidFor, maxBidUnderCap, bidOverCapMessage, LOT_CLOSED_MESSAGE, WHOLE_DOLLAR_BID, resolveLot, nominatorFor, seatAfter, auctionDone, teamsShortOfMinimum, publicLot, type StoredLot, type AuctionSettings, type PublicLot } from "@shared/hosted/auction";
+import { resolveAuctionSettings, AUCTION_CLOCK_MIN_SECONDS, bidClockAfterBid, maxBidFor, maxBidUnderCap, bidOverCapMessage, bidOrderAfterBid, LOT_CLOSED_MESSAGE, WHOLE_DOLLAR_BID, resolveLot, lowestNextBid, nominatorFor, seatAfter, auctionDone, teamsShortOfMinimum, publicLot, type StoredLot, type AuctionSettings, type PublicLot } from "@shared/hosted/auction";
 import { resolveKeeperSettings, heldAtCut } from "@shared/hosted/keeperCost";
 import { contractModeOn } from "@shared/hosted/keeperSalaryCap";
 import { hostedCapConfig } from "@shared/hosted/contracts";
@@ -212,11 +214,13 @@ export async function podiumCapRooms(tx: HostedDb, draft: any): Promise<Record<s
   const league = await leagueById(tx, draft.leagueId);
   if (!league || !hostedCapConfig(league.settings, league.seasonYear) || resolveEnforcement(league.settings).mode !== "hard") return null;
   const { sheets } = await capSheets(tx, league.id, Number(league.seasonYear));
-  const won = await tx.select({ franchiseId: hostedDraftSelectionsV2.franchiseId, bid: hostedDraftSelectionsV2.bid }).from(hostedDraftSelectionsV2)
+  const won = await tx.select({ franchiseId: hostedDraftSelectionsV2.franchiseId, bid: hostedDraftSelectionsV2.bid, pickNo: hostedDraftSelectionsV2.pickNo }).from(hostedDraftSelectionsV2)
     .where(and(eq(hostedDraftSelectionsV2.draftId, draft.id), sql`${hostedDraftSelectionsV2.round} > 0`));
   const out: Record<string, number> = {};
   for (const s of sheets) out[s.franchiseId] = s.room;
-  for (const r of won) out[r.franchiseId] = Math.round(((out[r.franchiseId] ?? 0) - Number(r.bid ?? 0)) * 100) / 100;
+  // A finished auction reopened by an undo already filled the rosters with its earlier lots (draftUndo.rostersFilledFor):
+  // those salaries are on the cap sheets, so they are not taken off again.
+  for (const r of won) if (!rostersFilledFor(draft, Number(r.pickNo))) out[r.franchiseId] = Math.round(((out[r.franchiseId] ?? 0) - Number(r.bid ?? 0)) * 100) / 100;
   return out;
 }
 
@@ -374,14 +378,14 @@ async function nominateTx(tx: HostedDb, draft: DraftRow, input: NominateInput, n
   const fid = input.madeBy === "user" ? input.franchiseId : input.franchiseId ?? (recall ? lot.nominatedBy ?? lot.nominator : lot.nominator);
   if (!fid) throw err("no_team", "pick a team");
   if (input.madeBy === "user" && fid !== lot.nominator) throw err("not_your_turn", "another team is nominating");
-  if (input.isInPool && !input.isInPool(input.playerId)) throw err("not_in_pool", "player is not in this draft's pool");
-  const taken = await takenIds(tx, draft.id);
-  if (taken.has(input.playerId)) throw err("player_taken", "player already on a roster");
   const s = settingsOf(draft);
   const order = draft.draftOrder as string[];
   if (!order.includes(fid)) throw err("no_team", "that team is not in this draft");
+  // The snake pick's own check (draftPicks.draftablePlayer): in the pool, not already on a roster in the league or taken
+  // in another running draft, every copy counted, and a two-way player's pitcher record put up as his hitter record.
+  const playerId = await draftablePlayer(tx, draft, fid, input.playerId, input.isInPool);
   // The team the lot goes to opens the bidding, so it could win him, whoever put him up for it.
-  const club = input.clubCheck ? await input.clubCheck(tx, fid, input.playerId) : null;
+  const club = input.clubCheck ? await input.clubCheck(tx, fid, playerId) : null;
   if (club) throw err("pick_not_allowed", club);
   const books = await teamBooks(tx, draft.id, order);
   const mineBooks = books[fid] ?? { spent: 0, filled: 0 };
@@ -397,10 +401,10 @@ async function nominateTx(tx: HostedDb, draft: DraftRow, input: NominateInput, n
   if (bid > cap && bid <= budgetMax) throw err("bid_over_cap", bidOverCapMessage(cap));
   if (bid > cap) throw err("bid_too_high", `that team can bid at most ${cap}`);
   const deadline = lotClock(draft, s.bidClockSeconds, nowMs);
-  const next: StoredLot = { ...lot, state: "bidding", playerId: input.playerId, nominatedBy: fid, price: bid, openingBid: bid, leader: fid, maxBids: { [fid]: bid }, bidOrder: [fid], deadline: deadline?.toISOString() ?? null };
+  const next: StoredLot = { ...lot, state: "bidding", playerId, nominatedBy: fid, price: bid, openingBid: bid, leader: fid, maxBids: { [fid]: bid }, bidOrder: [fid], deadline: deadline?.toISOString() ?? null };
   await tx.update(hostedDraftsV2).set({ currentLot: next, currentPickDeadline: deadline, updatedAt: new Date(nowMs) }).where(eq(hostedDraftsV2.id, draft.id));
   // `nominator`: whose turn it was (the commissioner may open a lot for another team), so an undo puts it back up for him (AU1).
-  await appendEvent(tx, draft.id, "lot_opened", { lotNo: lot.lotNo, playerId: input.playerId, franchiseId: fid, nominator: lot.nominator, price: bid, madeBy: input.madeBy, deadline: next.deadline });
+  await appendEvent(tx, draft.id, "lot_opened", { lotNo: lot.lotNo, playerId, franchiseId: fid, nominator: lot.nominator, price: bid, madeBy: input.madeBy, deadline: next.deadline });
   return { lot: publicLot(next, fid, s.bidding === "sealed"), maxBid: cap };
 }
 
@@ -441,6 +445,8 @@ export async function placeBid(db: HostedDb, input: BidInput, nowMs: number) {
     // Max Players From One MLB Team: a team may not bid on a player it could not hold.
     const club = input.clubCheck && lot.playerId ? await input.clubCheck(tx, input.franchiseId, lot.playerId) : null;
     if (club) throw err("pick_not_allowed", club);
+    // A team that already has him (a league with copies of each player) may not bid on him, as it could not draft him.
+    if (lot.playerId && (await takenTracker(tx, draft)).forTeam(input.franchiseId).has(lot.playerId)) throw err("player_taken", "Your team already has this player.");
     const s = settingsOf(draft);
     const books = await teamBooks(tx, draft.id, order);
     const mineBooks = books[input.franchiseId] ?? { spent: 0, filled: 0 };
@@ -457,7 +463,7 @@ export async function placeBid(db: HostedDb, input: BidInput, nowMs: number) {
       // Sealed: one hidden bid per team, at least the opening bid, changeable until the clock ends; the clock never resets.
       if (max < lot.price) throw err("bid_low", `bid at least the opening ${lot.price}`);
       const maxBids = { ...lot.maxBids, [input.franchiseId]: max };
-      const bidOrder = lot.bidOrder.includes(input.franchiseId) ? lot.bidOrder : [...lot.bidOrder, input.franchiseId];
+      const bidOrder = bidOrderAfterBid(lot.bidOrder, input.franchiseId, lot.maxBids[input.franchiseId], max);
       const next: StoredLot = { ...lot, maxBids, bidOrder };
       await tx.update(hostedDraftsV2).set({ currentLot: next, updatedAt: new Date(nowMs) }).where(eq(hostedDraftsV2.id, draft.id));
       await appendEvent(tx, draft.id, "bid", { lotNo: lot.lotNo, playerId: lot.playerId, bidders: bidOrder.length, sealed: true });
@@ -466,10 +472,12 @@ export async function placeBid(db: HostedDb, input: BidInput, nowMs: number) {
     const mine = lot.maxBids[input.franchiseId];
     const isLeader = lot.leader === input.franchiseId;
     if (isLeader && s.bidding === "open") throw err("bid_low", OPEN_BID_LEADING);
-    if (!isLeader && max < lot.price + s.increment) throw err("bid_low", `the bid is ${lot.price}; go to at least ${Math.round((lot.price + s.increment) * 100) / 100}`);
-    if (isLeader && mine != null && max <= mine) throw err("bid_low", `your max is already ${mine}`);
+    // The bid box's own floor (lowestNextBid, AU-07): one step over the price, or over its own max for the leader.
+    const floor = lowestNextBid(s.bidding, s.increment, { price: lot.price, myMax: mine ?? null }, isLeader);
+    if (max < floor) throw err("bid_low", isLeader && mine != null ? `your max is already ${mine}; go to at least ${floor}` : `the bid is ${lot.price}; go to at least ${floor}`);
     const maxBids = { ...lot.maxBids, [input.franchiseId]: max };
-    const bidOrder = lot.bidOrder.includes(input.franchiseId) ? lot.bidOrder : [...lot.bidOrder, input.franchiseId];
+    // A team that comes up to another's max later stands behind it in a tie.
+    const bidOrder = bidOrderAfterBid(lot.bidOrder, input.franchiseId, mine, max);
     const r = resolveLot(maxBids, bidOrder, s.increment, lot.price, s.bidding);
     const changed = r.leader !== lot.leader || r.price !== lot.price;
     // A price change tops the clock up when little is left; with more left the clock runs on.
@@ -585,7 +593,8 @@ export async function expireNomination(db: HostedDb, draftId: string, rankedPool
     const order = draft.draftOrder as string[];
     if (teamsShortOfMinimum(settingsOf(draft), order, await teamBooks(tx, draftId, order), draft.rounds).has(lot.nominator)) return openLot(tx, draft, lot.turn, nowMs, lot.nominator);
     const [q] = await tx.select().from(hostedDraftQueues).where(and(eq(hostedDraftQueues.draftId, draftId), eq(hostedDraftQueues.franchiseId, lot.nominator)));
-    const taken = await takenIds(tx, draftId);
+    // Players on a roster in the league or taken in another running draft are never put up (draftTaken.takenTracker).
+    const taken = (await takenTracker(tx, draft)).forTeam(lot.nominator);
     // AU6: the snake autopick's filter (draftEngine.legalCandidates): the queue kept to the draft's pool, and the queue
     // and the ranked list to players the nominator may take under the league's limits, Max Players From One MLB Team
     // among them. When the limits leave nobody, the best available from the ranked pool still goes up, so the clock never

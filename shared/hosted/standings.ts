@@ -408,6 +408,19 @@ export const matchupTiebreakerOrder = (list: readonly MatchupTiebreaker[], forma
   return i ? l.charAt(0).toLowerCase() + l.slice(1) : l;
 }).join(", then ");
 
+/**
+ * How a tied playoff matchup is settled, as the bracket's intro says it: the league's Playoff Tie-Breakers in order,
+ * then the higher seed, or the higher seed alone when the league saved none (playoffEngine.ts matchWinner). Highest Seed
+ * always separates two seeds, so no rule after it is ever read.
+ */
+export function playoffTieSentence(list: readonly MatchupTiebreaker[], format: string | null | undefined): string {
+  const cut = list.indexOf("highest_seed");
+  const rules = cut < 0 ? list : list.slice(0, cut);
+  if (!rules.length) return "Ties advance the higher seed.";
+  const order = matchupTiebreakerOrder(rules, format, true);
+  return `Ties go to ${order.charAt(0).toLowerCase()}${order.slice(1)}, then the higher seed.`;
+}
+
 export function validateMatchupTiebreakers(v: unknown, label: string): string | null {
   if (v == null) return null;
   if (!Array.isArray(v) || v.length > MATCHUP_TIEBREAKER_SLOTS) return `${label} must be a list of up to ${MATCHUP_TIEBREAKER_SLOTS}.`;

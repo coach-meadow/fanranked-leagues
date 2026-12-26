@@ -14,7 +14,7 @@ export interface MilbScoring {
   enabled: boolean;
   /** Levels that count. */
   levels: string[];
-  /** Multiplier on every counting stat (rates follow from the scaled counts). */
+  /** Multiplier on every counting stat (rates follow from the scaled counts); games and starts stay whole (GAME_COUNTS). */
   weight: number;
 }
 
@@ -54,12 +54,15 @@ export function milbOuts(s: { outs?: unknown; ip?: unknown } | null | undefined)
   return Number.isFinite(ip) && ip > 0 ? Math.round(ip * 3) : 0;
 }
 
+/** Games, appearances and starts: how many games were played, which the games and starts caps count, so never weighted (NF-2). */
+const GAME_COUNTS = new Set(["G", "G_P", "GS"]);
+
 export interface MilbRow { playerType: string; level: string; statsJson: any }
 
 /** One player's MiLB rows this season, at the allowed levels, as a league stat line. */
 export function milbToStatLine(rows: MilbRow[], cfg: MilbScoring): StatLine {
   const out: StatLine = {};
-  const add = (k: string, v: any) => { const n = Number(v ?? 0); if (Number.isFinite(n) && n !== 0) out[k] = (out[k] ?? 0) + n * cfg.weight; };
+  const add = (k: string, v: any) => { const n = Number(v ?? 0); if (Number.isFinite(n) && n !== 0) out[k] = (out[k] ?? 0) + n * (GAME_COUNTS.has(k) ? 1 : cfg.weight); };
   for (const r of rows) {
     if (!cfg.levels.includes(r.level)) continue;
     const s = r.statsJson ?? {};

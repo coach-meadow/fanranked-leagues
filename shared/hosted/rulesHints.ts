@@ -8,9 +8,9 @@ import { periodUnitLabel, resolvePeriod } from "./scoringPeriods";
 
 /** The Lineup Lock hint for a cadence: a weekly or per-period lineup locks once on its first game day, a daily one per slot. */
 export function lineupLockHint(cadence: LineupCadence, fixed: boolean): string {
-  if (cadence === "daily") return fixed ? "Every spot locks at this Eastern time." : "Each player locks at his own first pitch.";
+  if (cadence === "daily") return fixed ? "Every spot locks at this Eastern time, and a player whose game starts sooner locks at his first pitch." : "Each player locks at his own first pitch.";
   const unit = cadence === "weekly" ? "week" : "period";
-  return fixed ? `The ${unit} locks at this Eastern time on its first game day.` : `The ${unit} locks at the first pitch of its first game day.`;
+  return fixed ? `The ${unit} locks at this Eastern time on its first game day, or at its first pitch if that comes sooner.` : `The ${unit} locks at the first pitch of its first game day.`;
 }
 
 /**

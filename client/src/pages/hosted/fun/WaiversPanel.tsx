@@ -33,7 +33,7 @@ import { fmtIsoMonthDay } from "@shared/hosted/etTime";
 import { claimReceipt } from "./AddFromTeam";
 import { ClaimRowActions, EditClaimSheet, droppable } from "./PendingMoves";
 import { errCode } from "@/lib/errMsg";
-import { INSTANT_NOTE, WON_NOTE, isQueuedNote } from "@shared/hosted/waivers";
+import { INSTANT_NOTE, WON_NOTE, isQueuedNote, processClaimsToast } from "@shared/hosted/waivers";
 import { FAAB_ADJUST_WORDS, faabAdjustAmountOk, faabAdjustUndo, faabLeftLine, waiverTools } from "@shared/hosted/commishTools";
 
 type WaiversPanelProps = { ctx: PanelCtx; compact?: boolean; /** The League tab: a team's picture opens that team. */ onTeam?: (id: string) => void };
@@ -73,7 +73,7 @@ export function useWaiversPanel(ctx: PanelCtx) {
     try {
       const r = await apiRequest("POST", `/api/hosted/leagues/${ctx.leagueId}/waivers/process`, {});
       const j = await r.json();
-      toast({ title: "Waivers processed", description: `${j.awarded?.length ?? 0} awarded, ${j.invalid ?? 0} invalid` });
+      toast(processClaimsToast(j));
       invalidateLeague(qc, ctx.leagueId);
     } catch (e) { toast({ title: "Processing failed", description: errMsg(e), variant: "destructive" }); }
     finally { setBusy(false); }

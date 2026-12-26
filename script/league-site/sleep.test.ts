@@ -13,6 +13,7 @@ import { hostedDraftSelections, hostedDrafts, hostedFranchises, hostedLeagues } 
 import { hostedRosters } from "../../shared/models/hostedRosters";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
 import { hostedDaySchedule } from "../../shared/models/hostedFun";
+import { hostedIngestLog } from "../../shared/models/hostedIngest";
 import { hostedTrades, hostedTransactions } from "../../shared/models/hostedTransactions";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
@@ -69,6 +70,9 @@ async function gamesPlayed(day: string): Promise<void> {
   const n = DAYS.indexOf(day);
   await current.insert(hostedDaySchedule).values({ gamePk: 500 + n, gameDate: day, homeTeamId: 1, awayTeamId: 2, status: "Final", startUtc: new Date(`${day}T23:05:00Z`) } as any);
   await appendStatEvents(current, PLAYERS.map((playerId, i) => ({ sourceEventKey: `${500 + n}:${playerId}:HR`, gameDate: day, gamePk: 500 + n, playerId, stat: "HR", value: (i * 3 + n) % 4 })));
+  // The box-score sync's next run over the day, after the mirror saw the game final: week scoring waits for it (TM-04).
+  const read = new Date(Date.now() + MINUTE);
+  await current.insert(hostedIngestLog).values({ gameDate: day, source: "statsapi", firstSyncedAt: read, lastSyncedAt: read });
 }
 
 async function seed(): Promise<void> {
@@ -216,7 +220,7 @@ test("a server asleep from Friday to Monday ends up where one that never slept d
   assert.deepEqual(await catchUp({ ...input, works: works(), lastUpMs: UP, doneBefore: async () => {} }), [], "nothing is owed any more");
   // A job that had failed since Thursday is tried again from there, and leaves the days that were played alone.
   const again = await catchUp({ ...input, works: works(), lastUpMs: UP, lastOk: new Map(EVERY_DAY_JOBS.map((job) => [job, DOWN])), loadResults: async () => {}, doneBefore: async () => {} });
-  assert.equal(again.length, 13);
+  assert.equal(again.length, 16); // hosted-score-weeks runs at 06:30 and 10:30 UTC (TM-04), so its days count twice
   assert.deepEqual(await contents(asleep.client, known, live.leagueId), got, "running a day's jobs again changes nothing");
 
   const next = await nextDue(dbNow, works(), UP);

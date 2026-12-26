@@ -14,6 +14,7 @@ import { ordinal } from "@shared/hosted/ordinal";
 import { KeeperTag } from "@/components/leagues/picks/PickChipGrid";
 import { CardHead } from "./DesktopShell";
 import { CardRowsSkeleton } from "./Skeletons";
+import { LoadError } from "./AppShell";
 import { FRAME_CELL, FRAME_TH, MY_ROW, useFramePad, useLeagueFrame } from "./leagueFrame";
 import { PickSettleButtons, usePickSettle } from "./PicksBoard";
 import { CardBand, TeamMark } from "./leagueTeamParts";
@@ -21,14 +22,14 @@ import { CardBand, TeamMark } from "./leagueTeamParts";
 interface Team { id: string; name: string; abbrev?: string | null; logoUrl?: string | null }
 
 export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommissioner = false, roundValues = false, onTeam }: { leagueId: string; franchises: Team[]; myFranchiseId: string | null; isCommissioner?: boolean; /** A league whose keepers cost a round marks the picks a keeper will use. */ roundValues?: boolean; onTeam?: (fid: string) => void }) {
-  const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/values`], staleTime: 5 * 60_000 });
+  const { data, error, refetch } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/values`], staleTime: 5 * 60_000 });
   const kq = useQuery<PicksKeeperPayload>({ queryKey: [`/api/hosted/leagues/${leagueId}/keeper-outlook?view=picks`], enabled: roundValues, staleTime: 5 * 60_000 });
   const conds = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/conditions`], staleTime: 60_000 });
   const settle = usePickSettle(leagueId);
   const [season, setSeason] = useState<number | null>(null);
   const frame = useLeagueFrame() ?? "navy";
   const pad = useFramePad();
-  if (!data) return <><CardHead title="Draft Picks" /><CardRowsSkeleton pad={pad} label="Loading the draft picks" /></>;
+  if (!data) return <><CardHead title="Draft Picks" />{error ? <LoadError error={error} retry={() => void refetch()} pad={pad} /> : <CardRowsSkeleton pad={pad} label="Loading the draft picks" />}</>;
   const boards: SeasonBoard[] = boardsWithPicks(data.boards ?? []);
   const board = boards.find((b) => b.season === season) ?? boards[0];
   if (!board) return <><CardHead title="Draft Picks" /><p className={`${pad} py-3 text-[13px] text-muted-foreground`}>{noPicksNote(data.futurePicks)}</p></>;

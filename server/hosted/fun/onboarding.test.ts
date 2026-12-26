@@ -148,6 +148,14 @@ test("draft poll: host proposes, members vote, tally leads; invite regenerates; 
   assert.deepEqual(st.get(league.id), { claimed: 2, members: 3, draftAt: null, draftStatus: null, draftId: null });
 });
 
+test("draft poll: a co-commissioner posts one too, as they move the draft to its winner; a manager still cannot", async () => {
+  const { db } = await createTestDb();
+  const { league } = await seed(db, "long_ball", { settings: { commissioners: { co: ["bob"] } } });
+  const poll = await setDraftPoll(db as any, league, "bob", ["2026-09-27T00:00:00Z", "2026-09-28T00:00:00Z"]);
+  assert.equal(poll.options.length, 2);
+  await assert.rejects(setDraftPoll(db as any, league, "carol", ["2026-09-27T00:00:00Z", "2026-09-28T00:00:00Z"]), (e: any) => e.code === "bad_franchise");
+});
+
 test("picks open, season-long league: generic copy and chat line", async () => {
   const { db } = await createTestDb();
   const { league } = await seed(db);

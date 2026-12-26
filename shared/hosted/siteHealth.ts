@@ -33,6 +33,27 @@ export interface SiteHealth {
   dailyCount: boolean;
   /** Jobs whose latest run failed, in the last week, newest first. */
   failedJobs: { job: string; at: string; error: string | null }[];
+  /** The site's own address, which every invite, reset link and email uses, and what is wrong with it (addressProblem). */
+  address: { url: string; problem: string | null };
+}
+
+const FIX_ADDRESS = "Give the site a domain: on Docker put it in SITE_DOMAIN in .env, anywhere else set PUBLIC_SITE_URL, then restart the site.";
+
+/**
+ * Why members' links would not reach a site at this address, or null. On Docker with no SITE_DOMAIN the site calls
+ * itself http://localhost:8080, so a server reached by its IP address hands out links to the member's own computer.
+ */
+export function addressProblem(url: string): string | null {
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return null; }
+  host = host.replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host === "::1" || /^127\./.test(host)) {
+    return `Invite, reset and email links point at ${url}, which opens only on the computer of whoever clicks them. ${FIX_ADDRESS}`;
+  }
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) {
+    return `Links point at a bare IP address, so they break if it changes and passwords travel without a secure connection. ${FIX_ADDRESS}`;
+  }
+  return null;
 }
 
 export const BACKUP_DUE_AFTER_DAYS = 7;

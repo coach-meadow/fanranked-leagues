@@ -364,6 +364,24 @@ export function scoringSeasonProblem(scoring: ScoringKeys, season: number | null
   return null;
 }
 
+/**
+ * A category or point value the change adds for a key nothing scores: neither a catalog stat nor one of the league's own
+ * stats (customCats). Every engine reads such a key as 0 for every team, so a typo ("K" for K_P, "SO") would tie the
+ * category or score nothing with no word to the commissioner. `saved` as in scoringSeasonProblem: what the league
+ * already holds is never refused again. Returns a sentence-case problem or null.
+ */
+export function unknownScoringKeyProblem(scoring: ScoringKeys, saved?: ScoringKeys): string | null {
+  if (!scoring) return null;
+  const savedCats = new Set(Array.isArray(saved?.categories) ? saved.categories : []);
+  const savedWeights = new Set(saved?.weights && typeof saved.weights === "object" ? Object.keys(saved.weights) : []);
+  const own = new Set((Array.isArray(scoring.customCats) ? scoring.customCats : []).map((c: unknown) => String(fieldAt(c, "key") ?? "")));
+  const scorable = (k: string) => isKnownStat(k) || own.has(k);
+  const why = (k: string) => `${k} is not a stat this league can score. Pick it from the stat list, or build it as a stat of your own.`;
+  for (const k of Array.isArray(scoring.categories) ? scoring.categories : []) if (typeof k === "string" && !savedCats.has(k) && !scorable(k)) return why(k);
+  for (const k of scoring.weights && typeof scoring.weights === "object" ? Object.keys(scoring.weights) : []) if (!savedWeights.has(k) && !scorable(k)) return why(k);
+  return null;
+}
+
 /** Check settings.scoring.lowerIsBetter. */
 export function validateLowerIsBetter(list: unknown): string | null {
   if (list == null) return null;
@@ -484,7 +502,14 @@ export function weightsStatusLine(weights: Readonly<Record<string, number>> | nu
 // ── Roto standings ───────────────────────────────────────────────────────────
 
 export interface RotoInput { franchiseId: string; totals: StatLine; /** Categories this team reads null in (e.g. rate stats under the innings minimum). */ void?: readonly string[] }
-export interface RotoCategoryLine { franchiseId: string; value: number | null; points: number }
+export interface RotoCategoryLine {
+  franchiseId: string; value: number | null; points: number;
+  /** The value is categoryValue's best ratio (+Infinity: K/BB with no walks), which JSON carries as null (NF-3). */
+  best?: true;
+}
+
+/** The value a roto line ranks on, on either side of JSON: its best ratio (`best`) reads as +Infinity again. */
+export const rotoLineValue = (l: Pick<RotoCategoryLine, "value" | "best">): number | null => (l.best ? Infinity : l.value);
 export interface RotoStandings {
   categories: Record<string, RotoCategoryLine[]>;
   totals: { franchiseId: string; points: number }[];
@@ -545,7 +570,7 @@ export function rotoFromValues(teams: readonly RotoValues[], categories: readonl
       const pointsSum = Array.from({ length: j - i + 1 }, (_, k) => n - (i + k)).reduce((a, b) => a + b, 0);
       const each = pointsSum / (j - i + 1);
       for (let k = i; k <= j; k++) {
-        lines.push({ franchiseId: sorted[k].franchiseId, value: sorted[k].value, points: each });
+        lines.push({ franchiseId: sorted[k].franchiseId, value: sorted[k].value, points: each, ...(sorted[k].value === Infinity ? { best: true as const } : {}) });
         totals.set(sorted[k].franchiseId, (totals.get(sorted[k].franchiseId) ?? 0) + each);
       }
       i = j + 1;

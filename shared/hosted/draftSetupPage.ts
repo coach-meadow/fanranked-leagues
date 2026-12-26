@@ -8,7 +8,7 @@
 import { franchiseForDraftPick, storedReversal, autopilotOptionsFor, parseAutopilotChoice, DRAFT_ROUNDS_MAX, DRAFT_ROUNDS_MIN, THIRD_ROUND } from "./draftMath";
 import { UNTIL_FULL_ROUNDS_MAX, anyTeamStillIn, teamOut, type RunOptions } from "./draftRun";
 import { assignLastPickSlots } from "./keeperCost";
-import { fmtIsoDay, hhmmToMinutes, zonedLocalToIso } from "./etTime";
+import { fmtIsoDay, hhmmToMinutes, isoToZonedLocal, zonedLocalToIso } from "./etTime";
 import { liveClockSeconds, slowClockSeconds } from "./funDraftClock";
 import type { PoolBoard } from "./preDraft";
 import { andList } from "../words";
@@ -548,6 +548,15 @@ export const setupToSave = (f: Pick<DraftSetupFacts, "season">, c: DraftSetupCho
   const { keeperPicks: _keeperPicks, ...rest } = c;
   return { ...rest, season: f.season };
 };
+
+/** The Draft Start the page opens with: 7:00 PM on the league's Draft key date, in the setup's zone, while that time is
+ *  still ahead; blank (the room opens now) once it has passed. Compared in the zone, not in UTC, so an evening visit
+ *  does not lose a draft set for today or tomorrow. */
+export function defaultDraftStart(draftDate: string | null | undefined, tz: string, nowMs: number = Date.now()): string {
+  if (!draftDate || !/^\d{4}-\d{2}-\d{2}/.test(draftDate)) return "";
+  const local = `${draftDate.slice(0, 10)}T19:00`;
+  return local > isoToZonedLocal(new Date(nowMs).toISOString(), tz) ? local : "";
+}
 
 /**
  * The request that schedules the draft (POST /api/hosted/leagues/:id/drafts, server/hosted/draftSetup.ts): the draft

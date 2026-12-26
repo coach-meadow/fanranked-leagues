@@ -13,9 +13,9 @@ const input = (s: Record<string, unknown>, today = "2026-12-05") => ({ league: {
 const caps = (s: Record<string, unknown>, today?: string) => ruleBook(input(s, today)).scoring.rows.find((r) => r.label === "Scoring Caps")?.full ?? null;
 
 test("a planned league's caps row names the matchups that scale, with the scorer's numbers", () => {
-  assert.equal(caps(settings()), "10 pitcher starts count per matchup. A longer or shorter matchup gets them in proportion to its days: Week 1 (11 days) 16 starts, Week 16 (14 days) 20 starts.");
+  assert.equal(caps(settings()), "10 pitcher starts count per matchup. A longer or shorter matchup gets them in proportion to its days: Week 1 (12 days) 17 starts, Week 16 (14 days) 20 starts.");
   // An innings cap scales with it.
-  assert.equal(caps(settings({ rules: { startsMax: 10, ipMax: 70 } })), "10 pitcher starts count per matchup. 70 innings count per matchup. A longer or shorter matchup gets them in proportion to its days: Week 1 (11 days) 16 starts and 110 innings, Week 16 (14 days) 20 starts and 140 innings.");
+  assert.equal(caps(settings({ rules: { startsMax: 10, ipMax: 70 } })), "10 pitcher starts count per matchup. 70 innings count per matchup. A longer or shorter matchup gets them in proportion to its days: Week 1 (12 days) 17 starts and 120 innings, Week 16 (14 days) 20 starts and 140 innings.");
   // The app's rule numbers print the same sentence.
   assert.equal(ruleNumbers(input(settings())).caps.line, caps(settings()));
 });

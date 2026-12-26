@@ -93,10 +93,14 @@ export const teamCardColumns = (teams: number): number => (teams <= 15 ? 5 : Mat
 export function nextNominator(data: DraftTvAuctionData, lot = data.lot): string | null {
   const order = data.teams.map((t) => t.id);
   const spots = data.settings.spots;
-  const filled = Object.fromEntries(order.map((id) => [id, data.books[id]?.filled ?? 0]));
-  const s = { budget: data.settings.budget, minBid: data.settings.minBid } as AuctionSettings;
-  const broke = teamsShortOfMinimum(s, order, Object.fromEntries(order.map((id) => [id, { spent: data.books[id]?.spent ?? 0, filled: filled[id] }])), spots);
   if (lot && lot.state === "nominating") return lot.nominator;
+  // A lot being bid on counts for its high bidder (AU-10), as the engine's books will once it sells, so a lot that
+  // fills the leader's roster passes it over.
+  const won = lot && lot.state === "bidding" && lot.leader ? { id: lot.leader, price: Number(lot.price) || 0 } : null;
+  const filled = Object.fromEntries(order.map((id) => [id, (data.books[id]?.filled ?? 0) + (won?.id === id ? 1 : 0)]));
+  const spent = Object.fromEntries(order.map((id) => [id, (data.books[id]?.spent ?? 0) + (won?.id === id ? won.price : 0)]));
+  const s = { budget: data.settings.budget, minBid: data.settings.minBid } as AuctionSettings;
+  const broke = teamsShortOfMinimum(s, order, Object.fromEntries(order.map((id) => [id, { spent: spent[id], filled: filled[id] }])), spots);
   return nominatorFor(order, 1, filled, spots, broke, lot ? seatAfter(order, lot.nominator) : null);
 }
 

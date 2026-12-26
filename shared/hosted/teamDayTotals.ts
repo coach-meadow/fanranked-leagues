@@ -16,7 +16,7 @@
  *  - dayRowPoints, countedSideTotals, rowSideTotals, teamTotals: a row's points and the totals row from the rows or
  *    the ledger.
  */
-import { categoryWinner, derivedStat, isPitcherStat, pointsScore, pointsScoreRaw, roundPoints, sumStatLines, type ScoringContext, type StatLine } from "./scoringFormats";
+import { categoryValue, categoryWinner, derivedStat, isPitcherStat, pointsScore, pointsScoreRaw, roundPoints, sumStatLines, type ScoringContext, type StatLine } from "./scoringFormats";
 import { shiftIsoDay } from "./etTime";
 import { isNonScoringSlot } from "./rosterSlots";
 import { starterPoints } from "./pointsMatchup";
@@ -130,8 +130,20 @@ export function dayGameCounts(rows: readonly { game?: DayGame | null }[]): DayGa
   return out;
 }
 
-/** One team's day totals as team-day sends them: the hitters' side and the pitchers' side, each keyed by category. */
-export interface DayTotalsBySide { hitters?: Record<string, number | null | undefined> | null; pitchers?: Record<string, number | null | undefined> | null }
+/**
+ * One team's day totals as team-day sends them: the hitters' side and the pitchers' side, each keyed by category, and
+ * `best`, the categories the team holds the best value there is in (bestRatioCats).
+ */
+export interface DayTotalsBySide { hitters?: Record<string, number | null | undefined> | null; pitchers?: Record<string, number | null | undefined> | null; best?: readonly string[] | null }
+
+/**
+ * The categories a line holds the best value there is in, with no rate to show: K/BB with strikeouts and no walks
+ * (BB/K for hitters), categoryValue's +Infinity. The totals show no rate there (derivedStat), and Infinity cannot
+ * travel in JSON, so the team-day payload lists them and the Day view compares on them (dayCategoryRows).
+ */
+export function bestRatioCats(line: StatLine, cats: readonly string[], ctx?: ScoringContext | null): string[] {
+  return cats.filter((c) => categoryValue(c, line, ctx) === Infinity);
+}
 export interface DayCategoryRow { cat: string; a: number | null; b: number | null; lead: "a" | "b" | null }
 
 /**
@@ -144,9 +156,11 @@ export function dayCategoryRows(categories: readonly string[], a: DayTotalsBySid
     const v = (isPitcherStat(cat, ctx) ? t?.pitchers : t?.hitters)?.[cat];
     return v == null || !Number.isFinite(Number(v)) ? null : Number(v);
   };
+  // A side's best ratio (bestRatioCats) shows no rate but wins, as week scoring's categoryValue has it.
+  const compared = (t: DayTotalsBySide | null | undefined, cat: string, v: number | null) => (t?.best?.includes(cat) ? Infinity : v);
   return categories.map((cat) => {
     const av = val(a, cat), bv = val(b, cat);
-    const w = categoryWinner(cat, av, bv, ctx);
+    const w = categoryWinner(cat, compared(a, cat, av), compared(b, cat, bv), ctx);
     return { cat, a: av, b: bv, lead: w === "tie" ? null : w };
   });
 }
@@ -203,10 +217,15 @@ export interface DayTotalRow { slot?: string | null; line: StatLine; points: num
  */
 export function rowSideTotals(rows: readonly DayTotalRow[], cats: readonly string[], ctx: ScoringContext | null | undefined, opts: { startersOnly: boolean; mlbOnly: boolean }): SideTotals {
   const c = countingRows(rows, opts.startersOnly);
-  return sideTotals(sumStatLines(c.map((p) => p.line)), cats, ctx, { points: opts.mlbOnly ? null : starterPoints(c.map((p) => ({ points: p.rawPoints ?? p.points }))), played: c.filter((p) => p.played).length, playing: playingCount(rows) });
+  return sideTotals(rowsLine(rows, opts.startersOnly), cats, ctx, { points: opts.mlbOnly ? null : starterPoints(c.map((p) => ({ points: p.rawPoints ?? p.points }))), played: c.filter((p) => p.played).length, playing: playingCount(rows) });
 }
 
-/** The team's totals: both sides and their summed points. */
-export function teamTotals(hitters: SideTotals, pitchers: SideTotals): { hitters: SideTotals; pitchers: SideTotals; starterPoints: number | null } {
-  return { hitters, pitchers, starterPoints: bothSides(hitters.points, pitchers.points) };
+/** The line a page total adds up from its own rows (countingRows): rowSideTotals' line, and what bestRatioCats reads. */
+export function rowsLine(rows: readonly { slot?: string | null; line: StatLine }[], startersOnly: boolean): StatLine {
+  return sumStatLines(countingRows(rows, startersOnly).map((p) => p.line));
+}
+
+/** The team's totals: both sides, their summed points, and the categories it holds the best ratio in (bestRatioCats), when any. */
+export function teamTotals(hitters: SideTotals, pitchers: SideTotals, best: readonly string[] = []): { hitters: SideTotals; pitchers: SideTotals; starterPoints: number | null; best?: string[] } {
+  return { hitters, pitchers, starterPoints: bothSides(hitters.points, pitchers.points), ...(best.length ? { best: [...best] } : {}) };
 }

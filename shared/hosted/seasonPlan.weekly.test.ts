@@ -53,8 +53,12 @@ function weeklyPlanFingerprint(extra: { period?: unknown } = {}): string {
   return h.digest("hex");
 }
 
-/** The fingerprint of the builder on main before this change (e3475e97), from this same function. */
-const WEEKLY_BEFORE = "4b5b4dcf940123bca12abf24c32fa439703a40cd97e5fd49a8bab049fd57d9cc";
+/**
+ * The fingerprint of the builder on main before this change (e3475e97), from this same function. Re-pinned Dec 26 2026
+ * when 2027's Opening Day in MLB_SEASON_DATES moved from Mar 25 to MLB's Mar 24: the builder did not change, and with the
+ * old row the old fingerprint (4b5b4dcf...) still matched.
+ */
+const WEEKLY_BEFORE = "4976e11e302a0941bfd939ff8c9a043c06f3fd88668cb38b936fd5511eb1c273";
 
 test("a league with no scoring period stored builds the plan it always built", () => {
   assert.equal(weeklyPlanFingerprint(), WEEKLY_BEFORE);

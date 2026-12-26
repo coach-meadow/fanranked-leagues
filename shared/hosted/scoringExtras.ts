@@ -111,6 +111,22 @@ export function medianOf(values: number[]): number | null {
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
 }
 
+/**
+ * The median a team's category value is measured against (NF-4). medianOf's mean of the two middle values, except where
+ * exactly one of them is a best ratio (Infinity): the mean would be Infinity too, and a team with the best ratio would
+ * tie it. The median sits between the two, so this is the largest finite number, which the best ratio beats and every
+ * finite value loses to (the smallest when the infinite middle is the low one). Two infinite middles stay Infinity.
+ */
+function medianToBeat(values: number[]): number | null {
+  const v = values.filter((x) => typeof x === "number" && !Number.isNaN(x)).sort((a, b) => (a === b ? 0 : a < b ? -1 : 1));
+  if (v.length % 2 === 0 && v.length) {
+    const lo = v[v.length / 2 - 1], hi = v[v.length / 2];
+    if (hi === Infinity && Number.isFinite(lo)) return Number.MAX_VALUE;
+    if (lo === -Infinity && Number.isFinite(hi)) return -Number.MAX_VALUE;
+  }
+  return medianOf(v);
+}
+
 const outcomeOf = (rawMine: number | null, rawMedian: number | null, lower: boolean): Outcome => {
   const mine = comparableValue(rawMine), median = comparableValue(rawMedian);
   if (mine == null && median == null) return "t";
@@ -153,15 +169,17 @@ export function categoriesVsMedian(
 ): { medians: Record<string, number | null>; sides: Map<string, CategoryMedianSide> } {
   const valueOf = (fid: string, cat: string): number | null => (voided?.get(fid)?.includes(cat) ? null : categoryValue(cat, totals.get(fid) ?? {}, ctx));
   const medians: Record<string, number | null> = {};
+  const toBeat: Record<string, number | null> = {};
   for (const cat of categories) {
     const vals = Array.from(totals.keys()).map((fid) => valueOf(fid, cat)).filter((x): x is number => x != null);
     medians[cat] = medianOf(vals);
+    toBeat[cat] = medianToBeat(vals);
   }
   const sides = new Map<string, CategoryMedianSide>();
   for (const fid of totals.keys()) {
     const perCategory: CategoryMedianSide["perCategory"] = categories.map((cat) => {
       const value = valueOf(fid, cat);
-      const outcome = outcomeOf(value, medians[cat], isLowerBetter(cat, ctx));
+      const outcome = outcomeOf(value, toBeat[cat], isLowerBetter(cat, ctx));
       return { cat, value, median: medians[cat], outcome, ...(opts?.skipZeroZero && outcome === "t" && isZeroZero(value, medians[cat]) ? { notCounted: true as const } : {}) };
     });
     const wins = perCategory.filter((c) => c.outcome === "w").length;

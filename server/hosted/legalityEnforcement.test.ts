@@ -154,6 +154,8 @@ test("a sweep lock leaves the fixes open but not free-agent adds", () => {
   assert.equal(sweepLockAllows(`${base}/fun/roster/move`, { add: "p9" }), false, "an add is not a fix");
   assert.equal(sweepLockAllows(`${base}/fun/roster/move`, { add: "p9", drop: "p1" }), false);
   assert.equal(sweepLockAllows(`${base}/trades`, {}), false);
+  // RS-03: the lineup tools only move players between the team's own spots, as the slot move does.
+  for (const tool of ["start-active", "optimize", "copy-forward"]) assert.equal(sweepLockAllows(`${base}/fun/roster/${tool}`, {}), true, tool);
 });
 
 test("sweeps racing on several instances tell each manager once and post one chat line", async () => {

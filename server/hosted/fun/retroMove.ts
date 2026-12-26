@@ -311,7 +311,7 @@ export async function retroRosterMove(
         if (s) droppedSeat.set(key, s);
         return startedBefore ? null : withoutPlayer(a, drop);
       });
-      await closeOffersNaming(tx, league.id, { playerId: drop }, null, nowMs);
+      await closeOffersNaming(tx, league.id, { playerId: drop, franchiseId: fr.id }, null, nowMs);
       if (toFr) {
         const seat = snapshotSeat(rawSlot);
         await tx.update(hostedRosters).set({ franchiseId: toFr.id, slot: storedSlot(rawSlot), acquiredVia: "commissioner" }).where(eq(hostedRosters.id, row.id));

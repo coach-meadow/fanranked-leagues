@@ -25,7 +25,7 @@ router.delete("/api/hosted/leagues/:id/fun", isAuthenticated, writeLimiter, comm
   return deleteLeague(db as any, m.league as any, req.user.id);
 }));
 
-router.get("/api/hosted/leagues/:id/fun/activity", isAuthenticated, member(async (m) => ({ items: await activityFeed(db as any, m.league.id) })));
+router.get("/api/hosted/leagues/:id/fun/activity", isAuthenticated, member(async (m) => ({ items: await activityFeed(db as any, m.league.id, undefined, m) })));
 /** News (plan 5.3): MLB moves on this league's players over the last week, and who is on the IL now. ?mine=1 keeps it to the caller's team. */
 // My Team rail: ?franchiseId= reads any team's players (the team in view), scoped to this league's rosters.
 router.get("/api/hosted/leagues/:id/fun/news", isAuthenticated, member(async (m, req) => leagueNews(db as any, m.league, { franchiseId: req.query.franchiseId ? String(req.query.franchiseId) : req.query.mine === "1" ? m.mine?.id ?? null : null, days: Math.max(1, Math.min(30, Number(req.query.days) || 7)) })));

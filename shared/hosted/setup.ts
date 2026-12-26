@@ -11,6 +11,7 @@ import { DEFAULT_SLEEP } from "./funDraftClock";
 import { DEFAULT_RUN_TIME, FAAB_BUDGET_DEFAULT } from "./waivers";
 import { fmtMoney } from "./money";
 import { fieldAt } from "./jsonRead";
+import { rolloverRosterRule } from "./keeperRules";
 import { NEW_LEAGUE_REVIEW, STANDARD_REVIEW_HOURS, DEFAULT_REVIEW_POLICY, REVIEW_MODE_LABELS } from "./transactions";
 import { titleCase, sentenceCase } from "./titleCase";
 import { andList } from "../words";
@@ -696,6 +697,18 @@ export function carryOverStepOf(league: { leagueType?: string | null; settings?:
   const s = league.settings;
   if (!fieldAt(s, "importedFrom") || !teamsHoldPlayers || fieldAt(s, "setup", "rosters") === "manual") return null;
   return league.leagueType === "dynasty" ? "rookie_draft" : league.leagueType === "keeper" ? "keepers_then_draft" : "draft";
+}
+/**
+ * The same next step for a league that rolled over here (settings.history.lastRollover) and kept its players: the season it rolled into has no draft yet, and last season's draft is not this one's. A league that keeps
+ * every player (dynasty, contracts) may hold a rookie draft and opens its season on the rosters it holds; a keeper
+ * league declares keepers, then drafts (keeperRules.rolloverRosterRule decides). Null for a redraft league, whose
+ * rosters went back to the pool, for empty teams and for hand-entered rosters (the checklist's own rows serve those).
+ */
+export function rolledOverStepOf(league: { kind?: string | null; leagueType?: string | null; settings?: unknown }, teamsHoldPlayers: boolean): CarryOverStep | null {
+  const s = league.settings;
+  if (!fieldAt(s, "history", "lastRollover") || !teamsHoldPlayers || fieldAt(s, "setup", "rosters") === "manual") return null;
+  const rule = rolloverRosterRule(league);
+  return rule === "keeper_cut" ? "keepers_then_draft" : rule === "keep_all" ? "rookie_draft" : null;
 }
 /** A carry-over step read back from a stored notice. */
 export const isCarryOverStep = (v: unknown): v is CarryOverStep => v === "rookie_draft" || v === "keepers_then_draft" || v === "draft";

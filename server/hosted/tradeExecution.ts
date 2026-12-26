@@ -79,6 +79,10 @@ async function acceptTradeTx(db: HostedDb, tradeId: string, franchiseId: string,
     if (trade.status !== "offered") throw err("bad_state", tradeStateMessage(trade.status));
     if (offerExpired(trade, nowMs)) throw err("expired", OFFER_EXPIRED_MESSAGE);
     await assertNotTestOffer(tx, trade.leagueId, tradeId);
+    // A team that already accepted (a double tap, or the site and Discord at once) changes nothing: the same answer, no
+    // second round of notices, and its first accept's drops and time stand.
+    { const involved0 = involvedFranchises(trade.payload.assets ?? []); const prior = (trade.acceptances ?? []) as string[];
+      if (involved0.includes(franchiseId) && prior.includes(franchiseId)) return { status: "offered", acceptances: prior, waitingOn: involved0.filter((f) => !prior.includes(f)) }; }
     { const [lgT] = await tx.select({ settings: hostedLeagues.settings, kind: hostedLeagues.kind }).from(hostedLeagues).where(eq(hostedLeagues.id, trade.leagueId)); const tb = tierTransactionBlock(lgT?.kind, fieldAt(lgT?.settings, "game"), "trades"); if (tb) throw err("not_allowed", tb); }
     // Every player and pick still where the offer expects it; one that moved closes the offer.
     { const moved = await movedAssetProblem(tx, trade.leagueId, trade.payload.assets ?? []); if (moved) throw err("asset_moved", moved.message); }
@@ -299,10 +303,15 @@ export async function commissionerResolveTrade(
         await notifyFranchise(tx, trade.leagueId, f, "trade_vetoed", { tradeId: trade.id, reason: why, by: "commissioner" }, nowMs);
       }
       await resolveReviewNotices(tx, trade.leagueId, trade.id, "vetoed");
+      // A veto during a league vote closes the #trades vote card (a trade with no vote card has nothing to edit).
+      discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: trade.id, sides: await tradeSides(tx, trade.leagueId, trade.payload.assets).catch(() => []), votes: null, status: "vetoed", by: "commissioner" }));
       return { status: "vetoed" };
     }
     const lg = (await leagueById(tx, trade.leagueId))!;
-    if (await holdTradeAndTell(tx, lg, trade, trade.acceptances, nowMs, { type: "trade_approved", approvedBy: "commissioner" })) return { status: "accepted", effectiveOn: trade.payload.effectiveOn, heldFor: trade.payload.heldFor };
+    if (await holdTradeAndTell(tx, lg, trade, trade.acceptances, nowMs, { type: "trade_approved", approvedBy: "commissioner" })) {
+      discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: trade.id, sides: await tradeSides(tx, trade.leagueId, trade.payload.assets).catch(() => []), votes: null, status: "passed", by: "commissioner", effectiveOn: trade.payload.effectiveOn ?? null, at: nowMs }));
+      return { status: "accepted", effectiveOn: trade.payload.effectiveOn, heldFor: trade.payload.heldFor };
+    }
     await executeTradeTx(tx, trade, nowMs, actorUserId);
     return { status: "executed" };
   });
@@ -475,5 +484,5 @@ export async function executeTradeTx(tx: HostedDb, trade: TradeRow, nowMs: numbe
   const sides = await tradeSides(tx, trade.leagueId, assets);
   await postSystemMessage(tx, trade.leagueId, `Trade completed: ${sides.map((s) => `${s.team} sends ${s.sends.join(", ") || "nothing"}`).join("; ")}.`, { discord: false });
   discordInBackground(postTradeCard(tx, trade.leagueId, { title: "Trade completed", sides, poll: { tradeId: trade.id } }));
-  discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: trade.id, sides, closesAt: null, votes: votes ?? null, status: "executed" }));
+  discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: trade.id, sides, closesAt: null, votes: votes ?? null, status: "executed", by: votes ? "league" : reviewer ? "commissioner" : null }));
 }

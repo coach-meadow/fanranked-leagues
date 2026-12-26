@@ -23,7 +23,7 @@ import type { HostedDb } from "./core/db";
 import type { OutboxNotification } from "./notifySender";
 import { fetchWithTimeout } from "../lib/http";
 import { signEs256Jwt } from "../lib/es256Jwt";
-import { bidTied, priorityDecides, waiverWonWords, waiverLostLead } from "../../shared/hosted/waivers";
+import { bidTied, bidUntouchedLine, claimRefusalLine, priorityDecides, waiverWonWords, waiverLostLead } from "../../shared/hosted/waivers";
 import { tradeNoticeCopy } from "../../shared/hosted/tradeNotices";
 import { outsideRulesIfAny } from "../../shared/hosted/outsideRules";
 import { fmtMoney } from "../../shared/hosted/money";
@@ -88,8 +88,8 @@ export function renderPush(n: OutboxNotification): { title: string; body: string
     draft_complete: { title: "Draft complete", body: "Full results are on the board." },
     waiver_won: { title: "Waiver won", body: `${n.payload?.playerName ?? "Your claim"} ${n.payload?.playerName ? "is yours" : "went through"}${n.payload?.bid ? ` for $${n.payload.bid}` : ""}.${waiverWonWords(n.payload?.joinsOn).push}${n.payload?.altDropUsed ? ` An alternate drop${n.payload?.dropPlayerName ? `, ${n.payload.dropPlayerName},` : ""} went out.` : n.payload?.dropPlayerName ? ` ${n.payload.dropPlayerName} ${waiverWonWords(n.payload?.joinsOn).drop}.` : ""}` },
     waiver_lost: { title: "Waiver lost", body: `${waiverLostLead(n.payload?.mode, n.payload?.playerName, bidTied(n.payload?.bid, n.payload?.winningBid) ? n.payload?.winningBid : null, n.payload?.bid)}${priorityDecides(n.payload?.mode) ? "" : " FAAB untouched."}` },
-    waiver_invalid: { title: n.payload?.move === "drop" ? "Drop did not go through" : n.payload?.move === "add" ? "Add did not go through" : "Claim did not go through", body: `${n.payload?.playerName ?? "A player"}${n.payload?.reason ? `: ${n.payload.reason}` : ""}.${n.payload?.move === "drop" ? "" : " No FAAB charged."}` },
-    waiver_skipped: { title: n.payload?.limit && n.payload?.move === "add" ? "Add skipped" : "Claim skipped", body: `${n.payload?.playerName ?? "A claim"}: ${n.payload?.limit ? n.payload?.reason ?? "" : "its group already got the adds you allowed."} No FAAB charged.` },
+    waiver_invalid: { title: n.payload?.move === "drop" ? "Drop did not go through" : n.payload?.move === "add" ? "Add did not go through" : "Claim did not go through", body: [claimRefusalLine(n.payload?.reason) ? `${n.payload?.playerName ?? "A player"}: ${claimRefusalLine(n.payload?.reason)}` : `${n.payload?.playerName ?? "A player"}.`, bidUntouchedLine(n.payload, true)].filter(Boolean).join(" ") },
+    waiver_skipped: { title: n.payload?.limit && n.payload?.move === "add" ? "Add skipped" : "Claim skipped", body: [`${n.payload?.playerName ?? "A claim"}: ${n.payload?.limit ? claimRefusalLine(n.payload?.reason) ?? "" : "its group already got the adds you allowed."}`, bidUntouchedLine(n.payload, true)].filter(Boolean).join(" ") },
     faab_adjusted: { title: Number(n.payload?.amount) > 0 ? "FAAB added" : "FAAB removed", body: `The commissioner ${Number(n.payload?.amount) > 0 ? "added" : "took"} $${Math.abs(Number(n.payload?.amount ?? 0))}${n.payload?.reason ? ` (${n.payload.reason})` : ""}. $${n.payload?.remaining ?? ""} left.` },
     draft_seat_swapped: { title: "Draft slot changed", body: `You now pick ${n.payload?.slot ? ordinal(Number(n.payload.slot)) : "from a new slot"} in round 1${n.payload?.withTeam ? `, swapped with ${n.payload.withTeam}` : ""}.` },
     auction_lot_won: { title: `You won ${n.payload?.playerName ?? "the lot"}`, body: `Your sealed bid of $${n.payload?.price ?? ""} was the highest.` },

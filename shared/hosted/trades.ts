@@ -36,6 +36,17 @@ export function tradeWindowMessage(w: TradeWindowView): string {
   return w.message || (w.deadline && w.phase ? tradeClosedMessage({ phase: w.phase, deadline: w.deadline }, w.reopens) : "Trades are closed.");
 }
 
+/** "Deadline Fri, Aug 20, 2027" while the window is open, with the year, so an offseason deadline never reads as past
+ *; closed, why (TRADE-12); nothing when there is no deadline.
+ */
+export function tradeDeadlineLine(w: TradeWindowView | null | undefined): string {
+  if (w && !w.open) return tradeWindowMessage(w);
+  const ymd = String(w?.deadline ?? "").slice(0, 10);
+  const d = new Date(`${ymd}T12:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || Number.isNaN(d.getTime())) return "";
+  return `Deadline ${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
+}
+
 /**
  * Why this manager cannot start a trade now, or null (TRADE-1, TRADE-10, Nov 1 2026): a best ball league never trades,
  * a locked or cut team trades nothing, nor one whose trades the commissioner turned off, and a closed window says why. Every Propose, Offer, Find a Trade and Trade For
@@ -128,6 +139,17 @@ export function partyResolveRefusal(reviewMode: string | null | undefined): stri
  * offer goes out, but nobody can accept it until trades reopen.
  */
 export const FOR_OTHERS_CLOSED_WARNING = "Trading is closed; the other managers will not be able to accept.";
+
+/**
+ * Which closure of trading this is, the same on every day of it: the calendar's (the deadline through the day trades
+ * reopen, named by that day) or the commissioner's Off-Season Mode. A For Other Teams offer sent while trading is closed
+ * carries it (payload.sentWhileClosed), so the deadline sweep leaves it waiting for trades to reopen, as
+ * FOR_OTHERS_CLOSED_WARNING promised; one still open at a later closure closes like any other. Null while trades are open.
+ */
+export function tradeClosureKey(w: { open: boolean; reopens?: string | null }, offseasonClosed: boolean): string | null {
+  if (!w.open) return `calendar:${w.reopens ?? ""}`;
+  return offseasonClosed ? "offseason_mode" : null;
+}
 
 export interface TradeMessage {
   by: string;
@@ -393,6 +415,17 @@ export function tradeVisibleTo(t: { status: string; payload?: unknown }, viewer:
   if (tradeIsPublic(t) || viewer.isCommissioner) return true;
   const assets = ((t.payload as { assets?: { from: string; to: string }[] } | null)?.assets ?? []);
   return involvedIn(assets).some((f) => viewer.franchiseIds.includes(f));
+}
+
+/**
+ * The trade's thread as this viewer reads it. Comments (`note`s a team or the commissioner wrote) were said while the
+ * offer was private to its teams and the commissioner, so they stay theirs once the trade is public; the offers,
+ * counters, declines and FanRanked's own notes show to every member who sees the trade.
+ */
+export function tradeThreadFor<M extends { by?: string; kind?: string }>(thread: readonly M[], t: { payload?: unknown }, viewer: { franchiseIds: readonly string[]; isCommissioner: boolean }): M[] {
+  const assets = ((t.payload as { assets?: { from: string; to: string }[] } | null)?.assets ?? []);
+  if (viewer.isCommissioner || involvedIn(assets).some((f) => viewer.franchiseIds.includes(f))) return [...thread];
+  return thread.filter((m) => !(m.kind === "note" && m.by !== "system"));
 }
 
 /** When a manager may vote on a trade: it is under a league vote that has not closed (TR1, tradeVoteClosed), and no team they run (the acting one or its siblings) is in it. */

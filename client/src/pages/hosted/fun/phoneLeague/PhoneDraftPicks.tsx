@@ -14,6 +14,7 @@ import { Card, CardHead } from "../DesktopShell";
 import { CardBand } from "../leagueTeamParts";
 import { PickSettleButtons, usePickSettle } from "../PicksBoard";
 import { CardRowsSkeleton } from "../Skeletons";
+import { LoadError } from "../AppShell";
 import { teamInitials } from "../teamInitials";
 import { PhoneTeamTable } from "./PhoneTeamTable";
 
@@ -35,7 +36,7 @@ export function PhoneDraftPicks({ leagueId, franchises, myFranchiseId, isCommiss
   const settle = usePickSettle(leagueId);
   const [season, setSeason] = useState<number | null>(null);
   const board = boards.find((b) => b.season === season) ?? boards[0];
-  if (!q.data) return <Card><CardHead title="Draft Picks" /><CardRowsSkeleton pad="px-0" label="Loading the draft picks" /></Card>;
+  if (!q.data) return <Card><CardHead title="Draft Picks" />{q.error ? <LoadError error={q.error} retry={() => void q.refetch()} pad="px-0" /> : <CardRowsSkeleton pad="px-0" label="Loading the draft picks" />}</Card>;
   if (!board) return <Card><CardHead title="Draft Picks" /><p className="py-3 text-[13px] text-muted-foreground">{noPicksNote(q.data.futurePicks)}</p></Card>;
   const marks = kq.data?.available && kq.data.season === board.season ? kq.data.marks : [];
   const rounds = boardRounds(board, marks.map((m) => m.round));

@@ -39,7 +39,7 @@ import { hostedLeagues, hostedLeagueAudit } from "../../shared/models/hostedLeag
 import { type HostedDb } from "./core/db";
 import { err } from "./core/errors";
 import { h2hStandings, seasonStandings, matchupScope, matchupSeasonPatch } from "./seasonEngine";
-import { resolveDivisions, seedOrder, playoffTeamsOverProblem } from "../../shared/hosted/standings";
+import { resolveDivisions, seedOrder, playoffTeamsOverProblem, playoffTiebreakersOf } from "../../shared/hosted/standings";
 import { matchupColumns } from "./seasonEngine";
 import { roundWeeksOf, MAX_WEEKS_PER_ROUND } from "@shared/hosted/scoringPeriods";
 import { bracketPlaces, bracketSlots, firstRoundPairs, orderEntrants, pairOrdered, lostInRounds, toiletBowlFormatOf, type ToiletBowlFormat, effectiveSideOptions, matchupSide, placementModeOf, playoffRoundOneStart, playoffDatesNote, playoffsLocked, playoffShapeChanged, bracketRoundCount, PLAYOFFS_LOCKED_LINE, type PlacementMode } from "../../shared/hosted/bracket";
@@ -532,6 +532,9 @@ export async function playoffBracket(db: HostedDb, leagueId: string) {
     /** SP1: the regular season's last day and Playoffs Start disagree (a gap, or weeks past it), before the bracket starts. */
     datesNote: rounds.size === 0 && Number(p.teams ?? 0) > 0 ? playoffDatesNote(regularEnd, cal.playoffsStart) : null,
     seeds,
+    /** Playoff Tie-Breakers, in order, and the scoring format they are named for (the bracket intro's tie sentence). */
+    tiebreakers: playoffTiebreakersOf(league.settings),
+    format: (fieldAt(league.settings, "scoring", "format") as string | null | undefined) ?? null,
     champion: fieldAt(league.settings, "playoffs", "champion") as PlayoffState["champion"] ?? null,
     consolationChampion: fieldAt(league.settings, "playoffs", "consolationChampion") as PlayoffState["consolationChampion"] ?? null,
     toiletBowlLoser: p.toiletBowlLoser ?? null,

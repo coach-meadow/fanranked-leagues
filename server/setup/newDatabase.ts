@@ -1,6 +1,6 @@
 /**
  * Builds the database of a new baseball site: the baseline file (migrations/baseline), then every migration written after
- * it, in order. Football migrations are left out, by name. Only ever on an empty database. updateDatabase then brings a
+ * it, in order. The project's football migrations are left out, by name. Only ever on an empty database. updateDatabase then brings a
  * site that is already running up to a newer version, by the files its league_site_migrations table does not have.
  */
 import { readFileSync, readdirSync } from "fs";
@@ -17,11 +17,15 @@ export interface SetupClient {
 }
 
 const migrationNumber = (file: string) => Number(/^(\d{4})/.exec(file)?.[1] ?? NaN);
+/** Numbers up to this are the project's; a host numbers their own from 9001 (script/league-site/repo/UPDATING.md). */
+const PROJECT_THROUGH = 9000;
+/** One of FanRanked's football migrations, which a baseball site never runs. A host's own file is never one. */
+const isProjectFootball = (file: string) => migrationNumber(file) <= PROJECT_THROUGH && file.includes("football");
 
-/** The migrations a new site runs after the baseline: numbered past it, and not a football one. */
+/** The migrations a new site runs after the baseline: numbered past it, and not one of the project's football ones. */
 export function migrationsAfterBaseline(files: readonly string[]): string[] {
   return files
-    .filter((f) => f.endsWith(".sql") && migrationNumber(f) > BASELINE_THROUGH && !f.includes("football"))
+    .filter((f) => f.endsWith(".sql") && migrationNumber(f) > BASELINE_THROUGH && !isProjectFootball(f))
     .sort();
 }
 

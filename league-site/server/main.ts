@@ -26,10 +26,11 @@ import { loadSiteSettings } from "./settings";
 import { printSetupCode } from "./setup/access";
 import { ensureBrowserAlerts } from "./setup/notices";
 import { setupRoutes, type SetupHooks } from "./setup/routes";
-import { setItselfUp } from "./setup/selfSetup";
+import { buildAndTakeKey, setItselfUp } from "./setup/selfSetup";
 import { holdWrites } from "./sleep/ready";
 import { pauseBeat, startClockWork, stopClockWork, waker } from "./sleep/start";
 import { installWake } from "./sleep/wakeInstall";
+import { stopCode } from "./stopCode";
 import { startLeagueWorkers } from "./workers";
 
 declare module "http" {
@@ -93,7 +94,7 @@ app.use("/api", (req, res, next) => {
 
 /** What setup needs from this file, for its page and for a host's AI agent. */
 const setupHooks: SetupHooks = {
-  isBuilt: () => open, build: () => build(), restore: (body) => restore(body),
+  isBuilt: () => open, build: () => buildAndTakeKey(build), restore: (body) => restore(body),
   loadPlayers: () => void runJobNow("load-players").catch((e) => reportError(e, { msg: "player load" })),
 };
 // Beside /api, so it answers while there is still no database. A change waits for the catch-up like any other write.
@@ -106,11 +107,11 @@ function shutdown(signal: string): void {
   stopping = true;
   console.log(`[shutdown] ${signal} received`);
   const lastWord = stopClockWork();
-  const close = (code: number) => void lastWord.then(() => endPool(3_000)).finally(() => process.exit(code));
+  const close = (failed: boolean) => void lastWord.then(() => endPool(3_000)).finally(() => process.exit(stopCode(signal, failed)));
   setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
   void shutdownJobs();
   void lastWord.then(() => shrinkPoolForShutdown());
-  httpServer.close((err) => close(err ? 1 : 0));
+  httpServer.close((err) => close(Boolean(err)));
   // After close(), so no new stream can open behind it.
   endAllSseStreams();
   httpServer.closeIdleConnections();

@@ -12,7 +12,7 @@
  *   - The new clock runs every pick from the next one on. Round clocks give way to it, so every remaining round runs on
  *     the one clock. The pick on the clock keeps its deadline unless the commissioner restarts it.
  */
-import { clockInBounds, draftOptionsOf, type DraftOptions } from "./draftMath";
+import { clockFitProblem, clockInBounds, draftOptionsOf, type DraftOptions } from "./draftMath";
 import { FUN_CLOCK_PRESETS, LIVE_CLOCK_MAX_SECONDS, clockText } from "./funDraftClock";
 import { isFootballKind } from "./funRules";
 import { outsideRules } from "./outsideRules";
@@ -23,6 +23,9 @@ export interface SetClockDraft {
   pickClockSeconds: number | null | undefined;
   poolFilter?: unknown;
   options?: DraftOptions | null;
+  /** The overnight pause, when the draft has one: a slow clock must fit it and the days off (clockFitProblem). */
+  pauseStartMinutes?: number | null;
+  pauseEndMinutes?: number | null;
 }
 export interface SetClockLeague { kind: string | null | undefined; settings?: any }
 
@@ -42,7 +45,10 @@ export function setClockStateProblem(draft: Pick<SetClockDraft, "status" | "mode
 /** Why `seconds` cannot be this draft's pick clock, or null: the bounds of the mode the draft runs in. */
 export function setClockProblem(draft: SetClockDraft, league: SetClockLeague, seconds: unknown): string | null {
   if (isFootballKind(league.kind)) return outsideRules().clockProblem(draft, league.settings, seconds);
-  return clockInBounds(draft.mode === "slow" ? "slow" : "live", typeof seconds === "number" ? seconds : NaN);
+  const n = typeof seconds === "number" ? seconds : NaN;
+  const bounds = clockInBounds(draft.mode === "slow" ? "slow" : "live", n);
+  if (bounds || draft.mode !== "slow") return bounds;
+  return clockFitProblem(n, draft.pauseStartMinutes ?? null, draft.pauseEndMinutes ?? null, draftOptionsOf(draft).pauseDays ?? null);
 }
 
 /** The lengths Set Clock offers this draft, shortest first: its mode's presets that pass setClockProblem, and its own clock. */

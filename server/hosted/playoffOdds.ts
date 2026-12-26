@@ -9,8 +9,9 @@ import { and, eq } from "drizzle-orm";
 import { clockNow } from "../lib/clock";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
 import { hostedFranchises } from "../../shared/models/hostedLeagues";
-import { lastFinalWeek, simulateSeedOdds, simsFor, strengthOf, type OddsTeam } from "@shared/hosted/playoffOdds";
-import { resolveDivisions, seedOrder, opponentsPerPeriodOf } from "@shared/hosted/standings";
+import { lastFinalWeek, perMatchupOf, pointsPerWeekOf, simulateSeedOdds, simsFor, strengthOf, type OddsTeam } from "@shared/hosted/playoffOdds";
+import { resolveDivisions, seedOrder, opponentsPerPeriodOf, h2hModeOf } from "@shared/hosted/standings";
+import { medianGameOn, medianModeOf } from "@shared/hosted/scoringExtras";
 import type { HostedDb } from "./core/db";
 import { h2hSeedingTable, matchupColumns, matchupScope } from "./seasonEngine";
 import { leaguePower } from "./powerRankings";
@@ -41,7 +42,7 @@ export async function playoffOdds(db: HostedDb, league: any, nowMs = clockNow())
   ]);
   const names = new Map<string, string>(nameRows.map((r: any) => [String(r.id), String(r.name)]));
   const rows: any[] = table?.rows ?? [];
-  const remaining = (all as any[]).filter((m) => m.status !== "final" && m.franchiseB && !m.playoffRound).map((m) => ({ a: String(m.franchiseA), b: String(m.franchiseB) }));
+  const remaining = (all as any[]).filter((m) => m.status !== "final" && m.franchiseB && !m.playoffRound).map((m) => ({ a: String(m.franchiseA), b: String(m.franchiseB), week: Number(m.week) }));
   // Power rating, 0..1 across the league, when the model has one for every team.
   let power: Map<string, number> | null = null;
   let basis = "the record so far";
@@ -56,14 +57,24 @@ export async function playoffOdds(db: HostedDb, league: any, nowMs = clockNow())
     }
   } catch { /* the record alone */ }
   const teams: OddsTeam[] = rows.map((r: any) => ({ franchiseId: r.franchiseId, w: Number(r.w ?? 0), l: Number(r.l ?? 0), t: Number(r.t ?? 0), pointsFor: Number(r.pointsFor ?? 0), strength: strengthOf(Number(r.w ?? 0), Number(r.l ?? 0), Number(r.t ?? 0), power?.get(r.franchiseId) ?? null) }));
-  // Wins a matchup hands out: the categories a week splits (18 in this league), or 1 in a points league.
-  const finals = (all as any[]).filter((m) => m.status === "final" && m.franchiseB && !m.playoffRound).length;
-  const handed = teams.reduce((s, t) => s + t.w + t.l + t.t, 0);
-  const perMatchup = finals > 0 ? Math.max(1, Math.round(handed / (2 * finals))) : 1;
+  // Wins a matchup hands out: the categories a week splits (18 in this league), or 1 in a points league, read from the
+  // matchups themselves: the records also hold the median games and the commissioner's adjustments.
+  const finals = (all as any[]).filter((m) => m.status === "final" && m.franchiseB && !m.playoffRound && !m.result?.notCounted);
+  const perMatchup = perMatchupOf(finals, h2hModeOf(league.settings));
+  // What the standings add for each week still to play beyond its games: a points league's Points For in points (each
+  // team's weekly average so far), and the league median game.
+  const format = String(league.settings?.scoring?.format ?? "h2h_categories");
+  const weeksPlayed = new Map<string, number>();
+  for (const key of new Set(finals.flatMap((m: any) => [`${m.franchiseA}|${m.week}`, `${m.franchiseB}|${m.week}`]))) { const id = key.split("|")[0]; weeksPlayed.set(id, (weeksPlayed.get(id) ?? 0) + 1); }
+  const categories: unknown[] = Array.isArray(league.settings?.scoring?.categories) ? league.settings.scoring.categories : [];
+  const rules = {
+    ...(format === "h2h_points" ? { pointsPerWeek: pointsPerWeekOf(teams, weeksPlayed) } : {}),
+    ...(medianGameOn(league.settings) ? { medianPerWeek: format !== "h2h_points" && medianModeOf(league.settings) === "each" ? Math.max(1, categories.length) : 1 } : {}),
+  };
   // The field the bracket will draw (playoffEngine): division winners first when the league seeds that way.
   const divisions = resolveDivisions(league.settings);
   const seed = divisions && league.settings?.playoffs?.divisionWinnersFirst ? (ranked: string[]) => seedOrder(ranked, divisions, true) : undefined;
-  const sim = simulateSeedOdds(teams, remaining, spots, simsFor(remaining.length, perMatchup, opponentsPerPeriodOf(league.settings)), Math.random, perMatchup, seed, table ?? undefined);
+  const sim = simulateSeedOdds(teams, remaining, spots, simsFor(remaining.length, perMatchup, opponentsPerPeriodOf(league.settings)), Math.random, perMatchup, seed, table ?? undefined, rules);
   const value: PlayoffOddsResult = { spots, remaining: remaining.length, perMatchup, basis, afterWeek: lastFinalWeek(all as any[]), odds: teams.map((t) => ({ franchiseId: t.franchiseId, name: names.get(t.franchiseId) ?? "Team", odds: sim.get(t.franchiseId)?.odds ?? 0, seeds: sim.get(t.franchiseId)?.seeds ?? [] })).sort((a, b) => b.odds - a.odds) };
   cache.set(league.id, { at: nowMs, value });
   return value;

@@ -20,7 +20,7 @@ import { validatePrizes } from "@shared/hosted/prizes";
 import { validateMarketplace } from "@shared/hosted/marketplace";
 import { languageProblem } from "@shared/hosted/profanity";
 import { normalizeRosterColumns, pruneColumnValues, columnValuesOf } from "@shared/hosted/rosterColumns";
-import { lowerAfterCategories, scoringSeasonProblem } from "@shared/hosted/scoringFormats";
+import { lowerAfterCategories, scoringSeasonProblem, unknownScoringKeyProblem } from "@shared/hosted/scoringFormats";
 import { validateAutoStart } from "./fun/startActive";
 import { playoffsProblem } from "@shared/hosted/playoffEligibility";
 import { copiesSettingProblem } from "./playerCopies";
@@ -308,7 +308,9 @@ export async function updateLeagueSettings(
     }
     // Stats the ingest records only from 2027 games on: a league scores them once it plays that season.
     if (body.scoring) {
-      const problem = scoringSeasonProblem(settings.scoring, league.seasonYear, (league.settings as any)?.scoring);
+      const saved = (league.settings as any)?.scoring;
+      // A season league scores its categories and point values off the stat catalog; fun kinds keep their own game section.
+      const problem = scoringSeasonProblem(settings.scoring, league.seasonYear, saved) ?? (isSeasonKind(league.kind) ? unknownScoringKeyProblem(settings.scoring, saved) : null);
       if (problem) throw err("invalid_settings", problem);
     }
     // Player pool: a team list sent without a mode edits the saved custom pool, so the

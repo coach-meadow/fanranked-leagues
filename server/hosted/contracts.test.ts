@@ -146,6 +146,17 @@ test("Generate Salaries: preview writes nothing; apply prices players without a 
   assert.equal(audits.filter((a: any) => a.leagueId === league.id).length, 2);
 });
 
+test("Generate Salaries: apply is all or nothing, so a failure partway writes no salary (AU-09)", async () => {
+  const { db } = await createTestDb();
+  const { league, franchises } = await seed(db, SAL());
+  const { salaryGeneration } = await import("./salaryGen");
+  await db.insert(hostedRosters).values([{ leagueId: league.id, franchiseId: franchises[0].id, playerId: "ok1", slot: "bench" }, { leagueId: league.id, franchiseId: franchises[1].id, playerId: "huge", slot: "bench" }]);
+  // A salary past setSalary's bound fails that player's write after ok1's went through.
+  const lookup = { dollars: { ok1: 25, huge: 500_000 } };
+  await assert.rejects(salaryGeneration(db, league.id, { source: "values", minSalary: 1 }, true, "c", lookup), /salary must be/);
+  assert.deepEqual((await loadContracts(db, league.id)).map((c) => c.playerId), [], "nothing priced");
+});
+
 test("salary converter: preview changes nothing, apply is audited and posted, a stale token is refused", async () => {
   const { db } = await createTestDb();
   const [league] = await db.insert(hostedLeagues).values({ name: "Convert", commissionerUserId: "c", teamCount: 2, seasonYear: 2026, inviteCode: `cv-${uniq++}`, state: "in_season", kind: "dynasty", settings: { cap: { enabled: true, total: 300 } } }).returning();

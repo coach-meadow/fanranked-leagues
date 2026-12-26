@@ -8,7 +8,7 @@ import { invalidateLeague } from "./leagueKeys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { SmallButton, BigButton, Section, SheetActions } from "./AppShell";
+import { SmallButton, BigButton, Section, SheetActions, LoadError } from "./AppShell";
 import { Sheet, Field, inputCls, errMsg } from "./Sheet";
 import type { PanelCtx } from "./TradesPanel";
 import { SubHead } from "./SettingsGroups";
@@ -74,11 +74,12 @@ export function KeeperCutTool({ ctx, compact = false }: { ctx: PanelCtx; compact
 /** Commissioner: what the rollover does, then one confirm. Lives on the Settings tab. */
 export function RolloverPanel({ ctx, compact = false }: { ctx: PanelCtx; compact?: boolean }) {
   const key = `/api/hosted/leagues/${ctx.leagueId}/rollover`;
-  const { data, isLoading } = useQuery<any>({ queryKey: [key], enabled: ctx.isCommissioner });
+  const { data, error, refetch } = useQuery<any>({ queryKey: [key], enabled: ctx.isCommissioner });
   const [open, setOpen] = useState(false);
   const pad = compact ? "px-4" : "px-6";
   if (!ctx.isCommissioner) return null;
-  if (isLoading || !data) return <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading the season.</div>;
+  if (!data && error) return <LoadError error={error} retry={() => void refetch()} pad={pad} />;
+  if (!data) return <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading the season.</div>;
   const can = data.state === "in_season" || data.state === "offseason";
   return (
     <div>

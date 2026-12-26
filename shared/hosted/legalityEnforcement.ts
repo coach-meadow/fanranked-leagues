@@ -76,11 +76,13 @@ export const ENFORCEMENT_HELP: Record<EnforcementMode, string> = {
 export const LEGALITY_LOCK_BY = "legality";
 
 /**
- * The manager writes a sweep-set team lock still allows: drops, parking and slot moves fix an illegal roster;
- * a roster move passes only when it adds nobody (an add can only make an over-limit roster worse).
+ * The manager writes a sweep-set team lock still allows: drops, parking and slot moves fix an illegal roster, and the
+ * lineup tools (Start Active Players, Optimize Lineup, clearing the days ahead) are slot moves too, as the lock's own
+ * words promise ("bench moves still work"); a roster move passes only when it adds nobody (an add can only make an
+ * over-limit roster worse).
  */
 export function sweepLockAllows(path: string, body: unknown): boolean {
-  if (/\/(roster\/(park|drop)|fun\/roster\/slot)\/?$/.test(path)) return true;
+  if (/\/(roster\/(park|drop)|fun\/roster\/(slot|start-active|optimize|copy-forward))\/?$/.test(path)) return true;
   return /\/fun\/roster\/move\/?$/.test(path) && !fieldAt(body, "add");
 }
 

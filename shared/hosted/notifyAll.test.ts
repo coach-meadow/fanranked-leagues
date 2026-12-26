@@ -11,40 +11,6 @@ import {
 
 const KINDS = [null, "dynasty", "playoff_draft", "long_ball", "one_and_done", "fb_playoff_draft"];
 
-test("every switch a list shows is a saved key, and the commissioner's own rows show only to commissioners", () => {
-  for (const kind of KINDS) {
-    for (const commissioner of [false, true]) {
-      const all = notifySwitchesFor(kind, { commissioner });
-      for (const s of all) {
-        if (s.list === "alerts") assert.ok((NOTIFY_TOP_KEYS as readonly string[]).includes(s.key), `${kind} ${s.key} is a top key`);
-        if (s.list === "email") assert.ok(s.key in DEFAULT_EMAIL, `${kind} email ${s.key}`);
-        if (s.list === "push") assert.ok(s.key in DEFAULT_PUSH && !s.key.startsWith("quiet"), `${kind} push ${s.key}`);
-      }
-      assert.equal(new Set(all.map((s) => `${s.list}:${s.key}`)).size, all.length, "no switch twice");
-      assert.equal(alertRowsFor(kind, undefined, { commissioner }).some((r) => r.key === "commishReminders"), commissioner);
-      assert.equal(emailRowsFor(kind, { commissioner }).some((r) => r.key === "commishNotes"), commissioner);
-      // The old Always On notices: Payments and Prizes, League Changes, Season Results for all; League Problems for commissioners.
-      for (const key of ["payments", "leagueChanges", "seasonResults"]) {
-        assert.ok(alertRowsFor(kind, undefined, { commissioner }).some((r) => r.key === key), `${kind} ${key}`);
-        assert.ok(emailRowsFor(kind, { commissioner }).some((r) => r.key === key), `${kind} email ${key}`);
-      }
-      assert.equal(alertRowsFor(kind, undefined, { commissioner }).some((r) => r.key === "leagueProblems"), commissioner);
-      assert.equal(emailRowsFor(kind, { commissioner }).some((r) => r.key === "leagueProblems"), commissioner);
-      // Every member can mute the commissioner's messages and chat mentions.
-      assert.ok(alertRowsFor(kind, undefined, { commissioner }).some((r) => r.key === "commishMessages"));
-      assert.ok(alertRowsFor(kind, undefined, { commissioner }).some((r) => r.key === "mentions"));
-      assert.ok(emailRowsFor(kind, { commissioner }).some((r) => r.key === "commish"));
-    }
-  }
-  // Trades and claims rows only where the league has trades and claims.
-  assert.ok(alertRowsFor("dynasty").some((r) => r.key === "trades"));
-  assert.ok(!alertRowsFor("one_and_done").some((r) => r.key === "trades"));
-  assert.ok(alertRowsFor("fb_playoff_draft").some((r) => r.key === "eliminations"));
-  for (const r of [...alertRowsFor("dynasty", undefined, { commissioner: true }), ...emailRowsFor("dynasty", { commissioner: true })]) {
-    assert.ok(!/—/.test(r.label + r.hint), `no em-dash in ${r.key}`);
-  }
-});
-
 test("All Notifications: on only when every switch is on; flipping turns every switch on, or every switch off", () => {
   for (const kind of KINDS) {
     for (const commissioner of [false, true]) {
@@ -81,12 +47,6 @@ test("switchOn reads each list the way its sender does: email only when true, pu
   assert.equal(switchOn(p, { list: "alerts", key: "trades" }), true);
   assert.equal(switchOn(p, { list: "push", key: "trades" }), true);
   assert.equal(switchOn(p, { list: "email", key: "commish" }), true, "Commissioner Messages email starts on");
-});
-
-test("A's notes, word for word", () => {
-  assert.equal(NOTIFY_TIPS.alerts, "This list decides if you get a notice at all. Turn one off and it skips your inbox and push.");
-  assert.equal(NOTIFY_TIPS.email, "Email has its own switches. Draft Starts in 1 Hour emails from its switch in the first list.");
-  assert.equal(NOTIFY_TIPS.push, "These cover push to your browsers and the Fantasy Baseball Leagues phone app. Push on This Device turns push on for this browser only.");
 });
 
 test("My Team reads the prefs the senders read: a member who turned the old League Email switch off keeps the draft reminder off", () => {

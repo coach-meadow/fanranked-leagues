@@ -62,3 +62,17 @@ test("LU6: a plan saved before an IL move never undoes it, and a plan that lands
   assert.equal(await dropFromPlans(db, franchise.id, ["p3"], "2027-06-04"), 1);
   assert.deepEqual(await plannedSeat(db, franchise.id, "2027-06-04"), { p1: "C", p2: "OF", p4: "BN" });
 });
+
+test("RS-04: a planned IL swap lands whole: the player back from the IL and the one going on it trade places", async () => {
+  const { db, client } = await createTestDb();
+  const { league, franchise } = await seed(db);
+  // Back is healthy and parked on the only IL spot; Four went on the IL. The active roster (C, OF, two bench) is full.
+  await client.exec(`INSERT INTO players (id, name, team, positions, injury_status) VALUES ('p1','One','NYY','{C}',NULL), ('p2','Two','NYY','{OF}',NULL), ('p3','Three','NYY','{OF}',NULL), ('p4','Four','NYY','{OF}','10-Day IL'), ('back','Back','NYY','{OF}',NULL)`);
+  await db.insert(hostedRosters).values({ leagueId: league.id, franchiseId: franchise.id, playerId: "back", slot: "il", acquiredVia: "draft" });
+  // The swap the lineup move saves for tomorrow: Four into the IL spot, Back into his bench seat.
+  await savePlannedSeat(db, league.id, franchise.id, "2027-06-02", { p1: "C", p2: "OF", p3: "BN", p4: "IR", back: "BN" });
+  await applyPlannedSeat(db, league, franchise.id, "2027-06-02");
+  const after = Object.fromEntries((await currentRows(db, league.id, franchise.id)).map((r) => [r.playerId, r.slot]));
+  assert.equal(after.p4, "il", "Four takes the IL spot Back leaves");
+  assert.ok(["BN", "bench"].includes(String(after.back)), `Back is active again, stored as ${after.back}`);
+});

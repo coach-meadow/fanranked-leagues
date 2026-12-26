@@ -40,7 +40,7 @@ import { findByRef } from "./transactions";
 import { seasonRemaining } from "./categoryTargets";
 import { listFlags, tradeSignals, shownFlags, involved } from "./tradeGovernance";
 import { etDate } from "./scoring/statSync";
-import { tradeVisibleTo, tradeActions, tradeFlowStatus, proposedByOf, mayCommentOnTrade, type TradeBlocker, commissionerMayEdit, commissionerMayResolve, commissionerMayReverse, commissionerMayVeto, commissionerMayWithdraw, flagForCommissionerOffered, viewerIsParty, type TradeDollars } from "@shared/hosted/trades";
+import { tradeVisibleTo, tradeThreadFor, tradeActions, tradeFlowStatus, proposedByOf, mayCommentOnTrade, type TradeBlocker, commissionerMayEdit, commissionerMayResolve, commissionerMayReverse, commissionerMayVeto, commissionerMayWithdraw, flagForCommissionerOffered, viewerIsParty, type TradeDollars } from "@shared/hosted/trades";
 import { tradeKeeperFor } from "./keeperOutlook";
 import type { TradeKeeperImpact } from "@shared/hosted/keeperBoards";
 import { rosteredSlotsOf, teamManagersOf } from "./rows";
@@ -251,7 +251,8 @@ export async function tradePage(db: HostedDb, league: any, tradeId: string, view
   const underReview = tradeUnderReview(trade.status, review, trade.payload);
   const teams = involved(assets);
   const mine = viewer.franchiseId;
-  const thread: any[] = (trade.payload as any)?.thread ?? [];
+  // Comments stay with the trade's teams and the commissioner once it is public (tradeThreadFor).
+  const thread: any[] = tradeThreadFor((trade.payload as any)?.thread ?? [], trade, { franchiseIds: viewer.franchiseIds ?? (viewer.franchiseId ? [viewer.franchiseId] : []), isCommissioner: viewer.isCommissioner });
   const acceptedAt: Record<string, string> = (trade.payload as any)?.acceptedAt ?? {};
   const audits = await db.select({ action: hostedLeagueAudit.action, actorUserId: hostedLeagueAudit.actorUserId, payload: hostedLeagueAudit.payload, createdAt: hostedLeagueAudit.createdAt }).from(hostedLeagueAudit)
     .where(and(eq(hostedLeagueAudit.leagueId, league.id), sql`${hostedLeagueAudit.payload}->>'tradeId' = ${tradeId}`)).catch(() => []);

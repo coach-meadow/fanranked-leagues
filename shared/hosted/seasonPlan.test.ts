@@ -9,17 +9,17 @@ const span = (p: { from: string; to: string }) => `${p.from}..${p.to}`;
 test("2027 defaults (6 teams, opening days joined, All-Star break joined after): the approved prototype's calendar", () => {
   const p = plan({}, 6);
   assert.equal(p.regular.length, 22);
-  assert.equal(span(p.regular[0]), "2027-03-25..2027-04-04");
+  assert.equal(span(p.regular[0]), "2027-03-24..2027-04-04");
   assert.equal(p.regular[0].joined, "openingDays");
   assert.equal(span(p.regular[15]), "2027-07-12..2027-07-25");
   assert.equal(p.regular[15].joined, "allStar");
   assert.deepEqual(p.playoffs.map(span), ["2027-09-06..2027-09-12", "2027-09-13..2027-09-19", "2027-09-20..2027-09-26"]);
   assert.deepEqual(p.playoffs.map((r) => r.short), ["Rd 1", "Semis", "Champ"]);
   assert.equal(p.tradeDeadline, "2027-08-15");
-  assert.deepEqual(p.calendar, { openingDay: "2027-03-25", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
+  assert.deepEqual(p.calendar, { openingDay: "2027-03-24", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
   assert.deepEqual(p.unscored, []);
   // The windows are the regular weeks, numbered from 1.
-  assert.deepEqual(p.windows[0], { week: 1, startsOn: "2027-03-25", endsOn: "2027-04-04" });
+  assert.deepEqual(p.windows[0], { week: 1, startsOn: "2027-03-24", endsOn: "2027-04-04" });
   assert.equal(p.windows.length, 22);
 });
 
@@ -31,7 +31,7 @@ test("skip the opening days + All-Star week its own + skip the final week + 8 te
   assert.deepEqual(p.playoffs.map((r) => r.short), ["QF", "Semis", "Champ"]);
   assert.equal(p.tradeDeadline, "2027-08-08");
   assert.equal(p.regular.find((w) => w.from === "2027-07-12")?.note, "3 game days");
-  assert.deepEqual(p.unscored, [{ from: "2027-03-25", to: "2027-03-28" }, { from: "2027-09-20", to: "2027-09-26" }]);
+  assert.deepEqual(p.unscored, [{ from: "2027-03-24", to: "2027-03-28" }, { from: "2027-09-20", to: "2027-09-26" }]);
 });
 
 test("no All-Star matchup + 4 teams: the break week is not scored and the weeks on each side stay one week", () => {
@@ -57,7 +57,7 @@ test("All-Star week joined before + end Sep 12 + 6 teams", () => {
 test("an end date snaps to the Sunday on or before it; the opening days can stand alone", () => {
   const p = plan({ end: "custom", endDate: "2027-09-15", openingDays: "own" }, 6);
   assert.equal(p.end, "2027-09-12");
-  assert.equal(span(p.regular[0]), "2027-03-25..2027-03-28");
+  assert.equal(span(p.regular[0]), "2027-03-24..2027-03-28");
   assert.equal(p.regular[0].note, "Opening Days only");
 });
 
@@ -89,7 +89,7 @@ test("a league set up mid-season starts at the first Monday on or after today", 
 
 test("problems: dates outside the MLB season, start after end, too few weeks, bad shapes", () => {
   assert.equal(seasonPlanProblem(DEFAULT_SEASON_PLAN, { teams: 6 }, 2027), null);
-  assert.match(seasonPlanProblem({ ...DEFAULT_SEASON_PLAN, start: "custom", startDate: "2027-03-01" }, { teams: 6 }, 2027) ?? "", /season start has to fall inside the 2027 MLB season \(Mar 25 to Sep 26\)/);
+  assert.match(seasonPlanProblem({ ...DEFAULT_SEASON_PLAN, start: "custom", startDate: "2027-03-01" }, { teams: 6 }, 2027) ?? "", /season start has to fall inside the 2027 MLB season \(Mar 24 to Sep 26\)/);
   assert.match(seasonPlanProblem({ ...DEFAULT_SEASON_PLAN, end: "custom", endDate: "2027-10-03" }, { teams: 6 }, 2027) ?? "", /season end has to fall inside/);
   assert.match(seasonPlanProblem({ ...DEFAULT_SEASON_PLAN, start: "custom", startDate: "2027-09-20", end: "custom", endDate: "2027-09-12" }, { teams: 0 }, 2027) ?? "", /start before it ends/);
   assert.match(seasonPlanProblem({ ...DEFAULT_SEASON_PLAN, start: "custom", startDate: "2027-09-06" }, { teams: 6 }, 2027) ?? "", /Too few weeks/);
@@ -102,24 +102,24 @@ test("problems: dates outside the MLB season, start after end, too few weeks, ba
 
 test("the Season step's words match the prototype", () => {
   const t = seasonPlanText(plan({}, 6));
-  assert.equal(t.startNote, "Opening Day is a Thursday");
+  assert.equal(t.startNote, "Opening Day is a Wednesday");
   assert.equal(t.skipLabel, "Skip the opening days, start Mon, Mar 29");
-  assert.equal(t.openingDaysTitle, "The 4 Opening Days");
-  assert.equal(t.combineLabel, "Join them to the first full week (Week 1 runs 11 days)");
+  assert.equal(t.openingDaysTitle, "The 5 Opening Days");
+  assert.equal(t.combineLabel, "Join them to the first full week (Week 1 runs 12 days)");
   assert.equal(t.allStarNote, "No games Jul 12 to 15");
   assert.equal(t.endNote, "Last game Sun, Sep 26");
-  assert.equal(t.startLine, "Week 1: Mar 25 to Apr 4, 11 days");
+  assert.equal(t.startLine, "Week 1: Mar 24 to Apr 4, 12 days");
   assert.equal(t.allStarLine, "Week 16: Jul 12 to 25, 14 days");
   assert.equal(t.endLine, "Season ends Sep 26.");
-  assert.deepEqual(t.summary, { regularWeeks: 22, regularSpan: "Mar 25 to Sep 5", playoffWeeks: 3, playoffSpan: "Sep 6 to 26", deadline: "Aug 15" });
+  assert.deepEqual(t.summary, { regularWeeks: 22, regularSpan: "Mar 24 to Sep 5", playoffWeeks: 3, playoffSpan: "Sep 6 to 26", deadline: "Aug 15" });
   assert.equal(t.warning, null);
   const skip = seasonPlanText(plan({ start: "skip", allStar: "skip", end: "skip" }, 6));
-  assert.equal(skip.startLine, "Week 1: Mar 29 to Apr 4, 7 days. Mar 25 to 28 not scored.");
+  assert.equal(skip.startLine, "Week 1: Mar 29 to Apr 4, 7 days. Mar 24 to 28 not scored.");
   assert.equal(skip.allStarLine, "Jul 12 to 18 not scored. The weeks on each side stay one week.");
   assert.equal(skip.endLine, "Season ends Sep 19. Sep 20 to 26 not scored.");
   const few = seasonPlanText(plan({ end: "custom", endDate: "2027-08-15" }, 12, 2027, { weeksPerRound: 2 }));
   assert.match(few.warning ?? "", /^Only \d+ regular-season weeks\. Try fewer playoff teams or 1-week rounds\.$/);
-  assert.equal(seasonPlanLine(plan({}, 6)), "22 weeks, Mar 25 to Sep 5, playoffs Sep 6 to 26, trade deadline Aug 15");
+  assert.equal(seasonPlanLine(plan({}, 6)), "22 weeks, Mar 24 to Sep 5, playoffs Sep 6 to 26, trade deadline Aug 15");
 });
 
 test("the calendar: month grids Monday to Sunday, row labels, shades, the break, markers and the deadline", () => {
@@ -129,9 +129,9 @@ test("the calendar: month grids Monday to Sunday, row labels, shades, the break,
   // Mar 1 2027 is a Monday: the first row has no blanks.
   assert.equal(march.rows[0].days[0]?.date, "2027-03-01");
   assert.equal(march.rows[0].days[0]?.kind, "pre");
-  const openRow = march.rows.find((r) => r.days.some((d) => d?.date === "2027-03-25"))!;
+  const openRow = march.rows.find((r) => r.days.some((d) => d?.date === "2027-03-24"))!;
   assert.equal(openRow.label, "Wk 1");
-  const open = openRow.days.find((d) => d?.date === "2027-03-25")!;
+  const open = openRow.days.find((d) => d?.date === "2027-03-24")!;
   assert.equal(open.marker, "open");
   assert.equal(open.kind, "ra");
   const july = months[4];
@@ -170,7 +170,7 @@ test("applySeasonPlan: the plan's dates replace the calendar's four; a league wi
   assert.equal(applySeasonPlan({ calendar: { tradeDeadline: "2027-07-31" } }, 2027), null);
   const out = applySeasonPlan({ schedule: { plan: DEFAULT_SEASON_PLAN }, scoring: { format: "h2h_categories" }, playoffs: { teams: 6, weeksPerRound: 1 }, calendar: { tradeDeadline: "2027-07-31", keeperDeadline: "2027-03-01" } }, 2027);
   assert.ok(out && !("problem" in out));
-  assert.deepEqual(out.sections.calendar, { tradeDeadline: "2027-08-15", keeperDeadline: "2027-03-01", openingDay: "2027-03-25", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
+  assert.deepEqual(out.sections.calendar, { tradeDeadline: "2027-08-15", keeperDeadline: "2027-03-01", openingDay: "2027-03-24", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
   assert.equal(out.plan.windows.length, 22);
   const roto = applySeasonPlan({ schedule: { plan: DEFAULT_SEASON_PLAN }, scoring: { format: "roto_5x5" }, playoffs: { teams: 6 } }, 2027);
   assert.ok(roto && !("problem" in roto));
@@ -187,14 +187,14 @@ test("the Rules tab's Season line and the Season step's helpers", async () => {
   const out = applySeasonPlan({ schedule: { plan: DEFAULT_SEASON_PLAN }, scoring: { format: "h2h_categories" }, playoffs: { teams: 6, weeksPerRound: 1 } }, 2027);
   assert.ok(out && !("problem" in out));
   const line = rulesSummary(out.sections).find((l) => l.label === "Season Calendar")!;
-  assert.equal(line.value, "Thu, Mar 25 to Sun, Sep 26");
+  assert.equal(line.value, "Wed, Mar 24 to Sun, Sep 26");
   assert.match(line.detail, /^The opening days join the first full week\. The All-Star break joins the week after/);
   // A league without a plan has no Season line.
   assert.equal(rulesSummary({ scoring: { format: "h2h_categories" } }).some((l) => l.label === "Season Calendar"), false);
   assert.equal(planOpenOn({ openingDay: "2027-03-25" }, "2027-03-24"), true);
   assert.equal(planOpenOn({ openingDay: "2027-03-25" }, "2027-03-25"), false);
   assert.deepEqual(planDateDefaults(seasonFrame(2027)), { startDate: "2027-04-05", endDate: "2027-09-12" });
-  assert.equal(seasonPlanLine(plan({}, 0), { matchups: false }), "Mar 25 to Sep 26, trade deadline Sep 5");
+  assert.equal(seasonPlanLine(plan({}, 0), { matchups: false }), "Mar 24 to Sep 26, trade deadline Sep 5");
 });
 
 test("deadlineFor: the end of the regular week that many weeks before the playoffs, the first week at most", () => {
@@ -297,8 +297,8 @@ test("a league that makes no trades has no trade deadline in the words, the grid
   assert.ok(days.every((d) => !d!.deadline && !/trade deadline/.test(d!.title)));
   assert.ok(!calendarLegend(seasonMonths(p, { trades: false })).some((k) => k.key === "deadline"));
   assert.ok(seasonMonths(p).flatMap((m) => m.rows.flatMap((r) => r.days)).some((d) => d?.deadline), "other leagues keep the ring");
-  assert.equal(seasonPlanLine(p, { trades: false }), "22 weeks, Mar 25 to Sep 5, playoffs Sep 6 to 26");
-  assert.equal(seasonPlanLine(plan({}, 0), { matchups: false, trades: false }), "Mar 25 to Sep 26");
+  assert.equal(seasonPlanLine(p, { trades: false }), "22 weeks, Mar 24 to Sep 5, playoffs Sep 6 to 26");
+  assert.equal(seasonPlanLine(plan({}, 0), { matchups: false, trades: false }), "Mar 24 to Sep 26");
   assert.ok(!seasonPlanSentences(DEFAULT_SEASON_PLAN, { trades: false }).some((x) => /trade deadline/i.test(x)));
 });
 
@@ -306,7 +306,7 @@ test("SP11: a league set up on its week's first day starts the next week, never 
   // Monday May 24 2027: week 1 is May 31 to Jun 6, not the week already under way.
   assert.equal(buildSeasonPlan(DEFAULT_SEASON_PLAN, { teams: 6 }, 2027, { from: "2027-05-24" }).regular[0].from, "2027-05-31");
   // The day before Opening Day still starts on Opening Day.
-  assert.equal(buildSeasonPlan(DEFAULT_SEASON_PLAN, { teams: 6 }, 2027, { from: "2027-03-24" }).regular[0].from, "2027-03-25");
+  assert.equal(buildSeasonPlan(DEFAULT_SEASON_PLAN, { teams: 6 }, 2027, { from: "2027-03-23" }).regular[0].from, "2027-03-24");
   assert.equal(buildSeasonPlan(DEFAULT_SEASON_PLAN, { teams: 6 }, 2027, { from: "2027-05-24", period: { kind: "monthly" } }).start, "2027-05-25");
 });
 

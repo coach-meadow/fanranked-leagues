@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { SmallButton, Section, rowKeys, BigButton, SheetActions } from "./AppShell";
+import { SmallButton, Section, rowKeys, BigButton, SheetActions, LoadError } from "./AppShell";
 import { Sheet, Field, Toggle, inputCls, errMsg, when } from "./Sheet";
 import { BOARD_EMPTY_LINE, BOARD_OFF_LINE, boardAuthorName, boardThreadTitle } from "@shared/hosted/board";
 
@@ -108,7 +108,7 @@ export function ComposeSheet({ leagueId, queryKey, onClose }: { leagueId: string
 /** One open thread: its read, a reply being written, and the moves on it (vote, pin, remove, reply). */
 export function useThread(leagueId: string, postId: string, listKey: string) {
   const key = `/api/hosted/leagues/${leagueId}/board/${postId}`;
-  const { data } = useQuery<any>({ queryKey: [key], refetchInterval: 30_000 });
+  const { data, error } = useQuery<any>({ queryKey: [key], refetchInterval: 30_000 });
   const qc = useQueryClient();
   const { toast } = useToast();
   const [text, setText] = useState("");
@@ -116,12 +116,12 @@ export function useThread(leagueId: string, postId: string, listKey: string) {
   const refresh = () => { qc.invalidateQueries({ queryKey: [key] }); qc.invalidateQueries({ queryKey: [listKey] }); };
   const act = async (method: "POST" | "DELETE", path: string, body: any, ok?: string) => { try { await apiRequest(method, path, body); if (ok) toast({ title: ok }); refresh(); return true; } catch (e) { toast({ title: "Not done", description: errMsg(e), variant: "destructive" }); return false; } };
   const send = async () => { if (!text.trim()) return; setBusy(true); if (await act("POST", `${key}/reply`, { body: text })) setText(""); setBusy(false); };
-  return { key, data, text, setText, busy, act, send };
+  return { key, data, error, text, setText, busy, act, send };
 }
 
 export function ThreadSheet({ leagueId, postId, listKey, isCommissioner, userId, onClose }: { leagueId: string; postId: string; listKey: string; isCommissioner: boolean; userId: string | null; onClose: () => void }) {
-  const { key, data, text, setText, busy, act, send } = useThread(leagueId, postId, listKey);
-  if (!data) return <Sheet title="Thread" onClose={onClose} wide><div className="py-3 text-[13px] text-muted-foreground">Loading.</div></Sheet>;
+  const { key, data, error, text, setText, busy, act, send } = useThread(leagueId, postId, listKey);
+  if (!data) return <Sheet title="Thread" onClose={onClose} wide>{error ? <LoadError error={error} pad="px-0" /> : <div className="py-3 text-[13px] text-muted-foreground">Loading.</div>}</Sheet>;
   const canRemove = (uid: string) => isCommissioner || uid === userId;
   return (
     <Sheet title={boardThreadTitle(data)} onClose={onClose} wide>

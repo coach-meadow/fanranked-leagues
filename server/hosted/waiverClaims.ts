@@ -7,7 +7,7 @@ import { hostedLeagues, hostedLeagueAudit, hostedFranchises, type HostedLeague }
 import {
 resolveWaiverSettings,INSTANT_NOTE,DROP_NOTE,FREE_AGENT_NOTE,CLAIM_CANCELLED,queuedMoveWords,
 queuedMoveCancelLine,pendingMovesInChat,bidProblem,claimPoolOf,claimRowNote,claimSystemOf,isQueuedNote,
-type ClaimPool,WON_NOTE,WON_CLAIM_LOCKED,runsInLockedWeek,
+type ClaimPool,WON_NOTE,WON_CLAIM_LOCKED,runsInLockedWeek,PENDING_MOVE_EXISTS,
 } from "@shared/hosted/waivers";
 import { waiverBidsFromCapRoom } from "@shared/hosted/keeperSalaryCap";
 import { longestHoldDays } from "@shared/hosted/guillotine";
@@ -133,6 +133,11 @@ async function saveAltDrops(tx: HostedDb, leagueId: string, claimId: string, alt
 
 export async function submitWaiverClaim(db: HostedDb, input: ClaimInput) {
   return db.transaction(async (tx: HostedDb) => {
+    // One pending claim or queued move per team and player (hosted_waivers_unique_pending_idx): said in words, not as the
+    // index's failure, which the website answered as a 500.
+    const [already] = await tx.select({ id: hostedWaiverClaims.id }).from(hostedWaiverClaims)
+      .where(and(eq(hostedWaiverClaims.leagueId, input.leagueId), eq(hostedWaiverClaims.franchiseId, input.franchiseId), eq(hostedWaiverClaims.playerId, input.playerId), eq(hostedWaiverClaims.status, "pending"))).limit(1);
+    if (already) throw err("claim_exists", PENDING_MOVE_EXISTS);
     const { bid, alts, note } = await checkClaim(tx, input);
     const [claim] = await tx.insert(hostedWaiverClaims).values({
       leagueId: input.leagueId,

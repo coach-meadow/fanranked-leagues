@@ -107,9 +107,9 @@ test("the lock windows of a planned league are the plan's periods for a lineup s
   // A weekly lineup in a league that scores another period: calendar weeks on the league's start day, the opening days included.
   assert.equal(holding(windows(WEEKLY, SEMI), "2027-05-12"), "2027-05-10..2027-05-16");
   assert.equal(holding(windows(WEEKLY, { kind: "daily" }), "2027-05-12"), "2027-05-10..2027-05-16");
-  assert.equal(holding(windows(WEEKLY, { kind: "daily" }), "2027-03-25"), "2027-03-22..2027-03-28");
+  assert.equal(holding(windows(WEEKLY, { kind: "daily" }), "2027-03-24"), "2027-03-22..2027-03-28");
   assert.equal(holding(windows(WEEKLY, { kind: "biweekly", startDay: 0 }), "2027-05-12"), "2027-05-09..2027-05-15");
   // A weekly lineup in a weekly league keeps the plan's weeks, on whatever day they start, the joined opening week included.
   assert.equal(holding(windows(WEEKLY, { kind: "weekly", startDay: 4 }), "2027-05-12"), "2027-05-06..2027-05-12");
-  assert.equal(holding(windows(WEEKLY, null), "2027-03-27"), "2027-03-25..2027-04-04");
+  assert.equal(holding(windows(WEEKLY, null), "2027-03-27"), "2027-03-24..2027-04-04");
 });

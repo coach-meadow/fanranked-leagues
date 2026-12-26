@@ -8,7 +8,7 @@
 import { and, eq } from "drizzle-orm";
 import { clockNow } from "../../lib/clock";
 
-import { replacementSpotsFor, rookieMoveCountProblem, rookieRuleOn, dayLockMode, fixedLockWords } from "@shared/hosted/rules";
+import { replacementSpotsFor, rookieMoveCountProblem, rookieRuleOn, dayLockModeAt, fixedLockWords } from "@shared/hosted/rules";
 import { addLockedLine, dropLockedLine } from "@shared/hosted/lineupLock";
 import { hostedRosters } from "../../../shared/models/hostedRosters";
 import type { HostedDb } from "../core/db";
@@ -128,7 +128,7 @@ export async function checkDynastyMove(
   const nameOf = (id: string) => names[id] ?? "That player";
   const locked = await (deps.locked ?? ((list: string[]) => lockedPlayerIds(db, list, nowMs, rules)))(ids);
   // The words follow today's lock (a daily league may lock everyone at the day's first game).
-  const lockKind = dayLockMode(rules, etDate(nowMs));
+  const lockKind = dayLockModeAt(rules, etDate(nowMs), nowMs);
   const lockWords = { at: fixedLockWords(rules, etDate(nowMs)) };
   if (drop && locked.has(drop)) return { problem: dropLockedLine(lockKind, nameOf(drop), lockWords), active, max, code: "locked" };
   if (add && locked.has(add)) return { problem: addLockedLine(lockKind, nameOf(add), lockWords), active, max };

@@ -18,7 +18,7 @@ import { tradePreview } from "./tradePreview";
 import { settleTrade, nextTradeRunAt } from "./testTrades";
 import { DraftEngineError } from "./core/errors";
 import { resetSchemaProbe } from "./schemaProbe";
-import { tradeFlowStatus, tradeActions, sharedDealAsset, proposedByOf, mayCommentOnTrade, tradeMoneyShort, commissionerGatesOff } from "@shared/hosted/trades";
+import { tradeFlowStatus, tradeActions, sharedDealAsset, proposedByOf, mayCommentOnTrade, tradeMoneyShort, commissionerGatesOff, tradeThreadFor } from "@shared/hosted/trades";
 import { blockedRetryDue, tradeUnderReview } from "@shared/hosted/transactions";
 
 const NOW = Date.UTC(2027, 4, 10, 16, 0, 0);
@@ -209,6 +209,39 @@ test("Must Fix 11: a commissioner comments on any trade in the league as the com
   const plain = await tradePage(db, league, t.id, { franchiseId: C.id, isCommissioner: false }, { ranks, nowMs: NOW + 2000 });
   assert.equal(plain?.can.comment ?? false, false);
   assert.equal(mayCommentOnTrade({ status: "executed", payload: t.payload }, { franchiseIds: [A.id], isCommissioner: true }), false);
+});
+
+test("comments on a closed trade are refused, as the page's can.comment says (declined, then by the commissioner too)", async () => {
+  const { db } = await createTestDb();
+  const { league, f } = await seed(db);
+  const [A, B] = f;
+  await addPlayer(db, league.id, A.id, "p-a", { season: SEASON });
+  await addPlayer(db, league.id, B.id, "p-b", { season: SEASON });
+  const t = await proposeTrade(db, { leagueId: league.id, proposerFranchiseId: A.id, assets: swap(A, "p-a", B, "p-b"), nowMs: NOW });
+  await declineTrade(db, t.id, B.id, null, NOW + 1000);
+  await assert.rejects(commentTrade(db, t.id, A.id, "Come on", NOW + 2000), code("bad_state"));
+  await assert.rejects(commentTrade(db, t.id, "commissioner", "Noted", NOW + 2000, { byCommissioner: true }), code("bad_state"));
+});
+
+test("a trade's comments stay with its teams and the commissioner once it is public; offers, counters and Fantasy Baseball Leagues's notes show to all", async () => {
+  const { db } = await createTestDb();
+  const { league, f } = await seed(db, { faab: { budget: 100 }, trades: { review: "window", windowHours: 24 } });
+  const [A, B, C] = f;
+  await addPlayer(db, league.id, A.id, "p-a", { season: SEASON });
+  await addPlayer(db, league.id, B.id, "p-b", { season: SEASON });
+  const t = await proposeTrade(db, { leagueId: league.id, proposerFranchiseId: A.id, assets: swap(A, "p-a", B, "p-b"), note: "Fair deal", nowMs: NOW });
+  await commentTrade(db, t.id, B.id, "My closer is hurt, between us", NOW + 1000);
+  await acceptTrade(db, t.id, B.id, NOW + 2000);
+  const outsider = await tradePage(db, league, t.id, { franchiseId: C.id, isCommissioner: false }, { ranks, nowMs: NOW + 3000 });
+  assert.ok(outsider, "an accepted trade is league business");
+  assert.ok(!outsider!.thread.some((x: any) => x.kind === "note"), "no comment in the thread");
+  assert.ok(!outsider!.timeline.some((e) => /closer is hurt/.test(e.text)), "nor in the timeline");
+  assert.ok(outsider!.thread.some((x: any) => x.kind === "offer" && x.text === "Fair deal"), "the offer's own note stays");
+  for (const viewer of [{ franchiseId: A.id, isCommissioner: false }, { franchiseId: C.id, isCommissioner: true }]) {
+    const page = await tradePage(db, league, t.id, viewer, { ranks, nowMs: NOW + 3000 });
+    assert.ok(page!.thread.some((x: any) => x.kind === "note" && /closer is hurt/.test(x.text)), "the teams and the commissioner still read it");
+  }
+  assert.deepEqual(tradeThreadFor([{ by: "system", kind: "note", text: "Closed" }, { by: A.id, kind: "note", text: "hi" }, { by: "commissioner", kind: "note", text: "ok" }, { by: A.id, kind: "counter", text: "how about" }], t, { franchiseIds: [C.id], isCommissioner: false }).map((x) => x.text), ["Closed", "how about"]);
 });
 
 test("Should Fix 10: money a trade sends that the team no longer has reads as a sentence naming the team", () => {

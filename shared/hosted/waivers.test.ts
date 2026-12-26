@@ -167,6 +167,10 @@ test("faabMinBidProblem: a FAAB minimum bid above the season budget is refused i
   // With no mode stored, the kind's own mode decides, as the engine reads it.
   assert.ok(faabMinBidProblem({ waivers: { minBid: 500 }, faab: { budget: 100 } }, "dynasty"));
   assert.equal(faabMinBidProblem({ waivers: { minBid: 500 }, faab: { budget: 100 } }, "playoff_draft"), null);
+  // A league whose free agents are bid on in FAAB (its waiver mode a priority list) bids too.
+  assert.ok(faabMinBidProblem({ waivers: { mode: "rolling", freeAgentSystem: "faab", minBid: 500 }, faab: { budget: 100 } }), "free agents on FAAB");
+  // A league whose bids come out of cap room has no FAAB budget for the minimum to exceed.
+  assert.equal(faabMinBidProblem({ waivers: { mode: "faab", minBid: 150 }, faab: { budget: 100 }, keepers: { costType: "salary", salaryCap: { enabled: true, amount: 260 }, contracts: { enabled: true } } }, "dynasty"), null, "a contract league bids from cap room");
 });
 
 test("the run schedule in one sentence, the run time as a 3:00 AM clock (audit W055)", async () => {
@@ -510,4 +514,13 @@ test("Process Claims under its row: the claims a run decided are the ones not de
   const now = [{ id: "c4", status: "won" }, { id: "c3", status: "lost" }, { id: "c1", status: "won" }, { id: "c2", status: "lost" }];
   assert.deepEqual(claimsDecidedByRun(before, now).map((c) => c.id), ["c4", "c3"]);
   assert.deepEqual(claimsDecidedByRun(new Set(["c1", "c2", "c3", "c4"]), now), []);
+});
+
+test("Process Claims says why nothing ran when the claims wait for their run time (Dec 26 2026)", async () => {
+  const { processClaimsToast } = await import("./waivers");
+  assert.deepEqual(processClaimsToast({ processed: 2, awarded: [1], invalid: 1 }), { title: "Waivers processed", description: "1 awarded, 1 invalid" });
+  assert.deepEqual(processClaimsToast({ processed: 0, awarded: [], invalid: 0, waiting: 3, nextClaimAt: "2026-06-14T07:00:00.000Z" }),
+    { title: "No claims due yet", description: "3 claims wait for the run at Sun 3:00 AM ET. Process Claims runs only claims whose run time has passed." });
+  assert.equal(processClaimsToast({ processed: 0, waiting: 1, nextClaimAt: null }).description, "1 claim waits for the next run. Process Claims runs only claims whose run time has passed.");
+  assert.deepEqual(processClaimsToast({ processed: 0, waiting: 0 }), { title: "No claims to process", description: "No claims are pending." });
 });

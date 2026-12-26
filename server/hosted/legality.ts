@@ -730,6 +730,20 @@ export const legalityLockStale = async (db: HostedDb, leagueId: string, franchis
  * touched. True when the lock came off.
  */
 /**
+ * The team a lock-gated write acts on, read as the routes read it: the team a commissioner names in the body
+ * (`franchiseId`, or `forFranchiseId` on a trade made as commissioner), else the caller's own. The gate must meet that
+ * team's lock: a commissioner whose own team was cut still fixes the others, and a cut team stays closed to them, as
+ * the app's gate holds it (bug hunt, Dec 2026).
+ */
+export function lockGatedTeam<T extends { id: string }>(franchises: readonly T[], mine: T | null, isCommissioner: boolean, body: unknown): T | null {
+  if (!isCommissioner) return mine;
+  const b = (body ?? {}) as { franchiseId?: unknown; forFranchiseId?: unknown; asCommissioner?: unknown };
+  const named = b.franchiseId ?? (b.asCommissioner ? b.forFranchiseId : null);
+  if (named == null || named === "") return mine;
+  return franchises.find((f) => f.id === String(named)) ?? mine;
+}
+
+/**
  * The team-lock gate for one manager write, by the website path it is or stands in for: null lets it
  * through, else the refusal. A commissioner passes only a commissioner's lock they set themselves, or any commissioner's
  * lock when they own the league: never a guillotine cut or a sweep lock, and never a
@@ -744,10 +758,12 @@ export async function teamLockRefusal(
 ): Promise<{ error: string; code: "team_locked" | "move_off" } | null> {
   if (!team) return null;
   const lock = teamLockOf(league.settings, team.id);
+  // "Your team" for the manager's own; a commissioner acting for another team reads that team's name.
+  const self = !isCommissioner || (!!actorUserId && (team as { userId?: string | null }).userId === actorUserId);
   const lockPasses = !!lock && isCommissioner && commissionerPassesLock(lock, league, actorUserId);
   // A full lock (the commissioner's or a guillotine cut) says so first; a kind of move turned off (Team Permissions,
   // Dec 12 2026) holds even where a sweep lock lets the write through.
-  if (lock && !lockPasses && lock.by !== LEGALITY_LOCK_BY) return { error: teamLockMessage(team.name, lock, true), code: "team_locked" };
+  if (lock && !lockPasses && lock.by !== LEGALITY_LOCK_BY) return { error: teamLockMessage(team.name, lock, self), code: "team_locked" };
   const off = teamMoveOffRefusal(league, team, isCommissioner, path, body, actorUserId);
   if (off) return off;
   if (lockPasses) return null;
@@ -755,7 +771,7 @@ export async function teamLockRefusal(
   // An add through fun/roster/move is not a fix, so it stays locked.
   if (lock && lock.by === LEGALITY_LOCK_BY && sweepLockAllows(path, body)) return null;
   if (lock && lock.by === LEGALITY_LOCK_BY && await liftLegalityLockIfClean(db, league.id, team.id)) return null;
-  return lock ? { error: teamLockMessage(team.name, lock, true), code: "team_locked" } : null;
+  return lock ? { error: teamLockMessage(team.name, lock, self), code: "team_locked" } : null;
 }
 
 /**

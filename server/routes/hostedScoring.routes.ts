@@ -18,6 +18,7 @@ import { gamesBetween } from "../hosted/fun/daySchedule";
 import { etDate } from "../hosted/scoring/statSync";
 import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
+import { queryDay } from "./hostedQuery";
 import { scheduleWindowsFor } from "../hosted/seasonPlan";
 import { buildSetupSchedule } from "../hosted/leagueSetup";
 import { viewerTeamIds } from "../hosted/membership";
@@ -103,8 +104,8 @@ router.get("/api/hosted/leagues/:id/standings", isAuthenticated, leagueAction("m
   if (format === "h2h_categories" || format === "h2h_points") {
     return { kind: "h2h", standings: await h2hStandings(db as any, m.league.id), ...meta, notes };
   }
-  const from = String(req.query.from ?? `${m.league.seasonYear}-01-01`);
-  const to = String(req.query.to ?? `${m.league.seasonYear}-12-31`);
+  const from = queryDay(req.query.from, `${m.league.seasonYear}-01-01`);
+  const to = queryDay(req.query.to, `${m.league.seasonYear}-12-31`);
   // The default range is the app's shared season read (seasonReadCache.ts); any other range is computed for this request.
   const shared = from === `${m.league.seasonYear}-01-01` && to === `${m.league.seasonYear}-12-31`;
   const table = shared ? await cachedSeasonStandings(db as any, m.league) : await seasonStandings(db as any, m.league.id, from, to);

@@ -36,7 +36,7 @@ import { isPoolKey, useDraftCacheSync } from "./draftCacheSync";
 import { addChatEvent, chatCutoff, clockSkewMs, mergeChatList, newSaveId, OWN_SAVES_KEPT, pickAskOf, pickRequestOf, queueSaveBody, queueSignalAction, streamIsSilent, streamReopensOnReturn, STREAM_WATCH_MS, type PickAsk, type QueueChange, type QueueSavedSignal } from "./draftRoomSync";
 import { keeperOutlookKind } from "@shared/hosted/keeperOutlook";
 import type { AuctionRoomKeepers } from "@shared/hosted/keeperBoards";
-import { auctionBiddingRoom, auctionBiddingOf, lowestNextBid, type AuctionBidding } from "@shared/hosted/auction";
+import { auctionBiddingRoom, auctionBiddingOf, cannotBidLine, lowestNextBid, type AuctionBidding } from "@shared/hosted/auction";
 import { useDraftKeepers } from "./DraftKeepers";
 import { AuctionBidCard, AuctionPhoneScreen, AuctionRoomPanel, auctionPhoneFor } from "./AuctionRoom";
 import { DRAFT_POOL_POSITIONS, matchesPos } from "@shared/hosted/draftPoolFilter";
@@ -741,8 +741,8 @@ function LotPanel({ r, compact, keepers = null }: { r: ReturnType<typeof useDraf
   return (
     <div className={`border-b border-border ${leading ? "bg-primary/5" : ""}`}>
       <div className={`${pad} flex items-center justify-between gap-3 pt-2`}>
-        <div className="min-w-0">
-          <div className="truncate font-display text-[22px] leading-none">{p?.name ?? "Player"}</div>
+        <div>
+          <div className="whitespace-nowrap font-display text-[22px] leading-none">{p?.name ?? "Player"}</div>
           <div className="text-[12px] text-muted-foreground">{posList(p?.positions).join(", ")}{p?.club || p?.team ? ` · ${p.club || p.team}` : ""} · put up by {r.fshort.get(lot.nominatedBy ?? "") ?? "a team"}</div>
           {keepers && lot.playerId && keepers.prices[lot.playerId] && <div className="text-[12px] text-muted-foreground">{keepers.heads.value} {keepers.prices[lot.playerId].value} · {keepers.heads.price} <b className="text-foreground">{keepers.prices[lot.playerId].price}</b></div>}
         </div>
@@ -757,7 +757,7 @@ function LotPanel({ r, compact, keepers = null }: { r: ReturnType<typeof useDraf
           <SmallButton onClick={send} disabled={busy || max.trim() === "" || Number(max) < minNext || Number(max) > books!.maxBid}>Bid</SmallButton>
         </div>
       )}
-      {!canBid && r.data?.myFranchiseId && !(bidding === "open" && leading) && <div className={`${pad} pt-1 text-[12px] text-muted-foreground`}>Your roster is full.</div>}
+      {!canBid && r.data?.myFranchiseId && books && !(bidding === "open" && leading) && <div className={`${pad} pt-1 text-[12px] text-muted-foreground`}>{cannotBidLine(books, a.spots)}</div>}
       <div className={`${pad} pt-1 text-[11px] text-muted-foreground`}>{words.note}</div>
       {budget}
     </div>

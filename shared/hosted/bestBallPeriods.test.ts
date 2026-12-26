@@ -24,17 +24,17 @@ test("the period is week only in a best ball league that says so", () => {
   assert.equal(bestBallPeriodOf(null), "day");
 });
 
-test("2027: 27 weeks from Thu, Mar 25 to Sun, Sep 26, each day once, the All-Star week its own", () => {
+test("2027: 27 weeks from Wed, Mar 24 to Sun, Sep 26, each day once, the All-Star week its own", () => {
   const p = bestBallPeriods(defaultCalendar(2027));
   assert.equal(p.length, 27);
-  assert.deepEqual(p[0], { week: 1, startsOn: "2027-03-25", endsOn: "2027-03-28" });
+  assert.deepEqual(p[0], { week: 1, startsOn: "2027-03-24", endsOn: "2027-03-28" });
   assert.equal(span(p[1]), "2027-03-29..2027-04-04");
   assert.equal(span(p[16]), "2027-07-12..2027-07-18");
   assert.deepEqual(p[26], { week: 27, startsOn: "2027-09-20", endsOn: "2027-09-26" });
   p.forEach((w, i) => assert.equal(w.week, i + 1));
   for (let i = 1; i < p.length; i++) assert.equal(p[i].startsOn, shiftIsoDay(p[i - 1].endsOn, 1), `week ${i + 1} follows week ${i}`);
   const days = p.reduce((n, w) => n + Math.round((Date.parse(w.endsOn) - Date.parse(w.startsOn)) / 86_400_000) + 1, 0);
-  assert.equal(days, 186);
+  assert.equal(days, 187);
   // The same weeks the season plan builds with the opening days on their own and no playoffs.
   const plan = buildSeasonPlan({ ...DEFAULT_SEASON_PLAN, openingDays: "own", end: "last" }, { teams: 0 }, 2027, { h2h: false });
   assert.deepEqual(p, plan.windows);

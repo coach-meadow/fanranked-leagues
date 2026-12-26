@@ -206,6 +206,14 @@ export function auctionBiddingRoom(bidding: AuctionBidding, s: Pick<AuctionSetti
   return { box: "Your Sealed Bid", note: "Nobody sees the other bids. When the clock ends the highest bid wins and pays what it bid. You can change your bid until then." };
 }
 
+/**
+ * Why a team has no bid box on the lot up now (its Max Bid is under the minimum bid): its roster is full, or its money
+ * (held to a hard cap's room) cannot cover the minimum bid for each spot it still has open.
+ */
+export function cannotBidLine(books: Pick<TeamBooks, "filled"> & { maxBid: number }, spots: number): string {
+  return books.filled >= spots ? "Your roster is full." : "Your money left cannot cover the minimum bid for each of your open spots, so you cannot bid.";
+}
+
 /** Auction money is whole dollars, so a bid with cents is refused (AU7). */
 export const WHOLE_DOLLAR_BID = "Bids are in whole dollars. Enter a bid with no cents.";
 
@@ -232,6 +240,16 @@ export function resolveLot(maxBids: Record<string, number>, bidOrder: string[], 
   const second = entries.filter((e) => e.id !== leader.id).reduce((m, e) => Math.max(m, e.max), -Infinity);
   const raw = second === -Infinity ? floor : Math.min(leader.max, second + increment);
   return { leader: leader.id, price: Math.round(Math.max(floor, raw) * 100) / 100 };
+}
+
+/**
+ * The lot's bid order after a team bids: a team bidding for the first time joins the end, and a team that changes its
+ * bid goes to the end too, so a tie goes to the team that reached that bid first (resolveLot), never to one that came up
+ * to it later. Saving the same bid again keeps its place.
+ */
+export function bidOrderAfterBid(bidOrder: readonly string[], franchiseId: string, before: number | null | undefined, max: number): string[] {
+  if (bidOrder.includes(franchiseId) && before != null && Number(before) === max) return [...bidOrder];
+  return [...bidOrder.filter((id) => id !== franchiseId), franchiseId];
 }
 
 /**

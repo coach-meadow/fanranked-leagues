@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bySeedOdds, chanceText, gamesBack, lastFinalWeek, seedColumnOdds, seedColumns, simulatePlayoffOdds, simulateSeedOdds, strengthOf, winChance, winTails, type OddsSeeding } from "./playoffOdds";
+import { bySeedOdds, chanceText, gamesBack, lastFinalWeek, perMatchupOf, pointsPerWeekOf, seedColumnOdds, seedColumns, simulatePlayoffOdds, simulateSeedOdds, strengthOf, winChance, winTails, type OddsSeeding } from "./playoffOdds";
 import { mulberry32 } from "../mockDraft/rng";
 import { rankStandings, seedOrder, winPct, type Tiebreaker } from "./standings";
 
@@ -210,4 +210,41 @@ test("the last week played to the end leaves out a week still open and the playo
   assert.equal(lastFinalWeek([m(1, "final"), m(2, "final"), m(2, "live"), m(3, "scheduled")]), 1);
   assert.equal(lastFinalWeek([m(1, "final"), m(2, "final"), m(3, "final", 1)]), 2);
   assert.equal(lastFinalWeek([m(1, "scheduled")]), null);
+});
+
+/** A fixed list of draws, in order. */
+const draws = (...xs: number[]) => { let i = 0; return () => xs[i++ % xs.length]; };
+const oddsRow = (franchiseId: string, w: number, l: number, pointsFor: number) => ({ franchiseId, w, l, t: 0, pct: winPct(w, l, 0), pointsFor, catWins: 0, divW: 0, divL: 0, divT: 0, division: null });
+
+test("a points league's Points For grows by each team's points a week, never by its wins", () => {
+  // A (4-4, 79 points over 8 weeks) splits its two games left and ends 5-5, level with B (5-5, 90 over 10 weeks, done).
+  // Points For breaks the tie: A ends near 79 + 2 x 9.875 = 98.75, ahead of B, where adding A's one win made it 80.
+  const rows = [oddsRow("A", 4, 4, 79), oddsRow("B", 5, 5, 90), oddsRow("X", 0, 10, 10)];
+  const teams = rows.map((r) => ({ franchiseId: r.franchiseId, w: r.w, l: r.l, t: 0, pointsFor: r.pointsFor, strength: 0.5 }));
+  const left = [{ a: "A", b: "X", week: 11 }, { a: "A", b: "X", week: 12 }];
+  const seeding: OddsSeeding = { rows, h2h: new Map(), tiebreakers: ["points_for"], draftOrder: ["B", "A", "X"] };
+  const ppw = pointsPerWeekOf(rows, new Map([["A", 8], ["B", 10], ["X", 10]]));
+  assert.equal(ppw.get("A"), 9.875);
+  const pts = simulatePlayoffOdds(teams, left, 1, 1, draws(0, 0.999), 1, undefined, seeding, { pointsPerWeek: ppw });
+  assert.equal(pts.get("A"), 100);
+});
+
+test("the league median game: each week left adds a game against the median to every team that plays", () => {
+  // A and B are level at 5-5 and both win their last game; A beats the median that week and B does not.
+  const rows = [oddsRow("A", 5, 5, 50), oddsRow("B", 5, 5, 60), oddsRow("X", 0, 10, 0), oddsRow("Y", 0, 10, 0)];
+  const teams = rows.map((r) => ({ franchiseId: r.franchiseId, w: r.w, l: r.l, t: 0, pointsFor: r.pointsFor, strength: 0.5 }));
+  const left = [{ a: "A", b: "X", week: 11 }, { a: "B", b: "Y", week: 11 }];
+  const seeding: OddsSeeding = { rows, h2h: new Map(), tiebreakers: ["points_for"], draftOrder: ["A", "B", "X", "Y"] };
+  // Two game draws (both first teams win), then a median draw for A, X, B and Y in that order.
+  const rand = () => draws(0, 0, 0, 0.99, 0.99, 0.99);
+  assert.equal(simulatePlayoffOdds(teams, left, 1, 1, rand(), 1, undefined, seeding).get("B"), 100, "no median game: level, B on points");
+  assert.equal(simulatePlayoffOdds(teams, left, 1, 1, rand(), 1, undefined, seeding, { medianPerWeek: 1 }).get("A"), 100, "A's win over the median puts it ahead");
+});
+
+test("the games a matchup hands out come from the matchups, not records that hold median games and adjustments", () => {
+  const cats = (wins: number, losses: number, ties: number) => ({ kind: "h2h_categories", wins, losses, ties });
+  assert.equal(perMatchupOf([{ result: cats(6, 3, 1) }, { result: cats(4, 5, 1) }], "each_category"), 10);
+  assert.equal(perMatchupOf([{ result: cats(6, 3, 1) }], "most_categories"), 1);
+  assert.equal(perMatchupOf([{ result: { kind: "h2h_points", a: 90, b: 80, winner: "a" } }, { result: { kind: "bye" } }, { result: null }], "each_category"), 1);
+  assert.equal(perMatchupOf([], "each_category"), 1);
 });

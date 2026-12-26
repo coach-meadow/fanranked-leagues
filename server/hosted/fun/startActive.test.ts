@@ -91,8 +91,9 @@ test("L4: start active follows the weekly lock: a locked week seats nobody, an o
   const weekly = { ...league, settings: { ...(league.settings as any), rules: { lineups: { cadence: "weekly", lock: "first_pitch" } } } };
   await db.update(hostedLeagues).set({ settings: weekly.settings }).where(eq(hostedLeagues.id, league.id));
   await db.insert(hostedMatchups).values({ leagueId: league.id, week: 1, startsOn: DAY, endsOn: "2027-06-08", franchiseA: f.id, franchiseB: f.id, status: "scheduled", seasonYear: 2027 });
-  // Bench the two players without a game by hand so the only OF seat is open for a fill. The Dodgers play again Friday.
-  for (const id of [ids.idle, ids.other]) await db.update(hostedRosters).set({ slot: "BN" }).where(eq(hostedRosters.playerId, id));
+  // Bench everyone by hand so the only OF seat is open for a fill (RS-06: a Dodger automatic seating already showed in it
+  // would be no change). The Dodgers play again Friday.
+  for (const id of [ids.idle, ids.other, ids.playing]) await db.update(hostedRosters).set({ slot: "BN" }).where(eq(hostedRosters.playerId, id));
   await db.insert(hostedDaySchedule).values({ gamePk: 990001, gameDate: "2027-06-04", homeTeamId: 119, awayTeamId: 121, startUtc: new Date("2027-06-04T23:10:00Z") }).onConflictDoNothing();
   // After the week's first pitch (23:10Z on DAY) the week is locked: nothing moves, a day ahead in it included.
   const late = Date.parse(`${DAY}T23:30:00Z`);
@@ -121,8 +122,10 @@ test("F10: two equally fitting bench players, the open seat goes to the same one
     for (const k of insertOrder) await db.insert(hostedRosters).values({ leagueId: league.id, franchiseId: f.id, playerId: ids[k], slot: "bench", acquiredVia: "draft" });
     await db.insert(hostedDaySchedule).values({ gamePk: 910000 + tag, gameDate: DAY, homeTeamId: 119, awayTeamId: 121, startUtc: new Date(`${DAY}T23:10:00Z`) }).onConflictDoNothing();
     assert.deepEqual((await currentRows(db, league.id, f.id)).map((r) => r.playerId), [ids.a, ids.z], "currentRows reads in seat order");
-    const r = await startActivePlayers(db, league, f.id, DAY, MORNING);
-    return r.seated.map((s) => [s.playerId === ids.a ? "a" : "z", s.slot]);
+    await startActivePlayers(db, league, f.id, DAY, MORNING);
+    // RS-06: automatic seating already showed one of them in the seat, so the answer names no change; the seat it keeps is read from the rows.
+    const slots = await slotsOf(db, league.id, f.id);
+    return (["a", "z"] as const).filter((k) => slots[ids[k]] === "OF").map((k) => [k, "OF"]);
   };
   assert.deepEqual(await seatedFor(["z", "a"]), [["a", "OF"]]);
   assert.deepEqual(await seatedFor(["a", "z"]), [["a", "OF"]]);
@@ -139,7 +142,68 @@ test("LU11: the morning auto-start never pulls a player parked past a cut IL spo
   await db.delete(hostedRosters).where(eq(hostedRosters.playerId, ids.idle));
   const [fresh] = await db.select().from(hostedLeagues).where(eq(hostedLeagues.id, league.id));
   const r = await startActivePlayers(db, fresh, f.id, DAY, MORNING, { swapIdle: true });
-  assert.deepEqual(r.seated.map((s) => s.playerId), [ids.playing], "the bench bat with a game takes the open spot");
   const after = await slotsOf(db, league.id, f.id);
+  // RS-06: automatic seating already showed him in the open spot, so it is kept, not reported as new.
+  assert.deepEqual([r.seated, after[ids.playing]], [[], "OF"], "the bench bat with a game holds the open spot");
   assert.deepEqual([after[hurt[0]], after[hurt[1]]], ["il", "il"], "both stay parked");
+});
+
+test("RS-01: start active never seats a bench player on the injured list, and auto-start benches an injured starter for a healthy one", async () => {
+  const { db, client } = await createTestDb();
+  const { league, f, ids } = await seed(db, client);
+  // A hurt Dodger sits on the bench, unparked; his club plays tonight, but he cannot.
+  // Its id sorts first, so seat order alone would pick him.
+  const hurt = `a-${ids.playing}`;
+  await client.exec(`INSERT INTO players (id, name, team, positions, injury_status) VALUES ('${hurt}','Hurt Bat','LAD','{OF}','10-Day IL')`);
+  await db.insert(hostedRosters).values({ leagueId: league.id, franchiseId: f.id, playerId: hurt, slot: "BN", acquiredVia: "draft" });
+  // The OF spot opens: only the hurt Dodger and the healthy one have a game.
+  await db.delete(hostedRosters).where(eq(hostedRosters.playerId, ids.idle));
+  // Benched by hand (every lineup move pins the bench so), so nobody fills the spot by automatic seating.
+  for (const id of [ids.other, ids.playing]) await db.update(hostedRosters).set({ slot: "BN" }).where(eq(hostedRosters.playerId, id));
+  const r = await startActivePlayers(db, league, f.id, DAY, MORNING);
+  assert.deepEqual(r.seated.map((s) => s.playerId), [ids.playing], "the healthy bench bat takes the spot, never the injured one");
+
+  // Auto-start: the injured Dodger starts at OF; the healthy Dodger on the bench takes his seat.
+  const second = await seed(db, client);
+  const hurt2 = `${second.ids.playing}-hurt`;
+  await client.exec(`INSERT INTO players (id, name, team, positions, injury_status) VALUES ('${hurt2}','Hurt Starter','LAD','{OF}','60-Day IL')`);
+  await db.delete(hostedRosters).where(eq(hostedRosters.playerId, second.ids.idle));
+  await db.insert(hostedRosters).values({ leagueId: second.league.id, franchiseId: second.f.id, playerId: hurt2, slot: "OF", acquiredVia: "draft" });
+  const auto = await startActivePlayers(db, second.league, second.f.id, DAY, MORNING, { swapIdle: true });
+  assert.deepEqual(auto.seated.map((s) => [s.playerId, s.slot]), [[second.ids.playing, "OF"]]);
+  assert.deepEqual(auto.benched?.map((b) => b.playerId), [hurt2]);
+});
+
+test("RS-02: start active never benches a player the lineup shows starting with a game, to seat an idle one", async () => {
+  const { db, client } = await createTestDb();
+  resetSchemaProbe();
+  const tag = uniq++;
+  const [league] = await db.insert(hostedLeagues).values({
+    name: "Shown League", commissionerUserId: "c", teamCount: 1, kind: "dynasty", seasonYear: 2027, inviteCode: `shown-${tag}`, state: "in_season",
+    settings: { scoring: { format: "h2h_categories", categories: ["HR"] }, roster: { slots: { OF: 2, BN: 2 } }, rules: { lineups: { cadence: "daily", lock: "first_pitch" } } },
+  }).returning();
+  const [f] = await db.insert(hostedFranchises).values({ leagueId: league.id, name: "Shown", userId: "u1", claimToken: `shown-ct-${tag}`, draftPosition: 1 }).returning();
+  // Straight off the draft every row sits on the bench by automatic seating; the two Dodgers sort first, so they show starting.
+  const ids = { a: `sh-${tag}-a`, b: `sh-${tag}-b`, idle: `sh-${tag}-z` };
+  await client.exec(`INSERT INTO players (id, name, team, positions) VALUES ('${ids.a}','Dodger A','LAD','{OF}'), ('${ids.b}','Dodger B','LAD','{OF}'), ('${ids.idle}','Idle Brewer','MIL','{OF}')`);
+  for (const id of [ids.a, ids.b, ids.idle]) await db.insert(hostedRosters).values({ leagueId: league.id, franchiseId: f.id, playerId: id, slot: "bench", acquiredVia: "draft" });
+  await db.insert(hostedDaySchedule).values({ gamePk: 920000 + tag, gameDate: DAY, homeTeamId: 119, awayTeamId: 121, startUtc: new Date(`${DAY}T23:10:00Z`) }).onConflictDoNothing();
+  await startActivePlayers(db, league, f.id, DAY, MORNING);
+  const after = await slotsOf(db, league.id, f.id);
+  assert.deepEqual([after[ids.a], after[ids.b]].map((s) => ["bench", "BN"].includes(String(s)) ? "bench" : "OF"), ["OF", "OF"], "both Dodgers still start");
+  assert.ok(["bench", "BN"].includes(String(after[ids.idle])), `the idle Brewer stays on the bench, stored as ${after[ids.idle]}`);
+});
+
+test("RS-06: start active reports only real changes: a bench player automatic seating already shows starting is not newly started", async () => {
+  const { db, client } = await createTestDb();
+  const { league, f, ids } = await seed(db, client);
+  // The OF starter leaves; automatic seating already shows the Dodger (stored on the bench) in the open spot.
+  await db.delete(hostedRosters).where(eq(hostedRosters.playerId, ids.idle));
+  const r = await startActivePlayers(db, league, f.id, DAY, MORNING);
+  assert.deepEqual(r.seated, [], "nothing changed on the lineup the manager sees");
+  assert.equal((await slotsOf(db, league.id, f.id))[ids.playing], "OF", "his seat is kept as shown");
+  // Benched by hand, he is a real change: the fill seats him and says so.
+  await db.update(hostedRosters).set({ slot: "BN" }).where(eq(hostedRosters.playerId, ids.playing));
+  const again = await startActivePlayers(db, league, f.id, DAY, MORNING);
+  assert.deepEqual(again.seated.map((s) => [s.playerId, s.slot]), [[ids.playing, "OF"]]);
 });

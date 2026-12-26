@@ -9,6 +9,7 @@ import { Router } from "express";
 import { clockNow } from "../lib/clock";
 import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
+import { queryLimit } from "./hostedQuery";
 import { DraftEngineError } from "../hosted/core/errors";
 import { chatSafetyResponse } from "../hosted/chatSafetyError";
 import { hostedWriteLimiter } from "../hosted/rateLimit";
@@ -43,7 +44,7 @@ router.get("/api/hosted/leagues/:id/transactions", isAuthenticated, async (req: 
     if (!m) return;
     const nowMs = clockNow();
     await processTradeWindows(db as any, m.league.id, nowMs, m.league).catch((e) => console.warn("[hosted-tx] windows:", e));
-    const rows = visibleTransactions(await listTransactions(db as any, m.league.id, { limit: Math.min(300, Number(req.query.limit ?? 100)) }) as any[], m.owned.map((f: any) => f.id), { isCommissioner: m.isCommissioner, othersClaims: claimsViewFor(m.league, settingsViewerOf(m)) })
+    const rows = visibleTransactions(await listTransactions(db as any, m.league.id, { limit: queryLimit(req.query.limit, 100, 300) }) as any[], m.owned.map((f: any) => f.id), { isCommissioner: m.isCommissioner, othersClaims: claimsViewFor(m.league, settingsViewerOf(m)) })
       .filter((r: any) => !isUnacceptedOffer(r));
     const policy = resolveReviewPolicy(m.league.settings);
     const mine = m.mine?.id ?? null;

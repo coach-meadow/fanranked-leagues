@@ -103,7 +103,7 @@ export async function cloneLeague(db: HostedDb, league: any, actorUserId: string
   for (const k of SETTINGS_NOT_CLONED) delete settings[k];
   // Co-commissioners carry only with the managers they are.
   if (opts.withManagers && (league.settings as any)?.commissioners) settings.commissioners = (league.settings as any).commissioners;
-  if (settings.calendar && seasonYear !== Number(league.seasonYear)) settings.calendar = shiftCalendar(settings.calendar) ?? settings.calendar;
+  if (settings.calendar && seasonYear !== Number(league.seasonYear)) settings.calendar = shiftCalendar(settings.calendar, seasonYear - Number(league.seasonYear)) ?? settings.calendar;
   if (settings.guillotine && seasonYear !== Number(league.seasonYear)) settings.guillotine = guillotineForNewSeason(settings.guillotine);
   // A copy into another year moves the plan's chosen dates to it and applies the plan for that year (KE10), as the rollover does.
   if (settings.schedule?.plan && seasonYear !== Number(league.seasonYear)) {
@@ -123,36 +123,41 @@ export async function cloneLeague(db: HostedDb, league: any, actorUserId: string
   if (oldDivisions) settings.divisions = { ...settings.divisions, assignments: {} };
   settings.clonedFrom = { id: league.id, name: league.name, seasonYear: league.seasonYear, at: new Date(clockNow()).toISOString() };
   if (opts.renewOf) settings.renewedFrom = { id: league.id, name: league.name, seasonYear: league.seasonYear };
-  const [copy] = await db.insert(hostedLeagues).values({
-    name, leagueType: league.leagueType ?? (league.kind === "dynasty" ? "dynasty" : "redraft"), kind: league.kind, mode: league.mode, seasonYear, teamCount: league.teamCount, commissionerUserId: league.commissionerUserId,
-    inviteCode: inviteCode(), state: league.kind === "dynasty" || league.kind === "long_ball" ? "setup" : "predraft", visibility: "private", settings,
-  }).returning();
-  let teams = 0;
-  if (opts.withTeams !== false) {
-    const franchises = await teamRowsInOrder(db, league.id);
-    const divisions: Record<string, number> = {};
-    for (const f of franchises) {
-      const [nf] = await db.insert(hostedFranchises).values({ leagueId: copy.id, name: f.name, abbrev: f.abbrev ?? null, userId: opts.withManagers ? f.userId ?? null : f.userId === league.commissionerUserId ? league.commissionerUserId : null, claimToken: `cl-${randomBytes(8).toString("hex")}`, draftPosition: f.draftPosition }).returning({ id: hostedFranchises.id });
-      if (oldDivisions && nf && Number.isInteger(oldDivisions[f.id])) divisions[nf.id] = oldDivisions[f.id];
-      teams += 1;
+  // One transaction (LC-05): a failure partway, at a team say, leaves no half-made copy behind.
+  const made = await db.transaction(async (tx) => {
+    const [copy] = await tx.insert(hostedLeagues).values({
+      name, leagueType: league.leagueType ?? (league.kind === "dynasty" ? "dynasty" : "redraft"), kind: league.kind, mode: league.mode, seasonYear, teamCount: league.teamCount, commissionerUserId: league.commissionerUserId,
+      inviteCode: inviteCode(), state: league.kind === "dynasty" || league.kind === "long_ball" ? "setup" : "predraft", visibility: "private", settings,
+    }).returning();
+    let teams = 0;
+    if (opts.withTeams !== false) {
+      const franchises = await teamRowsInOrder(tx, league.id);
+      const divisions: Record<string, number> = {};
+      for (const f of franchises) {
+        const [nf] = await tx.insert(hostedFranchises).values({ leagueId: copy.id, name: f.name, abbrev: f.abbrev ?? null, userId: opts.withManagers ? f.userId ?? null : f.userId === league.commissionerUserId ? league.commissionerUserId : null, claimToken: `cl-${randomBytes(8).toString("hex")}`, draftPosition: f.draftPosition }).returning({ id: hostedFranchises.id });
+        if (oldDivisions && nf && Number.isInteger(oldDivisions[f.id])) divisions[nf.id] = oldDivisions[f.id];
+        teams += 1;
+      }
+      if (Object.keys(divisions).length) {
+        await tx.update(hostedLeagues).set({ settings: { ...settings, divisions: { ...settings.divisions, assignments: divisions } } }).where(eq(hostedLeagues.id, copy.id));
+      }
+    } else {
+      // A draft kind keeps its team count (L-S6, Oct 12 2026): the commissioner's seat plus open "Team N" seats that
+      // the invite link fills, as a new league has. A pick kind starts with the commissioner and grows on join.
+      // A legacy league with no kind is a dynasty league, so it keeps its seats too.
+      const seats = isDynasty(league) || isDraftKind(league.kind) ? Math.max(1, Number(league.teamCount) || 1) : 1;
+      await tx.insert(hostedFranchises).values(Array.from({ length: seats }, (_, i) => ({
+        leagueId: copy.id, name: i === 0 ? "Commissioner" : `Team ${i + 1}`, userId: i === 0 ? league.commissionerUserId : null, claimToken: `cl-${randomBytes(8).toString("hex")}`, draftPosition: i + 1,
+      })));
+      teams = seats;
     }
-    if (Object.keys(divisions).length) {
-      await db.update(hostedLeagues).set({ settings: { ...settings, divisions: { ...settings.divisions, assignments: divisions } } }).where(eq(hostedLeagues.id, copy.id));
-    }
-  } else {
-    // A draft kind keeps its team count (L-S6, Oct 12 2026): the commissioner's seat plus open "Team N" seats that
-    // the invite link fills, as a new league has. A pick kind starts with the commissioner and grows on join.
-    // A legacy league with no kind is a dynasty league, so it keeps its seats too.
-    const seats = isDynasty(league) || isDraftKind(league.kind) ? Math.max(1, Number(league.teamCount) || 1) : 1;
-    await db.insert(hostedFranchises).values(Array.from({ length: seats }, (_, i) => ({
-      leagueId: copy.id, name: i === 0 ? "Commissioner" : `Team ${i + 1}`, userId: i === 0 ? league.commissionerUserId : null, claimToken: `cl-${randomBytes(8).toString("hex")}`, draftPosition: i + 1,
-    })));
-    teams = seats;
-  }
+    await tx.insert(hostedLeagueAudit).values({ leagueId: league.id, actorUserId, action: opts.renewOf ? "league_renewed" : "league_cloned", payload: { newLeagueId: copy.id, name, seasonYear, teams, withManagers: !!opts.withManagers } });
+    await tx.insert(hostedLeagueAudit).values({ leagueId: copy.id, actorUserId, action: "league_created_from", payload: { from: league.id, renew: !!opts.renewOf } });
+    return { id: copy.id, name, seasonYear, teams, state: copy.state };
+  });
+  // Outside it: numbering takes its own lock, and its failure must not undo the copy.
   try { await ensureLeagueNumbers(db); } catch { /* numbers are best-effort */ }
-  await db.insert(hostedLeagueAudit).values({ leagueId: league.id, actorUserId, action: opts.renewOf ? "league_renewed" : "league_cloned", payload: { newLeagueId: copy.id, name, seasonYear, teams, withManagers: !!opts.withManagers } });
-  await db.insert(hostedLeagueAudit).values({ leagueId: copy.id, actorUserId, action: "league_created_from", payload: { from: league.id, renew: !!opts.renewOf } });
-  return { id: copy.id, name, seasonYear, teams, state: copy.state };
+  return made;
 }
 
 export function renewalOf(settings: any): { from: { id: string; name: string; seasonYear: number } | null; to: { id: string; name: string; seasonYear: number } | null } {

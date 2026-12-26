@@ -111,3 +111,49 @@ test("Playoff Draft lock alerts only when starters score and the league has a ro
   assert.equal(leagues.has(shapeless.id), false, "starters without a roster shape: nothing to fix");
   assert.equal(leagues.has(seated.id), true, "starters with slots: an open C spot is worth an alert");
 });
+
+test("a manager with two teams in a league gets a lock alert for each team that needs one", async () => {
+  const { db } = await createTestDb();
+  const d: any = db;
+  const { league } = await seed(d);
+  const [g] = await d.insert(hostedFranchises).values({ leagueId: league.id, name: "Second", userId: "u1", claimToken: `intel-ct2-${uniq++}`, draftPosition: 2 }).returning();
+  await d.insert(hostedRosters).values([
+    { leagueId: league.id, franchiseId: g.id, playerId: "t2ss", slot: "SS" },
+    { leagueId: league.id, franchiseId: g.id, playerId: "t2of1", slot: "OF" },
+    { leagueId: league.id, franchiseId: g.id, playerId: "t2of2", slot: "OF" },
+    { leagueId: league.id, franchiseId: g.id, playerId: "t22b", slot: "2B" },
+  ]);
+  const twoFacts = new Map([...facts,
+    ["t2ss", { name: "Team Two Short", team: "KC", positions: ["SS"], mlbamId: 501 }],
+    ["t2of1", { name: "Team Two Left", team: "NYY", positions: ["OF"], mlbamId: 502 }],
+    ["t2of2", { name: "Team Two Right", team: "KC", positions: ["OF"], mlbamId: 503 }],
+    ["t22b", { name: "Team Two Second", team: "NYY", positions: ["2B"], mlbamId: 504 }],
+  ]);
+  const healthy = new Map<number, PlayerStatus>([[677951, IL], [592450, OK], [111, OK], [222, OK], [333, OK], [501, OK], [502, OK], [503, OK], [504, OK]]);
+  const first = await sweepLineupAlerts(d, FIRST_PITCH - 110 * 60_000, { statuses: healthy, games, facts: twoFacts });
+  assert.equal(first.alerted, 1, "only the first team has something to fix");
+  // The second team's shortstop goes on the IL an hour later: that team has not been told yet.
+  const hurt = new Map(healthy); hurt.set(501, IL);
+  const later = await sweepLineupAlerts(d, FIRST_PITCH - 50 * 60_000, { statuses: hurt, games, facts: twoFacts });
+  assert.equal(later.alerted, 1, "the second team's alert is its own, not covered by the first team's");
+  const again = await sweepLineupAlerts(d, FIRST_PITCH - 20 * 60_000, { statuses: hurt, games, facts: twoFacts });
+  assert.equal(again.alerted, 0, "still once a day for each team");
+  const alerts = (await d.select().from(hostedNotifications).where(eq(hostedNotifications.leagueId, league.id))).filter((n: any) => n.type === "lock_alert");
+  assert.equal(new Set(alerts.map((n: any) => n.payload.forFranchiseId)).size, 2);
+});
+
+test("TM-05: a manager with two teams gets each team's daily recap, even when a run stopped after the first", async () => {
+  const { db } = await createTestDb();
+  const d: any = db;
+  const { league, f } = await seed(d);
+  const [g] = await d.insert(hostedFranchises).values({ leagueId: league.id, name: "Second", userId: "u1", claimToken: `intel-rc2-${uniq++}`, draftPosition: 2 }).returning();
+  await d.update(hostedLeagues).set({ settings: { ...(league.settings as any), notifyPrefs: { u1: { dailyRecap: true } } } }).where(eq(hostedLeagues.id, league.id));
+  // A run that was cut off after the first team's recap.
+  await d.insert(hostedNotifications).values({ userId: "u1", leagueId: league.id, type: "daily_recap", payload: { forFranchiseId: f.id, date: "2027-06-09", line: "Mine yesterday: no games." } });
+  const morning = Date.UTC(2027, 5, 10, 15, 0, 0);
+  const r = await sendDailyRecaps(d, morning, { facts });
+  assert.equal(r.sent, 1, "the second team's recap still goes out");
+  const recaps = (await d.select().from(hostedNotifications).where(eq(hostedNotifications.leagueId, league.id))).filter((n: any) => n.type === "daily_recap");
+  assert.deepEqual(recaps.map((n: any) => n.payload.forFranchiseId).sort(), [f.id, g.id].sort());
+  assert.equal((await sendDailyRecaps(d, morning + 3_600_000, { facts })).sent, 0, "still once a day for each team");
+});

@@ -54,6 +54,11 @@ export const DROP_NOTE = "instant-drop";
 export const WON_NOTE = "won-joins";
 /** A move already settled that waits only for its day (a queued add or drop, or a won claim), not a claim a waiver run decides. */
 export const isQueuedNote = (note: string | null | undefined): boolean => note === INSTANT_NOTE || note === DROP_NOTE || note === WON_NOTE;
+/**
+ * The refusal for a second claim or queued move on a player the team already has one pending for (the database holds
+ * one per team and player, hosted_waivers_unique_pending_idx). Every surface says it, the website's routes and the app.
+ */
+export const PENDING_MOVE_EXISTS = "You already have a pending move for that player. Change or cancel it in your claims.";
 /** The refusal when anyone edits a won claim, or its own manager cancels it. */
 export const WON_CLAIM_LOCKED = "You already won this claim. He joins your roster when the new week opens.";
 /** Why another team can't take a player a run awarded this week. */
@@ -487,8 +492,23 @@ export function claimModeLine(mode: string, high: { bid: number; team: string } 
  */
 export function claimSheetLine(c: { mode: string; highBid?: { bid: number; team: string } | null; nextRunAt?: string | null; pendingCount?: number; pendingBids?: number }): string {
   const runs = c.nextRunAt ? `Claims run ${fmtWhenEt(c.nextRunAt)}.` : "";
-  const mine = c.pendingCount ? ` You have ${c.pendingCount} claim${c.pendingCount === 1 ? "" : "s"} in${c.mode === "faab" ? ` for ${fmtMoney(c.pendingBids ?? 0)}` : ""}.` : "";
-  return `${claimModeLine(c.mode, c.highBid)}${runs}${mine}`;
+  const mine = c.pendingCount ? `You have ${c.pendingCount} claim${c.pendingCount === 1 ? "" : "s"} in${c.mode === "faab" ? ` for ${fmtMoney(c.pendingBids ?? 0)}` : ""}.` : "";
+  return [claimModeLine(c.mode, c.highBid).trim(), runs, mine].filter(Boolean).join(" ");
+}
+
+/**
+ * The commissioner's Process Claims answer, in words. The button runs only the claims already due, so with
+ * none due it says how many wait and when their run is (`waiting`, `nextClaimAt`), not "0 awarded".
+ */
+export function processClaimsToast(r: { processed?: number; awarded?: readonly unknown[]; invalid?: number; waiting?: number; nextClaimAt?: string | null }): { title: string; description: string } {
+  const waiting = Number(r.waiting ?? 0);
+  if (!Number(r.processed ?? 0)) {
+    if (!waiting) return { title: "No claims to process", description: "No claims are pending." };
+    const claims = `${waiting} claim${waiting === 1 ? "" : "s"}`;
+    const when = r.nextClaimAt ? `the run at ${fmtWhenEt(r.nextClaimAt)}` : "the next run";
+    return { title: "No claims due yet", description: `${claims} ${waiting === 1 ? "waits" : "wait"} for ${when}. Process Claims runs only claims whose run time has passed.` };
+  }
+  return { title: "Waivers processed", description: `${r.awarded?.length ?? 0} awarded, ${r.invalid ?? 0} invalid` };
 }
 
 /** A player nobody dropped adds at once: every continual league, and a claim league that opted in. */
@@ -672,16 +692,20 @@ export function rowClaimSystem(mode: string, freeAgents: { how: string; system: 
 }
 
 /**
- * The Waivers panel's claim sheet for one player: the system his claim goes by, or "continual" (an add at once) while
- * open pickups run. A league that always adds free agents at once still takes a claim made by hand there under its
- * waiver mode, as it did before.
+ * The Waivers panel's claim sheet for one player: the system his claim goes by, or "continual" (an add at once) for a
+ * free agent the league adds at once, always or while open pickups run. The server adds such a player at once whatever
+ * sheet sent him (WA9), so the sheet never offers a bid or says "claim" for him. With no
+ * read of the league's free agents yet, the sheet speaks for the waiver mode.
  */
 export function claimSheetMode(mode: string, freeAgents: { how: string; system: string } | null | undefined, openNow: boolean, waiversUntil: unknown): string {
-  return rowClaimSystem(mode, freeAgents, waiversUntil) ?? (openNow ? "continual" : mode);
+  return rowClaimSystem(mode, freeAgents, waiversUntil) ?? (openNow || freeAgents?.how === "add" ? "continual" : mode);
 }
 
-/** The refusal while a run that is due still has claims to decide and pickups are about to open. */
-export const RUN_PENDING_MESSAGE = "This run's claims are still being decided. Free agents open as soon as it finishes, so try again in a minute.";
+/**
+ * The refusal while a run that is due still has claims to decide and pickups are about to open. The waiver job ticks every
+ * 15 minutes (server/jobs/hostedWaivers.jobs.ts), so the wait can be that long, not a minute.
+ */
+export const RUN_PENDING_MESSAGE = "This run's claims are still being decided. Free agents open as soon as it finishes, within 15 minutes of the run time.";
 
 /**
  * Why a free agent cannot be added this minute, or null. Open pickups start once the run's claims are decided; an add
@@ -741,6 +765,13 @@ export function moveTiming(ws: WaiverSettings, m: { add: string | null; held: bo
   if (ws.addEffective === "next_day" || m.effective === "tomorrow") return "deferred";
   return "now";
 }
+
+/**
+ * The system a move's bid goes by, for a card that builds the move before it is made (Discord's /claim): a claim's own
+ * system (claimSystemOf), or "continual" for a move that is not a claim, an add at once or one queued for the next day
+ * or week, which carries no bid.
+ */
+export const moveBidSystem = (ws: SystemSettings, timing: MoveTiming, pool: ClaimPool): WaiverMode => (timing === "claim" ? claimSystemOf(ws, pool) : "continual");
 
 /** Where a weekly league's week stands for a move (server/hosted/weeklyRoster.ts weekLock): locked, and when the next week opens. */
 export interface WeekMoveLock { locked: boolean; effectiveAt?: number | null }
@@ -962,11 +993,12 @@ export function bidProblem(bid: number, minBid: number | null, remaining: number
  * A FAAB league whose minimum bid is above its season budget: no team could ever make a bid. Checked on
  * the whole settings (the waivers and faab sections together) by the wizard, the create route and the settings save,
  * since the section validators see one section at a time. `kind` picks the waiver mode a league with none stored runs
- * on, as the engine does. Null when fine, or when the league does not bid.
+ * on, as the engine does. Null when fine, when the league does not bid, or when its bids come from cap room.
  */
 export function faabMinBidProblem(settings: unknown, kind?: string | null): string | null {
   const ws = resolveWaiverSettings(settings, kind);
-  if (ws.mode !== "faab") return null;
+  // Bids on waived players or free agents alike (Free Agent System), and only from a FAAB budget: cap room has none.
+  if (!usesFaab(ws) || waiverBidsFromCapRoom(settings)) return null;
   const budget = faabBudgetOf(settings);
   if (!(ws.minBid > budget)) return null;
   return `The minimum bid (${fmtMoney(ws.minBid)}) is more than the FAAB budget (${fmtMoney(budget)}). Lower the minimum bid to ${fmtMoney(budget)} or less, or raise the budget.`;
@@ -998,6 +1030,60 @@ export function waiverLostLead(mode: string | null | undefined, player?: string 
   if (priorityDecides(mode)) return `A team higher on the priority list outranked your claim${player ? ` for ${player}` : ""}.`;
   if (bidTied(ownBid, winningBid)) return `Your $${Number(ownBid)} bid${player ? ` for ${player}` : ""} tied the winning bid, and the tie went to the other team.`;
   return `Another team outbid you${player ? ` for ${player}` : ""}${winningBid ? ` at $${winningBid}` : ""}.`;
+}
+
+/**
+ * A claim that did not go through says its FAAB was not charged only where it had a bid to charge: a priority league's claim, a $0 bid and a queued drop have none, and their notices said "No FAAB charged" anyway.
+ */
+export const bidUntouched = (p: { bid?: unknown; move?: unknown } | null | undefined): boolean => p?.move !== "drop" && Number(p?.bid) > 0;
+
+/**
+ * The line a refused claim's notice ends its bid on: "No FAAB was charged.", or where bids come from cap
+ * room (the notice's `bidFrom`, rules v2) "Your cap room is unchanged."; null where the claim had no bid (bidUntouched).
+ * `short`: the push's clipped form.
+ */
+export function bidUntouchedLine(p: { bid?: unknown; move?: unknown; bidFrom?: unknown } | null | undefined, short = false): string | null {
+  if (!bidUntouched(p)) return null;
+  if (p?.bidFrom === "cap_room") return "Your cap room is unchanged.";
+  return short ? "No FAAB charged." : "No FAAB was charged.";
+}
+
+/**
+ * The run's short reasons for a claim it refused (server/hosted/waiverRun.ts, kept on the claim row and in Claim
+ * History) as the sentences a notice prints. One home for both: the run writes these keys, the notices read the lines.
+ */
+export const CLAIM_REFUSAL = {
+  dropGone: "drop player no longer rostered",
+  dropLeaving: "drop player already leaves in another move",
+  dropCantDrop: "drop player is on the can't-drop list",
+  cantDrop: "player is on the can't-drop list",
+  rosterFull: "roster full",
+  noFaab: "insufficient FAAB",
+  taken: "player already rostered",
+  overCap: "over the cap",
+  outsidePool: "player is outside the league's pool",
+  underFloor: "drop would put the team under the salary floor",
+} as const;
+
+const CLAIM_REFUSAL_LINES: Record<string, string> = {
+  [CLAIM_REFUSAL.dropGone]: "The player you chose to drop is no longer on your roster.",
+  [CLAIM_REFUSAL.dropLeaving]: "The player you chose to drop is already leaving in another move.",
+  [CLAIM_REFUSAL.dropCantDrop]: "The player you chose to drop is on the league's can't-drop list.",
+  [CLAIM_REFUSAL.cantDrop]: "That player is on the league's can't-drop list.",
+  [CLAIM_REFUSAL.rosterFull]: "Your roster is full. Add a player to drop with the claim to make room.",
+  [CLAIM_REFUSAL.noFaab]: "Your bid is more than the FAAB you have left.",
+  [CLAIM_REFUSAL.taken]: "Another team already has that player.",
+  [CLAIM_REFUSAL.overCap]: "Adding him would put your team over the salary cap.",
+  [CLAIM_REFUSAL.outsidePool]: "That player is outside the league's player pool.",
+  [CLAIM_REFUSAL.underFloor]: "Dropping that player would put your team under the salary floor.",
+};
+
+/** Why a claim was refused, as a sentence for its notice: the run's short reasons in words, any other reason (already a sentence) as it is, ending in a full stop. Null with none. */
+export function claimRefusalLine(reason: unknown): string | null {
+  const r = String(reason ?? "").trim();
+  if (!r) return null;
+  const line = CLAIM_REFUSAL_LINES[r] ?? r.charAt(0).toUpperCase() + r.slice(1);
+  return /[.!?]$/.test(line) ? line : `${line}.`;
 }
 
 /**

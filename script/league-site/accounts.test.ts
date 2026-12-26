@@ -47,10 +47,12 @@ globalThis.fetch = async (url, init) => {
   if (String(url) === "https://api.resend.com/emails") { mails.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ id: "m" })); }
   if (!String(url).startsWith("https://auth.example/")) return realFetch(url, init);
   const { email, password } = JSON.parse(String(init?.body));
-  return new Response("{}", { status: [...accounts.values()].some((a) => a.email === email && a.password === password) ? 200 : 400 });
+  const user = [...accounts.values()].find((a) => a.email === email && a.password === password);
+  return new Response(JSON.stringify(user ? { user: { id: user.id } } : {}), { status: user ? 200 : 400 });
 };
 
 const { default: routes } = await import("../../league-site/server/accounts/routes");
+const { ownerAccount } = await import("../../league-site/server/accounts/accounts");
 const { inviteStands } = await import("../../league-site/server/accounts/invites");
 const { createCoManagerInvite, revokeCoManagerInvite } = await import("../../server/hosted/coManagers");
 const { loadMembership } = await import("../../server/hosted/membership");
@@ -220,4 +222,13 @@ test("a member changes their own password by giving the one they have, and other
   assert.equal(r.status, 200);
   assert.equal(accounts.get(PAT)?.password, "pats fourth");
   assert.deepEqual((await pg.query("select id from auth.sessions order by id")).rows, [{ id: "here" }, { id: "owner" }]);
+});
+
+test("an owner step that made the account and then stopped: a retry with the same password takes the account back", async () => {
+  const left = { name: "Robin Hood", email: "robin@example.com", password: "robins pass" };
+  const id = await ownerAccount(left);
+  await pg.query("delete from users where id = $1", [id]);
+  await assert.rejects(ownerAccount({ ...left, password: "not the one" }), /Type its password/, "a wrong password takes nothing");
+  assert.equal(await ownerAccount(left), id);
+  assert.deepEqual((await pg.query("select first_name, last_name from users where id = $1", [id])).rows, [{ first_name: "Robin", last_name: "Hood" }]);
 });

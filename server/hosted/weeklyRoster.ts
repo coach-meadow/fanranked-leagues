@@ -31,7 +31,7 @@ import { clockNow } from "../lib/clock";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
 import { players } from "../../shared/models/players";
 import { etDate, etMidnightMs, shiftIsoDay } from "../../shared/hosted/etTime";
-import { resolveRules, lockAtMs, lockFor, locksPerWindow, lockUnit, lockDaysOf, dayLockMode, fixedLockWords, playerWindowLock, dailyLineupChanges, type LeagueRules } from "../../shared/hosted/rules";
+import { resolveRules, lockAtMs, lockFor, locksPerWindow, lockUnit, lockDaysOf, dayLockMode, dayLockModeAt, fixedLockWords, playerWindowLock, dailyLineupChanges, type LeagueRules } from "../../shared/hosted/rules";
 import { periodOf, periodWindows, weeksBetween } from "@shared/hosted/scoringPeriods";
 import { resolveCalendar } from "../../shared/hosted/calendar";
 import { guillotineOn, leaguePeriods } from "../../shared/hosted/guillotine";
@@ -283,7 +283,7 @@ function lockShape(league: any, wl: WeekLock, date: string, nowMs: number) {
   const windowByPlayer = playerWindowLock(rules);
   const scope = dayLockScope({ date, today, bestBall, week, windowByPlayer });
   // What a lock on this day is, for the words: the week's (whole lineup, or player by player) or the day's own.
-  const kind: LockKind | null = bestBall ? null : week.weekly ? (windowByPlayer ? "window_player" : "window") : dayLockMode(rules, date);
+  const kind: LockKind | null = bestBall ? null : week.weekly ? (windowByPlayer ? "window_player" : "window") : date === today ? dayLockModeAt(rules, date, nowMs) : dayLockMode(rules, date);
   return { bestBall, today, rules, week, windowByPlayer, scope, kind };
 }
 
@@ -358,7 +358,7 @@ export async function parkLockRefusal(db: HostedDb, league: any, playerId: strin
   // Daily Lineup Changes: the week holds adds, drops and trades only, so a reserve spot move reads the day's lock.
   if (wl.locked && !byPlayer && !dailyLineupChanges(rules)) return `Lineups are locked for the ${unit}. Roster moves reopen ${reopens}.`;
   if ((await lockedPlayerIds(db, [playerId], nowMs, rules)).has(playerId)) {
-    const mode = dayLockMode(rules, etDate(nowMs));
+    const mode = dayLockModeAt(rules, etDate(nowMs), nowMs);
     if (mode === "time") { const at = fixedLockWords(rules, etDate(nowMs)); return `Today's lock time has passed${at ? ` (${at})` : ""}. Roster moves reopen tomorrow.`; }
     return mode === "first_game" ? "Today's first game has started. Roster moves reopen tomorrow." : "That player's game has started. Roster moves reopen tomorrow.";
   }
@@ -465,14 +465,13 @@ export function lockLines(read: Pick<LineupLockRead, "kind" | "wl" | "lockAt">, 
 }
 
 /**
- * When a team's players lock on `date` (L10): the league's fixed lock hour that day, else the first of the
- * team's games to start (dailyPicks.lockTimeFor, noon ET for an untimed game). Null when the team has no game.
+ * When a team's players lock on `date` (L10): the first of the team's games to start (dailyPicks.lockTimeFor, noon ET
+ * for an untimed game), or the league's fixed lock hour that day when it comes sooner (rules.ts lockAtMs). Null when
+ * the team has no game and the day has no fixed hour.
  */
 export function teamLockAtMs(rules: LeagueRules, date: string, teamGames: LockGame[]): number | null {
-  const fixed = lockAtMs(rules, date, null);
-  if (fixed != null) return fixed;
   const starts = teamGames.map((g) => lockTimeFor(g).getTime()).filter((t) => Number.isFinite(t));
-  return starts.length ? Math.min(...starts) : null;
+  return lockAtMs(rules, date, starts.length ? Math.min(...starts) : null);
 }
 
 /** What a row's upcoming lock reads beyond his own club's games on the day. */

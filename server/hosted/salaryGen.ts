@@ -122,11 +122,12 @@ export async function salaryGeneration(db: HostedDb, leagueId: string, input: an
   const out = rows.map((r) => ({ ...r, name: names[r.playerId] ?? r.playerId }));
   let applied = 0;
   if (apply) {
-    for (const r of rows) {
-      await setSalary(db, leagueId, r.playerId, r.salary, actorUserId);
-      applied++;
-    }
-    await (db as any).insert(hostedLeagueAudit).values({ leagueId, actorUserId, action: "salaries_generated", payload: { season, options: opts, applied, total: rows.reduce((s, r) => s + r.salary, 0) } });
+    // All or nothing (AU-09), as Salary Converter.
+    await (db as any).transaction(async (tx: any) => {
+      for (const r of rows) await setSalary(tx, leagueId, r.playerId, r.salary, actorUserId);
+      await tx.insert(hostedLeagueAudit).values({ leagueId, actorUserId, action: "salaries_generated", payload: { season, options: opts, applied: rows.length, total: rows.reduce((s, r) => s + r.salary, 0) } });
+    });
+    applied = rows.length;
     await notifySalariesSet(db, leagueId, rows, cap.config.capUnit);
   }
   return { options: opts, rows: out.sort((a, b) => b.salary - a.salary), applied, unit: cap.config.capUnit, missing: rows.filter((r) => r.fallback).length };

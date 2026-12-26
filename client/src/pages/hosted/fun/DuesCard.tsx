@@ -8,7 +8,7 @@ import { useState } from "react";
 import { duesDueFirst, duesHeldTag, duesPaidLine, duesStatusLabel, duesTag, howToPayLine, payButtonLabel, type DuesCollection } from "@shared/hosted/duesCollection";
 import { PAYOUTS_HEADING, PAYOUTS_LABEL, payoutPotLine } from "@shared/hosted/payouts";
 import { SETTINGS_HELP } from "@shared/hosted/settingsHelp";
-import { FOCUS, SmallButton, fmtMoney } from "./AppShell";
+import { FOCUS, LoadError, SmallButton, fmtMoney } from "./AppShell";
 import { CardHead } from "./DesktopShell";
 import { Field, inputCls, smallInputCls } from "./Sheet";
 import { SETTINGS_MONEY, useDues } from "./DuesPanel";
@@ -23,12 +23,12 @@ const PAID = "text-primary", DUE = "text-[#B42318] dark:text-[#F97066]";
 const toneOf = (status: string) => (status === "paid" ? PAID : status === "pending" ? DUE : "text-muted-foreground");
 
 export function DuesCard({ ctx, teams, onTeam }: { ctx: PanelCtx; /** The league's teams with who runs each (the league read's franchises). */ teams: readonly { id: string; name: string; manager?: string | null; logoUrl?: string | null }[]; onTeam?: (fid: string) => void }) {
-  const { data, pay, amount, setAmount, busy, edit, setEdit, part, setPart, fname, open, markPaid, setStatus, saveAmount, recordPart, remind, checkout } = useDues(ctx);
+  const { data, error, refetch, pay, amount, setAmount, busy, edit, setEdit, part, setPart, fname, open, markPaid, setStatus, saveAmount, recordPart, remind, checkout } = useDues(ctx);
   const [editing, setEditing] = useState<string | null>(null);
   const pad = useFramePad();
   // The side rail's rows run flush; the viewer's own row keeps its tint clear of the words.
   const minePad = useLeagueFrame() === "open" ? "px-2" : pad;
-  if (!data) return <><CardHead title="Dues" /><CardRowsSkeleton pad={pad} label="Loading the dues" /></>;
+  if (!data) return <><CardHead title="Dues" />{error ? <LoadError error={error} retry={() => void refetch()} pad={pad} /> : <CardRowsSkeleton pad={pad} label="Loading the dues" />}</>;
   const logo = (id: string | null) => teams.find((t) => t.id === id)?.logoUrl ?? null;
   const rows: any[] = duesDueFirst((data.rows ?? []).map((r: any) => ({ ...r, name: fname(r.franchiseId) })));
   // Who collects: the commissioner on this page, or the treasury partner behind a link.

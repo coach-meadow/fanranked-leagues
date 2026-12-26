@@ -53,7 +53,7 @@ export function VisibilityPanel({ leagueId, visibility, compact = false }: { lea
       toast({ title: v === "public" ? "League is public" : "League is private" });
       invalidateLeague(qc, leagueId);
       // The Host page's Leagues Looking for Managers list (the server cache is cleared on the same save).
-      qc.invalidateQueries({ queryKey: ["/api/hosted/open-leagues"] });
+      qc.invalidateQueries({ queryKey: ["/api/hosted/market"] });
     } catch (e) {
       setValue(was);
       toast({ title: "Not saved", description: errMsg(e), variant: "destructive" });

@@ -138,6 +138,7 @@ router.put("/api/hosted/leagues/:id/fun/league-page", isAuthenticated, async (re
   try {
     const m = await memberOrReply(req, res);
     if (!m) return;
+    if (!hasSeat(m)) return res.status(403).json({ error: "Not a member of this league" });
     const raw = req.body?.layout;
     if (raw != null && typeof raw !== "object") return res.status(400).json({ error: "layout must be an object or null" });
     const layout = await setLeaguePage(db as any, m.league.id, req.user.id, raw ?? null);
@@ -150,6 +151,7 @@ router.put("/api/hosted/leagues/:id/fun/team-rail", isAuthenticated, async (req:
   try {
     const m = await memberOrReply(req, res);
     if (!m) return;
+    if (!hasSeat(m)) return res.status(403).json({ error: "Not a member of this league" });
     const raw = req.body?.prefs;
     if (raw != null && typeof raw !== "object") return res.status(400).json({ error: "prefs must be an object or null" });
     res.json({ ok: true, prefs: await setTeamRail(db as any, m.league.id, req.user.id, raw ?? null) });

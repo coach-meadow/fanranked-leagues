@@ -24,7 +24,7 @@ import { positionLimitViolation } from "./commish";
 import { recordAcquire, recordRelease } from "../rosterHistory";
 import { clearCutPenaltyOnPickup } from "../deadCapPickup";
 import { recordPickupLedger } from "../keeperLedger";
-import { lockAtMs, dayLockMode, fixedLockWords, resolveRules, rosterFullMessage, type LeagueRules, rosterLimitFor, rookieRuleOn, rookieMoveCountProblem } from "@shared/hosted/rules";
+import { lockAtMs, dayLockMode, dayLockModeAt, fixedLockWords, resolveRules, rosterFullMessage, type LeagueRules, rosterLimitFor, rookieRuleOn, rookieMoveCountProblem } from "@shared/hosted/rules";
 import { addLockedLine, dropLockedLine } from "@shared/hosted/lineupLock";
 import { recordTransaction } from "../transactions";
 import { resolveCalendar, phaseOn } from "@shared/hosted/calendar";
@@ -93,7 +93,8 @@ export function gameBegun(g: Pick<ScheduleGame, "startUtc" | "gameDate"> & { sta
 /**
  * Which of these players are locked right now, by today's own lock (rules.ts dayLockMode). First pitch by default: a
  * player whose team's game today has begun. With a fixed lock hour in the
- * league rules (plan 1.3), every slot locks at that Eastern time instead. In a daily league whose First Pitch Locks is
+ * league rules (plan 1.3), every slot locks at that Eastern time, and a player whose game begins sooner at his first
+ * pitch (RS-07). In a daily league whose First Pitch Locks is
  * everyone at the day's first game, every player locks once any game today has begun.
  *
  * This is the day's lock, the one every add, drop, claim, trade and day snapshot asks ("is his game under way?"). A
@@ -104,11 +105,11 @@ export async function lockedPlayerIds(db: HostedDb, playerIds: string[], nowMs =
   if (playerIds.length === 0) return out;
   const today = etDate(nowMs);
   const mode = rules ? dayLockMode(rules, today) : "player";
-  // Per-day lock times: today's own lock when the league sets one for this weekday.
+  // Per-day lock times: today's own lock when the league sets one for this weekday. Before that hour a
+  // player whose game has begun is locked already (RS-07), so it reads on as a first pitch lock.
   if (rules && mode === "time") {
     const at = lockAtMs(rules, today, null);
-    if (at != null && nowMs >= at) for (const id of playerIds) out.add(id);
-    return out;
+    if (at != null && nowMs >= at) { for (const id of playerIds) out.add(id); return out; }
   }
   const started = startedTeams(await gamesOn(db, today), nowMs);
   if (started.size === 0) return out;
@@ -223,7 +224,7 @@ export async function managerRosterMove(
     if (!add && !opts.isCommissioner) { const alone = await dropAloneProblem(db, league, franchise.id, nowMs); if (alone) throw err("drop_alone", alone); }
     if (immediate) {
       const locked = await lockedPlayerIds(db, [drop], nowMs, rules);
-      if (locked.has(drop)) throw err("locked", dropLockedLine(dayLockMode(rules, etDate(nowMs)), null, { at: fixedLockWords(rules, etDate(nowMs)) }));
+      if (locked.has(drop)) throw err("locked", dropLockedLine(dayLockModeAt(rules, etDate(nowMs), nowMs), null, { at: fixedLockWords(rules, etDate(nowMs)) }));
     }
   }
   const facts = await (db as any).select({ id: players.id, name: players.name, team: players.team, positions: players.positions }).from(players)
@@ -241,7 +242,7 @@ export async function managerRosterMove(
     // stays in the pool until tomorrow. A move that runs later does not care.
     if (immediate) {
       const addLocked = await lockedPlayerIds(db, [add], nowMs, rules);
-      if (addLocked.has(add)) throw err("locked", addLockedLine(dayLockMode(rules, etDate(nowMs)), p.name, { at: fixedLockWords(rules, etDate(nowMs)) }));
+      if (addLocked.has(add)) throw err("locked", addLockedLine(dayLockModeAt(rules, etDate(nowMs), nowMs), p.name, { at: fixedLockWords(rules, etDate(nowMs)) }));
     }
     const limits = game.positionLimits;
     if (limits) {
@@ -305,7 +306,7 @@ export async function managerRosterMove(
       if (!dropped.length) throw err("conflict", ROSTER_CHANGED);
       await recordRelease(tx, { leagueId: league.id, playerId: drop, nowMs });
       // Trade engine plan 1.5: open offers that named him close.
-      await closeOffersNaming(tx, league.id, { playerId: drop }, null, nowMs);
+      await closeOffersNaming(tx, league.id, { playerId: drop, franchiseId: franchise.id }, null, nowMs);
     }
     if (add) {
       // WA7: asked again under the player's add lock, so two teams adding him at the same moment cannot both get him.

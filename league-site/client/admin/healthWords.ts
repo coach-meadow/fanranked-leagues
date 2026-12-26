@@ -31,5 +31,6 @@ export function statusRows(h: SiteHealth, values: { problem: string | null } | u
     { label: "Backups", value: h.backup.lastAt ? `Last file ${whenText(h.backup.lastAt, "", now).replace("Today", "today")}` : "None yet", note: h.backup.due && h.backup.lastAt ? "Over a week old." : null },
     { label: "Players Last Updated", value: whenText(h.players.loadedAt, "Not yet", now) },
     { label: "Wake-Up Calls", value: h.wakeUp.on ? "Working" : "Off", note: h.wakeUp.reason },
+    { label: "Site Address", value: h.address.url, note: h.address.problem },
   ];
 }

@@ -12,7 +12,7 @@ import { MAY_NOT_START } from "@shared/hosted/siteLeagues";
 import { SignInForm } from "../accounts/SignInForm";
 import { ask } from "../ask";
 import { Page } from "../Page";
-import { StepForm } from "../setup/parts";
+import { Problem, StepForm } from "../setup/parts";
 import { HOSTING_QUERY, useCanStart } from "./canStart";
 
 const LeagueSetup = lazy(() => import("@/pages/hosted/fun/FunCreate"));
@@ -38,6 +38,8 @@ export function StartInvite() {
   const cache = useQueryClient();
   const [, navigate] = useLocation();
   const [making, setMaking] = useState(true);
+  // A refusal of the accept that runs right after sign-in, shown at once instead of on the next press.
+  const [refused, setRefused] = useState<string | null>(null);
   const path = `/api/site/start/${encodeURIComponent(token)}`;
   const link = useQuery({ queryKey: [path], queryFn: () => ask<{ works: boolean }>("GET", path), retry: false });
   const accept = async () => {
@@ -51,8 +53,8 @@ export function StartInvite() {
     <Page title="Run a League" noIndex>
       <p className="mt-3 text-muted-foreground">You are invited to start your own league on {SITE_NAME} and run it as commissioner.</p>
       <Card className="mt-6 max-w-sm"><CardContent className="pt-6">
-        {user ? <><p className="break-words text-sm text-muted-foreground">{user.email}</p><StepForm go="Start a league" send={accept} /></>
-          : <SignInForm from={`/leagues/start/${token}`} making={making} onMaking={setMaking} onSignedIn={() => void accept().catch(() => {})} />}
+        {user ? <><p className="break-words text-sm text-muted-foreground">{user.email}</p>{refused && <Problem>{refused}</Problem>}<StepForm go="Start a league" send={() => { setRefused(null); return accept(); }} /></>
+          : <SignInForm from={`/leagues/start/${token}`} making={making} onMaking={setMaking} onSignedIn={() => void accept().catch((e) => setRefused(e instanceof Error ? e.message : "Something went wrong. Try again."))} />}
       </CardContent></Card>
     </Page>
   );

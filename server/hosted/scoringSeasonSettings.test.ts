@@ -40,3 +40,13 @@ test("a 2026 league cannot add a 2027 stat; a 2027 league can; a saved one is no
   const imported = await league(db, 2026, { format: "roto_5x5", categories: ["R", "NH"] });
   await updateLeagueSettings(db, imported.id, { scoring: { categories: ["R", "NH", "HR"] } }, "commish");
 });
+
+test("a category or point value for a stat nothing scores is refused; a saved one and a league's own stat are not", async () => {
+  resetSchemaProbe();
+  const { db } = await createTestDb();
+  const l = await league(db, 2027, { format: "roto_5x5", categories: ["R", "HR"] });
+  await assert.rejects(() => updateLeagueSettings(db, l.id, { scoring: { categories: ["R", "HR", "K"] } }, "commish"), /K is not a stat this league can score/);
+  await updateLeagueSettings(db, l.id, { scoring: { categories: ["R", "HR", "XAB"], customCats: [{ key: "XAB", label: "XBH per AB", formula: "XBH / AB" }] } as any }, "commish");
+  const legacy = await league(db, 2027, { format: "points", weights: { HR: 4, K: 1 } });
+  await updateLeagueSettings(db, legacy.id, { scoring: { weights: { HR: 5, K: 1 } } }, "commish");
+});

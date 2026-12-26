@@ -48,6 +48,7 @@ import { transitionLeagueState } from "../seasonEngine";
 import { etDate } from "../scoring/statSync";
 import { playerAge } from "../rosterStatus";
 import { leagueUrl, postSystemMessage } from "./onboarding";
+import { chatScope, notPrivateLines, type ChannelReader } from "../chatChannels";
 import { recordAcquire, recordRelease, closeAll } from "../rosterHistory";
 import { recordTransaction } from "../transactions";
 import { closeOffersNaming } from "../transactionEngine";
@@ -337,14 +338,17 @@ export async function resetDraft(db: HostedDb, league: League, actorUserId: stri
 
 // ── Close season → league history ───────────────────────────────────────────
 
-export type HistoryRow = { rank: number; franchiseId: string; name: string; userId: string | null; total: number | null };
+/** `line`: the archive line when it is no points total (a head-to-head team's record, rollover.ts finalStandingsRows). */
+export type HistoryRow = { rank: number; franchiseId: string; name: string; userId: string | null; total: number | null; line?: string };
 /**
  * Close a fun league's season: the standings go into settings.history and the season archive (the champion
  * is what the title banner and history pages read), the state moves to offseason, every member hears who won.
  * The fun worker calls this as "system" once shared/hosted/seasonOver says the season is over;
  * the commissioner's button calls it by hand, with `forced` when the rule disagreed.
  */
-export async function closeSeason(db: HostedDb, league: League, actorUserId: string, standings: HistoryRow[], opts: { reason?: string; forced?: boolean; nowMs?: number } = {}) {
+export async function closeSeason(db: HostedDb, league: League, actorUserId: string, standings: HistoryRow[], opts: { reason?: string; forced?: boolean; nowMs?: number;
+  /** The season's Best Record and Most Points, as the rollover's archive names them (rollover.ts closeLeaders), for a close that has them. */
+  leaders?: CloseLeaders } = {}) {
   if (league.state !== "in_season") throw err("invalid", "The season is not in progress");
   const now = opts.nowMs ?? clockNow();
   const seasonYear = Number(league.seasonYear ?? new Date(now).getFullYear());
@@ -368,8 +372,8 @@ export async function closeSeason(db: HostedDb, league: League, actorUserId: str
     const prizes = await import("../prizeBoard").then((m) => m.prizeArchive(db, league)).catch((e: unknown) => { console.warn("[hosted-fun] prize archive:", fieldAt(e, "message") ?? e); return null; });
     await db.insert(hostedSeasonArchive).values({
       leagueId: league.id, season: seasonYear,
-      standings: standings.map((s) => ({ rank: s.rank, franchiseId: s.franchiseId, name: s.name, line: s.total == null ? "" : `${s.total} ${unit}` })),
-      awards: { champion: champion?.franchiseId ?? null, championName: champion?.name ?? null, runnerUp: standings[1]?.franchiseId ?? null, runnerUpName: standings[1]?.name ?? null, playoffChampion: false, closedBy: actorUserId === "system" ? "auto" : "commissioner", ...(prizes ? { prizes } : {}) },
+      standings: standings.map((s) => ({ rank: s.rank, franchiseId: s.franchiseId, name: s.name, line: s.line ?? (s.total == null ? "" : `${s.total} ${unit}`) })),
+      awards: { champion: champion?.franchiseId ?? null, championName: champion?.name ?? null, runnerUp: standings[1]?.franchiseId ?? null, runnerUpName: standings[1]?.name ?? null, playoffChampion: !!champion && fieldAt(league.settings, "playoffs", "champion") === champion.franchiseId, ...(opts.leaders ?? {}), closedBy: actorUserId === "system" ? "auto" : "commissioner", ...(prizes ? { prizes } : {}) },
     }).onConflictDoNothing();
   }
   // The nightly close runs outside any request, so nothing else drops the league's cached reads (Record Book titles,
@@ -382,6 +386,9 @@ export async function closeSeason(db: HostedDb, league: League, actorUserId: str
   await notifySeasonClosed(db, league.id, { season: seasonYear, championFranchiseId: champion?.franchiseId ?? null, championName: champion?.name ?? null, runnerUpName: standings[1]?.name ?? null, places: standings.map((s) => ({ franchiseId: s.franchiseId, rank: s.rank })), source: "closed" }, now);
   return entry;
 }
+
+/** A season's Best Record and Most Points as the archive stores them. */
+export interface CloseLeaders { bestRecord: string | null; bestRecordName: string | null; mostPoints: string | null; mostPointsName: string | null }
 
 // ── Delete league ───────────────────────────────────────────────────────────
 
@@ -465,10 +472,15 @@ async function leaguePlayerIds(db: HostedDb, leagueId: string): Promise<string[]
 
 export type ActivityItem = { at: string; kind: "system" | "pick" | "bomb" | "audit"; text: string; view?: ActivityView };
 
-export async function activityFeed(db: HostedDb, leagueId: string, limit = 40): Promise<ActivityItem[]> {
+/**
+ * The league's activity. FanRanked's chat lines come only from channels the reader may see: a private channel's
+ * lines (trades under review, flags) are the commissioners' alone, and a feed read with no reader leaves them out.
+ */
+export async function activityFeed(db: HostedDb, leagueId: string, limit = 40, reader?: ChannelReader): Promise<ActivityItem[]> {
   const twoDaysAgo = etDate(clockNow() - 2 * 86_400_000);
+  const seen = reader ? (await chatScope(db, reader)).where : await notPrivateLines(db);
   const [sys, auditRows, picks, frs]: [ChatRow[], AuditRow[], DailyPickRow[], Pick<FranchiseRow, "id" | "name">[]] = await Promise.all([
-    db.select().from(hostedLeagueChat).where(and(eq(hostedLeagueChat.leagueId, leagueId), eq(hostedLeagueChat.userId, "system"))).orderBy(desc(hostedLeagueChat.createdAt)).limit(limit),
+    db.select().from(hostedLeagueChat).where(and(eq(hostedLeagueChat.leagueId, leagueId), eq(hostedLeagueChat.userId, "system"), seen)).orderBy(desc(hostedLeagueChat.createdAt)).limit(limit),
     db.select().from(hostedLeagueAudit).where(eq(hostedLeagueAudit.leagueId, leagueId)).orderBy(desc(hostedLeagueAudit.createdAt)).limit(limit),
     db.select().from(hostedDailyPicks).where(and(eq(hostedDailyPicks.leagueId, leagueId), eq(hostedDailyPicks.status, "scored"), gte(hostedDailyPicks.gameDate, twoDaysAgo))).orderBy(desc(hostedDailyPicks.resolvedAt)).limit(limit),
     db.select({ id: hostedFranchises.id, name: hostedFranchises.name }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, leagueId)),

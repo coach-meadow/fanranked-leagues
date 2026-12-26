@@ -124,7 +124,9 @@ test("lockAtMs: first pitch by default, fixed Eastern hour when set", () => {
   const rules = resolveRules({});
   assert.equal(lockAtMs(rules, "2026-10-03", 123), 123);
   const fixed = resolveRules({ lineups: { lock: "13:00" } as any });
-  assert.equal(lockAtMs(fixed, "2026-10-03", 123), Date.parse("2026-10-03T13:00:00-04:00"));
+  assert.equal(lockAtMs(fixed, "2026-10-03", Date.parse("2026-10-03T19:05:00-04:00")), Date.parse("2026-10-03T13:00:00-04:00"));
+  // RS-07: a game that starts before the fixed hour locks at its first pitch.
+  assert.equal(lockAtMs(fixed, "2026-10-03", 123), 123);
   assert.equal(lockAtMs(fixed, "2026-12-03", null), Date.parse("2026-12-03T13:00:00-05:00"));
 });
 

@@ -201,7 +201,7 @@ test("guillotine settings: a season plan that leaves too few weeks for the cuts 
     assert.equal(leaguePeriods(kept).length, 11);
     // A plan that still fits the cuts saves.
     const ok = await updateLeagueSettings(db, league.id, planPatch({ ...DEFAULT_SEASON_PLAN, allStar: "skip" }), "commish");
-    assert.equal(ok.settings.calendar.openingDay, "2027-03-25");
+    assert.equal(ok.settings.calendar.openingDay, "2027-03-24");
     assert.equal(leaguePeriods(await row()).length, 11);
   });
 });

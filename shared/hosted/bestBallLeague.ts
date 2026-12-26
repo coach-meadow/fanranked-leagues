@@ -48,7 +48,7 @@ export const bestBallPeriodOf = (settings: unknown): BestBallPeriod => (bestBall
 
 /**
  * A weekly best ball season's scoring periods: Monday-to-Sunday weeks from Opening Day through Season End, the short
- * opening and closing weeks kept (periodWindows drops them). 2027 gives 27: Mar 25 to 28, then 26 full weeks to Sep 26.
+ * opening and closing weeks kept (periodWindows drops them). 2027 gives 27: Mar 24 to 28, then 26 full weeks to Sep 26.
  */
 export function bestBallPeriods(cal: Pick<Required<LeagueCalendar>, "openingDay" | "seasonEnd">): WeekWindow[] {
   return weeksBetween(cal.openingDay, cal.seasonEnd).map((w, i) => ({ week: i + 1, startsOn: w.from, endsOn: w.to }));

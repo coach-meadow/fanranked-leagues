@@ -28,6 +28,7 @@ import { blockOf, changeTradeBlock } from "../hosted/tradeBlock";
 import { WHO_WON_FIELD, whoWonTally } from "../hosted/discord";
 import { acceptTrade, declineTrade, voteOnTrade, proposeTrade, counterTrade, acceptDropsNeeded, bidLeft, commissionerResolveTrade } from "../hosted/transactionEngine";
 import { tradePage } from "../hosted/tradePage";
+import { lockTrade } from "../hosted/tradeRows";
 import { etDate } from "../hosted/scoring/statSync";
 import { h2hStandings, seasonStandings, currentWeek, previewWeek } from "../hosted/seasonEngine";
 import { lineupPlayers, leagueLineupIssues, isBenchSlot } from "../hosted/lineupIntel";
@@ -41,15 +42,14 @@ import { lookupPlayerFacts } from "../hosted/fun/playerFacts";
 import { guildConnection } from "./guild";
 import { clockNow } from "../lib/clock";
 import { outsideContest } from "../hosted/outsideContest";
-import { resolveWaiverSettings, claimRunsAt, claimPoolFor, claimSystemOf, moveTiming, bidLeftShort, bidLimitOf, type BidLimit } from "../../shared/hosted/waivers";
-import { pickupClock, playersOnWaivers } from "../hosted/waiverEngine";
+import { claimDecidesAt, claimPoolFor, moveBidSystem, bidLeftShort, bidLimitOf, type BidLimit } from "../../shared/hosted/waivers";
 import { WAIVERS_SET_LINE, waiverSetIds } from "@shared/hosted/commishOverrides";
 import { undoAny } from "../hosted/auctionEngine";
 import { openTeam } from "../hosted/orphans";
 import { setNote, NOTE_MAX } from "../hosted/fun/commish";
-import { dynastyRosterMove } from "../hosted/fun/rosterMove";
+import { dynastyRosterMove, moveTimingRead } from "../hosted/fun/rosterMove";
 import { isDynasty } from "../hosted/fun/dynastyShell";
-import { resolveReviewPolicy, offerExpiresAtMs } from "../../shared/hosted/transactions";
+import { resolveReviewPolicy, offerExpiresAtMs, TRADE_DAY_NOTE, TRADE_GOES_THROUGH_AT } from "../../shared/hosted/transactions";
 import { seatMask } from "../hosted/lineupVisibility";
 import { settingsViewerOf } from "../hosted/leagueApi";
 import { ownedFranchises } from "../hosted/actingFranchise";
@@ -436,6 +436,21 @@ async function pollAction(ctx: ActionContext, cid: CustomId): Promise<ComponentR
   }
 }
 
+/**
+ * What a Discord Accept says once it saved, from acceptTrade's result: done, waiting on another team, under the league's
+ * review, or (no review) held for the day boundary or next week's lineups. A held trade used to read "It now goes to the
+ * review window" in a league with no review at all.
+ */
+export function acceptedLine(r: { status: string; review?: string; heldFor?: string | null; waitingOn?: string[] }, teamName: (franchiseId: string) => string): string {
+  if (r.status === "executed") return "Accepted. The trade took effect and rosters are updated.";
+  if (r.status !== "accepted") return `Accepted. Waiting on ${r.waitingOn?.map(teamName).join(", ") || "the other side"}.`;
+  if (r.review === "vote") return "Accepted. It now goes to a league vote.";
+  if (r.review === "commissioner") return "Accepted. It now goes to the commissioner.";
+  if (r.review === "window") return "Accepted. It now goes to the review window.";
+  if (r.heldFor === "week") return "Accepted. It takes effect when next week's lineups open.";
+  return `Accepted. It takes effect at ${TRADE_GOES_THROUGH_AT}. ${TRADE_DAY_NOTE}`;
+}
+
 async function tradeAction(ctx: ActionContext, cid: CustomId): Promise<ComponentResult> {
   const { db, link, interaction } = ctx;
   const [t]: Pick<TradeRow, "id" | "leagueId" | "status" | "proposerFranchiseId" | "payload">[] = await db.select({ id: hostedTrades.id, leagueId: hostedTrades.leagueId, status: hostedTrades.status, proposerFranchiseId: hostedTrades.proposerFranchiseId, payload: hostedTrades.payload }).from(hostedTrades).where(eq(hostedTrades.id, cid.id));
@@ -458,7 +473,7 @@ async function tradeAction(ctx: ActionContext, cid: CustomId): Promise<Component
     const r = await acceptTrade(db, t.id, m.mine.id, now);
     // Grand Prize (spec 2.3): the linked member is the actor; the recorder counts it only for the team's own manager.
     outsideContest().noteMove({ leagueId: m.league.id, franchiseId: m.mine.id, actorUserId: link.userId, kind: "trade", atMs: now });
-    line = r.status === "executed" ? "Accepted. The trade took effect and rosters are updated." : r.status === "accepted" ? `Accepted. It now goes to ${r.review === "vote" ? "a league vote" : r.review === "commissioner" ? "the commissioner" : "the review window"}.` : `Accepted. Waiting on ${r.waitingOn?.map((id: string) => nameOf(m, id)).join(", ") || "the other side"}.`;
+    line = acceptedLine(r, (id) => nameOf(m, id));
   } else if (cid.action === "decline") { await declineTrade(db, t.id, m.mine.id, null, now); line = "Declined."; }
   else if (cid.action === "withdraw") { const { withdrawTrade } = await import("../hosted/transactionEngine"); await withdrawTrade(db, t.id, m.mine.id, now); line = "Withdrawn."; }
   else if (cid.action === "counter") {
@@ -574,14 +589,28 @@ async function pickView(ctx: ActionContext, m: Membership, q: string): Promise<M
   if (taken) return { content: `${p.name} is already drafted.` };
   return {
     embeds: [{ title: `Pick ${d.currentPickNo}: ${p.name}?`, color: PURPLE, description: `${p.name}${p.team ? ` (${p.team})` : ""} for ${md(m.mine.name)}. Confirm and it counts.` }],
-    components: [row(button(`Confirm ${p.name}`.slice(0, 80), packCustomId({ kind: "draft", action: "pick", id: d.id, extra: p.id }), ButtonStyle.SUCCESS), button("Cancel", packCustomId({ kind: "draft", action: "cancel", id: d.id }), ButtonStyle.SECONDARY))],
+    components: [row(button(`Confirm ${p.name}`.slice(0, 80), packCustomId({ kind: "draft", action: "pick", id: d.id, extra: pickButtonExtra(p.id, d.currentPickNo) }), ButtonStyle.SUCCESS), button("Cancel", packCustomId({ kind: "draft", action: "cancel", id: d.id }), ButtonStyle.SECONDARY))],
   };
+}
+
+/**
+ * The pick card's Confirm button carries the player and the pick it was made for, so a card left from a turn the clock
+ * has passed never drafts that player at a later pick (the engine's own pickNo check, which the button used to skip).
+ */
+const pickButtonExtra = (playerId: string, pickNo: number) => `${playerId}:${pickNo}`;
+function pickButtonOf(extra: string): { playerId: string; pickNo: number | null } {
+  const at = extra.lastIndexOf(":");
+  const n = at > 0 ? Number(extra.slice(at + 1)) : NaN;
+  // A card posted before the pick number rode along names the player alone.
+  return Number.isInteger(n) && n > 0 ? { playerId: extra.slice(0, at), pickNo: n } : { playerId: extra, pickNo: null };
 }
 
 async function draftAction(ctx: ActionContext, cid: CustomId): Promise<ComponentResult> {
   const { db, link, interaction } = ctx;
   if (cid.action === "cancel") return { edit: { content: "Pick cancelled.", embeds: [], components: [] } };
   if (cid.action !== "pick" || !cid.extra) return { note: "That draft button is out of date." };
+  const button = pickButtonOf(cid.extra);
+  const playerId = button.playerId;
   const [d]: HostedDraft[] = await db.select().from(hostedDrafts).where(eq(hostedDrafts.id, cid.id));
   if (!d) return { note: "That draft is gone." };
   const m0 = await membership(db, d.leagueId, link.userId);
@@ -591,14 +620,15 @@ async function draftAction(ctx: ActionContext, cid: CustomId): Promise<Component
   // A manager with several teams picks for whichever of theirs is on the clock.
   const m = actingAs(m0, onClock);
   if (onClock !== m.mine.id) return { note: `Not your pick any more: ${nameOf(m, onClock)} is on the clock.` };
+  if (button.pickNo != null && button.pickNo !== d.currentPickNo) return { note: `The clock moved on; that card was for pick ${button.pickNo}. Run /pick again for pick ${d.currentPickNo}.` };
   const pool = await resolveDraftPool(d.poolFilter as PoolFilter, { leagueId: d.leagueId }).catch(() => null);
-  const [p]: { id: string; name: string }[] = await db.select({ id: players.id, name: players.name }).from(players).where(eq(players.id, cid.extra));
+  const [p]: { id: string; name: string }[] = await db.select({ id: players.id, name: players.name }).from(players).where(eq(players.id, playerId));
   // Playoff Draft pick rules: the same hitter/pitcher counts and slot fit as the draft room.
   const [lg]: Pick<HostedLeague, "kind" | "settings" | "seasonYear">[] = await db.select({ kind: hostedLeagues.kind, settings: hostedLeagues.settings, seasonYear: hostedLeagues.seasonYear }).from(hostedLeagues).where(eq(hostedLeagues.id, d.leagueId));
-  const v = await pickViolationFor(db, lg, d.id, m.mine.id, cid.extra, lookupPlayerFacts);
+  const v = await pickViolationFor(db, lg, d.id, m.mine.id, playerId, lookupPlayerFacts);
   if (v) return { note: `${v}. Pick someone else.` };
   try {
-    await applyPick(db, { draftId: d.id, pickNo: d.currentPickNo, playerId: cid.extra, franchiseId: m.mine.id, madeBy: "user", madeByUserId: link.userId, isInPool: pool ? (id) => pool.has(id) : undefined }, Date.now());
+    await applyPick(db, { draftId: d.id, pickNo: d.currentPickNo, playerId, franchiseId: m.mine.id, madeBy: "user", madeByUserId: link.userId, isInPool: pool ? (id) => pool.has(id) : undefined }, Date.now());
   } catch (e) {
     const code = fieldAt(e, "code");
     return { note: code === "player_taken" ? `${p?.name ?? "That player"} was just taken. Pick someone else.` : code === "stale_pick" || code === "not_your_pick" ? "The clock moved on; that is not your pick any more." : code === "not_in_pool" ? "That player is not in the draft pool." : `${siteName()} said: ${String(fieldAt(e, "message") ?? "that pick did not go through")}` };
@@ -690,6 +720,21 @@ async function blockAction(ctx: ActionContext, cid: CustomId): Promise<Component
 
 // ── Who won the trade: one vote per team, changeable, kept on the trade's payload ──
 
+/**
+ * One team's who-won vote, kept on the trade's payload; returns every vote now on it. The row is locked and read again
+ * before the write (as the reminders do, TR-06), so two votes at the same moment both count and a comment or edit saved
+ * meanwhile is never written back over.
+ */
+export async function saveWhoWonVote(db: HostedDb, tradeId: string, franchiseId: string, choice: string, nowMs: number): Promise<Record<string, string>> {
+  return db.transaction(async (tx: HostedDb) => {
+    const t = await lockTrade(tx, tradeId);
+    const payload = spreadOf(t?.payload);
+    const votes: Record<string, string> = { ...((fieldAt(payload, "won", "votes") ?? {}) as Record<string, string>), [franchiseId]: choice };
+    await tx.update(hostedTrades).set({ payload: { ...payload, won: { votes, updatedAt: new Date(nowMs).toISOString() } } }).where(eq(hostedTrades.id, tradeId));
+    return votes;
+  });
+}
+
 async function tradeWonAction(ctx: ActionContext, cid: CustomId): Promise<ComponentResult> {
   const { db, link, interaction } = ctx;
   if (cid.action !== "vote" || !cid.extra) return { note: "That vote button is out of date." };
@@ -703,9 +748,7 @@ async function tradeWonAction(ctx: ActionContext, cid: CustomId): Promise<Compon
   const sides = names.map((team) => ({ id: m.franchises.find((f) => f.name === team)?.id, team }));
   const choice = cid.extra === "even" ? "even" : sides.find((s) => s.id === cid.extra)?.id ?? null;
   if (!choice) return { note: "That vote button is out of date." };
-  const payload = spreadOf(t.payload);
-  const votes: Record<string, string> = { ...((fieldAt(payload, "won", "votes") ?? {}) as Record<string, string>), [m.mine.id]: choice };
-  await db.update(hostedTrades).set({ payload: { ...payload, won: { votes, updatedAt: new Date().toISOString() } } }).where(eq(hostedTrades.id, t.id));
+  const votes = await saveWhoWonVote(db, t.id, m.mine.id, choice, clockNow());
   const fields = (embed?.fields ?? []).map((f) => (f.name === WHO_WON_FIELD ? { ...f, value: whoWonTally(sides, votes) } : f));
   const line = choice === "even" ? "You called it even." : `You say ${sides.find((s) => s.id === choice)?.team ?? "that side"} won.`;
   return { edit: { embeds: [{ ...embed, fields }], components: interaction.message?.components ?? [] }, note: line };
@@ -937,13 +980,12 @@ async function claimStartView(ctx: ActionContext, m: Membership, q: string): Pro
 
 async function claimPayload(ctx: ActionContext, m: Seated, st: ClaimState, line?: string): Promise<MessagePayload> {
   const { db } = ctx;
-  const ws = resolveWaiverSettings(m.league.settings, "dynasty");
-  const onWaivers = await playersOnWaivers(db, m.league, clockNow());
-  const held = onWaivers.has(st.playerId);
-  const timing = moveTiming(ws, { add: st.playerId, held, isCommissioner: false, clock: await pickupClock(db, m.league, clockNow()) });
-  const runsAt = timing === "claim" ? claimRunsAt(ws, clockNow(), onWaivers.get(st.playerId)) : null;
-  // The system that decides this player: the waiver mode, or the free agent system for a free agent (one mode in most leagues).
-  const mode = claimSystemOf(ws, claimPoolFor(onWaivers.get(st.playerId), clockNow()));
+  // The move's own timing read (a locked week, claims already waiting on him, open pickups), so the card says what it does.
+  const { ws, held: onWaivers, pendingPool, timing, claimAt } = await moveTimingRead(db, m.league, m.mine.id, { add: st.playerId, byCommissioner: false });
+  const runsAt = claimAt != null ? claimDecidesAt(ws, { processAfterMs: claimAt }) : null;
+  // The system that decides this claim: the waiver mode, or the free agent system for a free agent. A move that is not a
+  // claim carries no bid, so the card asks for none.
+  const mode = moveBidSystem(ws, timing, pendingPool ?? claimPoolFor(onWaivers.get(st.playerId), clockNow()));
   // What is left to bid: FAAB, or a contract league's cap room.
   const faab = mode === "faab" ? await bidLeft(db, m.league, m.mine.id) : null;
   const { groups, info } = await rosterOptions(db, m.league.id, m.mine.id, new Set());

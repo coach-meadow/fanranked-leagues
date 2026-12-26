@@ -75,11 +75,18 @@ export function pairBySlot<T extends { slot?: string | null }>(a: T[], b: T[], p
   return out;
 }
 
+/**
+ * The most days a matchup lists: a guard against a bad date, never a real matchup's length. A monthly league's first
+ * period folds an Opening Day stub into April (37 days) and a custom period can run longer, so a 31-day cap cut the
+ * last days of those matchups off the Day view.
+ */
+const MAX_MATCHUP_DAYS = 366;
+
 /** The matchup's days that have started: from its first day through its last, or through today while it runs. */
 export function matchupDays(startsOn: string, endsOn: string, today: string): string[] {
   const out: string[] = [];
   const last = endsOn < today ? endsOn : today;
-  for (let d = startsOn.slice(0, 10); d <= last.slice(0, 10) && out.length < 31; d = shiftIsoDay(d, 1)) out.push(d);
+  for (let d = startsOn.slice(0, 10); d <= last.slice(0, 10) && out.length < MAX_MATCHUP_DAYS; d = shiftIsoDay(d, 1)) out.push(d);
   return out;
 }
 

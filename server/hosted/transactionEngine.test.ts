@@ -380,6 +380,28 @@ test("phase 0: in a three-team deal the second acceptance tells the others who i
   assert.equal(row.franchiseId, fC.id);
 });
 
+test("a team that already accepted and accepts again (a double tap) changes nothing and tells nobody twice", async () => {
+  const { db } = await createTestDb();
+  const { league, franchises } = await seed(db);
+  const [fA, fB, fC] = franchises;
+  await addPlayer(db, league.id, fA.id, "p-a2", { season: SEASON });
+  await addPlayer(db, league.id, fB.id, "p-b2", { season: SEASON });
+  await addPlayer(db, league.id, fC.id, "p-c2", { season: SEASON });
+  const trade = await proposeTrade(db, { leagueId: league.id, proposerFranchiseId: fA.id, assets: [
+    { from: fA.id, to: fB.id, kind: "player", playerId: "p-a2" },
+    { from: fB.id, to: fC.id, kind: "player", playerId: "p-b2" },
+    { from: fC.id, to: fA.id, kind: "player", playerId: "p-c2" },
+  ] });
+  await acceptTrade(db, trade.id, fB.id, NOW);
+  const [before] = await db.select().from(hostedTrades).where(eq(hostedTrades.id, trade.id));
+  const again = await acceptTrade(db, trade.id, fB.id, NOW + 60_000);
+  assert.equal(again.status, "offered");
+  assert.deepEqual((again as any).waitingOn, [fC.id]);
+  assert.equal((await notesOf(db, "trade_accepted")).length, 2, "the first accept's two notices only");
+  const [after] = await db.select().from(hostedTrades).where(eq(hostedTrades.id, trade.id));
+  assert.deepEqual((after.payload as any).acceptedAt, (before.payload as any).acceptedAt, "the first accept's time stands");
+});
+
 test("phase 0: the expiry reminder goes once to teams that have not answered, and to the proposer (TRADE-18)", async () => {
   const { db } = await createTestDb();
   const { league, franchises } = await seed(db);

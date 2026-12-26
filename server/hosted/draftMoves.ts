@@ -203,7 +203,7 @@ export async function skipTeamsOut(tx: HostedDb, draft: HostedDraft, from: numbe
   return { draft, pickNo };
 }
 
-export async function moveToPick(tx: HostedDb, draft: HostedDraft, requestedPickNo: number, nowMs: number, opts: { noInstant?: boolean; /** The pick that opens the draft: its team is never read as away. */ opening?: boolean; /** End the draft now (the pool ran out): no skip walk and no added round. */ finish?: boolean } = {}): Promise<{ completed: true } | { completed: false; onClock: string; deadline: Date | null }> {
+export async function moveToPick(tx: HostedDb, draft: HostedDraft, requestedPickNo: number, nowMs: number, opts: { noInstant?: boolean; /** The pick that opens the draft: its team is never read as away. */ opening?: boolean; /** End the draft now (the pool ran out): no skip walk and no added round. */ finish?: boolean; /** The draft is paused (an undo while paused): the pick comes up with no clock, and its clock starts at the resume. */ held?: boolean } = {}): Promise<{ completed: true } | { completed: false; onClock: string; deadline: Date | null }> {
   let total = totalPicks(draft.rounds, (draft.draftOrder as string[]).length);
   let pickNo = await nextOpenPick(tx, draft.id, requestedPickNo, total);
   if (!opts.finish) {
@@ -240,7 +240,8 @@ export async function moveToPick(tx: HostedDb, draft: HostedDraft, requestedPick
   // Offline draft: the pointer moves to the next open pick, but no clock runs, nothing is
   // auto-picked and nobody is told they are up; the commissioner enters every pick. No clock_started event either,
   // so the Discord feed never mentions a manager as on the clock (pick_made already refreshes the room).
-  if (isOfflineDraft(draft)) {
+  // A paused draft (an undo while paused) runs no clock either: resumeDraft gives the pick its clock and its notices.
+  if (isOfflineDraft(draft) || opts.held) {
     await tx.update(hostedDrafts).set({ currentPickNo: pickNo, currentPickDeadline: null, updatedAt: new Date(nowMs) }).where(eq(hostedDrafts.id, draft.id));
     await supersedeClockNotices(tx, draft.id);
     return { completed: false as const, onClock, deadline: null };

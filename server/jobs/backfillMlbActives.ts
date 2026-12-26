@@ -27,8 +27,9 @@ import { sql } from "drizzle-orm";
 import { MLB_TEAM_ABBREV } from "@shared/constants/mlbTeamNames";
 import { fetchWithTimeout } from "../lib/http";
 import { initialPositions } from "@shared/baseball/positionEligibility";
+import { etDate } from "@shared/hosted/etTime";
+import { clockNow } from "../lib/clock";
 
-const SEASON = new Date().getFullYear();
 const STATSAPI = "https://statsapi.mlb.com/api/v1";
 
 interface StatsApiPlayer {
@@ -74,13 +75,15 @@ export interface BackfillSummary {
  */
 export async function runBackfillMlbActives(opts: { apply: boolean; hittersOnly?: boolean; mlbamIds?: number[] }): Promise<BackfillSummary> {
   const apply = opts.apply;
+  // Read at each run, not when the module loaded: a server up since the winter runs March's backfill for the new season.
+  const season = Number(etDate(clockNow()).slice(0, 4));
   const hittersOnly = !!opts.hittersOnly;
   const onlyIds = opts.mlbamIds ? Array.from(new Set(opts.mlbamIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))) : null;
   if (onlyIds && onlyIds.length === 0) return { applied: apply, hittersOnly, created: 0, linked: 0, mapLinked: 0, mapInserted: 0, skippedPitchers: 0, createdNames: [], linkedNames: [] };
 
   // team id -> site abbreviation (via full name; statsapi's own abbreviations
   // disagree with the site's in places: AZ vs ARI, WSH vs WAS)
-  const teamsRes = await fetchWithTimeout(`${STATSAPI}/teams?sportId=1&season=${SEASON}&fields=teams,id,name`);
+  const teamsRes = await fetchWithTimeout(`${STATSAPI}/teams?sportId=1&season=${season}&fields=teams,id,name`);
   if (!teamsRes.ok) throw new Error(`teams fetch failed: ${teamsRes.status}`);
   const teamsJson: any = await teamsRes.json();
   const abbrevByTeamId = new Map<number, string>();
@@ -100,11 +103,11 @@ export async function runBackfillMlbActives(opts: { apply: boolean; hittersOnly?
     }
     console.log(`statsapi: ${mlbPlayers.length} of ${onlyIds.length} requested players found`);
   } else {
-    const res = await fetchWithTimeout(`${STATSAPI}/sports/1/players?season=${SEASON}`, { timeoutMs: 60_000 });
+    const res = await fetchWithTimeout(`${STATSAPI}/sports/1/players?season=${season}`, { timeoutMs: 60_000 });
     if (!res.ok) throw new Error(`players fetch failed: ${res.status}`);
     const json: any = await res.json();
     mlbPlayers.push(...((json.people ?? []) as StatsApiPlayer[]));
-    console.log(`statsapi: ${mlbPlayers.length} MLB players for ${SEASON}`);
+    console.log(`statsapi: ${mlbPlayers.length} MLB players for ${season}`);
   }
 
   // Existing coverage: players with an mlbam id, plus id-map rows already
@@ -199,7 +202,7 @@ export async function runBackfillMlbActives(opts: { apply: boolean; hittersOnly?
     }
   }
 
-  console.log(`\n${apply ? "APPLIED" : "DRY RUN"} — season ${SEASON}${hittersOnly ? ", hitters only" : ""}`);
+  console.log(`\n${apply ? "APPLIED" : "DRY RUN"} — season ${season}${hittersOnly ? ", hitters only" : ""}`);
   console.log(`  players created:            ${created}`);
   console.log(`  existing players linked:    ${linked}`);
   console.log(`  id-map rows linked:         ${mapLinked}`);
@@ -212,7 +215,7 @@ export async function runBackfillMlbActives(opts: { apply: boolean; hittersOnly?
 }
 
 // CLI: npx tsx server/jobs/backfillMlbActives.ts [--apply] [--hitters-only]
-if (process.argv[1]?.includes("backfillMlbActives")) {
+if (/backfillMlbActives\.[cm]?[jt]s$/.test(process.argv[1] ?? "")) {
   runBackfillMlbActives({
     apply: process.argv.includes("--apply"),
     hittersOnly: process.argv.includes("--hitters-only"),

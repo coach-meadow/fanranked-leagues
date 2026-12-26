@@ -109,7 +109,10 @@ test("a league with none of the new keys acquires every player as it did: add, c
     const read = { how: free.how, system: claimSystemOf(ws, "free_agents") };
     assert.equal(rowClaimSystem(ws.mode, read, null), b.freeAgentAdd === "now" ? null : b.mode, label);
     assert.equal(rowClaimSystem(ws.mode, read, "2026-06-12T00:00:00.000Z"), b.mode, label);
-    assert.equal(claimSheetMode(ws.mode, read, false, null), b.mode, `${label}: the Waivers panel's sheet still claims under the waiver mode`);
+    // A free agent added at once is an add on the Waivers panel's sheet too, since the server
+    // adds him at once (WA9); the sheet once offered a blind bid there and the add went through with it.
+    assert.equal(claimSheetMode(ws.mode, read, false, null), b.freeAgentAdd === "now" ? "continual" : b.mode, `${label}: the Waivers panel's sheet says what the server does`);
+    assert.equal(claimSheetMode(ws.mode, read, false, "2026-06-12T00:00:00.000Z"), b.mode, `${label}: a player on waivers is a claim on the sheet`);
   }
 });
 
@@ -308,6 +311,8 @@ test("open pickups in words: the rule, and where the window stands", () => {
   assert.equal(openPickupsStatusLine(weekdayEnd, { nowMs: et("2026-06-14T10:00") }), "Open pickups: free agents are first come, first served until Tue 12:00 PM ET.");
   assert.equal(openPickupsStatusLine(weekdayEnd, { nowMs: et("2026-06-17T09:00") }), "Free agents are claims at the run. Open pickups start after the run Sun 3:00 AM ET.");
   for (const line of [openPickupsRuleText(weekdayEnd)!, openPickupsRuleText(lockEnd)!, RUN_PENDING_MESSAGE]) assert.ok(!line.includes("—"), "no em-dash");
+  // The waiver job ticks every 15 minutes, so the wait is never promised as a minute.
+  assert.ok(!RUN_PENDING_MESSAGE.includes("a minute") && RUN_PENDING_MESSAGE.includes("15 minutes"), RUN_PENDING_MESSAGE);
 });
 
 test("validateWaiverSettings checks each new setting, and still takes a section with none of them", () => {
@@ -367,4 +372,15 @@ test("the rules summary says nothing new for a league on one system, and one lin
   const open = lines.find((l) => l.label === SETTINGS_HELP.openPickups.label)!;
   assert.equal(open.detail, "After the Sun run, free agents are first come, first served until Tue at 12:00 PM Eastern. Then they go back to claims at the run");
   assert.equal(lines.find((l) => l.label === "Waiver Mode")!.value, "Rolling Priority");
+});
+
+test("moveBidSystem: only a claim carries a bid; an add at once or a queued move asks for none (waivers audit, Dec 26 2026)", async () => {
+  const { moveBidSystem } = await import("./waivers");
+  const instantFaab = resolveWaiverSettings({ waivers: { mode: "faab", freeAgents: "instant" } }, "dynasty");
+  assert.equal(moveBidSystem(instantFaab, "now", "free_agents"), "continual", "Discord's card asked for a bid before an add at once");
+  assert.equal(moveBidSystem(instantFaab, "deferred", "free_agents"), "continual");
+  assert.equal(moveBidSystem(instantFaab, "claim", "waivers"), "faab", "a player on waivers is still a FAAB claim");
+  const split = resolveWaiverSettings({ waivers: { mode: "rolling", freeAgentSystem: "faab" } }, "dynasty");
+  assert.equal(moveBidSystem(split, "claim", "free_agents"), "faab");
+  assert.equal(moveBidSystem(split, "claim", "waivers"), "rolling");
 });

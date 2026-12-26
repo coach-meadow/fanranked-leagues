@@ -58,14 +58,20 @@ export async function remindExpiringTrades(db: HostedDb, nowMs: number, scope: J
   for (const trade of soon) {
     const payload = trade.payload ?? {};
     if (payload.reminded?.expiry || !trade.expiresAt || new Date(trade.expiresAt).getTime() <= nowMs) continue;
-    const involved = involvedFranchises(payload.assets ?? []);
-    const acceptances: string[] = (trade.acceptances as string[]) ?? [];
-    await db.transaction(async (tx: HostedDb) => {
-      await tx.update(hostedTrades).set({ payload: { ...payload, reminded: { ...(payload.reminded ?? {}), expiry: true } } }).where(eq(hostedTrades.id, trade.id));
+    // The row is locked and read again before the mark is written (respec Must Fix 1): a comment, an accept's drops or
+    // an edit saved since the list above was read is never written back over with this older copy.
+    const sent = await db.transaction(async (tx: HostedDb) => {
+      const fresh = await lockTrade(tx, trade.id);
+      const p = fresh?.payload ?? {};
+      if (!fresh || fresh.status !== "offered" || p.reminded?.expiry || !fresh.expiresAt || new Date(fresh.expiresAt).getTime() <= nowMs) return false;
+      const involved = involvedFranchises(p.assets ?? []);
+      const acceptances: string[] = (fresh.acceptances as string[]) ?? [];
+      await tx.update(hostedTrades).set({ payload: { ...p, reminded: { ...(p.reminded ?? {}), expiry: true } } }).where(eq(hostedTrades.id, fresh.id));
       // TRADE-18: the proposer hears too (`proposer: true`), so their own offer does not lapse unseen.
-      for (const f of involved.filter((x) => !acceptances.includes(x) || x === trade.proposerFranchiseId)) await notifyFranchise(tx, trade.leagueId, f, "trade_expiring", { tradeId: trade.id, expiresAt: new Date(trade.expiresAt!).toISOString(), ...(f === trade.proposerFranchiseId ? { proposer: true } : {}) }, nowMs);
+      for (const f of involved.filter((x) => !acceptances.includes(x) || x === fresh.proposerFranchiseId)) await notifyFranchise(tx, fresh.leagueId, f, "trade_expiring", { tradeId: fresh.id, expiresAt: new Date(fresh.expiresAt).toISOString(), ...(f === fresh.proposerFranchiseId ? { proposer: true } : {}) }, nowMs);
+      return true;
     });
-    reminded++;
+    if (sent) reminded++;
   }
   return { reminded };
 }
@@ -88,8 +94,12 @@ export async function remindReviewClosing(db: HostedDb, nowMs: number, scope: Jo
     const leadMs = review.mode === "commissioner" ? COMMISSIONER_REVIEW_REMINDER_MS : REVIEW_REMINDER_MS;
     if (endsMs <= nowMs || endsMs > nowMs + leadMs) continue;
     const involved = involvedFranchises(payload.assets ?? []);
-    await db.transaction(async (tx: HostedDb) => {
-      await tx.update(hostedTrades).set({ payload: { ...payload, reminded: { ...(payload.reminded ?? {}), review: true } } }).where(eq(hostedTrades.id, trade.id));
+    const sent = await db.transaction(async (tx: HostedDb) => {
+      // Locked and read again first (respec Must Fix 1), so the mark never writes an older copy of the trade back.
+      const fresh = await lockTrade(tx, trade.id);
+      const p = fresh?.payload ?? {};
+      if (!fresh || fresh.status !== "accepted" || p.reminded?.review || p.effectiveOn) return false;
+      await tx.update(hostedTrades).set({ payload: { ...p, reminded: { ...(p.reminded ?? {}), review: true } } }).where(eq(hostedTrades.id, fresh.id));
       if (review.mode === "vote") {
         const all = await teamIdsOf(tx, trade.leagueId);
         for (const f of all) if (!involved.includes(f.id) && !(review.votes ?? {})[f.id]) await notifyFranchise(tx, trade.leagueId, f.id, "trade_review_closing", { tradeId: trade.id, closesAt: review.windowEndsAt }, nowMs);
@@ -97,8 +107,9 @@ export async function remindReviewClosing(db: HostedDb, nowMs: number, scope: Jo
         const [lg] = await tx.select({ id: hostedLeagues.id, commissionerUserId: hostedLeagues.commissionerUserId, settings: hostedLeagues.settings }).from(hostedLeagues).where(eq(hostedLeagues.id, trade.leagueId));
         if (lg) await notifyCommissioners(tx, lg, "trade_review_closing", { tradeId: trade.id, closesAt: review.windowEndsAt, noDecision: review.mode === "commissioner" }, nowMs);
       }
+      return true;
     });
-    reminded++;
+    if (sent) reminded++;
   }
   return { reminded };
 }
@@ -134,7 +145,7 @@ async function vetoTradeTx(tx: HostedDb, trade: TradeRow, reason: string, nowMs:
   await postSystemMessage(tx, trade.leagueId, vetoLine(true, { teams: await teamNames(tx, involved), vetoes }), { discord: false });
   await resolveReviewNotices(tx, trade.leagueId, trade.id, "vetoed");
   const sides = await tradeSides(tx, trade.leagueId, trade.payload.assets).catch(() => []);
-  discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: trade.id, sides, closesAt: null, votes: votes ?? null, status: "vetoed" }));
+  discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: trade.id, sides, closesAt: null, votes: votes ?? null, status: "vetoed", by: "league" }));
 }
 
 /**
@@ -176,10 +187,10 @@ export async function voteOnTrade(db: HostedDb, tradeId: string, franchiseId: st
     await tx.update(hostedTransactions).set({ review: next, updatedAt: new Date(nowMs) }).where(eq(hostedTransactions.id, row.id));
     const outcome = reviewOutcome(policy, next, await eligibleVoterCount(tx, trade.leagueId, involved), nowMs);
     // The public card in #trades follows every vote; the execute and veto paths settle it themselves.
-    const tally = async (status: "accepted" | "executed" | "vetoed") => discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: tradeId, sides: await tradeSides(tx, trade.leagueId, trade.payload.assets).catch(() => []), closesAt: review.windowEndsAt ?? null, votes, status }));
+    const tally = async (status: "accepted" | "passed") => discordInBackground(updateTradeVoteCard(tx, trade.leagueId, { id: tradeId, sides: await tradeSides(tx, trade.leagueId, trade.payload.assets).catch(() => []), closesAt: review.windowEndsAt ?? null, votes, status, by: "league", effectiveOn: trade.payload?.effectiveOn ?? null, at: nowMs }));
     if (outcome === "rejected") { await vetoTradeTx(tx, trade, `vetoed by league vote (${Object.values(votes).filter((v) => v === "veto").length} vetoes)`, nowMs, votes); return { status: "vetoed", votes }; }
     if (outcome === "approved") {
-      if (await holdTradeAndTell(tx, league, trade, trade.acceptances, nowMs, { type: "trade_approved", approvedBy: "league" })) { await tally("accepted"); return { status: "accepted", votes, effectiveOn: trade.payload.effectiveOn, heldFor: trade.payload.heldFor }; }
+      if (await holdTradeAndTell(tx, league, trade, trade.acceptances, nowMs, { type: "trade_approved", approvedBy: "league" })) { await tally("passed"); return { status: "accepted", votes, effectiveOn: trade.payload.effectiveOn, heldFor: trade.payload.heldFor }; }
       await executeTradeTx(tx, trade, nowMs, undefined, votes); return { status: "executed", votes };
     }
     await tally("accepted");
@@ -232,7 +243,10 @@ export async function processTradeWindows(db: HostedDb, leagueId: string, nowMs:
         // D7: a commissioner review nobody resolved by the end of its window is approved, and the league hears why.
         if (review.mode === "commissioner") await postSystemMessage(tx, trade.leagueId, "Approved: the commissioner's review window ended with no decision.");
         // The review ended at windowEndsAt (non-null, checked above); the trade takes effect the day after that.
-        if (await holdTradeAndTell(tx, league, fresh, fresh.acceptances, nowMs, { type: "trade_approved", approvedBy: review.mode === "commissioner" ? "no_decision" : review.mode === "vote" ? "league" : "window" }, Date.parse(review.windowEndsAt!))) { /* parked until the day boundary or the week reopens */ }
+        if (await holdTradeAndTell(tx, league, fresh, fresh.acceptances, nowMs, { type: "trade_approved", approvedBy: review.mode === "commissioner" ? "no_decision" : review.mode === "vote" ? "league" : "window" }, Date.parse(review.windowEndsAt!))) {
+          // Parked until the day boundary or the week reopens: a league vote's card closes now, saying when it goes through.
+          if (review.mode === "vote") discordInBackground(updateTradeVoteCard(tx, leagueId, { id: fresh.id, sides: await tradeSides(tx, leagueId, fresh.payload.assets).catch(() => []), votes: review.votes ?? null, status: "passed", by: "league", effectiveOn: fresh.payload?.effectiveOn ?? null, at: nowMs }));
+        }
         else { await executeTradeTx(tx, fresh, nowMs); out.executed++; }
       });
     } catch (e) {

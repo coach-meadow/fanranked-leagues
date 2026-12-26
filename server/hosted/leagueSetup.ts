@@ -6,7 +6,7 @@ import { siteName } from "../../league-site/identity";
  * role, change the team count, open the season on hand-entered rosters).
  */
 import { clockNow } from "../lib/clock";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { hostedLeagues, hostedFranchises, hostedLeagueAudit, hostedDrafts, hostedDraftPicks } from "../../shared/models/hostedLeagues";
 import { hostedRosters } from "../../shared/models/hostedRosters";
 import { normalizeRules, newLeagueRules, resolveRules, minActiveProblem } from "../../shared/hosted/rules";
@@ -14,7 +14,7 @@ import { normalizeCalendar, openSeasonFrom, resolveCalendar } from "../../shared
 import { etDate, fmtDraftStartEt } from "../../shared/hosted/etTime";
 import { faabMinBidProblem, resolveWaiverSettings } from "../../shared/hosted/waivers";
 import {
-  SETUP_SECTIONS, SCORING_VALUE_LABEL, isH2h, slotLine, teamCountRange, teamsRangeProblem, rostersPlanOf, carryOverStepOf, carryOverStepLine, carryOverOpenLine, carryOverOpenLabel,
+  SETUP_SECTIONS, SCORING_VALUE_LABEL, isH2h, slotLine, teamCountRange, teamsRangeProblem, rostersPlanOf, carryOverStepOf, rolledOverStepOf, carryOverStepLine, carryOverOpenLine, carryOverOpenLabel,
   CARRY_OVER_STEP_LABELS, openSeasonProblem, type OpenSeasonFacts, type LeagueTypeChoice, type RostersPlan, type SetupPayload,
   rulesAreSet,
 } from "../../shared/hosted/setup";
@@ -25,6 +25,7 @@ import { normalizeEnforcementPatch } from "../../shared/hosted/legalityEnforceme
 import { normalizeSeasonPatch } from "../../shared/hosted/seasonMode";
 import { newBestBallLeague, bestBallLeagueProblem, bestBallRosterProblem } from "../../shared/hosted/bestBallLeague";
 import { fieldAt } from "../../shared/hosted/jsonRead";
+import { draftBeforeRollover } from "../../shared/hosted/seasonHistory";
 import { type HostedDb } from "./core/db";
 import { err } from "./core/errors";
 import { validateSettingsSections, withoutEngineCapKeys } from "./leagueSettings";
@@ -241,13 +242,27 @@ function openSeasonAction(facts: OpenSeasonFacts): SetupAction {
   return { kind: "open_season", unclaimed: facts.unclaimed, blocked: openSeasonProblem(facts, { confirmUnclaimed: true }) };
 }
 
-export async function setupChecklist(db: HostedDb, league: any, franchises: Franchise[], drafts: DraftRow[], nowMs = clockNow()): Promise<SetupChecklist> {
+/**
+ * The drafts of the season the league is in: a draft that finished before the last rollover belongs to last season
+ * (draftBeforeRollover), so a rolled-over league's checklist never reads it as this season's draft done.
+ */
+async function draftsThisSeason(db: HostedDb, settings: unknown, drafts: DraftRow[]): Promise<DraftRow[]> {
+  if (!fieldAt(settings, "history", "lastRollover", "at") || !drafts.length) return drafts;
+  const done: { id: string; completedAt: Date | null }[] = await db.select({ id: hostedDrafts.id, completedAt: hostedDrafts.completedAt }).from(hostedDrafts)
+    .where(and(inArray(hostedDrafts.id, drafts.map((d) => d.id)), isNotNull(hostedDrafts.completedAt)));
+  const last = new Set(done.filter((d) => draftBeforeRollover(d, settings)).map((d) => d.id));
+  return drafts.filter((d) => !last.has(d.id));
+}
+
+export async function setupChecklist(db: HostedDb, league: any, franchises: Franchise[], allDrafts: DraftRow[], nowMs = clockNow()): Promise<SetupChecklist> {
   const s = (league.settings ?? {}) as any;
+  const drafts = await draftsThisSeason(db, s, allDrafts);
   // F3: a league brought over with players on its teams has its own next step by league type
-  // (carryOverStepOf); the roster read is skipped where the answer cannot change it.
-  const counts = s.importedFrom || s.setup?.rosters === "manual" ? await rosterCounts(db, league.id) : new Map<string, number>();
+  // (carryOverStepOf), and so has a league that rolled over here with its players (rolledOverStepOf); the roster read
+  // is skipped where the answer cannot change it.
+  const counts = s.importedFrom || s.setup?.rosters === "manual" || s.history?.lastRollover ? await rosterCounts(db, league.id) : new Map<string, number>();
   const rosters: RostersPlan = rostersPlanOf(s);
-  const carry = carryOverStepOf(league, counts.size > 0);
+  const carry = carryOverStepOf(league, counts.size > 0) ?? rolledOverStepOf(league, counts.size > 0);
   const format = String(s.scoring?.format ?? "roto_5x5");
   const items: SetupItem[] = [];
   // A fun format (WP10 10.7): its settings are set at creation, so the list is the seats and the draft, both on the Draft tab.

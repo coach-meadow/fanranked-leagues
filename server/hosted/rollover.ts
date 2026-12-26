@@ -28,7 +28,7 @@ import { hostedRosters, hostedContracts, hostedCapLedger, type HostedRosterRow }
 import { hostedSeasonArchive, SEASON_ARCHIVE_TABLE } from "../../shared/models/hostedSeasonArchive";
 import { type HostedDb } from "./core/db";
 import { err } from "./core/errors";
-import type { HistoryRow } from "./fun/commish";
+import type { CloseLeaders, HistoryRow } from "./fun/commish";
 import { tableExists } from "./schemaProbe";
 import { transitionLeagueState, seasonStandings, seasonStandingsRows, matchupColumns, stampMatchupSeason, type SeasonStandingsResult } from "./seasonEngine";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
@@ -69,7 +69,7 @@ import { notifySeasonRolledOver } from "./notifyEvents";
 import { hostedCapConfig, buildCapSheet, capTotalFor } from "@shared/hosted/contracts";
 import { resolveEnforcement, luxuryTaxBookedLine } from "@shared/hosted/capEnforcement";
 import { bumpLeague } from "./leagueReadCache";
-import { resolveCalendar, keyDates, DECISION_WINDOW_DAYS, type LeagueCalendar } from "@shared/hosted/calendar";
+import { resolveCalendar, keyDates, seasonFrame, DECISION_WINDOW_DAYS, type LeagueCalendar } from "@shared/hosted/calendar";
 import { guillotineProblem, guillotineFacts, guillotineForNewSeason } from "@shared/hosted/guillotine";
 import { etDate, etEndOfDayMs, shiftIsoDay } from "@shared/hosted/etTime";
 import { applySeasonPlan, planForSeason } from "@shared/hosted/seasonPlan";
@@ -118,17 +118,32 @@ export async function releaseToPool(tx: HostedDb, leagueId: string, releases: re
   return releases.length;
 }
 
-/** Every saved calendar date moves one year. */
-export function shiftCalendar(cal: LeagueCalendar | null | undefined): LeagueCalendar | null {
+/** Every saved calendar date moves `years` years, one by default. */
+export function shiftCalendar(cal: LeagueCalendar | null | undefined, years = 1): LeagueCalendar | null {
   if (!cal || typeof cal !== "object") return null;
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(cal)) {
     if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) continue;
-    const y = Number(v.slice(0, 4)) + 1;
+    const y = Number(v.slice(0, 4)) + years;
     const md = v.slice(5) === "02-29" ? "02-28" : v.slice(5);
     out[k] = `${y}-${md}`;
   }
   return Object.keys(out).length ? out : null;
+}
+
+/**
+ * The saved calendar a rollover carries into the new season, before any season plan: every date a year on
+ * (shiftCalendar), except a Season Start or Season End that sat on MLB's own Opening Day or last game of `season`,
+ * which moves to the next season's once MLB has published it (MLB_SEASON_DATES). A year on lands a day or two off
+ * MLB's dates, so Opening Day's games could go unscored and the season run past its last game.
+ */
+export function rolloverCalendar(cal: LeagueCalendar | null | undefined, season: number): LeagueCalendar | null {
+  const out = shiftCalendar(cal);
+  const was = seasonFrame(season), next = seasonFrame(season + 1);
+  if (!out || !was.published || !next.published) return out;
+  if (cal?.openingDay === was.openingDay) out.openingDay = next.openingDay;
+  if (cal?.seasonEnd === was.lastGame) out.seasonEnd = next.lastGame;
+  return out;
 }
 
 /**
@@ -173,12 +188,19 @@ async function seasonPointsByFranchise(db: HostedDb, league: SeasonLeague, opts:
  */
 export async function finalStandingsRows(db: HostedDb, league: SeasonLeague): Promise<HistoryRow[]> {
   const franchises: { id: string; name: string; userId: string | null }[] = await teamManagersOf(db, league.id);
-  const { ranked } = await rankedFranchiseIds(db, league.id, { basis: await standingsBasis(db, league, { final: true }).catch(() => null) });
-  const points = await seasonPointsByFranchise(db, league, { final: true });
+  const basis = await standingsBasis(db, league, { final: true }).catch(() => null);
+  const { ranked } = await rankedFranchiseIds(db, league.id, { basis });
+  // A head-to-head season closes on each team's record and points for, as the rollover's snapshot archives it
+  // (standingsSnapshot): its season points total is no figure a head-to-head table shows, so its archive row read 0-0.
+  const records = basis?.format === "h2h" ? new Map(basis.rows.map((r) => [r.franchiseId, r])) : null;
+  const points = records ? null : await seasonPointsByFranchise(db, league, { final: true });
   // A bracketed season finishes in bracket order: the champion closes first, not the best record (F8).
   return finishOrder(ranked, fieldAt(league.settings, "playoffs") as Parameters<typeof finishOrder>[1]).map((franchiseId, i) => {
     const f = franchises.find((x) => x.id === franchiseId);
-    return { rank: i + 1, franchiseId, name: f?.name ?? "Team", userId: f?.userId ?? null, total: points.get(franchiseId) ?? null };
+    const r = records?.get(franchiseId);
+    const base = { rank: i + 1, franchiseId, name: f?.name ?? "Team", userId: f?.userId ?? null };
+    if (records) return { ...base, total: r ? r.pointsFor : null, ...(r ? { line: recordLine(r.w, r.l, r.t) } : {}) };
+    return { ...base, total: points!.get(franchiseId) ?? null };
   });
 }
 
@@ -208,6 +230,15 @@ export async function standingsSnapshot(db: HostedDb, league: SeasonLeague, opts
   // An archive read (final) is a season that is over: its awards read final even while the league row says in season.
   const { awards, state } = seasonAwardsFrom({ ranked, played: source === "standings", points, playoffs, leagueState: opts.final ? ARCHIVED_LEAGUE_STATE : league.state, name });
   return { standings, awards, state, name, points };
+}
+
+/**
+ * A closing season's Best Record and Most Points, read as the rollover's archive reads them (standingsSnapshot, final),
+ * so the row the close writes names them before the rollover rewrites it.
+ */
+export async function closeLeaders(db: HostedDb, league: SeasonLeague): Promise<CloseLeaders> {
+  const { awards } = await standingsSnapshot(db, league, { final: true });
+  return { bestRecord: awards.bestRecord, bestRecordName: awards.bestRecordName, mostPoints: awards.mostPoints, mostPointsName: awards.mostPointsName };
 }
 
 /** A season's awards as standingsSnapshot builds them (seasonAwardsFrom). */
@@ -266,7 +297,7 @@ export async function rolloverPreview(db: HostedDb, leagueId: string, opts: { ea
   const rookieDraft: { rounds: number } | undefined = (await db.select({ rounds: hostedDrafts.rounds }).from(hostedDrafts).where(and(eq(hostedDrafts.leagueId, leagueId), eq(hostedDrafts.type, "rookie"))).orderBy(desc(hostedDrafts.createdAt)).limit(1))[0];
   const pickRounds = futurePickRounds(league, rookieDraft?.rounds);
   // The dates the rollover will write, from the rollover's own builder.
-  const nextDates = rolledSeasonDates({ ...spreadOf(s), playoffs: playoffsForNewSeason(fieldAt(s, "playoffs")) }, shiftCalendar(savedCalendar(s)), nextSeason, etDate(clockNow()));
+  const nextDates = rolledSeasonDates({ ...spreadOf(s), playoffs: playoffsForNewSeason(fieldAt(s, "playoffs")) }, rolloverCalendar(savedCalendar(s), season), nextSeason, etDate(clockNow()));
   void name;
   return {
     season, nextSeason, state: league.state, archiveOn: await tableExists(db, SEASON_ARCHIVE_TABLE), awards, standings,
@@ -595,7 +626,7 @@ async function rolloverSeasonOnce(db: HostedDb, leagueId: string, actorUserId: s
 
     // 6. Settings: calendar moves a year; playoff seeds, champion and the draft poll clear.
     const nextSettings: Record<string, unknown> = { ...spreadOf(s) };
-    const shifted = shiftCalendar(savedCalendar(s));
+    const shifted = rolloverCalendar(savedCalendar(s), season);
     if (shifted) nextSettings.calendar = shifted; else delete nextSettings.calendar;
     // A contract league's Decision Window (step 2) opens now and closes 14 days later; the commissioner can move the close.
     if (contractWork) nextSettings.calendar = { ...spreadOf(nextSettings.calendar), decisionClose: shiftIsoDay(etDate(nowMs), DECISION_WINDOW_DAYS) };

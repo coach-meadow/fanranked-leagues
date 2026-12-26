@@ -15,7 +15,7 @@ import { setDraftLegality, setDraftPoolCheck, setDraftRoomPresence } from "../ho
 import { makeLegalFilter } from "../hosted/clockWorker";
 import { resolveDraftPool, type PoolFilter } from "../hosted/pool";
 import { roomRoll } from "../hosted/draftPresence";
-import { teamLockRefusal } from "../hosted/legality";
+import { lockGatedTeam, teamLockRefusal } from "../hosted/legality";
 import { drawOrdersWhenFull } from "../hosted/draftOrder";
 import { outsideGameIfAny } from "../hosted/outsideGame";
 import { loadMembership, writeLimiter } from "./hostedRequest";
@@ -61,7 +61,9 @@ router.use(async (req: any, res: any, next: any) => {
   try {
     const m = await loadMembership(hit.leagueId, req.user.id);
     // The decision lives in legality.ts (teamLockRefusal), so the app's writes ask the same one.
-    const refused = m?.mine ? await teamLockRefusal(db as any, m.league, m.mine, m.isCommissioner, hit.path, req.body, m.viewUserId ?? req.user.id) : null;
+    // The team the write acts on: a commissioner may name another team in the body (lockGatedTeam).
+    const team = m ? lockGatedTeam(m.franchises, m.mine, m.isCommissioner, req.body) : null;
+    const refused = m && team ? await teamLockRefusal(db as any, m.league, team, m.isCommissioner, hit.path, req.body, m.viewUserId ?? req.user.id) : null;
     if (refused) return res.status(423).json(refused);
   } catch (e) {
     console.warn("[hosted] lock gate:", e);

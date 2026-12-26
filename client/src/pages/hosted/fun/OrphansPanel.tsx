@@ -37,7 +37,7 @@ export function OrphansPanel({ leagueId, franchises, orphans, marketplace, visib
   const { toast } = useToolToast();
   useEffect(() => { setListed(m.listed); setBlurb(m.blurb); setContact(m.contact); }, [m.listed, m.blurb, m.contact]);
   const pad = compact ? "px-4" : "px-6";
-  const refresh = () => { invalidateLeague(qc, leagueId); qc.invalidateQueries({ queryKey: ["/api/hosted/open-leagues"] }); };
+  const refresh = () => { invalidateLeague(qc, leagueId); qc.invalidateQueries({ queryKey: ["/api/hosted/market"] }); };
   const run = async (key: string, fn: () => Promise<any>, done: string) => {
     setBusy(key);
     try { await fn(); toast({ title: done }); refresh(); }

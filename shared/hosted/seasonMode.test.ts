@@ -94,7 +94,7 @@ test("commissioner switch to Season Mode early holds until Opening Day and keeps
   assert.equal(od.manual, false);
   assert.equal(od.seasonStartedOn, "2027-03-10", "grace clocks do not restart on Opening Day");
   // Without a switch, the season starts on Opening Day.
-  assert.equal(resolveSeasonMode({ ...early, settings: {} }, "2027-04-02")!.seasonStartedOn, "2027-03-25");
+  assert.equal(resolveSeasonMode({ ...early, settings: {} }, "2027-04-02")!.seasonStartedOn, "2027-03-24");
 });
 
 test("a switch dated in the future is ignored", () => {

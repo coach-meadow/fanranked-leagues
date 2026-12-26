@@ -26,7 +26,7 @@ import {
   assertNotTestOffer,
 } from "./tradeRows";
 import {
-  assertTradeWindow, assertTradeLegality, validateAssets, assertNoSelfTrade, tradeWindowProblem, assertRosterFit,
+  assertTradeWindow, assertTradeLegality, validateAssets, assertNoSelfTrade, tradeClosure, assertRosterFit,
   movedAssetProblem,
 } from "./tradeChecks";
 import { assertTeamsUnlocked, assertTeamsMayTrade } from "./moveGates";
@@ -91,7 +91,8 @@ async function proposeTradeTx(tx: HostedDb, input: ProposeInput) {
   if (!bypass) { const limit = full ? await tradeLimitProblem(tx, full, input.assets, now0, { countAccepted: true }) : null; if (limit) throw err("trade_limit", limit); }
   // An offer between other teams while trading is closed still goes out, but its teams cannot accept it until trades
   // reopen: the commissioner hears that with the result (TRADE-2).
-  const warning = forOthers && await tradeWindowProblem(tx, input.leagueId, now0) ? FOR_OTHERS_CLOSED_WARNING : null;
+  const closedNow = forOthers ? await tradeClosure(tx, input.leagueId, now0) : null;
+  const warning = closedNow ? FOR_OTHERS_CLOSED_WARNING : null;
   // The team sending the offer (a counter included) fits its own roster: the other side cannot fix it on accept. A
   // commissioner's offer has no team that accepted yet: every team fits, or names its drops, as it accepts.
   if (!commissionerOffer) await assertRosterFit(tx, full, input.assets, [input.proposerFranchiseId], now0, () => "proposer");
@@ -105,7 +106,7 @@ async function proposeTradeTx(tx: HostedDb, input: ProposeInput) {
     proposerFranchiseId: proposer,
     // `ownTeamInDeal`: sent as the commissioner with the commissioner's own team in it, so every gate still runs at accept
     // and execution (TRADE-2); `byCommissioner` alone marks it made by the commissioner (commissionerGatesOff).
-    payload: { assets: input.assets, thread, counterOf: input.counterOf ?? null, byCommissioner: commissionerOffer || undefined, ...(madeFor ? { madeFor } : {}), ...(commissionerOffer && !forOthers ? { ownTeamInDeal: true } : {}) },
+    payload: { assets: input.assets, thread, counterOf: input.counterOf ?? null, byCommissioner: commissionerOffer || undefined, ...(madeFor ? { madeFor } : {}), ...(commissionerOffer && !forOthers ? { ownTeamInDeal: true } : {}), ...(closedNow ? { sentWhileClosed: closedNow.key } : {}) },
     acceptances: commissionerOffer ? [] : [input.proposerFranchiseId],
     expiresAt: input.expiresAtMs ? new Date(input.expiresAtMs) : null,
     // The app clock: the app's re-send check and the repeat-pair signal compare it with the clock (demo leagues).
@@ -219,9 +220,10 @@ export async function editTrade(db: HostedDb, tradeId: string, actorUserId: stri
     await validateAssets(tx, trade.leagueId, assets);
     const thread: TradeMessage[] = [...(trade.payload.thread ?? []), { by: "commissioner", at: new Date(nowMs).toISOString(), kind: "edit", text: String(patch.note ?? "").slice(0, 500), ...(patch.clientId ? { clientId: patch.clientId } : {}) }];
     // TR6: the edited deal starts over, so nothing from the old one carries: no go-through day or hold, no block record,
-    // no acceptance times, and a fresh Offer Expiry from now.
+    // no acceptance times, no reminder already sent (the fresh clock and any new review get their own), and a fresh
+    // Offer Expiry from now.
     const payload: Record<string, unknown> = { ...trade.payload, assets, thread };
-    for (const k of ["effectiveOn", "heldFor", "blocked", "acceptedAt", "acceptedOffseason"]) delete payload[k];
+    for (const k of ["effectiveOn", "heldFor", "blocked", "acceptedAt", "acceptedOffseason", "reminded"]) delete payload[k];
     const expiresAt = new Date(offerExpiresAtMs(lg?.settings, nowMs));
     const v2 = await tradesV2On(tx);
     if (v2) await tx.update(hostedTradesV2).set({ payload, acceptances: [], status: "offered", expiresAt, version: sql`${hostedTradesV2.version} + 1`, updatedAt: new Date(nowMs) }).where(eq(hostedTradesV2.id, tradeId));
@@ -346,6 +348,8 @@ export async function commentTrade(db: HostedDb, tradeId: string, franchiseId: s
   return db.transaction(async (tx: HostedDb) => {
     const trade = await lockTrade(tx, tradeId);
     if (!trade) throw err("not_found", "trade not found");
+    // Open or accepted trades only, as mayCommentOnTrade tells the page: a closed trade's thread is its record.
+    if (trade.status !== "offered" && trade.status !== "accepted") throw err("bad_state", tradeStateMessage(trade.status));
     const involved = involvedFranchises(trade.payload.assets);
     const by = opts.byCommissioner ? "commissioner" : franchiseId;
     if (!opts.byCommissioner && !involved.includes(franchiseId)) throw err("not_involved", "Only the teams in this trade and the commissioner can comment on it.");

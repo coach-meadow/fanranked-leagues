@@ -22,7 +22,7 @@ import { autopilotChoices } from "@shared/hosted/draftSettingsSheet";
 import { AUCTION_BIDDING_CHOICES } from "@shared/hosted/auction";
 import type { PoolBoard } from "@shared/hosted/preDraft";
 import {
-  FORMAT_CHIPS, OFFLINE_LINE, ORDER_CHIPS, PASSING_LINE, PLACE_CARDS, STYLE_CARDS, boardColumns, boardLine, boardNote, formatLocked, heldFacts, heldRoundsNote, KEEPER_RULE_HREF, typePatch, declaredLine, fixChoices, fullAtLine, openSpotsCell, sectionNumbers,
+  defaultDraftStart, FORMAT_CHIPS, OFFLINE_LINE, ORDER_CHIPS, PASSING_LINE, PLACE_CARDS, STYLE_CARDS, boardColumns, boardLine, boardNote, formatLocked, heldFacts, heldRoundsNote, KEEPER_RULE_HREF, typePatch, declaredLine, fixChoices, fullAtLine, openSpotsCell, sectionNumbers,
   keepersCell, keepersLine, keepersUsePicksWarning, lengthCards, lengthLine, orderFromChips, orderFromNote, orderLine, picksBoard,
   plainRule, roundsNote, setupCta, setupDatesLine, setupDraftName, setupRequest, setupStart, setupSummary, setupToSave, typeCards,
   type BoardCell, type DraftSetupChoices, type DraftSetupFacts, type SetupCard,
@@ -96,7 +96,7 @@ function DraftSetupBody({ leagueId, facts: f }: { leagueId: string; facts: Draft
   const [view, setView] = useState<"setup" | "board">("setup");
   const [assumeMilb, setAssumeMilb] = useState(f.keepers.minorsAssume);
   const [more, setMore] = useState(false);
-  const [startLocal, setStartLocal] = useState(() => (f.dates.draftDate && f.dates.draftDate >= new Date().toISOString().slice(0, 10) ? `${f.dates.draftDate}T19:00` : ""));
+  const [startLocal, setStartLocal] = useState(() => defaultDraftStart(f.dates.draftDate, c.timezone));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => { setC((x) => fixChoices(f, x)); }, [f]);

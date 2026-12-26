@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  fixChoices, keepersLine, picksBoard, plainRule, savedSetupOf, sectionNumbers, setupRequest, setupStart, setupToSave, typeCards,
+  defaultDraftStart, fixChoices, keepersLine, picksBoard, plainRule, savedSetupOf, sectionNumbers, setupRequest, setupStart, setupToSave, typeCards,
   type DraftSetupFacts, type SetupTeam,
 } from "./draftSetupPage";
 
@@ -139,4 +139,14 @@ test("a saved setup reads back only the keys that check, and the sections number
   const f = facts();
   assert.deepEqual(sectionNumbers(f, setupStart(f)), { keepers: 2, length: 3, place: 4, format: 5, style: 6 });
   assert.deepEqual(sectionNumbers(f, { ...setupStart(f), type: "rookie", format: "auction" }), { keepers: null, length: 2, place: null, format: 3, style: 4 });
+});
+
+test("the Draft Start opens on 7 PM of the Draft date while it is ahead in the league's zone", () => {
+  // 9:30 PM Eastern on Mar 13 is already Mar 14 in UTC: a draft set for Mar 14 still fills in.
+  const evening = Date.parse("2027-03-14T01:30:00Z");
+  assert.equal(defaultDraftStart("2027-03-14", "America/New_York", evening), "2027-03-14T19:00");
+  // The Draft date is today and 7 PM has passed: blank, not a start in the past the server refuses.
+  assert.equal(defaultDraftStart("2027-03-13", "America/New_York", evening), "");
+  assert.equal(defaultDraftStart("2027-03-13", "America/New_York", Date.parse("2027-03-13T15:00:00Z")), "2027-03-13T19:00");
+  assert.equal(defaultDraftStart(null, "America/New_York", evening), "");
 });

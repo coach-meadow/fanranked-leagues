@@ -478,6 +478,19 @@ export function resumedGameRescorer(deps: { live: (date: string) => Promise<bool
   };
 }
 
+/**
+ * When the box-score sync last started a run over each date (hosted_ingest_log; a run stamps the moment it began, before
+ * it reads the feed), ms since epoch. A date it never ran over is absent. Week scoring reads it (TM-04).
+ */
+export async function boxScoreSyncTimes(db: HostedDb, dates: readonly string[]): Promise<Map<string, number>> {
+  if (dates.length === 0) return new Map();
+  const rows: { gameDate: string; lastSyncedAt: Date | string }[] = await db
+    .select({ gameDate: hostedIngestLog.gameDate, lastSyncedAt: hostedIngestLog.lastSyncedAt })
+    .from(hostedIngestLog)
+    .where(and(eq(hostedIngestLog.source, "statsapi"), inArray(hostedIngestLog.gameDate, Array.from(new Set(dates)))));
+  return new Map(rows.map((r) => [String(r.gameDate).slice(0, 10), new Date(r.lastSyncedAt).getTime()]));
+}
+
 // ── Catch-up (FINDINGS F3, Oct 17 2026) ──────────────────────────────────────
 // The sync used to run only while a (non-sample) hosted league was in season (since Oct 19 2026 MLB games in the
 // window wake it too: syncSkipReason), and each run only looks at today and the seven days before it. In 2026 the

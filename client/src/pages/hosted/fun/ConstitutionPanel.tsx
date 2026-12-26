@@ -182,11 +182,12 @@ function EditSheet({ leagueId, body: init, queryKey, onClose }: { leagueId: stri
   );
 }
 
-function VersionSheet({ leagueId, version, onClose }: { leagueId: string; version: number; onClose: () => void }) {
-  const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/constitution/versions/${version}`] });
+/** One past version of the constitution, with its changes; a failed read says so instead of Loading for good. */
+export function VersionSheet({ leagueId, version, onClose }: { leagueId: string; version: number; onClose: () => void }) {
+  const { data, error } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/constitution/versions/${version}`] });
   return (
     <Sheet title={`Constitution, version ${version}`} onClose={onClose} wide>
-      {!data ? <div className="py-3 text-[13px] text-muted-foreground">Loading.</div> : (
+      {!data ? <div className="py-3 text-[13px] text-muted-foreground">{error ? `This version did not load. ${errMsg(error)}` : "Loading."}</div> : (
         <>
           <div className="text-[11px] text-muted-foreground">{data.byName ?? "Commissioner"} · {when(data.at)}{data.summary ? ` · ${data.summary}` : ""}</div>
           {data.diff && (data.diff.added || data.diff.removed) ? (

@@ -12,7 +12,7 @@ import { hostedDailyPicks, hostedDaySchedule } from "../../../shared/models/host
 import { hostedTrades, hostedWaiverClaims } from "../../../shared/models/hostedTransactions";
 import { hostedDraftsV2 } from "../../../shared/models/hostedDraftsV2";
 import { isSlowDraft } from "../../../shared/hosted/draftMath";
-import { etMidnightMs, etDate, shiftIsoDay } from "../../../shared/hosted/etTime";
+import { etDate, etWallMs, minutesToHhmm, shiftIsoDay } from "../../../shared/hosted/etTime";
 import { contractModeOn } from "../../../shared/hosted/keeperSalaryCap";
 import { nextRunAt } from "../../../shared/hosted/waivers";
 import { FUN_KINDS } from "../../../shared/hosted/funRules";
@@ -62,10 +62,10 @@ const least = (times: readonly (number | null | undefined)[]): number | null => 
 };
 const ms = (v: Date | string | number | null | undefined): number | null => (v == null ? null : new Date(v).getTime());
 
-/** The first of these Eastern wall times (minutes after midnight) past `afterMs`. */
+/** The first of these Eastern wall times (minutes after midnight) past `afterMs`, in daylight or standard time. */
 export function nextEtTime(afterMs: number, minutes: readonly number[]): number {
   const day = etDate(afterMs);
-  return least([day, shiftIsoDay(day, 1)].flatMap((d) => minutes.map((m) => etMidnightMs(d) + m * MINUTE)).filter((t) => t > afterMs))!;
+  return least([day, shiftIsoDay(day, 1)].flatMap((d) => minutes.map((m) => etWallMs(d, minutesToHhmm(m)))).filter((t) => t > afterMs))!;
 }
 
 /** The job tick that handles each deadline; the earliest one past `afterMs`. */

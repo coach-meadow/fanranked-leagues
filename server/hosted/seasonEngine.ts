@@ -347,9 +347,25 @@ async function cappedWeekTotals(tx: HostedDb, league: ScoringLeague, m: DayWindo
   const ex = leagueScoringRead(league);
   const skip = new Map(fids.map((fid) => [fid, new Set(zeroDays(league.settings, fid, m.startsOn, m.endsOn))]));
   if (scoresByDay(league)) return slotCappedFranchiseTotals(tx, league, fids, m.startsOn, m.endsOn, rules, tw, { exclude: ex, skip, leftOut });
+  // NF-6: the roster history bounds each team's players to the days it held them, as the uncapped path does (heldDaysFor).
   const lineups: { franchiseId: string; playerIds: string[] }[] = [];
-  for (const fid of fids) lineups.push({ franchiseId: fid, playerIds: expandForScoring(await scoringPlayers(tx, league.id, fid, week, league.seasonYear), tw) });
-  return cappedFranchiseTotals(tx, lineups, m.startsOn, m.endsOn, rules, hitterSlotsOf(league), { exclude: ex, skip, leftOut });
+  const counted = new Map<string, Map<string, Set<string>>>();
+  for (const fid of fids) {
+    const base = await scoringPlayers(tx, league.id, fid, week, league.seasonYear);
+    lineups.push(heldCapLineup(fid, base, await heldDaysFor(tx, league, fid, week, base, m.startsOn, m.endsOn), tw, counted));
+  }
+  return cappedFranchiseTotals(tx, lineups, m.startsOn, m.endsOn, rules, hitterSlotsOf(league), { exclude: ex, skip, counted, leftOut });
+}
+
+/**
+ * One team's lineup for cappedFranchiseTotals: `base` all window, or, with roster history (`byDay`, heldDays), every
+ * player it held on some day, each day's players set in `counted` so a day counts only the players the team held then.
+ */
+function heldCapLineup(fid: string, base: string[], byDay: Map<string, string[]> | null, tw: ReturnType<typeof twoWayRule>, counted: Map<string, Map<string, Set<string>>>): { franchiseId: string; playerIds: string[] } {
+  if (!byDay) return { franchiseId: fid, playerIds: expandForScoring(base, tw) };
+  const days = new Map(Array.from(byDay, ([d, ids]) => [d, new Set(expandForScoring(ids, tw))] as const));
+  counted.set(fid, days);
+  return { franchiseId: fid, playerIds: Array.from(new Set(Array.from(days.values()).flatMap((ids) => Array.from(ids)))) };
 }
 
 /**
@@ -1459,12 +1475,7 @@ export async function seasonStandings(db: HostedDb, leagueId: string, rangeFrom:
     for (const fid of fids) held.set(fid, await heldDays(db, league, fid, byFranchise.get(fid) ?? [], fromDate, toDate, async () => false));
     if (capping) {
       const counted = new Map<string, Map<string, Set<string>>>();
-      const lineups = fids.map((fid) => {
-        const byDay = held.get(fid);
-        if (!byDay) return { franchiseId: fid, playerIds: expandForScoring(byFranchise.get(fid) ?? [], twoWay) };
-        counted.set(fid, new Map(Array.from(byDay, ([d, ids]) => [d, new Set(expandForScoring(ids, twoWay))])));
-        return { franchiseId: fid, playerIds: Array.from(new Set(Array.from(counted.get(fid)!.values()).flatMap((ids) => Array.from(ids)))) };
-      });
+      const lineups = fids.map((fid) => heldCapLineup(fid, byFranchise.get(fid) ?? [], held.get(fid) ?? null, twoWay, counted));
       totals = await cappedFranchiseTotals(db, lineups, fromDate, toDate, rules, hitterSlotsOf(league), { exclude: ex, skip, counted, windows: capWindows, first: milbFirst });
     } else {
       const plain = fids.filter((fid) => !held.get(fid) && skip.get(fid)!.size === 0);

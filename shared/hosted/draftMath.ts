@@ -968,10 +968,9 @@ export function computePickDeadline(
   const MIN = 60_000;
   let remainingMs = clockSeconds * 1000;
   let t = startMs;
-  // Hard bound: clock time + up to 14 days of pauses. Prevents infinite loops
-  // on pathological configs (e.g. pause window covering the whole day is
-  // rejected by validation upstream, but belt and suspenders here).
-  const hardStop = startMs + remainingMs + 14 * 24 * 60 * MIN;
+  // Hard bound: clock time + up to CLOCK_PAUSE_LIMIT_DAYS of pauses. Prevents infinite loops on pathological
+  // configs; validation (clockFitProblem) refuses every clock that could need more, so no accepted pick stops here.
+  const hardStop = startMs + remainingMs + CLOCK_PAUSE_LIMIT_DAYS * 24 * 60 * MIN;
   while (remainingMs > 0 && t < hardStop) {
     // Walk to the next whole minute: a 60-second live pick
     // started at 10:59:30 PM burns 30 seconds, sleeps, and burns the other 30 after the window, instead of
@@ -986,6 +985,31 @@ export function computePickDeadline(
     remainingMs -= step;
   }
   return t;
+}
+
+/** The most frozen time a pick deadline's walk may skip (computePickDeadline): pauses past it are not walked. */
+export const CLOCK_PAUSE_LIMIT_DAYS = 14;
+
+/**
+ * Why a slow clock this long cannot run with this overnight pause and these days off, or null (DR-03, Dec 26 2026).
+ * A pick needs at most this many calendar days: the running days its clock takes (a running day gives the day less
+ * the pause), one more for where it starts, one for the clock change, and every day off in the weeks those running
+ * days span. Its pauses must fit in CLOCK_PAUSE_LIMIT_DAYS, or the clock would run out with time left on it.
+ */
+export function clockFitProblem(clockSeconds: number, pauseStartMinutes: number | null, pauseEndMinutes: number | null, pauseDays: number[] | null): string | null {
+  const days = pauseDaysOf(pauseDays);
+  const daysOff = new Set(days).size;
+  if (!(clockSeconds > 0) || daysOff >= 7) return null;
+  const span = pauseStartMinutes == null || pauseEndMinutes == null || pauseStartMinutes === pauseEndMinutes ? 0
+    : pauseStartMinutes < pauseEndMinutes ? pauseEndMinutes - pauseStartMinutes : 1440 - pauseStartMinutes + pauseEndMinutes;
+  if (span === 0 && daysOff === 0) return null;
+  const perDay = 1440 - span;
+  if (perDay <= 0) return null; // the pause rule refuses this on its own
+  const clockMinutes = clockSeconds / 60;
+  const running = Math.ceil(clockMinutes / perDay) + 1;
+  const worstDays = running + 1 + daysOff * Math.ceil(running / (7 - daysOff));
+  if (worstDays * 1440 - clockMinutes <= CLOCK_PAUSE_LIMIT_DAYS * 1440) return null;
+  return "This pick clock is too long for the overnight pause and days off: a pick could take weeks. Shorten the clock, the pause or the days off.";
 }
 
 /** Is the clock frozen at this instant: inside the daily window, or on a day off? */
@@ -1130,6 +1154,11 @@ export function validateDraftConfig(c: DraftConfigInput): string[] {
     if (c.mode === "offline") errs.push("an offline draft has no clock to pause");
   }
   errs.push(...validateDraftOptions(c.options, c));
+  if (c.mode === "slow" && errs.length === 0) {
+    const clocks = [c.pickClockSeconds, ...(c.options?.roundClocks ?? []).map((rc) => Number(rc.seconds))];
+    const fit = clockFitProblem(Math.max(...clocks), c.pauseStartMinutes, c.pauseEndMinutes, c.options?.pauseDays ?? null);
+    if (fit) errs.push(fit);
+  }
   return errs;
 }
 

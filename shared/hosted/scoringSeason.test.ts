@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scoringSeasonProblem, derivedStat } from "./scoringFormats";
+import { scoringSeasonProblem, unknownScoringKeyProblem, derivedStat } from "./scoringFormats";
 import { STAT_BY_KEY, EXTENDED_BOX_FROM_SEASON, isStatAvailable } from "./statCatalog";
 
 const NEW_2027 = ["GO_B", "AO_B", "PKO_B", "CH", "CS_C", "PB", "GOAO_B", "MHG", "CYC", "GSH", "WOH",
@@ -56,4 +56,14 @@ test("scoringSeasonProblem: what the league already holds is not refused again (
   const saved = { categories: ["R", "NH"], weights: { NH: 5 } };
   assert.equal(scoringSeasonProblem({ categories: ["R", "NH", "HR"], weights: { NH: 5 } }, 2026, saved), null);
   assert.match(scoringSeasonProblem({ categories: ["R", "NH", "PG"] }, 2026, saved) ?? "", /Perfect Games/);
+});
+
+test("unknownScoringKeyProblem: a category or point value for a stat nothing scores is refused, not scored as 0 for everyone", () => {
+  assert.match(unknownScoringKeyProblem({ categories: ["R", "K"] }) ?? "", /K is not a stat this league can score/);
+  assert.match(unknownScoringKeyProblem({ weights: { HR: 4, SO: 1 } }) ?? "", /SO is not a stat this league can score/);
+  assert.equal(unknownScoringKeyProblem({ categories: ["R", "K_P", "HR_DIST", "OPS"], weights: { HR: 4, IP: 3 } }), null);
+  // A league's own stat counts, and what the league already holds is not refused again.
+  assert.equal(unknownScoringKeyProblem({ categories: ["R", "XAB"], customCats: [{ key: "XAB", formula: "XBH / AB" }] }), null);
+  assert.equal(unknownScoringKeyProblem({ categories: ["R", "K", "HR"], weights: { K: 1 } }, { categories: ["R", "K"], weights: { K: 1 } }), null);
+  assert.equal(unknownScoringKeyProblem(null), null);
 });

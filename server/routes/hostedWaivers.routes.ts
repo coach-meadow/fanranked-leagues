@@ -12,7 +12,7 @@ import { dynastyRosterMove } from "../hosted/fun/rosterMove";
 import { contestActor, outsideContest } from "../hosted/outsideContest";
 import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
-import { runLeagueWaivers, playersOnWaivers, setWaiverOrder } from "../hosted/waiverEngine";
+import { runLeagueWaivers, playersOnWaivers, setWaiverOrder, claimsWaiting } from "../hosted/waiverEngine";
 import { waiversRead } from "../hosted/waiversRead";
 import { waiverContests } from "../hosted/waiverContests";
 import { isDynasty } from "../hosted/fun/dynastyShell";
@@ -111,12 +111,14 @@ router.get("/api/hosted/leagues/:id/waivers", isAuthenticated, leagueAction("mem
   return { ...read, contests };
 }));
 
-router.post("/api/hosted/leagues/:id/waivers/process", isAuthenticated, leagueAction("commissioner", (m, req) => {
+router.post("/api/hosted/leagues/:id/waivers/process", isAuthenticated, leagueAction("commissioner", async (m, req) => {
+  const nowMs = clockNow();
   // Priority: explicit order, else the league's waiver mode decides (plan 2.2).
-  if (Array.isArray(req.body?.priorityOrder) && req.body.priorityOrder.length) {
-    return processWaivers(db as any, m.league.id, req.body.priorityOrder.map(String), clockNow());
-  }
-  return runLeagueWaivers(db as any, m.league, clockNow());
+  const result = Array.isArray(req.body?.priorityOrder) && req.body.priorityOrder.length
+    ? await processWaivers(db as any, m.league.id, req.body.priorityOrder.map(String), nowMs)
+    : await runLeagueWaivers(db as any, m.league, nowMs);
+  // Nothing was due: the claims still waiting for their run time, so the button can say why it decided none.
+  return result.processed ? result : { ...result, ...(await claimsWaiting(db as any, m.league.id, nowMs)) };
 }));
 
 export default router;

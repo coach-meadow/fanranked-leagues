@@ -2,6 +2,7 @@
 import { count, desc } from "drizzle-orm";
 import { players } from "../../../shared/schema";
 import { hostedLeagues } from "../../../shared/models/hostedLeagues";
+import { addressProblem } from "../../../shared/hosted/siteHealth";
 import { SETUP_STEPS, type SetupStep, type SetupStepId } from "../../../shared/hosted/siteSetup";
 import { db } from "../../../server/db";
 import { readPlayerLoad } from "../../../server/players/loadProgress";
@@ -13,7 +14,8 @@ const VALUES: Record<ValueChoice, string> = { none: "Last Season's Stats", fanra
 
 /** `built`: the database has its tables. Before that there is nothing to read. */
 export async function setupSteps(built: boolean): Promise<SetupStep[]> {
-  const results: Partial<Record<SetupStepId, string>> = { online: new URL(process.env.PUBLIC_SITE_URL!).host, yours: "Confirmed" };
+  const address = process.env.PUBLIC_SITE_URL!, problem = addressProblem(address);
+  const results: Partial<Record<SetupStepId, string>> = { online: `${new URL(address).host}${problem ? `. ${problem}` : ""}`, yours: "Confirmed" };
   if (built) {
     const { adminEmails, name, choices } = siteSettings();
     const [load, [loaded], values, [league]] = await Promise.all([

@@ -54,8 +54,8 @@ test("custom periods: a schedule builds from any period kind and rejects bad win
   await assert.rejects(generateSchedule(d, lg2.id, [{ week: 1, startsOn: "2027-04-01", endsOn: "2027-04-07" }, { week: 2, startsOn: "2027-04-06", endsOn: "2027-04-12" }]), (e: DraftEngineError) => e.code === "bad_request" && /overlaps/.test(e.message));
   // A daily schedule is well past the old 30-week size.
   const daily = seasonPeriods(defaultCalendar(2027), { kind: "daily" });
-  // Opening Day 2027 is Mar 25 (MLB_SEASON_DATES), through the day before the default Sep 1 playoff start.
-  assert.equal((await generateSchedule(d, lg2.id, daily)).weeks, 160);
+  // Opening Day 2027 is Mar 24 (MLB_SEASON_DATES), through the day before the default Sep 1 playoff start.
+  assert.equal((await generateSchedule(d, lg2.id, daily)).weeks, 161);
 
   // Moving one period's dates onto its neighbor is refused; moving into a gap is fine.
   const { league: lg3, fr } = await league(d, { schedule: { period: { kind: "custom", ranges: [] } } }, 2);

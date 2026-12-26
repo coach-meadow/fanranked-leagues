@@ -164,7 +164,8 @@ export async function sweepLineupAlerts(db: HostedDb, nowMs = clockNow(), deps: 
     const franchises = await teamManagersOf(db, league.id);
     const sent = await db.select({ userId: hostedNotifications.userId, type: hostedNotifications.type, payload: hostedNotifications.payload }).from(hostedNotifications)
       .where(and(eq(hostedNotifications.leagueId, league.id), inArray(hostedNotifications.type, ["lock_alert", "promotion_alert"]), sql`${hostedNotifications.payload}->>'date' = ${date}`));
-    const lockDone = new Set(sent.filter((s) => s.type === "lock_alert").map((s) => s.userId));
+    // One lock alert a day per team (a manager with two teams hears about each); an older alert with no team covers all of theirs.
+    const lockDone = new Set(sent.filter((s) => s.type === "lock_alert").map((s) => `${s.userId}:${(s.payload as { forFranchiseId?: string } | null)?.forFranchiseId ?? "*"}`));
     const promoDone = new Set(sent.filter((s) => s.type === "promotion_alert").map((s) => `${s.userId}:${(s.payload as { playerId?: string } | null)?.playerId}`));
     for (const f of franchises) {
       if (!f.userId) continue;
@@ -181,7 +182,7 @@ export async function sweepLineupAlerts(db: HostedDb, nowMs = clockNow(), deps: 
       }
       const fixable = issues.filter((i) => i.kind !== "promoted");
       // Best ball (P0, Sep 26 2026): the engine seats the lineup, so there is nothing to fix before the lock.
-      if (inWindow && fixable.length && !lockDone.has(f.userId) && !bestBallOn(league)) {
+      if (inWindow && fixable.length && !lockDone.has(`${f.userId}:*`) && !lockDone.has(`${f.userId}:${f.id}`) && !bestBallOn(league)) {
         await db.insert(hostedNotifications).values({ userId: f.userId, leagueId: league.id, type: "lock_alert", payload: { ...(await teamTag(db, league.id, f)), date, lockAt: new Date(lock as number).toISOString(), issues: fixable.slice(0, 5).map((i: LineupIssue) => i.line), count: fixable.length, leagueName: league.name, url: `/leagues/fun/${league.id}` }, scheduledAt: new Date(nowMs) });
         out.alerted++;
       }
@@ -203,10 +204,12 @@ export async function sendDailyRecaps(db: HostedDb, nowMs = clockNow(), deps: In
     const franchises = await teamManagersOf(db, league.id);
     const wanted = franchises.filter((f) => f.userId && wantsNotification("daily_recap", prefsOf(league.settings, f.userId)));
     if (wanted.length === 0) continue;
-    const sent = await db.select({ userId: hostedNotifications.userId }).from(hostedNotifications)
+    const sent = await db.select({ userId: hostedNotifications.userId, payload: hostedNotifications.payload }).from(hostedNotifications)
       .where(and(eq(hostedNotifications.leagueId, league.id), eq(hostedNotifications.type, "daily_recap"), sql`${hostedNotifications.payload}->>'date' = ${yesterday}`));
-    const done = new Set(sent.map((s) => s.userId));
-    const todo = wanted.filter((f) => !done.has(f.userId as string));
+    // One recap a day per team (TM-05, as the lock alert's TM-01): a manager with two teams hears about each, and a run cut
+    // off between them still sends the second. An older recap with no team covers all of theirs.
+    const done = new Set(sent.map((s) => `${s.userId}:${(s.payload as { forFranchiseId?: string } | null)?.forFranchiseId ?? "*"}`));
+    const todo = wanted.filter((f) => !done.has(`${f.userId}:*`) && !done.has(`${f.userId}:${f.id}`));
     if (todo.length === 0) continue;
     const rosters = await rosteredSlotsOf(db, league.id);
     const facts = await factsFor(db, Array.from(new Set<string>(rosters.map((r) => String(r.playerId)))), deps);

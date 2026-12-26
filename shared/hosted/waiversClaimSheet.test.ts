@@ -15,8 +15,11 @@ test("claimModeLine: the FAAB bid line, the priority list, the standings, nothin
 test("claimSheetLine: the mode, when claims run and the team's claims already in", () => {
   const runs = "2026-07-02T08:00:00.000Z";
   assert.equal(claimSheetLine({ mode: "faab", highBid: null, nextRunAt: runs, pendingCount: 2, pendingBids: 14 }), "No bids yet. Claims run Thu 4:00 AM ET. You have 2 claims in for $14.");
-  assert.equal(claimSheetLine({ mode: "rolling", nextRunAt: null, pendingCount: 1 }), "Priority list decides.  You have 1 claim in.");
-  assert.equal(claimSheetLine({ mode: "faab", pendingCount: 1 }), "Blind bid.  You have 1 claim in for $0.");
+  assert.equal(claimSheetLine({ mode: "rolling", nextRunAt: null, pendingCount: 1 }), "Priority list decides. You have 1 claim in.");
+  assert.equal(claimSheetLine({ mode: "faab", pendingCount: 1 }), "Blind bid. You have 1 claim in for $0.");
+  // One space between sentences when a part is missing, and none left at either end.
+  assert.equal(claimSheetLine({ mode: "continual", nextRunAt: null, pendingCount: 1 }), "You have 1 claim in.");
+  assert.equal(claimSheetLine({ mode: "faab" }), "Blind bid.");
 });
 
 test("highBidsVisibleTo: a league that shows them, to a commissioner or a manager; never to a visitor", () => {

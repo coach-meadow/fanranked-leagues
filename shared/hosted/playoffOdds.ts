@@ -6,7 +6,7 @@
  * Pure, so it tests without a database.
  */
 import { ordinal } from "./ordinal";
-import { rankTeams, winPct, type RankingFacts, type StandingRow, type Tiebreaker } from "./standings";
+import { matchupRecord, rankTeams, winPct, type H2HMode, type RankingFacts, type StandingRow, type Tiebreaker } from "./standings";
 
 /**
  * SC12: what the real seeding reads (standings.ts rankStandings): each team's row, each pair's record,
@@ -18,11 +18,44 @@ export interface OddsSeeding { rows: readonly StandingRow[]; h2h: ReadonlyMap<st
 interface OddsGame { a: number; b: number }
 
 /**
+ * What the real standings add for a week still to play beyond its games (seasonEngine h2hTable), so simulated weeks count
+ * as played ones do.
+ */
+export interface OddsWeekRules {
+  /** A points league: Points For grows by each team's points a week (pointsPerWeekOf), once a week it plays, never by its wins. */
+  pointsPerWeek?: ReadonlyMap<string, number>;
+  /** The league median game: the games a week adds against the median (1, or one a category), for every team that plays. */
+  medianPerWeek?: number;
+}
+
+/** Each team's points a week so far (Points For over the weeks it played), for OddsWeekRules.pointsPerWeek; 0 before it played. */
+export function pointsPerWeekOf(rows: readonly { franchiseId: string; pointsFor: number }[], weeksPlayed: ReadonlyMap<string, number>): Map<string, number> {
+  return new Map(rows.map((r) => { const n = weeksPlayed.get(r.franchiseId) ?? 0; return [r.franchiseId, n > 0 ? r.pointsFor / n : 0]; }));
+}
+
+/**
+ * The games one matchup hands out, from the final matchups' own results (matchupRecord in the league's mode): 1 in a points
+ * league or a most-categories one, the categories in a game-per-category one. Never from the records, which also hold the
+ * median games and the commissioner's adjustments.
+ */
+export function perMatchupOf(finals: readonly { result: (Parameters<typeof matchupRecord>[0] & Record<string, unknown>) | null | undefined }[], mode: H2HMode): number {
+  const games = finals.flatMap((m) => (m.result && (m.result.kind === "h2h_points" || m.result.kind === "h2h_categories") ? [matchupRecord(m.result, mode)] : [])).map((r) => r.w + r.l + r.t);
+  return games.length ? Math.max(1, Math.round(games.reduce((x, y) => x + y, 0) / games.length)) : 1;
+}
+
+/** Each team-week a remaining schedule plays (a game with no week is a week of its own), in the order the games list them. */
+function teamWeeksOf(games: readonly { a: number; b: number; week?: number }[]): number[] {
+  const seen = new Set<string>(), out: number[] = [];
+  games.forEach((g, gi) => { for (const t of [g.a, g.b]) { const k = `${t}|${g.week ?? `g${gi}`}`; if (!seen.has(k)) { seen.add(k); out.push(t); } } });
+  return out;
+}
+
+/**
  * Ranks simulated finishes as the seeding does: the played rows plus each simulated game, by standings.ts rankTeams.
  * A run ranks thousands of finishes, so teams are places in arrays that each finish starts over from the played season;
  * a row and a head-to-head map per finish held the server up for about 0.4 s a league.
  */
-function finishRanker(seeding: OddsSeeding, ids: readonly string[], games: readonly OddsGame[], perMatchup: number): (wins: readonly number[]) => number[] {
+function finishRanker(seeding: OddsSeeding, ids: readonly string[], games: readonly OddsGame[], perMatchup: number, week: WeekAdds): (wins: readonly number[], medianWins: readonly number[]) => number[] {
   const n = ids.length;
   const byId = new Map(seeding.rows.map((r) => [r.franchiseId, r]));
   const start = (read: (r: StandingRow) => number) => Float64Array.from(ids, (id) => { const r = byId.get(id); return r ? read(r) : 0; });
@@ -53,22 +86,30 @@ function finishRanker(seeding: OddsSeeding, ids: readonly string[], games: reado
       return winPct(hw, hl, ht);
     },
   };
-  return (wins) => {
+  return (wins, medianWins) => {
     for (const k of Object.keys(now) as (keyof typeof now)[]) now[k].set(played[k]);
     for (let i = 0; i < games.length; i++) {
       const { a, b } = games[i], ka = wins[i], kb = perMatchup - ka;
       w[a] += ka; l[a] += kb; w[b] += kb; l[b] += ka;
-      pf[a] += ka; pf[b] += kb; cat[a] += ka; cat[b] += kb;
+      if (!week.pointsPerWeek) { pf[a] += ka; pf[b] += kb; }
+      cat[a] += ka; cat[b] += kb;
       if (sameDivision[i]) { divW[a] += ka; divL[a] += kb; divW[b] += kb; divL[b] += ka; }
       h2hW[a * n + b] += ka; h2hL[a * n + b] += kb; h2hW[b * n + a] += kb; h2hL[b * n + a] += ka;
     }
+    week.teamWeeks.forEach((i, k) => {
+      if (week.pointsPerWeek) pf[i] += week.pointsPerWeek[i];
+      if (week.medianPerWeek > 0) { w[i] += medianWins[k]; l[i] += week.medianPerWeek - medianWins[k]; }
+    });
     for (let i = 0; i < n; i++) pct[i] = winPct(w[i], l[i], t[i]);
     return rankTeams(teams, seeding.tiebreakers, facts);
   };
 }
 
+/** OddsWeekRules by team place: the team-weeks left (teamWeeksOf), each team's points a week, the median's games a week. */
+interface WeekAdds { teamWeeks: number[]; pointsPerWeek: Float64Array | null; medianPerWeek: number }
+
 export interface OddsTeam { franchiseId: string; w: number; l: number; t: number; pointsFor: number; /** 0..1, how strong the team is; 0.5 is average. */ strength: number }
-export interface OddsMatchup { a: string; b: string }
+export interface OddsMatchup { a: string; b: string; /** The week it is played: a team's points and its median game count once a week (OddsWeekRules). */ week?: number }
 
 /**
  * Team strength from the season so far, pulled toward average early: the
@@ -130,8 +171,8 @@ export function simulatePlayoffOdds(teams: OddsTeam[], remaining: OddsMatchup[],
   /** The league's seeding from a ranked list, when it is not simply the ranking: division winners first (standings seedOrder). */
   seed?: (ranked: string[]) => string[],
   /** SC12: rank each simulated finish as the seeding does (winning percentage, then the league's tie-breakers). Without it: wins, then points, then a coin. */
-  seeding?: OddsSeeding): Map<string, number> {
-  return new Map(Array.from(simulateSeedOdds(teams, remaining, spots, sims, rand, perMatchup, seed, seeding), ([id, o]) => [id, o.odds]));
+  seeding?: OddsSeeding, rules?: OddsWeekRules): Map<string, number> {
+  return new Map(Array.from(simulateSeedOdds(teams, remaining, spots, sims, rand, perMatchup, seed, seeding, rules), ([id, o]) => [id, o.odds]));
 }
 
 /** One team's chances, in percent to the tenth: of a playoff spot, and of each playoff seed (the 1st first). */
@@ -139,17 +180,22 @@ export interface SeedOdds { odds: number; seeds: number[] }
 
 /** The one simulation (arguments as simulatePlayoffOdds'): who makes the field, and in which seed, counted over the same seasons. */
 export function simulateSeedOdds(teams: OddsTeam[], remaining: OddsMatchup[], spots: number, sims = ODDS_SIMS, rand: () => number = Math.random, perMatchup = 1,
-  seed?: (ranked: string[]) => string[], seeding?: OddsSeeding): Map<string, SeedOdds> {
+  seed?: (ranked: string[]) => string[], seeding?: OddsSeeding, rules?: OddsWeekRules): Map<string, SeedOdds> {
   if (!teams.length || spots <= 0) return new Map(teams.map((t) => [t.franchiseId, { odds: 0, seeds: [] }]));
   const places = Math.min(spots, teams.length);
   const idx = new Map(teams.map((t, i) => [t.franchiseId, i]));
-  const games = remaining.filter((m) => idx.has(m.a) && idx.has(m.b)).map((m) => ({ a: idx.get(m.a)!, b: idx.get(m.b)!, tails: winTails(winChance(teams[idx.get(m.a)!].strength, teams[idx.get(m.b)!].strength), perMatchup) }));
+  const games = remaining.filter((m) => idx.has(m.a) && idx.has(m.b)).map((m) => ({ a: idx.get(m.a)!, b: idx.get(m.b)!, week: m.week, tails: winTails(winChance(teams[idx.get(m.a)!].strength, teams[idx.get(m.b)!].strength), perMatchup) }));
+  const ppw = rules?.pointsPerWeek;
+  const week: WeekAdds = { teamWeeks: teamWeeksOf(games), pointsPerWeek: ppw ? Float64Array.from(teams, (t) => ppw.get(t.franchiseId) ?? 0) : null, medianPerWeek: Math.max(0, Math.floor(rules?.medianPerWeek ?? 0)) };
+  // A team's game against the median: its strength against an average team's.
+  const medianTails = week.medianPerWeek > 0 ? teams.map((t) => winTails(winChance(t.strength, 0.5), week.medianPerWeek)) : [];
   const made = new Array(teams.length).fill(0);
   const seeded = teams.map(() => new Array<number>(places).fill(0));
   const w = new Array(teams.length), pf = new Array(teams.length);
   const ids = teams.map((t) => t.franchiseId);
   const kas = new Array(games.length).fill(0);
-  const rankFinish = seeding ? finishRanker(seeding, ids, games, perMatchup) : null;
+  const medianKs = new Array(week.medianPerWeek > 0 ? week.teamWeeks.length : 0).fill(0);
+  const rankFinish = seeding ? finishRanker(seeding, ids, games, perMatchup, week) : null;
   for (let s = 0; s < sims; s++) {
     for (let i = 0; i < teams.length; i++) { w[i] = teams[i].w + 0.5 * teams[i].t; pf[i] = teams[i].pointsFor; }
     games.forEach((g, gi) => {
@@ -157,11 +203,22 @@ export function simulateSeedOdds(teams: OddsTeam[], remaining: OddsMatchup[], sp
       let ka = 0;
       while (ka < perMatchup && u < g.tails[ka]) ka += 1;
       kas[gi] = ka;
-      w[g.a] += ka; pf[g.a] += ka; w[g.b] += perMatchup - ka; pf[g.b] += perMatchup - ka;
+      w[g.a] += ka; w[g.b] += perMatchup - ka;
+      if (!week.pointsPerWeek) { pf[g.a] += ka; pf[g.b] += perMatchup - ka; }
+    });
+    week.teamWeeks.forEach((i, k) => {
+      if (week.pointsPerWeek) pf[i] += week.pointsPerWeek[i];
+      if (week.medianPerWeek > 0) {
+        const u = rand();
+        let km = 0;
+        while (km < week.medianPerWeek && u < medianTails[i][km]) km += 1;
+        medianKs[k] = km;
+        w[i] += km;
+      }
     });
     // Rank as the seeding does when it is known (SC12); else by wins, then points for, then a coin. Count who is inside the line.
     const order = rankFinish
-      ? rankFinish(kas)
+      ? rankFinish(kas, medianKs)
       : teams.map((_, i) => i).sort((x, y) => w[y] - w[x] || pf[y] - pf[x] || (rand() < 0.5 ? -1 : 1));
     const field = seed ? seed(order.map((i) => teams[i].franchiseId)).map((id) => idx.get(id)!) : order;
     for (let k = 0; k < places; k++) { made[field[k]] += 1; seeded[field[k]][k] += 1; }

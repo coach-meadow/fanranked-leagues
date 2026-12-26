@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { PlayerName } from "./PlayerCard";
 import { fmtIsoMonthDay } from "@shared/hosted/etTime";
 import { useQuery } from "@tanstack/react-query";
+import { errMsg } from "@/lib/errMsg";
 import { Segmented as PhoneSegmented } from "./AppShell";
 import { Card, CardHead } from "./DesktopShell";
 import { Segmented, useFramePad, useLeagueFrame } from "./leagueFrame";
@@ -152,7 +153,7 @@ export function NewsFeed({ leagueId, hasTeam, compact = false }: { leagueId: str
   const [scope, setScope] = useState<"league" | "mine">(hasTeam ? "mine" : "league");
   const [all, setAll] = useState(false);
   const key = `/api/hosted/leagues/${leagueId}/fun/news?mine=${scope === "mine" ? 1 : 0}`;
-  const { data, isLoading } = useQuery<any>({ queryKey: [key], staleTime: 5 * 60_000 });
+  const { data, isLoading, error } = useQuery<any>({ queryKey: [key], staleTime: 5 * 60_000 });
   const framePad = useFramePad();
   const pad = compact ? "px-4" : framePad;
   const items: any[] = compact ? data?.items ?? [] : oneLineEach(data?.items ?? []);
@@ -160,7 +161,8 @@ export function NewsFeed({ leagueId, hasTeam, compact = false }: { leagueId: str
   const quiet = (
     <>
       {isLoading && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>Loading the news.</div>}
-      {!isLoading && items.length === 0 && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No news on {scope === "mine" ? "your players" : "this league's players"} in the last seven days.</div>}
+      {!isLoading && error && !data && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>The news did not load. {errMsg(error)}</div>}
+      {!isLoading && !(error && !data) && items.length === 0 && <div className={`${pad} py-3 text-[13px] text-muted-foreground`}>No news on {scope === "mine" ? "your players" : "this league's players"} in the last seven days.</div>}
     </>
   );
   if (!compact) {

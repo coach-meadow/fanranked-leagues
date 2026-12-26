@@ -40,3 +40,19 @@ export function invalidateLeague(qc: QueryClient, leagueId: string, sub = ""): P
 export function removeLeague(qc: QueryClient, leagueId: string): void {
   qc.removeQueries({ predicate: (q) => isLeagueKey(q.queryKey[0], leagueId) });
 }
+
+/** True for the league page's own read (GET /api/hosted/leagues/:id/fun), under either id. */
+export function isLeagueMetaKey(key: unknown, leagueId: string): boolean {
+  const k = String(key ?? "");
+  return leagueKeyPrefixes(leagueId).some((p) => k === `${p}/fun`);
+}
+
+/** Refetch the league page's read alone (after a write that changes it), under either id. */
+export function invalidateLeagueMeta(qc: QueryClient, leagueId: string): Promise<void> {
+  return qc.invalidateQueries({ predicate: (q) => isLeagueMetaKey(q.queryKey[0], leagueId) });
+}
+
+/** Write into the league page's read in place (after a save that answers with the new value), under either id. */
+export function updateLeagueMeta<T = any>(qc: QueryClient, leagueId: string, update: (old: T | undefined) => T | undefined): void {
+  qc.setQueriesData<T>({ predicate: (q) => isLeagueMetaKey(q.queryKey[0], leagueId) }, update);
+}

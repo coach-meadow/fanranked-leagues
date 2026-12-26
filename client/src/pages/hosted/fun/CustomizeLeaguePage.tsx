@@ -17,6 +17,7 @@ import {
   type LeaguePageLayout, type LeaguePagePreset, type LeaguePageZone,
 } from "@shared/hosted/leaguePage";
 import { useEditorChrome, beginPointerDrag, DragGhost, EditorSidebar, SidebarHead, EditorBar, EditorBarSpacer } from "./EditorChrome";
+import { updateLeagueMeta } from "./leagueKeys";
 
 /** The saved layout, the draft while editing, and the calls that move between them. */
 export function useLeaguePage(leagueId: string, saved: unknown) {
@@ -36,7 +37,7 @@ export function useLeaguePage(leagueId: string, saved: unknown) {
       const next = normalizeLeaguePage(body?.layout ?? null);
       setStored(next);
       setDraft(null);
-      qc.setQueryData([`/api/hosted/leagues/${leagueId}/fun`], (old: any) => (old ? { ...old, leaguePage: body?.layout ?? null } : old));
+      updateLeagueMeta(qc, leagueId, (old: any) => (old ? { ...old, leaguePage: body?.layout ?? null } : old));
       toast({ title: "League page saved" });
     } catch (e) {
       toast({ title: "Not saved", description: errMsg(e), variant: "destructive" });

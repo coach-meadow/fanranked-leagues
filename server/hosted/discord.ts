@@ -21,6 +21,7 @@ import { discordIdsForUsers } from "../discord/link";
 import { matchedDiscordIds } from "../discord/memberMatch";
 import { postCard, postChatLine, editCard, deleteChatCopy, syncChatReaction, CHAT_COPY_KIND } from "../discord/post";
 import { franchiseLogo } from "../../shared/hosted/franchiseLogo";
+import { tradeGoesThrough } from "../../shared/hosted/tradeNotices";
 import { fetchWithTimeout } from "../lib/http";
 import { leagueSettingsOf, teamNamesOf } from "./rows";
 
@@ -309,17 +310,41 @@ export function postTradeVoteCard(db: HostedDb, leagueId: string, trade: { id: s
   });
 }
 
+/** Where a league vote's trade stands: still open, approved and waiting for its day, gone through, or vetoed. */
+export type TradeVoteCardStatus = "accepted" | "passed" | "executed" | "vetoed";
+export interface TradeVoteCardState {
+  status: TradeVoteCardStatus;
+  /** Who decided it: the league's vote or the commissioner (a commissioner can approve or veto during a vote). */
+  by?: "league" | "commissioner" | null;
+  closesAt?: string | null;
+  /** A passed trade's day (payload.effectiveOn) and when the card is edited, for "goes through at 12:05 AM ET tonight". */
+  effectiveOn?: string | null;
+  at?: number;
+}
+
+/**
+ * The vote card's title and line, and whether its Approve and Veto buttons stay up: only while the vote is open. A vote
+ * that passed while the trade waits for midnight, a commissioner's decision, and the close all take the buttons away.
+ */
+export function tradeVoteCardWords(s: TradeVoteCardState): { title: string; line: string; open: boolean } {
+  const byCommish = s.by === "commissioner";
+  if (s.status === "passed") return { title: "Trade approved", line: `${byCommish ? "The commissioner approved it." : "The vote passed."} The trade goes through ${tradeGoesThrough(s.effectiveOn, s.at ?? clockNow()).short}.`, open: false };
+  if (s.status === "executed") return { title: "Trade approved", line: s.by === "league" ? "The vote passed and the trade went through." : byCommish ? "The commissioner approved it and the trade went through." : "The trade went through.", open: false };
+  if (s.status === "vetoed") return { title: "Trade vetoed", line: byCommish ? "The commissioner vetoed it. The trade is dead." : "The vote failed. The trade is dead.", open: false };
+  return { title: "Trade vote open", line: `Uninvolved managers vote here or on the site.${s.closesAt ? ` Closes ${rel(s.closesAt)}.` : ""}`, open: true };
+}
+
 /** Every vote (site or Discord) and the close: the card shows the tally, and loses its buttons once decided. */
-export async function updateTradeVoteCard(db: HostedDb, leagueId: string, trade: { id: string; sides: { team: string; sends: string[] }[]; closesAt: string | null; votes: Record<string, string> | null; status: "accepted" | "executed" | "vetoed" }): Promise<DiscordResult> {
+export async function updateTradeVoteCard(db: HostedDb, leagueId: string, trade: { id: string; sides: { team: string; sends: string[] }[]; votes: Record<string, string> | null } & TradeVoteCardState): Promise<DiscordResult> {
   const [league] = await (db as any).select({ name: hostedLeagues.name }).from(hostedLeagues).where(eq(hostedLeagues.id, leagueId));
   if (!league) return { sent: false, reason: "no_league" };
   const t = tallyOf(trade.votes);
-  const done = trade.status !== "accepted";
+  const words = tradeVoteCardWords(trade);
   const post: DiscordPost = {
-    kind: "trade", title: trade.status === "executed" ? "Trade approved" : trade.status === "vetoed" ? "Trade vetoed" : "Trade vote open",
-    text: `${sidesText(trade.sides)}\n\n${done ? (trade.status === "executed" ? "The vote passed and the trade took effect." : "The vote failed. The trade is dead.") : `Uninvolved managers vote here or on the site.${trade.closesAt ? ` Closes ${rel(trade.closesAt)}.` : ""}`}`,
+    kind: "trade", title: words.title,
+    text: `${sidesText(trade.sides)}\n\n${words.line}`,
     fields: trade.votes ? [{ name: "Tally", value: `${t.approve} approve, ${t.veto} veto`, inline: true }] : undefined,
-    buttons: done ? undefined : [{ label: "Approve", customId: `trade:approve:${trade.id}`, style: 3 }, { label: "Veto", customId: `trade:veto:${trade.id}`, style: 4 }],
+    buttons: words.open ? [{ label: "Approve", customId: `trade:approve:${trade.id}`, style: 3 }, { label: "Veto", customId: `trade:veto:${trade.id}`, style: 4 }] : undefined,
     actions: [{ label: "Open the trade", url: leagueLink(SITE, leagueId, "league") }],
   };
   const ok = await editCard(db, leagueId, "tradevote", trade.id, buildPayload(post, { leagueName: league.name, leagueUrl: leagueLink(SITE, leagueId), buttons: true, interactive: true }));

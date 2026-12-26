@@ -156,6 +156,7 @@ export async function undoLastPick(db: HostedDb, draftId: string, actorUserId: s
     }
     // The reopened pick waits for a person even when its team drafts from the queue on the clock.
     // An offline board can have gaps (picks entered out of order), so its pointer goes back to the first open pick.
-    return moveToPick(tx, { ...draft, status: "active" }, isOfflineDraft(draft) ? 1 : last.pickNo, nowMs, { noInstant: true });
+    // A paused draft keeps its clock stopped: the pick waits for the resume, which starts its clock and tells its team.
+    return moveToPick(tx, { ...draft, status: "active" }, isOfflineDraft(draft) ? 1 : last.pickNo, nowMs, { noInstant: true, held: draft.status === "paused" });
   });
 }

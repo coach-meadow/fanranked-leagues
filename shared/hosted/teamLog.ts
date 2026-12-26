@@ -15,6 +15,8 @@
  * rosters, the game logs and Yahoo's weekly totals.
  */
 
+import { derivedStat } from "./scoringFormats";
+
 export const TEAM_LOG_KIND = "trade_teamlog";
 export const TEAM_LOG_VERSION = 1;
 /**
@@ -300,24 +302,14 @@ export function teamLine(row: TeamLogSeason, owner: number, from: string, to: st
   return out;
 }
 
-/** A category's value from the lines, in Yahoo's display precision's terms; null when it has no value (no AB, no IP). */
+/**
+ * A category's value from the lines; null when it has no value (no AB, no IP). The scoring owner's derivedStat over
+ * the lines in the ledger's keys (NF-5: this file had its own copy of the rate formulas). A stored TB stands as the log
+ * gave it, as the TB category reads a stored TB.
+ */
 export function categoryValue(cat: string, l: { H: StatLine; P: StatLine }): number | null {
-  const h = (k: string) => l.H[k] ?? 0, p = (k: string) => l.P[k] ?? 0;
-  const ip = p("outs") / 3;
-  switch (cat) {
-    case "R": return h("runs"); case "H": return h("hits"); case "2B": return h("doubles"); case "3B": return h("triples"); case "HR": return h("hr");
-    case "RBI": return h("rbi"); case "SB": return h("sb"); case "BB": return h("bb"); case "TB": return h("tb");
-    case "AVG": return h("ab") ? h("hits") / h("ab") : null;
-    case "OBP": { const d = h("ab") + h("bb") + h("hbp") + h("sf"); return d ? (h("hits") + h("bb") + h("hbp")) / d : null; }
-    case "SLG": return h("ab") ? h("tb") / h("ab") : null;
-    case "OPS": { const d = h("ab") + h("bb") + h("hbp") + h("sf"); return h("ab") && d ? (h("hits") + h("bb") + h("hbp")) / d + h("tb") / h("ab") : null; }
-    case "W": return p("wins"); case "L": return p("losses"); case "SV": return p("saves"); case "K_P": return p("so"); case "HLD": return p("holds"); case "QS": return p("qs");
-    case "ERA": return ip ? (9 * p("er")) / ip : null;
-    case "WHIP": return ip ? (p("bb") + p("h")) / ip : null;
-    case "K9": return ip ? (9 * p("so")) / ip : null;
-    case "IP": return ip;
-    default: return null;
-  }
+  const line = { ...ledgerLine("H", l.H), ...ledgerLine("P", l.P), ...(l.H.tb != null ? { TB: l.H.tb } : {}) };
+  return derivedStat(cat, line);
 }
 
 /** Does our value round to what Yahoo shows? Counting stats exactly; rates to the shown decimals; IP as "59.2". */

@@ -38,30 +38,35 @@ import type { StandingRow } from "@shared/hosted/standings";
 import { DRAFT_SETTINGS_LOCKED } from "@shared/hosted/draftSettingsSheet";
 import { secondDraftRoomWarning } from "./secondDraftRoom";
 import { draftById, leagueById, requireLeague, teamNamesOf } from "./rows";
+import { bracketPlacesWithPodium, podiumOverrideFor, rankedWithPodium } from "@shared/hosted/commishOverrides";
 
 async function appendEvent(tx: HostedDb, draftId: string, type: string, payload: unknown) {
   const seq = await nextEventSeq(tx, draftId);
   await tx.insert(hostedDraftEvents).values({ draftId, seq, type, payload });
 }
 
-/** Last season's final standings from the archive, best first, when every current team is in them (the off-season order before anything scores). */
-export async function lastSeasonRanked(db: HostedDb, leagueId: string, franchiseIds: string[]): Promise<string[] | null> {
+/**
+ * Last season's final standings from the archive, best first, when every current team is in them (the off-season order
+ * before anything scores). A commissioner's podium decision for that season puts its top three first (LC-04).
+ */
+export async function lastSeasonRanked(db: HostedDb, leagueId: string, franchiseIds: string[], settings: unknown): Promise<string[] | null> {
   if (!(await tableExists(db, SEASON_ARCHIVE_TABLE))) return null;
   const rows = await db.select({ season: hostedSeasonArchive.season, standings: hostedSeasonArchive.standings }).from(hostedSeasonArchive).where(eq(hostedSeasonArchive.leagueId, leagueId)).orderBy(desc(hostedSeasonArchive.season)).limit(1);
   const standings: any[] = Array.isArray(rows[0]?.standings) ? rows[0].standings : [];
-  const ranked = standings.filter((r) => r?.franchiseId && franchiseIds.includes(String(r.franchiseId))).sort((a, b) => Number(a.rank ?? 0) - Number(b.rank ?? 0)).map((r) => String(r.franchiseId));
+  const played = standings.filter((r) => r?.franchiseId && franchiseIds.includes(String(r.franchiseId))).sort((a, b) => Number(a.rank ?? 0) - Number(b.rank ?? 0)).map((r) => String(r.franchiseId));
   // A team that was not in last season's league (an expansion seat, an orphan refilled) picks after the ranked ones.
-  if (ranked.length === 0 || ranked.length < franchiseIds.length - 2) return null;
+  if (played.length === 0 || played.length < franchiseIds.length - 2) return null;
+  const ranked = rankedWithPodium(played, podiumOverrideFor(settings, Number(rows[0].season)));
   for (const id of franchiseIds) if (!ranked.includes(id)) ranked.push(id);
   return ranked;
 }
 
-/** Last season's archived awards (the newest archive row), or null. */
-async function lastSeasonAwards(db: HostedDb, leagueId: string): Promise<Record<string, unknown> | null> {
+/** Last season's archived awards (the newest archive row) with its season, or null. */
+async function lastSeasonAwards(db: HostedDb, leagueId: string): Promise<{ season: number; awards: Record<string, unknown> } | null> {
   if (!(await tableExists(db, SEASON_ARCHIVE_TABLE))) return null;
-  const rows = await db.select({ awards: hostedSeasonArchive.awards }).from(hostedSeasonArchive).where(eq(hostedSeasonArchive.leagueId, leagueId)).orderBy(desc(hostedSeasonArchive.season)).limit(1);
+  const rows = await db.select({ season: hostedSeasonArchive.season, awards: hostedSeasonArchive.awards }).from(hostedSeasonArchive).where(eq(hostedSeasonArchive.leagueId, leagueId)).orderBy(desc(hostedSeasonArchive.season)).limit(1);
   const awards = rows[0]?.awards;
-  return awards && typeof awards === "object" ? awards as Record<string, unknown> : null;
+  return awards && typeof awards === "object" ? { season: Number(rows[0].season), awards: awards as Record<string, unknown> } : null;
 }
 
 /**
@@ -71,7 +76,10 @@ async function lastSeasonAwards(db: HostedDb, leagueId: string): Promise<Record<
  */
 export async function bracketResultsFor(db: HostedDb, league: { id: string; settings?: any }, source: RankSource): Promise<BracketResults | null> {
   if (source === "standings") return bracketResultsOf(league.settings?.playoffs);
-  if (source === "last_season") { const awards = await lastSeasonAwards(db, league.id); return awards ? bracketResultsOf(awards) : null; }
+  if (source === "last_season") {
+    const last = await lastSeasonAwards(db, league.id);
+    return last ? bracketPlacesWithPodium(bracketResultsOf(last.awards), podiumOverrideFor(league.settings, last.season)) : null;
+  }
   return null;
 }
 
@@ -171,7 +179,7 @@ export async function rankedFranchiseIds(db: HostedDb, leagueId: string, opts: {
   const franchises = await db.select({ id: hostedFranchises.id }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, leagueId)).orderBy(hostedFranchises.draftPosition);
   const fallback = franchises.map((f) => f.id);
   const unscored = async (): Promise<{ ranked: string[]; source: RankSource }> => {
-    const last = await lastSeasonRanked(db, leagueId, fallback).catch(() => null);
+    const last = await lastSeasonRanked(db, leagueId, fallback, league.settings).catch(() => null);
     return last ? { ranked: last, source: "last_season" } : { ranked: fallback, source: "draft_position" };
   };
   // A guillotine league ranks by survival without computing standings.

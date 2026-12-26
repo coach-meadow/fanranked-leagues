@@ -17,6 +17,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { FOCUS, SmallButton } from "./AppShell";
 import { FrameSheet, SHEET_ROW } from "./FrameSheet";
+import { updateLeagueMeta } from "./leagueKeys";
 
 /** The draft while editing, and Save, which stores it for this member in this league (the default saves as none). */
 export function useTeamRailEdit(leagueId: string, prefs: TeamRailPrefs | null) {
@@ -31,7 +32,7 @@ export function useTeamRailEdit(leagueId: string, prefs: TeamRailPrefs | null) {
     try {
       const res = await apiRequest("PUT", `/api/hosted/leagues/${leagueId}/fun/team-rail`, { prefs: teamRailPrefsOf(draft) });
       const body = await res.json().catch(() => ({}));
-      qc.setQueryData([`/api/hosted/leagues/${leagueId}/fun`], (old: any) => (old ? { ...old, teamRail: body?.prefs ?? null } : old));
+      updateLeagueMeta(qc, leagueId, (old: any) => (old ? { ...old, teamRail: body?.prefs ?? null } : old));
       setDraft(null);
       toast({ title: "Rail saved" });
     } catch (e) {

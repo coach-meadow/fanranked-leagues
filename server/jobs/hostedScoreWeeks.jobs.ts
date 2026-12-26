@@ -1,6 +1,8 @@
 /**
  * Nightly week finalization for hosted leagues (hardening plan 0.1): 06:30
- * UTC, after the West Coast games and the overnight stat sync. Scores any
+ * UTC, after the West Coast games and the overnight stat sync, and again at
+ * 10:30 UTC for a week whose last game ended so late that the stat sync had
+ * not read its final box score yet at 06:30 (TM-04: weekReady waits for it). Scores any
  * head-to-head week whose games are final, starts the playoffs on the
  * calendar date and advances a finished round. A final week is never
  * re-scored here; the stat sync re-scores one only when a
@@ -16,7 +18,7 @@ import { finalizeDueWeeks } from "../hosted/weekFinalize";
 export function registerHostedScoreWeeksJobs(): void {
   registerJob({
     name: "hosted-score-weeks",
-    cron: "30 6 * * *",
+    cron: "30 6,10 * * *",
     timeoutMs: 20 * 60 * 1000,
     // Safe to run twice a day: final weeks are only re-scored (posting only when a result changed), playoffs start
     // and advance on state, unscored-week notices are once per week, and a closed season is no longer in_season.

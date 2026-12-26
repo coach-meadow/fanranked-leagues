@@ -6,7 +6,7 @@
  * (punt) and where it is safe; and from the points table, each team's
  * odds of finishing first.
  */
-import { INVERTED_CATS, rotoSharedRanks, statShort, type RotoCategoryLine } from "./scoringFormats";
+import { INVERTED_CATS, rotoLineValue, rotoSharedRanks, statShort, type RotoCategoryLine } from "./scoringFormats";
 import { fmtCatValue } from "./numberFormats";
 import { STAT_BY_KEY } from "./statCatalog";
 import { ordinal } from "./ordinal";
@@ -48,9 +48,11 @@ function reach(cat: string, myValue: number | null, remaining: number): number {
 // always did ("Infinity", "NaN"); fmtCatValue would print "-", and that change is its own PR.
 const fmt = (cat: string, v: number) => (Number.isFinite(v) ? fmtCatValue(v, cat) : String(v));
 
-/** A category's teams with a value, best first. */
-const bestFirst = (rows: readonly RotoCategoryLine[], inverted: boolean) =>
-  rows.filter((r) => r.value != null).sort((a, b) => (inverted ? (a.value as number) - (b.value as number) : (b.value as number) - (a.value as number)));
+/** A category's teams with a value, best first; a best ratio that came through JSON (`best`) reads as Infinity again. */
+const bestFirst = (rows: readonly RotoCategoryLine[], inverted: boolean): RotoCategoryLine[] =>
+  rows.map((r) => ({ ...r, value: rotoLineValue(r) })).filter((r) => r.value != null)
+    // Two best ratios hold their order (Infinity - Infinity is NaN).
+    .sort((a, b) => (a.value === b.value ? 0 : inverted ? (a.value as number) - (b.value as number) : (b.value as number) - (a.value as number)));
 
 /**
  * `lowerWins` is the league's direction (custom categories, lowerIsBetter); the default set when omitted. `catName` names
@@ -64,7 +66,7 @@ export function categoryTargets(lines: Record<string, RotoCategoryLine[]>, me: s
     const inverted = lowerWins(cat);
     const ranked = bestFirst(rows, inverted);
     const idx = ranked.findIndex((r) => r.franchiseId === me);
-    const mine = rows.find((r) => r.franchiseId === me);
+    const mine = ranked[idx] ?? rows.find((r) => r.franchiseId === me);
     if (!mine) continue;
     if (idx < 0 || mine.value == null) { out.push({ cat, value: null, rank: ranked.length + 1, points: mine.points, gapUp: null, cushion: null, label: "even", line: `${name}: nothing on the board yet.` }); continue; }
     const up = idx > 0 ? ranked[idx - 1] : null;

@@ -5,7 +5,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { BOARD_EMPTY_LINE, boardAuthorName, boardThreadTitle } from "@shared/hosted/board";
-import { Avatar, FOCUS, SmallButton } from "./AppShell";
+import { Avatar, FOCUS, LoadError, SmallButton } from "./AppShell";
 import { useNewThread, useThread } from "./BoardPanel";
 import type { ChatTeam } from "./ChatPanel";
 import { Card, CardHead } from "./DesktopShell";
@@ -47,8 +47,8 @@ const Who = ({ m, at, teamOf, size = 32 }: { m: { userId: string; displayName: s
 };
 
 function OpenThread({ leagueId, postId, listKey, isCommissioner, userId, teamOf, onGone }: { leagueId: string; postId: string; listKey: string; isCommissioner: boolean; userId: string | null; teamOf: TeamOf; onGone: () => void }) {
-  const { key, data, text, setText, busy, act, send } = useThread(leagueId, postId, listKey);
-  if (!data) return <div className="px-5 py-4 text-[13px] text-muted-foreground">Loading.</div>;
+  const { key, data, error, text, setText, busy, act, send } = useThread(leagueId, postId, listKey);
+  if (!data) return error ? <LoadError error={error} pad="px-5" /> : <div className="px-5 py-4 text-[13px] text-muted-foreground">Loading.</div>;
   const canRemove = (uid: string) => isCommissioner || (!!userId && uid === userId);
   const link = `text-[12px] font-semibold text-primary hover:underline ${FOCUS}`;
   return (

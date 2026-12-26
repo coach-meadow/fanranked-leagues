@@ -44,20 +44,28 @@ test("weeksBetween: a start day moves the week; Monday is the cut it always made
 
 test("weekly from Thursday: the weeks, the playoff weeks and the season's last day all follow the league's week", () => {
   const plan = build({ kind: "weekly", startDay: 4 });
-  // Opening Day 2027 is a Thursday, so there are no opening days to place.
-  assert.deepEqual(spans(plan.regular.slice(0, 2)), ["03-25..03-31", "04-01..04-07"]);
+  // Opening Day 2027 is a Wednesday, the last day of a Thursday week: one opening day, joined to the first full week.
+  assert.deepEqual(spans(plan.regular.slice(0, 2)), ["03-24..03-31", "04-01..04-07"]);
   assert.equal(plan.regular.length, 22);
-  assert.ok(plan.regular.every((w) => w.joined === "allStar" || w.days === 7));
+  assert.deepEqual(plan.regular[0], { week: 1, from: "2027-03-24", to: "2027-03-31", days: 8, joined: "openingDays" });
+  assert.ok(plan.regular.slice(1).every((w) => w.joined === "allStar" || w.days === 7));
   assert.deepEqual(plan.playoffs.map((r) => `${r.short} ${r.from.slice(5)}..${r.to.slice(5)} ${r.weeks}`), ["Rd 1 09-02..09-08 1", "Semis 09-09..09-15 1", "Champ 09-16..09-22 1"]);
   // The last game is Sunday Sep 26; a Thursday week ends on a Wednesday, so the last four days are not scored.
-  assert.deepEqual(plan.calendar, { openingDay: "2027-03-25", tradeDeadline: "2027-08-11", playoffsStart: "2027-09-02", seasonEnd: "2027-09-22" });
+  assert.deepEqual(plan.calendar, { openingDay: "2027-03-24", tradeDeadline: "2027-08-11", playoffsStart: "2027-09-02", seasonEnd: "2027-09-22" });
   assert.deepEqual(plan.unscored, [{ from: "2027-09-23", to: "2027-09-26" }]);
   const t = seasonPlanText(plan);
   assert.equal(t.endLabel, "Play through the last full week, to Wed, Sep 22");
   assert.equal(t.endLine, "Season ends Sep 22. Sep 23 to 26 not scored.");
-  assert.equal(t.openingDays, 0);
-  // Skipping the opening days would start on Opening Day again, so the choice is not offered. Other weeks keep it.
-  assert.equal(t.skipStartOffered, false);
+  assert.equal(t.openingDays, 1);
+  assert.equal(t.combineLabel, "Join them to the first full week (Week 1 runs 8 days)");
+  assert.equal(t.skipStartOffered, true);
+  // A Wednesday week starts on Opening Day: no opening days to place, and skipping them would start on Opening Day
+  // again, so the choice is not offered. Other weeks keep it.
+  const wed = build({ kind: "weekly", startDay: 3 });
+  assert.deepEqual(spans(wed.regular.slice(0, 2)), ["03-24..03-30", "03-31..04-06"]);
+  assert.equal(seasonPlanText(wed).openingDays, 0);
+  assert.equal(seasonPlanText(wed).skipStartOffered, false);
+  assert.equal(build({ kind: "weekly", startDay: 3 }, { start: "skip" }).start, "2027-03-24");
   assert.equal(seasonPlanText(build({ kind: "weekly", startDay: 0 })).skipStartOffered, true);
   assert.equal(seasonPlanText(build(null)).skipStartOffered, true);
   assert.equal(seasonPlanText(build({ kind: "daily" })).skipStartOffered, true);
@@ -66,50 +74,50 @@ test("weekly from Thursday: the weeks, the playoff weeks and the season's last d
   // Skip the final week ends one week sooner; a date moves back to a Wednesday.
   assert.equal(build({ kind: "weekly", startDay: 4 }, { end: "skip" }).end, "2027-09-15");
   assert.equal(build({ kind: "weekly", startDay: 4 }, { end: "custom", endDate: "2027-09-12" }).end, "2027-09-08");
-  assert.equal(build({ kind: "weekly", startDay: 4 }, { start: "skip" }).start, "2027-03-25");
+  assert.equal(build({ kind: "weekly", startDay: 4 }, { start: "skip" }).start, "2027-03-25", "skipping the opening day starts the first full week");
 });
 
-test("weekly from Sunday: the three opening days join the first full week or stand alone", () => {
+test("weekly from Sunday: the four opening days join the first full week or stand alone", () => {
   const joined = build({ kind: "weekly", startDay: 0 });
-  assert.deepEqual(joined.regular[0], { week: 1, from: "2027-03-25", to: "2027-04-03", days: 10, joined: "openingDays" });
+  assert.deepEqual(joined.regular[0], { week: 1, from: "2027-03-24", to: "2027-04-03", days: 11, joined: "openingDays" });
   assert.equal(joined.end, "2027-09-25");
   const t = seasonPlanText(joined);
   assert.equal(t.skipLabel, "Skip the opening days, start Sun, Mar 28");
-  assert.equal(t.openingDaysTitle, "The 3 Opening Days");
-  assert.equal(t.combineLabel, "Join them to the first full week (Week 1 runs 10 days)");
+  assert.equal(t.openingDaysTitle, "The 4 Opening Days");
+  assert.equal(t.combineLabel, "Join them to the first full week (Week 1 runs 11 days)");
   assert.equal(t.endLine, "Season ends Sep 25. Sep 26 not scored.");
   const own = build({ kind: "weekly", startDay: 0 }, { openingDays: "own" });
-  assert.deepEqual(spans(own.regular.slice(0, 2)), ["03-25..03-27", "03-28..04-03"]);
+  assert.deepEqual(spans(own.regular.slice(0, 2)), ["03-24..03-27", "03-28..04-03"]);
   assert.equal(own.regular[0].note, "Opening Days only");
   assert.equal(build({ kind: "weekly", startDay: 0 }, { start: "skip" }).start, "2027-03-28");
   // A league set up mid-season starts on its own week's first day.
   assert.equal(buildSeasonPlan(STD, SIX, 2027, { period: { kind: "weekly", startDay: 0 }, from: "2027-05-19" }).start, "2027-05-23");
 });
 
-test("semi-weekly: each week is cut in two, the opening day joins the first period, and the break keeps its choices", () => {
+test("semi-weekly: each week is cut in two, the opening days join the first period, and the break keeps its choices", () => {
   const period = { kind: "semiweekly", startDay: 1, splitDay: 5 };
   const plan = build(period);
   assert.equal(plan.regular.length, 46);
-  // Opening Day is a Thursday, the last day of a Monday-to-Thursday period: one opening day, joined to Friday-to-Sunday.
-  assert.deepEqual(plan.regular[0], { week: 1, from: "2027-03-25", to: "2027-03-28", days: 4, joined: "openingDays" });
+  // Opening Day is a Wednesday, inside a Monday-to-Thursday period: two opening days, joined to Friday-to-Sunday.
+  assert.deepEqual(plan.regular[0], { week: 1, from: "2027-03-24", to: "2027-03-28", days: 5, joined: "openingDays" });
   assert.deepEqual(spans(plan.regular.slice(1, 5)), ["03-29..04-01", "04-02..04-04", "04-05..04-08", "04-09..04-11"]);
   assert.deepEqual(spans(plan.regular.slice(-2)), ["08-30..09-02", "09-03..09-05"]);
   // The playoffs are whole weeks.
   assert.deepEqual(spans(plan.playoffs), ["09-06..09-12", "09-13..09-19", "09-20..09-26"]);
-  assert.deepEqual(plan.calendar, { openingDay: "2027-03-25", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
+  assert.deepEqual(plan.calendar, { openingDay: "2027-03-24", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
   // 2027's break is Monday to Thursday, the whole first period of its week: joined after, the week is one matchup.
   const joined = plan.regular.find((w) => w.joined === "allStar")!;
   assert.deepEqual([joined.from, joined.to, joined.days], ["2027-07-12", "2027-07-18", 7]);
   const t = seasonPlanText(plan);
   assert.equal(t.unit, "Period");
-  assert.equal(t.openingDaysTitle, "The 1 Opening Day");
-  assert.equal(t.combineLabel, "Join them to the first full scoring period (Period 1 runs 4 days)");
+  assert.equal(t.openingDaysTitle, "The 2 Opening Days");
+  assert.equal(t.combineLabel, "Join them to the first full scoring period (Period 1 runs 5 days)");
   assert.equal(t.ownLabel, "Their own short scoring period");
-  assert.equal(t.startLine, "Period 1: Mar 25 to 28, 4 days");
+  assert.equal(t.startLine, "Period 1: Mar 24 to 28, 5 days");
   assert.equal(t.allStarLine, `Period ${joined.week}: Jul 12 to 18, 7 days`);
   assert.equal(t.regularWord, "regular periods");
   assert.equal(t.endLabel, "Play through the last game");
-  assert.equal(seasonPlanLine(plan), "46 scoring periods, Mar 25 to Sep 5, playoffs Sep 6 to 26, trade deadline Aug 15");
+  assert.equal(seasonPlanLine(plan), "46 scoring periods, Mar 24 to Sep 5, playoffs Sep 6 to 26, trade deadline Aug 15");
   // With no game day of its own, "its own matchup" is not offered, and a plan that stored it plays no matchup there.
   assert.deepEqual(t.allStarChoices.map((c) => c.key), ["after", "before", "skip"]);
   const own = build(period, { allStar: "own" });
@@ -124,15 +132,15 @@ test("semi-weekly: each week is cut in two, the opening day joins the first peri
   const before = build(period, { allStar: "before" }, SIX, 2026).regular.find((w) => w.joined === "allStar")!;
   assert.deepEqual([before.from, before.to], ["2026-07-10", "2026-07-16"]);
   // Opening Day on the day the second period starts: no opening days at all.
-  const thu = build({ kind: "semiweekly", startDay: 1, splitDay: 4 });
-  assert.deepEqual(thu.regular[0], { week: 1, from: "2027-03-25", to: "2027-03-28", days: 4 });
-  assert.equal(seasonPlanText(thu).openingDays, 0);
+  const wed = build({ kind: "semiweekly", startDay: 1, splitDay: 3 });
+  assert.deepEqual(wed.regular[0], { week: 1, from: "2027-03-24", to: "2027-03-28", days: 5 });
+  assert.equal(seasonPlanText(wed).openingDays, 0);
 });
 
 test("bi-weekly: full weeks in pairs after the opening days, an odd last week joins the pair before, no All-Star choice", () => {
   const plan = build({ kind: "biweekly", startDay: 1 });
   assert.equal(plan.regular.length, 11);
-  assert.deepEqual(plan.regular[0], { week: 1, from: "2027-03-25", to: "2027-04-11", days: 18, joined: "openingDays" });
+  assert.deepEqual(plan.regular[0], { week: 1, from: "2027-03-24", to: "2027-04-11", days: 19, joined: "openingDays" });
   assert.deepEqual(spans(plan.regular.slice(1, 3)), ["04-12..04-25", "04-26..05-09"]);
   assert.deepEqual(spans(plan.regular.slice(-1)), ["08-16..09-05"]);
   assert.deepEqual(spans(plan.playoffs), ["09-06..09-12", "09-13..09-19", "09-20..09-26"]);
@@ -141,10 +149,10 @@ test("bi-weekly: full weeks in pairs after the opening days, an odd last week jo
   const t = seasonPlanText(plan);
   assert.deepEqual(t.allStarChoices, []);
   assert.equal(t.allStarLine, "Period 8: Jul 5 to 18, 14 days. A two-week period plays through the break.");
-  assert.equal(t.combineLabel, "Join them to the first full scoring period (Period 1 runs 18 days)");
+  assert.equal(t.combineLabel, "Join them to the first full scoring period (Period 1 runs 19 days)");
   // Two-week rounds and the opening days alone.
   const long = build({ kind: "biweekly", startDay: 1 }, { openingDays: "own" }, { teams: 4, weeksPerRound: 2 });
-  assert.deepEqual(spans(long.regular.slice(0, 2)), ["03-25..03-28", "03-29..04-11"]);
+  assert.deepEqual(spans(long.regular.slice(0, 2)), ["03-24..03-28", "03-29..04-11"]);
   assert.deepEqual(long.playoffs.map((r) => `${r.short} ${r.from.slice(5)}..${r.to.slice(5)} ${r.weeks}`), ["Semis 08-30..09-12 2", "Champ 09-13..09-26 2"]);
   // The deadline counts its weeks in days: three weeks before the regular season's last day.
   assert.equal(long.tradeDeadline, "2027-08-08");
@@ -152,23 +160,23 @@ test("bi-weekly: full weeks in pairs after the opening days, an odd last week jo
 
 test("daily: every day is a matchup, the break days have none, and the playoffs are still whole weeks", () => {
   const plan = build({ kind: "daily" });
-  assert.equal(plan.regular.length, 161);
+  assert.equal(plan.regular.length, 162);
   assert.ok(plan.regular.every((w) => w.from === w.to && w.days === 1));
-  assert.deepEqual(spans(plan.regular.slice(0, 2)), ["03-25..03-25", "03-26..03-26"]);
+  assert.deepEqual(spans(plan.regular.slice(0, 2)), ["03-24..03-24", "03-25..03-25"]);
   assert.equal(plan.regular[plan.regular.length - 1].to, "2027-09-05");
   assert.deepEqual(plan.allStarSkipped, { from: "2027-07-12", to: "2027-07-15" });
   assert.deepEqual(plan.unscored, [{ from: "2027-07-12", to: "2027-07-15" }]);
   assert.ok(!plan.regular.some((w) => w.from >= "2027-07-12" && w.from <= "2027-07-15"));
   assert.equal(plan.allStar, null);
   assert.deepEqual(plan.playoffs.map((r) => `${r.short} ${r.from.slice(5)}..${r.to.slice(5)} ${r.weeks}`), ["Rd 1 09-06..09-12 1", "Semis 09-13..09-19 1", "Champ 09-20..09-26 1"]);
-  assert.deepEqual(plan.calendar, { openingDay: "2027-03-25", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
+  assert.deepEqual(plan.calendar, { openingDay: "2027-03-24", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
   assert.ok(plan.windows.length <= MAX_PERIODS);
   const t = seasonPlanText(plan);
   assert.equal(t.openingDays, 0);
   assert.equal(t.startHint, "Every day is its own scoring period, so the opening days need no choice.");
   assert.deepEqual(t.allStarChoices, []);
   assert.equal(t.allStarLine, "No matchups Jul 12 to 15: MLB plays no games on the break days.");
-  assert.equal(t.startLine, "Period 1: Mar 25, 1 day");
+  assert.equal(t.startLine, "Period 1: Mar 24, 1 day");
   assert.equal(t.calendarNote, "Scoring periods: Daily. Playoff rounds run in whole weeks. The label on the left of each row is the first scoring period in that row.");
   assert.equal(t.warning, null);
   // The start and end choices still mean what they say: the first Monday, seven days before the last game, or the date itself.
@@ -179,14 +187,14 @@ test("daily: every day is a matchup, the break days have none, and the playoffs 
   assert.equal(cut.tradeDeadline, "2027-08-18");
   assert.equal(build({ kind: "daily" }, { end: "skip" }).end, "2027-09-19");
   // No bracket: every day to the last game, less the break.
-  assert.equal(build({ kind: "daily" }, {}, { teams: 0 }).regular.length, 182);
+  assert.equal(build({ kind: "daily" }, {}, { teams: 0 }).regular.length, 183);
   // A league set up mid-season starts the next day (SP11): the day it is set up is already under way.
   assert.equal(buildSeasonPlan(STD, SIX, 2027, { period: { kind: "daily" }, from: "2027-05-19" }).start, "2027-05-20");
 });
 
 test("monthly: calendar months before the playoffs, a short month joined to the one beside it", () => {
   const plan = build({ kind: "monthly" });
-  assert.deepEqual(spans(plan.regular), ["03-25..04-30", "05-01..05-31", "06-01..06-30", "07-01..07-31", "08-01..09-05"]);
+  assert.deepEqual(spans(plan.regular), ["03-24..04-30", "05-01..05-31", "06-01..06-30", "07-01..07-31", "08-01..09-05"]);
   assert.deepEqual(spans(plan.playoffs), ["09-06..09-12", "09-13..09-19", "09-20..09-26"]);
   assert.equal(plan.tradeDeadline, "2027-08-15");
   const t = seasonPlanText(plan);
@@ -270,7 +278,7 @@ test("applySeasonPlan reads settings.schedule.period and never writes it", () =>
   assert.equal(half.plan.windows.length, 46);
   assert.deepEqual(half.sections.schedule.period, period);
   assert.equal(half.sections.schedule.divisionWeeks, 1);
-  assert.deepEqual(half.sections.calendar, { openingDay: "2027-03-25", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
+  assert.deepEqual(half.sections.calendar, { openingDay: "2027-03-24", tradeDeadline: "2027-08-15", playoffsStart: "2027-09-06", seasonEnd: "2027-09-26" });
   const thu = applySeasonPlan(sections({ period: { kind: "weekly", startDay: 4 } }), 2027) as { sections: any; plan: any };
   assert.equal(thu.sections.calendar.seasonEnd, "2027-09-22");
   // Roto: the period is not its plan's business.
@@ -282,10 +290,10 @@ test("the calendar of another period: rows P1 to Pn, a Period tooltip, the perio
   const plan = build({ kind: "daily" });
   const months = seasonMonths(plan);
   const april = months.find((m) => m.name === "April")!;
-  assert.deepEqual(april.rows.map((r) => r.label), ["P8", "P12", "P19", "P26", "P33"]);
-  assert.equal(april.rows[0].days[3]!.title, "Period 8, Apr 1");
+  assert.deepEqual(april.rows.map((r) => r.label), ["P9", "P13", "P20", "P27", "P34"]);
+  assert.equal(april.rows[0].days[3]!.title, "Period 9, Apr 1");
   const july = months.find((m) => m.name === "July")!;
-  assert.deepEqual(july.rows[2].days.map((d) => d!.kind), ["nog", "nog", "nog", "nog", "rb", "ra", "rb"]);
+  assert.deepEqual(july.rows[2].days.map((d) => d!.kind), ["nog", "nog", "nog", "nog", "ra", "rb", "ra"]);
   assert.equal(july.rows[2].days[0]!.title, "Not scored");
   assert.equal(calendarLegend(months, seasonPlanText(plan).unit)[0].label, "Regular-Season Periods (Shades Alternate)");
   // A weekly league off Monday keeps the week's words.

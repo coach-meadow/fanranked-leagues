@@ -24,6 +24,32 @@ export type MoveResult =
 
 export interface MoveInput { add: string | null; drop: string | null; bid?: number | null; effective?: any; /** Fallback drops for a claim (the Waivers claim sheet), tried in order when the first drop is gone by the run. */ altDrops?: string[] }
 
+/**
+ * When a season league's move would happen (waivers.ts weekMoveTiming), with what that read on: the league's waiver
+ * settings, who is on waivers, the pool of claims already waiting on the add (WA1), the week's lock and the open pickups
+ * clock. The move itself and every surface that describes one before it is made (Discord's /claim card) read it here.
+ */
+export async function moveTimingRead(db: HostedDb, league: any, franchiseId: string, m: { add: string | null; effective?: any; byCommissioner: boolean }) {
+  const { add, byCommissioner } = m;
+  const ws = resolveWaiverSettings(league.settings, "dynasty");
+  const held = add && !byCommissioner ? await playersOnWaivers(db, league, clockNow()) : new Map<string, number>();
+  // WA1: a player with claims a run has still to decide stays a claim until that run, though his hold has cleared.
+  const pendingPool = add && !byCommissioner && !held.has(add) ? (await pendingClaimPools(db, league, [add], franchiseId)).get(add) ?? null : null;
+  const wlMove = await weekLock(db, league, clockNow());
+  // Open pickups after the run: the clock that says whether free agents are first come right now.
+  const clock = add && !byCommissioner ? await pickupClock(db, league, clockNow()) : null;
+  const timing = weekMoveTiming(ws, wlMove, { add, held: !!add && (held.has(add) || !!pendingPool), effective: m.effective, isCommissioner: byCommissioner, clock });
+  // A claim's run: the first after his hold clears. LU5: a claim made in a locked week waits for the next week's start; a
+  // league that names its Run Days decides it at its own run, and the winner joins when the next week opens (claimWeekFloor).
+  let claimAt: number | null = null;
+  if (add && timing === "claim") {
+    claimAt = claimRunsAt(ws, clockNow(), held.get(add));
+    const floor = claimWeekFloor(ws, wlMove);
+    if (floor != null) claimAt = Math.max(claimAt ?? clockNow(), floor);
+  }
+  return { ws, held, pendingPool, wlMove, clock, timing, claimAt };
+}
+
 export async function dynastyRosterMove(db: HostedDb, league: any, fr: { id: string; name: string }, actorUserId: string, input: MoveInput, opts: { byCommissioner: boolean }): Promise<MoveResult> {
   const add = input.add ? String(input.add) : null;
   const drop = input.drop ? String(input.drop) : null;
@@ -37,20 +63,9 @@ export async function dynastyRosterMove(db: HostedDb, league: any, fr: { id: str
   // dropping him, or dropping to make room for him, still works. Every timing path (now, claim, next day) starts here.
   if (drop && !byCommissioner) await assertDropAllowed(db, league, fr.id, drop, { reserve: { dropOnly: !add, drops: [drop] }, skip: { alone: !!add } });
   else if (add && !byCommissioner) await assertReserveSpotsClear(db, league, fr.id, clockNow(), { dropOnly: false, drops: [] });
-  const ws = resolveWaiverSettings(league.settings, "dynasty");
-  const held = add && !byCommissioner ? await playersOnWaivers(db, league, clockNow()) : new Map<string, number>();
-  // WA1: a player with claims a run has still to decide stays a claim until that run, though his hold has cleared.
-  const pendingPool = add && !byCommissioner && !held.has(add) ? (await pendingClaimPools(db, league, [add], fr.id)).get(add) ?? null : null;
-  const wlMove = await weekLock(db, league, clockNow());
-  // Open pickups after the run: the clock that says whether free agents are first come right now.
-  const clock = add && !byCommissioner ? await pickupClock(db, league, clockNow()) : null;
+  const { ws, held, pendingPool, wlMove, clock, timing, claimAt: at } = await moveTimingRead(db, league, fr.id, { add, effective: input.effective, byCommissioner });
   if (add && clock) { const wait = pickupWaitProblem(ws, { heldUntilMs: held.get(add) }, clock); if (wait) throw new DraftEngineError("run_pending", wait); }
-  const timing = weekMoveTiming(ws, wlMove, { add, held: !!add && (held.has(add) || !!pendingPool), effective: input.effective, isCommissioner: byCommissioner, clock });
   if (add && timing === "claim") {
-    let at = claimRunsAt(ws, clockNow(), held.get(add));
-    // LU5: a claim made in a locked week waits for the next week's start; the first run from then decides it. A league
-    // that names its Run Days decides it at its own run, and the winner joins when the next week opens (claimWeekFloor).
-    { const floor = claimWeekFloor(ws, wlMove); if (floor != null) at = Math.max(at ?? clockNow(), floor); }
     // A claim on a free agent goes by the free agent system, one on a player on waivers by the waiver mode, one beside
     // claims still waiting on him by theirs.
     const pool = pendingPool ?? claimPoolFor(held.get(add), clockNow());
@@ -78,7 +93,9 @@ export async function dynastyRosterMove(db: HostedDb, league: any, fr: { id: str
       // Open offers that counted on him close with the drop, as the direct drop route always did (WA9 sends it here).
       await closeOffersNaming(tx, league.id, { playerId: drop, franchiseId: fr.id }, null, clockNow());
     }
-    if (add) added = await addDynastyPlayer(tx, league.id, fr.id, add, { season: league.seasonYear, via: "free_agent", bid: input.bid != null ? Number(input.bid) : null, byCommissioner, drop });
+    // A manager's add at once has no bid (no run decided it), so a bid the request carries never prices his contract; a
+    // commissioner seating a player for a team may name one.
+    if (add) added = await addDynastyPlayer(tx, league.id, fr.id, add, { season: league.seasonYear, via: "free_agent", bid: byCommissioner && input.bid != null ? Number(input.bid) : null, byCommissioner, drop });
   });
   return { ok: true, added: add, dropped: drop, deadCap: dropped?.deadCap ?? 0, addedSlot: added?.slot ?? null };
 }

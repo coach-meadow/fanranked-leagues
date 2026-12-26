@@ -55,7 +55,7 @@ test("before the season a new scoring period rebuilds the schedule nothing has s
   const saved = (await reload(db, league.id)).settings;
   assert.deepEqual(saved.schedule.period, semi);
   assert.deepEqual(saved.schedule.plan, DEFAULT_SEASON_PLAN);
-  assert.deepEqual(saved.calendar, { openingDay: "2027-03-25", tradeDeadline: "2027-08-29", playoffsStart: "2027-09-20", seasonEnd: "2027-09-26" });
+  assert.deepEqual(saved.calendar, { openingDay: "2027-03-24", tradeDeadline: "2027-08-29", playoffsStart: "2027-09-20", seasonEnd: "2027-09-26" });
 
   // A week that starts Thursday: the season ends with its last full week.
   await runWithClock(PRESEASON, () => updateLeagueSettings(db, league.id, { schedule: { period: { kind: "weekly", startDay: 4, splitDay: 5, ranges: [] } } } as any, "commish"));
@@ -112,7 +112,7 @@ test("SP6: rebuilding during week 1 keeps the week under way", async () => {
   const league = await seed(db);
   const settled = await reload(db, league.id);
   const MAR_30 = Date.parse("2027-03-30T17:00:00Z");
-  assert.deepEqual(plannedWindows(settled, MAR_30, { keepStarted: true })![0], { week: 1, startsOn: "2027-03-25", endsOn: "2027-04-04" });
+  assert.deepEqual(plannedWindows(settled, MAR_30, { keepStarted: true })![0], { week: 1, startsOn: "2027-03-24", endsOn: "2027-04-04" });
   assert.equal(plannedWindows(settled, MAR_30)![0].startsOn, "2027-04-05", "without keepStarted the plan starts at the next week (every build passes it now, SE1)");
 });
 
@@ -121,7 +121,7 @@ test("SE1: a first build after Opening Day (the checklist's Build, Settings' Bui
   const league = await seed(db);
   const settled = await reload(db, league.id);
   const MAR_30 = Date.parse("2027-03-30T17:00:00Z");
-  assert.deepEqual(defaultScheduleWindows(settled, MAR_30)[0], { week: 1, startsOn: "2027-03-25", endsOn: "2027-04-04" });
+  assert.deepEqual(defaultScheduleWindows(settled, MAR_30)[0], { week: 1, startsOn: "2027-03-24", endsOn: "2027-04-04" });
   assert.deepEqual(defaultScheduleWindows(settled, MAR_30), plannedWindows(settled, PRESEASON), "the same weeks a build before Opening Day makes");
-  assert.deepEqual(runWithClock(MAR_30, () => scheduleWindowsFor(settled, []))[0], { week: 1, startsOn: "2027-03-25", endsOn: "2027-04-04" });
+  assert.deepEqual(runWithClock(MAR_30, () => scheduleWindowsFor(settled, []))[0], { week: 1, startsOn: "2027-03-24", endsOn: "2027-04-04" });
 });

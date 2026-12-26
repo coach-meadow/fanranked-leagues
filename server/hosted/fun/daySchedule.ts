@@ -27,6 +27,8 @@ export interface ScheduleGame {
   status: string;
   homeProbableMlbam: number | null;
   awayProbableMlbam: number | null;
+  /** When the mirror row last changed (a refresh moves it only when a column did), so no earlier than the game went final. Read from the table; a parsed feed row has none. */
+  updatedAt?: Date | string | null;
 }
 
 /** statsapi gameType -> our round code. F=Wild Card, D=Division, L=LCS, W=World Series. */

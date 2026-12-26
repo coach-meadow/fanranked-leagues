@@ -149,3 +149,16 @@ test("a commissioner's offer names the team it is from, and says who made it on 
   const row = factsFromList({ status: "offered", proposerFranchiseId: "x", madeByCommissioner: true, proposedBy: ME, acceptances: [ME], payload: { assets: swap } });
   assert.equal(tradeView(row, ctx()).mine, true);
 });
+
+test("a trade in a Review Window league reads Review Window, never Commissioner Review", () => {
+  const v = tradeView(facts({ status: "accepted", review: { mode: "window", windowEndsAt: "2026-12-14T20:02:00-05:00" } }), ctx("window"));
+  assert.equal(v.state, "review");
+  assert.deepEqual(v.chip, { word: "Review Window", tone: "review" });
+});
+
+test("a commissioner's veto in a league-vote league says the commissioner vetoed it", () => {
+  const vetoNote = { by: "commissioner", kind: "note", text: "Vetoed: Lopsided", at: "2026-12-14T09:00:00-05:00" } as any;
+  const meta = (o: Partial<TradeFacts>) => tradeView(facts({ status: "vetoed", ...o }), ctx("vote")).meta.map((seg) => seg.map((r) => r.t).join("")).join(" · ");
+  assert.match(meta({ thread: [vetoNote] }), /^Vetoed by the commissioner /);
+  assert.match(meta({ thread: [] }), /^Vetoed by a league vote /);
+});

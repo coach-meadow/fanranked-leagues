@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { errMsg } from "@/lib/errMsg";
+import { errMsg, errStatus } from "@/lib/errMsg";
 import { splitPlayerName } from "@shared/hosted/draftTvStage";
 import { bestForMe, myOpenSpots, phoneView, sendLabel, spotsForPlayer, type DraftPhoneRead } from "@shared/hosted/draftPhone";
 import { stageTeams } from "@shared/hosted/draftTvStage";
@@ -27,12 +27,18 @@ const OFF = "border border-[#E2E6E9] bg-white dark:border-border dark:bg-card";
 
 const softStyle = (s: { bg: string; fg: string; line: string } | null) => (s ? { background: s.bg, color: s.fg, boxShadow: `inset 0 0 0 1px ${s.line}` } : undefined);
 
+/** Every 3 s, until the read says this is not your draft or there is no such draft (403, 404): then it stops. */
+export const draftPhonePollMs = (error: unknown): number | false => {
+  const status = errStatus(error);
+  return status === 403 || status === 404 ? false : 3000;
+};
+
 export function useDraftPhone(draftId: string, enabled = true) {
-  return useQuery<DraftPhoneRead>({ queryKey: [`/api/hosted/drafts/${draftId}/phone`], refetchInterval: 3000, enabled });
+  return useQuery<DraftPhoneRead>({ queryKey: [`/api/hosted/drafts/${draftId}/phone`], refetchInterval: (q) => draftPhonePollMs(q.state.error), enabled });
 }
 
 export function DraftPhoneScreen({ draftId, backHref, onFullRoom }: { draftId: string; backHref?: string; onFullRoom?: () => void }) {
-  const { data: read } = useDraftPhone(draftId);
+  const { data: read, error } = useDraftPhone(draftId);
   const qc = useQueryClient();
   const { toast } = useToast();
   const [q, setQ] = useState("");
@@ -46,7 +52,7 @@ export function DraftPhoneScreen({ draftId, backHref, onFullRoom }: { draftId: s
     const needle = q.trim().toLowerCase();
     return (pool?.players ?? []).filter((p) => (!needle || p.name.toLowerCase().includes(needle)) && (!known || spotsForPlayer({ positions: p.positions, prospect: !!p.prospect }, open).length > 0)).slice(0, 5);
   }, [pool, q, known, open]);
-  if (!read || !view) return <div className="p-6 text-center text-sm text-muted-foreground">Loading the draft</div>;
+  if (!read || !view) return <div className="p-6 text-center text-sm text-muted-foreground">{error ? errMsg(error) : "Loading the draft"}</div>;
   const last = sel ? splitPlayerName(sel.name).last : null;
   const reread = () => qc.invalidateQueries({ queryKey: [`/api/hosted/drafts/${draftId}/phone`] });
   const send = async () => {

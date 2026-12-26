@@ -522,7 +522,7 @@ function DynastySettingsForm({ ctx, compact = false, legality, commish, focusSet
       const r = await apiRequest("POST", `/api/hosted/leagues/${ctx.leagueId}/picks/generate`, { seasons, rounds: Number(pickRounds) || roundsDefault });
       const j = await r.json();
       say({ title: "Draft picks ready", description: `${j.created} new of ${j.total}` });
-      qc.invalidateQueries({ queryKey: [`/api/hosted/leagues/${ctx.leagueId}/picks`] });
+      invalidateLeague(qc, ctx.leagueId);
     } catch (e) { say({ title: "Could not generate picks", description: errMsg(e), variant: "destructive" }); }
     finally { setBusy(false); }
   };

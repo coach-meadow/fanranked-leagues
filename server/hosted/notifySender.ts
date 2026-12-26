@@ -27,7 +27,7 @@ import { TEST_LEAGUE_NOTICE_NOTE } from "../../shared/hosted/testDraft";
 import { categoryFooterLink } from "../email/unsubscribe";
 import { categoryUnsubscribeLabel } from "../../shared/emailCategories";
 import { etDate } from "../../shared/hosted/etTime";
-import { priorityDecides, waiverWonWords, waiverLostLead, waiverWonPriceText } from "../../shared/hosted/waivers";
+import { bidUntouchedLine, claimRefusalLine, priorityDecides, waiverWonWords, waiverLostLead, waiverWonPriceText } from "../../shared/hosted/waivers";
 import { tradeNotice } from "../../shared/hosted/tradeNotices";
 import { renderTradeEmail } from "../email/tradeEmail";
 import { outsideRulesIfAny } from "../../shared/hosted/outsideRules";
@@ -146,6 +146,8 @@ const usd = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; retur
 const draftLead = (p: any) => (p?.draftType === "reserve" ? "MiLB draft: " : "");
 /** WAIV-9: a claim refused because adds are closed (the offseason, a best ball league) gets no "make a new one" line. */
 const addsClosed = (reason: unknown) => reason === ADDS_CLOSED_MESSAGE || reason === BEST_BALL_MOVES_CLOSED;
+/** A sentence after the one before it, with its space; nothing when there is none. */
+const spaced = (line: string | null, wrap: (s: string) => string = (x) => x) => (line ? ` ${wrap(line)}` : "");
 const claimVerb = (p: any) => (p?.move === "drop" ? "drop of" : p?.move === "add" ? "add of" : "claim for");
 
 export interface OutboxNotification {
@@ -475,14 +477,14 @@ export function renderNotificationEmail(raw: OutboxNotification, opts: RenderEma
     },
     waiver_invalid: {
       subject: `Your ${n.payload?.move === "drop" ? "drop" : n.payload?.move === "add" ? "add" : "waiver claim"} did not go through`,
-      lead: `Your ${claimVerb(n.payload)} ${n.payload?.playerName ? esc(n.payload.playerName) : "a player"} did not go through${n.payload?.reason ? `: ${esc(n.payload.reason)}` : ""}.${n.payload?.move === "drop" ? "" : " No FAAB was charged."}${addsClosed(n.payload?.reason) ? "" : " You can make a new one from the league's Players page."}`,
+      lead: `Your ${claimVerb(n.payload)} ${n.payload?.playerName ? esc(n.payload.playerName) : "a player"} did not go through.${spaced(claimRefusalLine(n.payload?.reason), esc)}${spaced(bidUntouchedLine(n.payload))}${addsClosed(n.payload?.reason) ? "" : " You can make a new one from the league's Players page."}`,
     },
     waiver_skipped: n.payload?.limit ? {
       subject: n.payload?.move === "add" ? "Add skipped" : "Waiver claim skipped",
-      lead: `Your ${claimVerb(n.payload)} ${n.payload?.playerName ? esc(n.payload.playerName) : "a player"} was skipped. ${esc(n.payload?.reason ?? "")} No FAAB was charged.`,
+      lead: `Your ${claimVerb(n.payload)} ${n.payload?.playerName ? esc(n.payload.playerName) : "a player"} was skipped.${spaced(claimRefusalLine(n.payload?.reason), esc)}${spaced(bidUntouchedLine(n.payload))}`,
     } : {
       subject: "Waiver claim skipped",
-      lead: `Your claim for ${n.payload?.playerName ? esc(n.payload.playerName) : "a player"} was skipped because its claim group already got the adds you allowed${n.payload?.reason ? ` (${esc(n.payload.reason)})` : ""}. No FAAB was charged.`,
+      lead: `Your claim for ${n.payload?.playerName ? esc(n.payload.playerName) : "a player"} was skipped because its claim group already got the adds you allowed${n.payload?.reason ? ` (${esc(n.payload.reason)})` : ""}.${spaced(bidUntouchedLine(n.payload))}`,
     },
     faab_adjusted: {
       subject: `FAAB ${Number(n.payload?.amount) > 0 ? "added" : "removed"}: ${n.payload?.leagueName ?? "your league"}`,

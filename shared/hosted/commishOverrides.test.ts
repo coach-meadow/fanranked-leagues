@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  adjustedResult, adjustmentFields, adjustmentNote, adjustmentsRefused, applyRotoAdjustments, applyPositionOverrides, awardsWithPodium, commishOverridesKey, OVERRIDE_POSITIONS, playerOverrideChange, playerOverrideFor, playerOverrideNote, playerOverrideProblem, playoffsWithPodium, poolMovesOf, positionOverrideOf, withOverridePositions, podiumNote, podiumOverrideFor, podiumProblem, seasonDecisionNotes, standingsWithPodium, withPodiumDecision, applySeasonPointAdjustments, applyTeamAdjustments, archiveLinesAfter, baseResult, commishOverrides, markAdjustedRows,
+  adjustedResult, adjustmentFields, bracketPlacesWithPodium, rankedWithPodium, adjustmentNote, adjustmentsRefused, applyRotoAdjustments, applyPositionOverrides, awardsWithPodium, commishOverridesKey, OVERRIDE_POSITIONS, playerOverrideChange, playerOverrideFor, playerOverrideNote, playerOverrideProblem, playoffsWithPodium, poolMovesOf, positionOverrideOf, withOverridePositions, podiumNote, podiumOverrideFor, podiumProblem, seasonDecisionNotes, standingsWithPodium, withPodiumDecision, applySeasonPointAdjustments, applyTeamAdjustments, archiveLinesAfter, baseResult, commishOverrides, markAdjustedRows,
   matchupAdjustmentFor, matchupAdjustmentProblem, matchupRecordDelta, overridesRefused, readsWholeSeason, reasonProblem, remapOverrideFranchises, resultAdjustmentNote, seasonAdjustmentNotes, teamAdjustmentDelta, teamAdjustmentProblem, teamAdjustmentsFor, withCommishOverrides,
   type MatchupAdjustment, type PlayerOverride, type PodiumOverride, type PodiumTeam, type TeamAdjustment,
   adjustedMoveCount, applyWaiverOverrides, liveWaiverOverrides, moveCountAdjustment, moveCountChange, moveCounterOptions, moveCountProblem, moveCountsRefused, waiverOverrideChange, waiverOverrideNote, waiverOverrideProblem, waiverSetIds,
@@ -410,4 +410,13 @@ test("what a Move Counts change refuses, and how it reads", () => {
   assert.equal(moveCountChange({ counter: "adds", window: "week", amount: -1, teamName: "Aces" }), "Aces: 1 add given back this week");
   assert.equal(moveCountChange({ counter: "claims", window: "season", amount: 2, teamName: "Bees" }, "today"), "Bees: 2 waiver claims counted this season");
   assert.equal(moveCountChange({ counter: "faAdds", window: "week", amount: 1, teamName: "Aces" }, "today"), "Aces: 1 free agent add counted today");
+});
+
+test("a decided podium orders the season's finish: the top three first, the rest in played order (LC-04)", () => {
+  const t = (id: string | null, name: string): PodiumTeam => ({ teamKey: name, franchiseId: id, name });
+  const o = { season: 2027, first: t("d", "D"), second: t("a", "A"), third: null, reason: "Ruling", by: "c", at: "x" } as PodiumOverride;
+  assert.deepEqual(rankedWithPodium(["a", "b", "c", "d"], o), ["d", "a", "b", "c"]);
+  assert.deepEqual(rankedWithPodium(["a", "b"], null), ["a", "b"]);
+  assert.deepEqual(rankedWithPodium(["a", "b", "c", "d"], { ...o, first: t(null, "Imported") }), ["a", "b", "c", "d"], "a place with no team id leaves the played order");
+  assert.deepEqual(bracketPlacesWithPodium({ playoffFinish: { a: 1, b: 2, c: 3 }, nonPlayoffPlaces: { d: 1, e: 2 } }, o), { playoffFinish: { d: 1, a: 2, b: 3, c: 4 }, nonPlayoffPlaces: { e: 1 } });
 });

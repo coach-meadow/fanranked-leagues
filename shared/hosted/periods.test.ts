@@ -4,7 +4,7 @@ import { seasonPeriods, seasonWeeks, periodWindows, periodWindowOf, regularSeaso
 import { defaultCalendar } from "./calendar";
 import { resolveRules, validateRules, weekWindowOf, moveAllowance, lockAtMs, lockFor, locksPerWindow } from "./rules";
 
-// The 2027 default calendar: opening day Fri Mar 26, playoffs Wed Sep 1, so the regular season runs Mar 26 to Aug 31.
+// The 2027 default calendar: Opening Day Wed Mar 24 (MLB_SEASON_DATES), playoffs Wed Sep 1, so the regular season runs Mar 24 to Aug 31.
 const CAL = defaultCalendar(2027);
 const contiguous = (w: { startsOn: string; endsOn: string }[]) => w.every((x, i) => i === 0 || Date.parse(x.startsOn) - Date.parse(w[i - 1].endsOn) === 86_400_000);
 
@@ -45,10 +45,10 @@ test("the commissioner's scoring list says where each week stands", () => {
 
 test("periods: daily is every day of the regular season", () => {
   const w = seasonPeriods(CAL, { kind: "daily" });
-  // Opening Day 2027 is Mar 25 (MLB_SEASON_DATES).
-  assert.equal(w.length, 160);
-  assert.deepEqual(w[0], { week: 1, startsOn: "2027-03-25", endsOn: "2027-03-25" });
-  assert.deepEqual(w[159], { week: 160, startsOn: "2027-08-31", endsOn: "2027-08-31" });
+  // Opening Day 2027 is Mar 24 (MLB_SEASON_DATES).
+  assert.equal(w.length, 161);
+  assert.deepEqual(w[0], { week: 1, startsOn: "2027-03-24", endsOn: "2027-03-24" });
+  assert.deepEqual(w[160], { week: 161, startsOn: "2027-08-31", endsOn: "2027-08-31" });
   assert.ok(contiguous(w));
 });
 
@@ -74,7 +74,7 @@ test("periods: bi-weekly pairs the weeks and folds an odd last week into the las
 
 test("periods: monthly follows the calendar and folds a short opening stub into April", () => {
   const w = seasonPeriods(CAL, { kind: "monthly" });
-  assert.deepEqual(w.map((x) => [x.startsOn, x.endsOn]), [["2027-03-25", "2027-04-30"], ["2027-05-01", "2027-05-31"], ["2027-06-01", "2027-06-30"], ["2027-07-01", "2027-07-31"], ["2027-08-01", "2027-08-31"]]);
+  assert.deepEqual(w.map((x) => [x.startsOn, x.endsOn]), [["2027-03-24", "2027-04-30"], ["2027-05-01", "2027-05-31"], ["2027-06-01", "2027-06-30"], ["2027-07-01", "2027-07-31"], ["2027-08-01", "2027-08-31"]]);
   // A stub under two weeks at the end joins the month before.
   const tail = periodWindows({ kind: "monthly" }, "2027-06-01", "2027-08-05");
   assert.deepEqual(tail.map((x) => [x.startsOn, x.endsOn]), [["2027-06-01", "2027-06-30"], ["2027-07-01", "2027-08-05"]]);
@@ -155,7 +155,9 @@ test("lineup periods: cadence period is valid, per-day locks override the league
   // And the other way: a fixed league lock with first pitch on one day.
   const fixed = resolveRules({ lineups: { cadence: "daily", lock: "19:00", lockByDay: { "3": "first_pitch" } } });
   assert.equal(lockAtMs(fixed, "2027-06-16", Date.parse("2027-06-16T17:05:00Z")), Date.parse("2027-06-16T17:05:00Z"));
-  assert.equal(lockAtMs(fixed, "2027-06-17", Date.parse("2027-06-17T17:05:00Z")), Date.parse("2027-06-17T23:00:00Z"));
+  assert.equal(lockAtMs(fixed, "2027-06-17", Date.parse("2027-06-17T23:10:00Z")), Date.parse("2027-06-17T23:00:00Z"));
+  // RS-07: a day game before the fixed hour locks at its first pitch.
+  assert.equal(lockAtMs(fixed, "2027-06-17", Date.parse("2027-06-17T17:05:00Z")), Date.parse("2027-06-17T17:05:00Z"));
   // Leagues without lockByDay resolve exactly as before.
   assert.equal(resolveRules({ lineups: { cadence: "weekly", lock: "first_pitch" } }).lineups.lockByDay, undefined);
 });

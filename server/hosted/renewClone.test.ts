@@ -99,6 +99,19 @@ test("clone without teams (L-S6): a legacy league with no kind is a dynasty leag
   assert.equal(pickOpenFranchise(fr).ok, true, "the copy is joinable");
 });
 
+test("clone is one transaction (LC-05): a team that fails to copy leaves no half-made league behind", async () => {
+  resetSchemaProbe();
+  const { db, client } = await createTestDb();
+  const d: any = db;
+  const [league] = await d.insert(hostedLeagues).values({ name: "Halfway", kind: "playoff_draft", mode: "postseason", commissionerUserId: "c", teamCount: 2, seasonYear: 2026, inviteCode: `rc-${uniq++}`, state: "offseason", settings: { game: {} } }).returning();
+  await d.insert(hostedFranchises).values([{ leagueId: league.id, name: "Alpha", userId: "c", claimToken: `rc-h1-${uniq}`, draftPosition: 1 }, { leagueId: league.id, name: "Boom", userId: "u2", claimToken: `rc-h2-${uniq}`, draftPosition: 2 }]);
+  await client.exec(`create function refuse_boom() returns trigger language plpgsql as $$ begin if new.name = 'Boom' and new.league_id <> '${league.id}' then raise exception 'boom'; end if; return new; end $$;
+    create trigger refuse_boom before insert on hosted_franchises for each row execute function refuse_boom();`);
+  await assert.rejects(cloneLeague(d, league, "c", { name: "Halfway II", withTeams: true }), /boom/);
+  assert.deepEqual((await d.select({ name: hostedLeagues.name }).from(hostedLeagues)).map((l: any) => l.name), ["Halfway"], "no copy league");
+  assert.equal((await d.select().from(hostedFranchises)).length, 2, "no copied teams");
+});
+
 test("clone keeps the playoff setup and clears last season's bracket (KE5)", async () => {
   resetSchemaProbe();
   const { db } = await createTestDb();

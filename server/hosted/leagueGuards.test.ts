@@ -168,6 +168,20 @@ test("TRADE-2: For Other Teams skips the gates only between other teams; the com
   assert.equal((forced as any).warning, undefined);
 });
 
+test("TRADE-2: a For Other Teams offer sent while trading is closed waits for trades to reopen; the deadline sweep closes only offers that were open when it passed", async () => {
+  const { db } = await createTestDb();
+  const { league, franchises } = await seed(db, { calendar: { tradeDeadline: "2027-07-31" } }, 3);
+  const [fA, fB, fC] = franchises;
+  for (const [f, p] of [[fA, "a1"], [fB, "b1"], [fA, "a2"], [fB, "b2"]] as const) await addPlayer(db, league.id, f.id, p, { season: SEASON });
+  const before = await proposeTrade(db, { leagueId: league.id, proposerFranchiseId: fA.id, nowMs: MIDSEASON, assets: [{ from: fA.id, to: fB.id, kind: "player", playerId: "a1" }, { from: fB.id, to: fA.id, kind: "player", playerId: "b1" }] });
+  const sentClosed = await proposeTrade(db, { leagueId: league.id, proposerFranchiseId: fC.id, byCommissioner: true, nowMs: PAST_DEADLINE, assets: [{ from: fA.id, to: fB.id, kind: "player", playerId: "a2" }, { from: fB.id, to: fA.id, kind: "player", playerId: "b2" }] });
+  assert.equal((sentClosed as any).warning, FOR_OTHERS_CLOSED_WARNING);
+  assert.deepEqual(await closeOffersPastDeadline(db, league.id, PAST_DEADLINE + 3_600_000), { closed: 1 });
+  const status = async (id: string) => (await db.select().from(hostedTrades).where(eq(hostedTrades.id, id)))[0].status;
+  assert.equal(await status(before.id), "expired", "open when the deadline passed: closed");
+  assert.equal(await status(sentClosed.id), "offered", "sent while closed, as the warning said: still waiting for trades to reopen");
+});
+
 test("TRADE-6: a commissioner who runs a team in the deal cannot approve or veto it", async () => {
   const { db } = await createTestDb();
   const { league, franchises } = await seed(db, { trades: { review: "commissioner" } }, 3);
@@ -323,6 +337,18 @@ test("ME3: a locked team's add, drop and trade block are refused inside the engi
   await dynastyRosterMove(db, fresh, { id: fA.id, name: fA.name }, "commish", { add: null, drop: "a1" }, { byCommissioner: true }).catch((e: DraftEngineError) => assert.notEqual(e.code, "team_locked"));
   const block = await changeTradeBlock(db, fresh, { id: fB.id, name: fB.name }, "u2", { wants: "A closer" });
   assert.equal(block.wants, "A closer");
+});
+
+test("a lock refusal names the team when a commissioner acts for someone else's, and says Your team on their own", async () => {
+  const { db } = await createTestDb();
+  const { league, franchises } = await seed(db, {}, 3);
+  const [fA, , mine] = franchises;
+  const at = "2027-07-14T00:00:00.000Z";
+  const move = "/api/hosted/leagues/x/fun/roster/move";
+  const cut = { id: league.id, commissionerUserId: "commish", settings: { guillotine: { enabled: true }, guillotineCuts: [{ franchiseId: fA.id, period: 2, cutAt: at }, { franchiseId: mine.id, period: 3, cutAt: at }] } };
+  assert.match((await teamLockRefusal(db, cut, fA, true, move, { add: "p1" }, "commish"))!.error, /^T1 was cut/);
+  assert.match((await teamLockRefusal(db, cut, mine, true, move, { add: "p1" }, "commish"))!.error, /^Your team was cut/);
+  assert.match((await teamLockRefusal(db, cut, fA, false, move, { add: "p1" }, "u1"))!.error, /^Your team was cut/);
 });
 
 test("ME4: a commissioner passes only a commissioner's lock they set or, as owner, any commissioner's lock; never a guillotine cut, a sweep lock, or the owner's lock on a co-commissioner", async () => {

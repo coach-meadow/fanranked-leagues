@@ -25,6 +25,7 @@ import { dropLeagueInvite } from "../../discord/guild";
 import { mirrorSystemLine, discordInBackground } from "../discord";
 import { feedChannelIdFor } from "../chatChannels";
 import { actsAsCommissioner } from "../viewAs";
+import { isCoCommissioner } from "../../../shared/hosted/commissioners";
 import { ensureLeagueNumbers } from "./leagueNumber";
 import { picksOpenCopy, longDay, draftReminderCopy } from "../notifySender";
 import { runByFanRanked, SITE_HOST_NAME } from "../../../shared/hosted/siteHosted";
@@ -283,7 +284,9 @@ export function draftPollTimes<T extends { options?: unknown; closesAt?: unknown
 }
 
 export async function setDraftPoll(db: HostedDb, league: { id: string; settings: unknown; commissionerUserId: string }, actorUserId: string, options: string[], opts: { closesAt?: string | null; autoApply?: boolean } = {}) {
-  if (!actsAsCommissioner(league, actorUserId)) throw err("bad_franchise", "Commissioner only");
+  // A co-commissioner posts a poll too: they move the draft to its winner and reschedule it (draftSchedule.ts), and the
+  // draft block offers them Post Poll.
+  if (!actsAsCommissioner(league, actorUserId) && !isCoCommissioner(league, actorUserId)) throw err("bad_franchise", "Commissioner only");
   const problem = validateDraftPollSection({ options, closesAt: opts.closesAt ?? null, autoApply: opts.autoApply });
   if (problem) throw err("invalid_settings", problem);
   const now = clockNow();

@@ -172,7 +172,7 @@ export interface MlbSeasonDates {
 }
 export const MLB_SEASON_DATES: Record<number, MlbSeasonDates> = {
   2026: { openingDay: "2026-03-25", firstHalfEnds: "2026-07-12", allStarGame: "2026-07-14", secondHalfStarts: "2026-07-16", lastGame: "2026-09-27" },
-  2027: { openingDay: "2027-03-25", firstHalfEnds: "2027-07-11", allStarGame: "2027-07-13", secondHalfStarts: "2027-07-16", lastGame: "2027-09-26" },
+  2027: { openingDay: "2027-03-24", firstHalfEnds: "2027-07-11", allStarGame: "2027-07-13", secondHalfStarts: "2027-07-16", lastGame: "2027-09-26" },
 };
 /** The published regular-season dates for a year, or null when MLB has not published them (or nobody added the row yet). */
 export const mlbSeasonDates = (year: number): MlbSeasonDates | null => MLB_SEASON_DATES[year] ?? null;
@@ -245,9 +245,12 @@ export function defaultCalendar(seasonYear: number, mode: "season" | "postseason
   // The Decision Window that opens this season's offseason follows last season's rollover. The rollover writes the real
   // close date (14 days after the day it ran); this is only the default before then.
   const lastRollover = opts.contracts ? shiftIsoDay(defaultCalendar(y - 1, "season").seasonEnd, CONTRACT_ROLLOVER_DAYS) : `${y - 1}-11-01`;
+  const openingDay = mlb?.openingDay ?? `${y}-03-26`;
   const out = {
     offseasonOpen: `${y - 1}-11-01`, ...usualArbitration(y), keeperDeadline: `${y}-03-01`,
-    draftDate: `${y}-03-15`, cutDown: `${y}-03-25`, openingDay: mlb?.openingDay ?? `${y}-03-26`, tradeDeadline: `${y}-07-31`,
+    // Cut-Down Day is the day before Opening Day, so rosters are at the in-season limit on the first scored day: Mar 25
+    // for the Mar 26 default, Mar 23 for 2027's published Mar 24 opener.
+    draftDate: `${y}-03-15`, cutDown: shiftIsoDay(openingDay, -1), openingDay, tradeDeadline: `${y}-07-31`,
     playoffsStart: `${y}-09-01`, seasonEnd, rollover: opts.contracts ? shiftIsoDay(seasonEnd, CONTRACT_ROLLOVER_DAYS) : `${y}-11-01`,
     decisionClose: shiftIsoDay(lastRollover, DECISION_WINDOW_DAYS), rosterDeadline: `${y}-03-01`, rookieDraft: `${y}-03-08`, faAuction: defaultFaAuctionDate(y, opts),
   };

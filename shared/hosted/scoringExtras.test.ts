@@ -45,6 +45,16 @@ test("median game: medians, points outcomes and category outcomes per mode", () 
   assert.equal(medianModeOf({ scoring: { medianMode: "total" } }), "total");
 });
 
+test("NF-4: a best K/BB beats a median that sits between a finite K/BB and a best one; two best middles tie", () => {
+  const staff = (K_P: number, BB_P: number) => ({ K_P, BB_P, OUTS: 27 });
+  // Four teams, two of them walking nobody: the upper middle value is a best ratio and the lower one 3.00.
+  const four = categoriesVsMedian(new Map([["a", staff(6, 3)], ["b", staff(9, 3)], ["c", staff(5, 0)], ["d", staff(7, 0)]]), ["KBB"], null);
+  assert.deepEqual(["a", "b", "c", "d"].map((f) => four.sides.get(f)!.perCategory[0].outcome), ["l", "l", "w", "w"]);
+  // Six teams, four walking nobody: both middle values are the best, so those teams tie the median (two best ratios tie).
+  const six = categoriesVsMedian(new Map([["a", staff(6, 3)], ["b", staff(9, 3)], ["c", staff(5, 0)], ["d", staff(7, 0)], ["e", staff(4, 0)], ["f", staff(8, 0)]]), ["KBB"], null);
+  assert.deepEqual(["a", "b", "c", "d", "e", "f"].map((f) => six.sides.get(f)!.perCategory[0].outcome), ["l", "l", "t", "t", "t", "t"]);
+});
+
 test("excluded games: clean lists, validation, and what changed", () => {
   assert.deepEqual(resolveExcludeGames({}), { dates: [], gamePks: [] });
   assert.deepEqual(resolveExcludeGames({ scoring: { excludeGames: { dates: ["2027-04-02", "bad", "2027-04-01"], gamePks: [5, "7", -1, 5] } } }), { dates: ["2027-04-01", "2027-04-02"], gamePks: [5, 7] });

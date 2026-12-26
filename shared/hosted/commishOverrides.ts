@@ -387,6 +387,41 @@ export function withPodiumDecision<T extends { season: number | string; awards?:
   return o ? { ...row, awards: awardsWithPodium(row.awards, o) } : row;
 }
 
+/**
+ * The podium's franchise ids, first place first, or null when the decision cannot be placed by team (a place held by a
+ * team with no franchise id, as an imported season's can be).
+ */
+function podiumIds(o: PodiumOverride | null): string[] | null {
+  if (!o) return null;
+  const podium = [o.first, o.second, o.third].filter((t): t is PodiumTeam => !!t);
+  return podium.every((t) => !!t.franchiseId) ? podium.map((t) => String(t.franchiseId)) : null;
+}
+
+/**
+ * A season's final order, best first, with the commissioner's podium on it: the decided top
+ * three take places 1 to 3 in order and every other team keeps its played order behind them. Unchanged with no decision.
+ */
+export function rankedWithPodium(ranked: readonly string[], o: PodiumOverride | null): string[] {
+  const ids = podiumIds(o);
+  if (!ids) return [...ranked];
+  return [...ids.filter((id) => ranked.includes(id)), ...ranked.filter((id) => !ids.includes(id))];
+}
+
+/**
+ * A season's bracket places (each a map of franchise id to place, 1 the best) with the commissioner's podium on them
+ * (LC-04): the decided top three hold playoff places 1 to 3, the other playoff teams follow in their played order, and
+ * a podium team that had missed the playoffs leaves the toilet bowl's places, the rest keeping their order.
+ */
+export function bracketPlacesWithPodium<T extends { playoffFinish: Record<string, number> | null; nonPlayoffPlaces: Record<string, number> | null }>(r: T, o: PodiumOverride | null): T {
+  const ids = podiumIds(o);
+  if (!ids || !r.playoffFinish || Object.keys(r.playoffFinish).length === 0) return r;
+  const order = (rec: Record<string, number>) => Object.entries(rec).sort((a, b) => a[1] - b[1]).map(([id]) => id).filter((id) => !ids.includes(id));
+  const renumber = (list: string[], from: number) => Object.fromEntries(list.map((id, i) => [id, from + i]));
+  const playoffFinish = { ...renumber(ids, 1), ...renumber(order(r.playoffFinish), ids.length + 1) };
+  const nonPlayoffPlaces = r.nonPlayoffPlaces ? renumber(order(r.nonPlayoffPlaces), 1) : null;
+  return { ...r, playoffFinish, nonPlayoffPlaces };
+}
+
 /** An imported season's standings as the league reads them. A decision settles a season whose result never came over. */
 export function standingsWithPodium<T extends Record<string, any> | null | undefined>(standings: T, o: PodiumOverride | null): T {
   if (!standings || !o) return standings;
