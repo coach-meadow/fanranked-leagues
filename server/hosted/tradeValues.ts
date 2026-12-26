@@ -134,7 +134,7 @@ export async function leaguePickValues(db: HostedDb, league: { id: string; teamC
   const teams = Math.max(4, Number(league.teamCount) || 12);
   const [picks, ranked, franchises] = await Promise.all([
     listPicks(db, league.id),
-    opts.ranked ? Promise.resolve(opts.ranked) : rankedFranchiseIds(db, league.id).catch(() => ({ ranked: [] as string[], source: "draft_position" as const })),
+    opts.ranked ? Promise.resolve(opts.ranked) : rankedFranchiseIds(db, league.id, { shared: true }).catch(() => ({ ranked: [] as string[], source: "draft_position" as const })),
     (db as any).select({ id: hostedFranchises.id, name: hostedFranchises.name, abbrev: hostedFranchises.abbrev, draftPosition: hostedFranchises.draftPosition, userId: hostedFranchises.userId }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, league.id)) as Promise<{ id: string; name: string; abbrev: string | null; draftPosition: number | null; userId: string | null; manager?: string | null }[]>,
   ]);
   const lg: any = await leagueSettingsOf(db, league.id);

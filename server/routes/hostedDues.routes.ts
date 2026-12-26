@@ -54,7 +54,7 @@ router.post("/api/hosted/leagues/:id/dues/remind", isAuthenticated, leagueAction
 // ── Prizes ─────────────────────────────────────────────────────
 
 router.get("/api/hosted/leagues/:id/prizes", isAuthenticated, leagueAction("member", (m, req) =>
-  prizeBoard(db as any, m.league, req.query.season ? Number(req.query.season) : undefined),
+  prizeBoard(db as any, m.league, req.query.season ? Number(req.query.season) : undefined, { shared: true }),
 ));
 
 router.put("/api/hosted/leagues/:id/prizes", isAuthenticated, leagueAction("commissioner", (m, req) =>

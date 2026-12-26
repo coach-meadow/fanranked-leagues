@@ -12,7 +12,8 @@ import { clockNow, onRequestClock } from "../lib/clock";
 import { hostedLeagues } from "../../shared/models/hostedLeagues";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
 import type { HostedDb } from "./core/db";
-import { previewWeek, currentWeek, seasonStandings, matchupScope } from "./seasonEngine";
+import { previewWeek, currentWeek, matchupScope } from "./seasonEngine";
+import { cachedSeasonStandings } from "./seasonReadCache";
 import { columnExists } from "./schemaProbe";
 import { etDate } from "./scoring/statSync";
 import { daysBetween } from "./dayLineups";
@@ -201,7 +202,7 @@ async function rotoTotals(db: HostedDb, league: any, teams: number, key: string)
   const out: LeagueTotals[] = [];
   for (const c of chosen) {
     let s: any;
-    try { s = await seasonStandings(db, c.id, `${league.seasonYear}-01-01`, `${league.seasonYear}-12-31`); } catch { continue; }
+    try { s = await cachedSeasonStandings(db, { id: c.id, seasonYear: Number(league.seasonYear), visibility: c.id === league.id ? league.visibility : null }); } catch { continue; }
     const values = new Map<string, number[]>();
     for (const [cat, lines] of Object.entries((s?.standings?.categories ?? {}) as Record<string, { value: number | null }[]>)) {
       values.set(cat, lines.map((l) => l.value).filter((v): v is number => typeof v === "number" && Number.isFinite(v)));
@@ -221,7 +222,7 @@ async function rotoView(db: HostedDb, league: any, franchiseId: string): Promise
   const leagues = await rotoTotals(db, league, teams, key);
   const mine = leagues.find((l) => l.leagueId === league.id);
   let own: any = null;
-  try { own = await seasonStandings(db, league.id, `${league.seasonYear}-01-01`, `${league.seasonYear}-12-31`); } catch { /* no standings yet */ }
+  try { own = await cachedSeasonStandings(db, league); } catch { /* no standings yet */ }
   const scored = Object.values((own?.standings?.categories ?? {}) as Record<string, { value: number | null }[]>).flat().some((l) => l.value != null && Number(l.value) !== 0);
   if (!mine || !scored) return { ...none("Lines fill in once the season has stats.", "roto"), shares };
   const tierNames = [...tierBases(teams, "roto"), "this league"];

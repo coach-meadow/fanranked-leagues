@@ -24,7 +24,7 @@ export async function trophyCase(db: HostedDb, league: any, franchiseId: string)
   const f = teams.find((t) => String(t.id) === String(franchiseId)) ?? (await (db as any).select({ id: hostedFranchises.id, name: hostedFranchises.name }).from(hostedFranchises).where(eq(hostedFranchises.id, franchiseId)))[0];
   const name: string = f?.name ?? "Team";
   const season = Number(league.seasonYear);
-  const aw: any = await seasonAwards(db, league).catch(() => null);
+  const aw: any = await seasonAwards(db, league, { shared: true }).catch(() => null);
   const awards: any = aw?.awards ?? {};
   // seasonAwards owns the rules: every award is null until a game is final, and `in_progress` means the
   // champion and runner-up are only the standings leaders until the playoffs decide them.

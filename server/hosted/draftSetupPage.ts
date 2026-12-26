@@ -89,7 +89,7 @@ export async function draftSetupFacts(db: HostedDb, league: any, userId: string)
     orders.record = [...teams].sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0)).map((t) => t.id);
     orders.finish = [...teams].sort((a, b) => (b.finish ?? 0) - (a.finish ?? 0)).map((t) => t.id);
   } else {
-    const ranked = await rankedFranchiseIds(db, league.id, { league }).catch(() => null);
+    const ranked = await rankedFranchiseIds(db, league.id, { league, shared: true }).catch(() => null);
     if (ranked && ranked.source !== "draft_position") orders.finish = [...ranked.ranked].reverse();
   }
   const cal = resolveCalendar(settings.calendar, season);

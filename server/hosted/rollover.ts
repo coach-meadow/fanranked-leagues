@@ -184,8 +184,9 @@ export async function finalStandingsRows(db: HostedDb, league: SeasonLeague): Pr
 
 /** This season's standings and awards as the archive stores them. The awards and their `state` (unplayed, in progress,
  *  final) come from seasonAwardsFrom in shared/hosted/seasonAwards.ts, the one home for the played and projected rules.
- *  `final`: the season as archived, its final standings (SC9) and its awards read as final. */
-export async function standingsSnapshot(db: HostedDb, league: SeasonLeague, opts: { final?: boolean } = {}) {
+ *  `final`: the season as archived, its final standings (SC9) and its awards read as final. `shared`: a screen's read
+ *  (draftOrder.ts standingsBasis). */
+export async function standingsSnapshot(db: HostedDb, league: SeasonLeague, opts: { final?: boolean; shared?: boolean } = {}) {
   const franchises: { id: string; name: string }[] = await teamNamesOf(db, league.id);
   const name = new Map<string, string>(franchises.map((f) => [String(f.id), String(f.name)] as [string, string]));
   // One standings computation serves the ranking and the lines.

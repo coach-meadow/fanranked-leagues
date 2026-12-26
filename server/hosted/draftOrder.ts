@@ -23,6 +23,7 @@ import { keeperRoundsProblemFor, lockDraftRow, nextEventSeq } from "./draftEngin
 import { DraftEngineError, err } from "./core/errors";
 import type { HostedDb } from "./core/db";
 import { h2hStandings, nothingScoredYet, seasonStandings, seasonStandingsRows, type SeasonStandingsResult } from "./seasonEngine";
+import { cachedSeasonStandings } from "./seasonReadCache";
 import { lotteryChatLines, lotteryOrder, reverseStandingsOrder, orderProblem, validateLottery, type LotteryConfig, type LotteryResult } from "@shared/hosted/lottery";
 import { ensureStartupPicks, refreshSlotNumbers, tradedRoundCutMessage, tradedRoundLeftOut, writeSlotNumbers } from "./picks";
 import { resolveSlotConditions } from "./pickConditions";
@@ -109,9 +110,14 @@ export async function projectedDraftRanking(db: HostedDb, league: { id: string; 
 /** This season's standings as the ranking reads them: an h2h league's records, or the season standings. */
 export type StandingsBasis = { format: "h2h"; rows: StandingRow[] } | { format: "season"; standings: SeasonStandingsResult };
 
-/** This season's standings as the ranking reads them. Throws as the engines do. `opts.final`: read them as the final standings (SeasonReadOptions). */
-export async function standingsBasis(db: HostedDb, league: { id: string; seasonYear: number | string; settings?: any }, opts: { final?: boolean } = {}): Promise<StandingsBasis> {
+/**
+ * This season's standings as the ranking reads them. Throws as the engines do. `opts.final`: read them as the final
+ * standings (SeasonReadOptions). `opts.shared`: a screen's read, answered from the copy the Standings page keeps
+ * (cachedSeasonStandings). Never `shared` inside a transaction or where the order is written down (a draft, a rollover).
+ */
+export async function standingsBasis(db: HostedDb, league: { id: string; seasonYear: number | string; settings?: any; visibility?: string | null }, opts: { final?: boolean; shared?: boolean } = {}): Promise<StandingsBasis> {
   if (isH2h((league.settings as any)?.scoring?.format ?? "roto_5x5")) return { format: "h2h", rows: await h2hStandings(db, league.id) };
+  if (opts.shared && !opts.final) return { format: "season", standings: await cachedSeasonStandings(db, { ...league, seasonYear: Number(league.seasonYear) }) };
   return { format: "season", standings: await seasonStandings(db, league.id, `${league.seasonYear}-01-01`, `${league.seasonYear}-12-31`, opts.final ? { final: true } : {}) };
 }
 
@@ -152,13 +158,14 @@ function standingsOrder(basis: StandingsBasis | null): string[] | null {
 /**
  * The league's teams best first from this season's standings; last season's final standings before anything scores;
  * draft-position order when there is neither. `league` saves the league read; `basis` hands in standings the caller
- * already computed (null: unavailable, so unscored), so one request computes them once.
+ * already computed (null: unavailable, so unscored), so one request computes them once. `shared`: a screen's read
+ * (standingsBasis).
  *
  * While nothing can have scored (nothingScoredYet) the standings are not computed at all: a roto league's
  * took seconds to add up to nothing, twice on every keeper Front Office load, which is where an offseason league spends
  * its time. The answer is the one the empty standings gave: last season's order, else draft position.
  */
-export async function rankedFranchiseIds(db: HostedDb, leagueId: string, opts: { league?: any; basis?: StandingsBasis | null } = {}): Promise<{ ranked: string[]; source: RankSource }> {
+export async function rankedFranchiseIds(db: HostedDb, leagueId: string, opts: { league?: any; basis?: StandingsBasis | null; shared?: boolean } = {}): Promise<{ ranked: string[]; source: RankSource }> {
   const league = opts.league ?? (await leagueById(db, leagueId));
   if (!league) throw err("not_found", "league not found");
   const franchises = await db.select({ id: hostedFranchises.id }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, leagueId)).orderBy(hostedFranchises.draftPosition);
@@ -172,7 +179,7 @@ export async function rankedFranchiseIds(db: HostedDb, leagueId: string, opts: {
   if (guillotine) return { ranked: guillotine, source: "standings" };
   const basis = opts.basis !== undefined ? opts.basis
     : (await nothingScoredYet(db, league).catch(() => false)) ? null
-    : await standingsBasis(db, league).catch(() => null);
+    : await standingsBasis(db, league, { shared: opts.shared }).catch(() => null);
   const drafts = await roomStartupDrafts(db, league);
   let ranked: string[] | null = null;
   try { ranked = rankFromStandings(league.settings, fallback, basis, drafts); } catch { ranked = null; }

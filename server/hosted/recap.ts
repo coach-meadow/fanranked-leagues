@@ -410,10 +410,10 @@ async function pastRecordBook(db: HostedDb, league: any, season: number): Promis
  *  (standingsSnapshot): every award is null until a game is final. `season` names a past season (League History PR 7c):
  *  its archived awards (archivedSeasonAwards), its archived standings and its stored weeks' tops, under the names its
  *  teams played under; the league's own season, or none, reads this season; one not played yet throws not_found. */
-export async function seasonAwards(db: HostedDb, league: any, opts: { season?: number | null; /** The season as played, with no commissioner's decision on it: the Grand Prize League Prize. */ asPlayed?: boolean } = {}): Promise<SeasonAwardsResponse> {
+export async function seasonAwards(db: HostedDb, league: any, opts: { season?: number | null; /** The season as played, with no commissioner's decision on it: the Grand Prize League Prize. */ asPlayed?: boolean; /** A screen's read of this season's standings (standingsBasis). */ shared?: boolean } = {}): Promise<SeasonAwardsResponse> {
   const past = pastSeasonOf(league, opts.season);
   if (past != null) return pastSeasonAwards(db, league, past, !!opts.asPlayed);
-  const snap = await standingsSnapshot(db, league);
+  const snap = await standingsSnapshot(db, league, { shared: opts.shared });
   const names = snap.name;
   const finals = await db.select(await matchupColumns(db)).from(hostedMatchups).where(and(await matchupScope(db, league), eq(hostedMatchups.status, "final"))).orderBy(asc(hostedMatchups.week));
   const weekly = weeklyTops(finals, (id) => names.get(id) ?? "Team", bookScoring(league).lower);
@@ -453,7 +453,7 @@ function weeklyTops(finals: readonly (LeaderGame & { week: number })[], nameOf: 
 export function cachedSeasonAwards(db: HostedDb, league: any, season: number | null = null): Promise<SeasonAwardsResponse> {
   if (season != null && seasonScope(season, league.seasonYear) !== "current")
     return cachedLeagueRead("awards", league.id, [`season:${season}`], { ttlMs: 60 * 60_000, sample: isSample(league) }, () => seasonAwards(db, league, { season }));
-  return cachedLeagueRead("awards", league.id, [league.seasonYear, etDate(clockNow())], { ttlMs: 10 * 60_000, ledger: true, sample: isSample(league) }, () => seasonAwards(db, league));
+  return cachedLeagueRead("awards", league.id, [league.seasonYear, etDate(clockNow())], { ttlMs: 10 * 60_000, ledger: true, sample: isSample(league) }, () => seasonAwards(db, league, { shared: true }));
 }
 
 /** The dues pot split by the final order. Places pay the final finish in a league made from Oct 2026 on, else the
@@ -462,7 +462,7 @@ export function cachedSeasonAwards(db: HostedDb, league: any, season: number | n
 export async function duesPayouts(db: HostedDb, league: any, season?: number) {
   const s = season ?? Number(league.seasonYear);
   const summary = await duesSummary(db, league.id, s);
-  const { ranked, source } = await rankedFranchiseIds(db, league.id);
+  const { ranked, source } = await rankedFranchiseIds(db, league.id, { league, shared: true });
   const names = await teamNameMap(db, league.id);
   const rules = resolvePayouts(league.settings);
   const pot = Math.round(summary.collected * 100) / 100;

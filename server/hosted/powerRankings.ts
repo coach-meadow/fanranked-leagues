@@ -13,7 +13,8 @@ import type { HostedDb } from "./core/db";
 import { cachedLeagueRead, leagueVersion } from "./leagueReadCache";
 import { tableExists } from "./schemaProbe";
 import { defaultRanks, leaguePickValues, type RankLookup } from "./tradeValues";
-import { h2hStandings, seasonStandings, seasonStandingsRows } from "./seasonEngine";
+import { h2hStandings, seasonStandingsRows } from "./seasonEngine";
+import { cachedSeasonStandings } from "./seasonReadCache";
 import { frvOf } from "@shared/hosted/tradeValue";
 import { powerRankings, type PowerTeamInput, type PowerTeam } from "@shared/hosted/powerRankings";
 import { matchupColumns } from "./seasonEngine";
@@ -60,7 +61,7 @@ export async function leaguePower(db: HostedDb, league: any, opts: { ranks?: Ran
       const rows = await h2hStandings(db, league.id);
       if (rows.some((r) => r.w + r.l + r.t > 0)) { scored = true; rows.forEach((r, i) => { place.set(r.franchiseId, i + 1); pct.set(r.franchiseId, r.pct); }); }
     } else {
-      const s: any = await seasonStandings(db, league.id, `${league.seasonYear}-01-01`, `${league.seasonYear}-12-31`);
+      const s: any = await cachedSeasonStandings(db, league);
       const rows: any[] = seasonStandingsRows(s);
       const lines: any[] = Array.isArray(s.standings) ? rows : Object.values(s.standings?.categories ?? {}).flat();
       const any = Array.isArray(s.standings) ? rows.some((r) => Number(r.points) !== 0) : lines.some((l) => l.value != null && Number(l.value) !== 0);

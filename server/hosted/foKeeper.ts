@@ -90,7 +90,7 @@ async function loadKeeperInput(db: HostedDb, league: any, viewer: KeeperFoViewer
   const capConfig = read.kind === "salary" ? hostedCapConfig(settings, league.seasonYear) : null;
 
   // The teams' order is read once: the page's own use and the picks view's prices share it.
-  const rankedRead = rankedFranchiseIds(db, league.id, { league }).catch(() => ({ ranked: franchises.map((f) => f.id), source: "draft_position" as const }));
+  const rankedRead = rankedFranchiseIds(db, league.id, { league, shared: true }).catch(() => ({ ranked: franchises.map((f) => f.id), source: "draft_position" as const }));
   const [facts, prospects, managers, allPicks, ranked, pool, metrics, picks, marks] = await Promise.all([
     playerFacts(db, ids),
     rules.prospectSpots > 0 ? prospectFlags(db, league, rows.map((r) => ({ playerId: r.playerId, slot: r.slot ?? null }))) : Promise.resolve(new Map<string, boolean>()),

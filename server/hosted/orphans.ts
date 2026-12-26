@@ -203,7 +203,7 @@ export async function publicLeague(db: HostedDb, idOrNumber: string, ranks?: Ran
   const franchises = await db.select({ id: hostedFranchises.id, name: hostedFranchises.name, userId: hostedFranchises.userId }).from(hostedFranchises).where(eq(hostedFranchises.leagueId, leagueId)).orderBy(hostedFranchises.draftPosition);
   const names = new Map<string, string>(franchises.map((f) => [String(f.id), String(f.name)] as [string, string]));
   let standings: { rank: number; team: string }[] = [];
-  try { const { ranked, source } = await rankedFranchiseIds(db, leagueId); if (source === "standings") standings = ranked.map((id, i) => ({ rank: i + 1, team: names.get(id) ?? "team" })); } catch { standings = []; }
+  try { const { ranked, source } = await rankedFranchiseIds(db, leagueId, { league, shared: true }); if (source === "standings") standings = ranked.map((id, i) => ({ rank: i + 1, team: names.get(id) ?? "team" })); } catch { standings = []; }
   const owned = franchises.filter((f) => f.userId).length;
   const cap = league.teamCount ?? franchises.length;
   const openIds = new Set(joinableTeams(league.settings, franchises).map((f) => f.id));

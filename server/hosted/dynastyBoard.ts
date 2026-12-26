@@ -166,7 +166,7 @@ export async function dynastyBoard(db: HostedDb, league: any, viewerFranchiseId:
       players: list,
     };
   });
-  const ranked = await rankedFranchiseIds(db, league.id).catch(() => ({ ranked: franchises.map((f: any) => f.id), source: "draft_position" as const }));
+  const ranked = await rankedFranchiseIds(db, league.id, { shared: true }).catch(() => ({ ranked: franchises.map((f: any) => f.id), source: "draft_position" as const }));
   const projected = await projectedDraftRanking(db, league, ranked);
   const fids = franchises.map((f: any) => f.id);
   const seasons = [0, 1, 2].map((k) => Number(league.seasonYear) + k);

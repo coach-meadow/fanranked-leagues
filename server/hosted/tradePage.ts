@@ -31,7 +31,7 @@ import { seesLineup, type LineupViewer } from "@shared/hosted/lineupVisibility";
 import { lineupsHiddenIn } from "./lineupVisibility";
 import { customSlotsFor } from "./fun/dynastyShell";
 import { frvOf } from "@shared/hosted/tradeValue";
-import { seasonStandings } from "./seasonEngine";
+import { cachedSeasonStandings } from "./seasonReadCache";
 import { playerTotals } from "./scoring/ledger";
 import { derivedStat, isLowerBetter, isPointsFormat, scoringContext } from "@shared/hosted/scoringFormats";
 import { valuesSinceAcquisition } from "./fun/valueSnapshots";
@@ -152,7 +152,7 @@ async function computeBlocks(db: HostedDb, league: any, assets: TradeAsset[], na
     const format = league.settings?.scoring?.format ?? "roto_5x5";
     if (isPointsFormat(format)) categories = { kind: "points", teams: [], note: "Category impact applies to roto and category leagues." };
     else {
-      const s: any = await seasonStandings(db, league.id, `${season}-01-01`, `${season}-12-31`);
+      const s: any = await cachedSeasonStandings(db, league);
       const lines: Record<string, { franchiseId: string; value: number | null; points: number }[]> = s?.standings?.categories ?? {};
       const cats = Object.keys(lines);
       const scored = Object.values(lines).flat().some((l) => l.value != null && Number(l.value) !== 0);

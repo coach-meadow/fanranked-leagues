@@ -16,6 +16,7 @@ import { err } from "./core/errors";
 import { duesSummary, paidAmountOf } from "./duesImport";
 import { rankedFranchiseIds, standingsBasis } from "./draftOrder";
 import { seasonStandings } from "./seasonEngine";
+import { cachedSeasonStandings } from "./seasonReadCache";
 import { seasonAwards } from "./recap";
 import { resolvePrizes, resolvePrizeWinners, prizeTotals, validatePrizes, PRIZE_KIND_LABELS, type Prize, type PrizeContext, type StatLine, type WeekTop } from "@shared/hosted/prizes";
 import { isPointsFormat, scoringContext } from "@shared/hosted/scoringFormats";
@@ -30,14 +31,15 @@ import { lockLeagueSettings, teamNamesOf } from "./rows";
  * How a prize read takes the season (SC9). `final`: the season being archived, read as its final standings, so a roto
  * league's season-long minimums count before the last scored day has passed (a rollover the commissioner forces early
  * archives the board), and as over (ARCHIVED_LEAGUE_STATE), so a prize with a winner reads "won", not "leads".
+ * `shared`: a screen's read, from the standings copy the Standings page keeps (draftOrder.ts standingsBasis).
  */
-export interface PrizeReadOptions { final?: boolean }
+export interface PrizeReadOptions { final?: boolean; shared?: boolean }
 
 /** Season category totals per team, only when a prize needs them. Points leagues report PTS. */
 async function seasonStatLines(db: HostedDb, league: any, opts: PrizeReadOptions = {}): Promise<Record<string, StatLine[]>> {
   const y = Number(league.seasonYear);
   try {
-    const s: any = await seasonStandings(db, league.id, `${y}-01-01`, `${y}-12-31`, opts.final ? { final: true } : {});
+    const s: any = opts.shared && !opts.final ? await cachedSeasonStandings(db, league) : await seasonStandings(db, league.id, `${y}-01-01`, `${y}-12-31`, opts.final ? { final: true } : {});
     if (s.kind === "points") return { PTS: (s.standings ?? []).map((r: any) => ({ franchiseId: String(r.franchiseId), value: Number(r.points) })) };
     const out: Record<string, StatLine[]> = {};
     for (const [cat, lines] of Object.entries<any[]>(s.standings?.categories ?? {})) out[cat] = lines.map((l) => ({ franchiseId: String(l.franchiseId), value: l.value == null ? null : Number(l.value) }));
@@ -49,7 +51,7 @@ async function seasonStatLines(db: HostedDb, league: any, opts: PrizeReadOptions
 export async function prizeContext(db: HostedDb, league: any, prizes: Prize[], pot: number, opts: PrizeReadOptions = {}): Promise<PrizeContext> {
   const s: any = league.settings ?? {};
   // SC9: a final read ranks the standings prizes on the final standings too (standingsBasis with final).
-  const basis = opts.final ? { basis: await standingsBasis(db, league, { final: true }).catch(() => null) } : {};
+  const basis = opts.final ? { basis: await standingsBasis(db, league, { final: true }).catch(() => null) } : { shared: opts.shared };
   const { ranked, source } = await rankedFranchiseIds(db, league.id, basis).catch(() => ({ ranked: [] as string[], source: null }));
   // The commissioner's decision names the champion a prize pays (shared/hosted/commishOverrides.ts).
   const champion: string | null = playoffsWithPodium(s, Number(league.seasonYear))?.playoffs?.champion ?? null;
@@ -59,7 +61,7 @@ export async function prizeContext(db: HostedDb, league: any, prizes: Prize[], p
   const final = state === "final";
   let weeks: WeekTop[] = [];
   if (prizes.some((p) => p.kind === "weekly_high")) {
-    const a = await seasonAwards(db, league).catch(() => null);
+    const a = await seasonAwards(db, league, { shared: opts.shared && !opts.final }).catch(() => null);
     weeks = (a?.weekly ?? []).map((w: any) => ({ week: Number(w.week), franchiseId: String(w.franchiseId), score: Number(w.score) }));
   }
   const stats = prizes.some((p) => p.kind === "season_stat") ? await seasonStatLines(db, league, opts) : {};
