@@ -41,7 +41,7 @@ import { hostedScoringEvents } from "../../../shared/models/hostedScoring";
 import { hostedIngestLog } from "../../../shared/models/hostedIngest";
 import { hostedLeagues } from "../../../shared/models/hostedLeagues";
 import type { HostedDb } from "../core/db";
-import { appendStatEvents, correctStatEvent, type StatEvent } from "./ledger";
+import { appendStatEvents, correctStatEvents, type StatEvent } from "./ledger";
 import { foldedDay, ledgerRows } from "./foldedLedger";
 import { asDayFetch, createStatsapiAdapter, mlbamResolver, type DayFetch, type MlbamResolver, type StatFeedAdapter, type StatsapiOptions } from "./ingest";
 import { STATCAST_STATS } from "./statcastAdapter";
@@ -346,19 +346,12 @@ export async function syncDay(
   if (inserted > 0) for (const e of plan.fresh) note(e.gameDate, e.playerId);
 
   // 2) Known keys whose live value drifted -> reverse-and-reapply.
-  let corrected = 0;
-  for (const { key, value } of plan.corrections) {
-    const r = await correctStatEvent(db, key, value);
-    if (r.applied) { corrected++; note(dateOfKey(key), playerOfKey(key)); }
-  }
-
   // 3) Stats that vanished from the boxscore (e.g. an overturned SB) -> zero,
   //    but only when the same game+player still appears in this fetch, or the game was voided (ING-4).
-  let zeroed = 0;
-  for (const key of plan.zeroes) {
-    const r = await correctStatEvent(db, key, 0);
-    if (r.applied) { zeroed++; note(dateOfKey(key), playerOfKey(key)); }
-  }
+  const applied = await correctStatEvents(db, [...plan.corrections, ...plan.zeroes.map((key) => ({ key, value: 0 }))]);
+  for (const key of Array.from(applied)) note(dateOfKey(key), playerOfKey(key));
+  const corrected = plan.corrections.filter((c) => applied.has(c.key)).length;
+  const zeroed = plan.zeroes.filter((key) => applied.has(key)).length;
   noteLedgerChange({ date, playerIds: Array.from(changed.get(date) ?? []) });
   const otherDates = Array.from(changed.keys()).filter((d) => d !== date).sort();
   for (const d of otherDates) noteLedgerChange({ date: d, playerIds: Array.from(changed.get(d)!) });

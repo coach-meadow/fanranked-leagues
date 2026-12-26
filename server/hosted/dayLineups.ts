@@ -90,16 +90,10 @@ export async function startersByDay(db: HostedDb, league: DayLeague, franchiseId
       snaps.set(r.franchiseId, byDate);
     }
   }
-  const current = new Map<string, Set<string>>();
   const rowsNow = new Map<string, SeatRow[]>();
-  for (const fid of franchiseIds) {
-    const rows = await currentRows(db, league.id, fid);
-    rowsNow.set(fid, rows);
-    const seated = await seatRows(db, league, rows).catch(() => ({ starters: [] as string[] }));
-    current.set(fid, new Set(seated.starters));
-  }
+  for (const fid of franchiseIds) rowsNow.set(fid, await currentRows(db, league.id, fid));
   // Closed days without a snapshot: the roster held that day (one ledger read for the window).
-  const heldDays = new Map<string, Map<string, Set<string>>>();
+  const heldSets = new Map<string, Map<string, SeatRow[]>>();
   const lastClosed = toDate < today ? toDate : shiftIsoDay(today, -1);
   const closed = fromDate <= lastClosed ? daysBetween(fromDate, lastClosed) : [];
   const missing = (fid: string) => closed.filter((d) => !snaps.get(fid)?.has(d));
@@ -108,22 +102,26 @@ export async function startersByDay(db: HostedDb, league: DayLeague, franchiseId
     for (const fid of franchiseIds) {
       const stints = intervals?.get(fid);
       if (!stints) continue;
-      const byDate = new Map<string, Set<string>>();
-      const bySet = new Map<string, Set<string>>();
+      const byDate = new Map<string, SeatRow[]>();
+      const bySet = new Map<string, SeatRow[]>();
       for (const d of missing(fid)) {
         const held = Array.from(heldOn(stints, d)).sort();
         if (held.length === 0) continue;
         const k = held.join(",");
-        let starters = bySet.get(k);
-        if (!starters) {
-          starters = new Set((await seatRows(db, league, heldRows(held, rowsNow.get(fid) ?? [])).catch(() => ({ starters: [] as string[] }))).starters);
-          bySet.set(k, starters);
-        }
-        byDate.set(d, starters);
+        const rows = bySet.get(k) ?? heldRows(held, rowsNow.get(fid) ?? []);
+        bySet.set(k, rows);
+        byDate.set(d, rows);
       }
-      heldDays.set(fid, byDate);
+      heldSets.set(fid, byDate);
     }
   }
+  // One read of every player for all the seatings; if it fails, each set is seated on its own, and a failed one is empty.
+  const sets = Array.from(new Set([...Array.from(rowsNow.values()), ...Array.from(heldSets.values()).flatMap((m) => Array.from(m.values()))]));
+  const seater = await rowSeater(db, league, sets).catch(() => null);
+  const startersOfSet = new Map<SeatRow[], Set<string>>();
+  for (const rows of sets) startersOfSet.set(rows, new Set((seater ? seater(rows) : await seatRows(db, league, rows).catch(() => ({ starters: [] as string[] }))).starters));
+  const current = new Map(Array.from(rowsNow.entries()).map(([fid, rows]) => [fid, startersOfSet.get(rows)!]));
+  const heldDays = new Map(Array.from(heldSets.entries()).map(([fid, m]) => [fid, new Map(Array.from(m.entries()).map(([d, rows]) => [d, startersOfSet.get(rows)!]))]));
   return (franchiseId, date) => snaps.get(franchiseId)?.get(date) ?? heldDays.get(franchiseId)?.get(date) ?? current.get(franchiseId) ?? new Set<string>();
 }
 
@@ -142,6 +140,37 @@ export async function seatRows(
     seatBudgets(db, league),
   ]);
   return seatWith(league, rows, elig, status, {}, budgets);
+}
+
+/**
+ * seatRows for many sets of rows from one read of every player in them. A window of days with no
+ * snapshots seats a team once per roster it held, and each seating read the same players again: a sample league's
+ * season was 380 queries. Eligibility and status are per player and the slot he sits in, so a player who shows up in two
+ * slots (on one team now, on another team's bench that day) gets a status for each.
+ */
+async function rowSeater(db: HostedDb, league: DayLeague, sets: SeatRow[][]): Promise<(rows: SeatRow[]) => { seat: Record<string, string>; starters: string[] }> {
+  const slotKey = (r: SeatRow) => `${r.playerId}|${r.slot}`;
+  const distinct = Array.from(new Map(sets.flat().map((r) => [slotKey(r), r])).values());
+  if (distinct.length === 0 || !hasSlots(gameFor(league).rosterSlots)) return () => ({ seat: {}, starters: [] });
+  // Each pass holds a player once: rosterStatusFor answers by player.
+  const passes: Map<string, SeatRow>[] = [];
+  for (const r of distinct) {
+    const pass = passes.find((p) => !p.has(r.playerId)) ?? (passes[passes.length] = new Map());
+    pass.set(r.playerId, r);
+  }
+  const [elig, budgets, ...statuses] = await Promise.all([
+    eligiblePositionsFor(db, league, Array.from(new Set(distinct.map((r) => r.playerId)))),
+    seatBudgets(db, league),
+    ...passes.map((p) => rosterStatusFor(db, league, Array.from(p.values()), { write: false })),
+  ]);
+  const statusOf = new Map<string, RosterStatus>();
+  passes.forEach((p, i) => { for (const [id, r] of Array.from(p.entries())) { const s = statuses[i].get(id); if (s) statusOf.set(slotKey(r), s); } });
+  return (rows) => {
+    const status = new Map<string, RosterStatus>();
+    for (const r of rows) { const s = statusOf.get(slotKey(r)); if (s) status.set(r.playerId, s); }
+    const { seat, starters } = seatWith(league, rows, elig, status, {}, budgets);
+    return { seat, starters };
+  };
 }
 
 /**
@@ -440,18 +469,26 @@ async function readHeldByDay(db: HostedDb, leagueId: string, franchiseId: string
 /**
  * One team's seatings for many days: the roster as it sits now is read once, and a seating is computed once per
  * distinct set of rows (seatRows reads no date, so two days holding the same players seat the same way). A failed
- * seating is not kept.
+ * seating is not kept. `prepare` reads the players of several days at once; a day it was not given, or any day after a
+ * failed read, is read on its own.
  */
 function teamSeater(db: HostedDb, league: DayLeague, franchiseId: string) {
   let current: Promise<SeatRow[]> | null = null;
   const seated = new Map<string, ReturnType<typeof seatRows>>();
+  const keyOf = (rows: SeatRow[]) => JSON.stringify(rows.map((r) => [r.playerId, r.slot]));
+  const prepare = async (sets: SeatRow[][]) => {
+    const wanted = new Map(sets.map((rows) => [keyOf(rows), rows]));
+    if (wanted.size < 2) return;
+    const seater = await rowSeater(db, league, Array.from(wanted.values())).catch(() => null);
+    if (seater) for (const [key, rows] of Array.from(wanted.entries())) seated.set(key, Promise.resolve(seater(rows)));
+  };
   const seat = (rows: SeatRow[]) => {
-    const key = JSON.stringify(rows.map((r) => [r.playerId, r.slot]));
+    const key = keyOf(rows);
     let p = seated.get(key);
     if (!p) { p = seatRows(db, league, rows); seated.set(key, p); p.catch(() => seated.delete(key)); }
     return p;
   };
-  return { rowsNow: () => (current ??= currentRows(db, league.id, franchiseId)), seat };
+  return { rowsNow: () => (current ??= currentRows(db, league.id, franchiseId)), seat, prepare };
 }
 
 /**
@@ -490,7 +527,9 @@ export async function starterSeatsOnDays(db: HostedDb, league: DayLeague, franch
     } catch { snaps = null; }
   }
   const held = snaps ? await heldByDay(db, league.id, franchiseId, closed.filter((d) => !snaps!.has(d))) : new Map<string, string[]>();
-  const { rowsNow, seat } = teamSeater(db, league, franchiseId);
+  const { rowsNow, seat, prepare } = teamSeater(db, league, franchiseId);
+  const unsaved = snaps ? closed.filter((d) => !snaps!.has(d)) : [];
+  if (unsaved.length > 1) { try { const now = await rowsNow(); await prepare([now, ...unsaved.map((d) => heldRows(held.get(d) ?? [], now))]); } catch { /* each day reads its own */ } }
   for (const d of days) {
     if (out.has(d)) continue;
     try {
@@ -527,7 +566,9 @@ export async function seatsOnDays(db: HostedDb, league: DayLeague, franchiseId: 
     for (const s of snaps) out.set(String(s.periodKey).slice(1), (s.assignments as Assignments | null) ?? {});
   }
   const held = await readHeldByDay(db, league.id, franchiseId, closed.filter((d) => !out.has(d))).catch(() => null);
-  const { rowsNow, seat } = teamSeater(db, league, franchiseId);
+  const { rowsNow, seat, prepare } = teamSeater(db, league, franchiseId);
+  const unsaved = held ? closed.filter((d) => !out.has(d)) : [];
+  if (unsaved.length > 1) { const now = await rowsNow(); await prepare([now, ...unsaved.map((d) => heldRows(held!.get(d) ?? [], now))]); }
   for (const d of days) {
     if (out.has(d)) continue;
     const heldIds = d < today ? (held ?? await heldByDay(db, league.id, franchiseId, [d])).get(d) ?? [] : [];

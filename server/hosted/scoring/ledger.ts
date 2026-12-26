@@ -167,6 +167,80 @@ export async function appendStatEvents(db: HostedDb, input: StatEvent[]): Promis
   return { inserted, skipped: events.length - inserted, refused };
 }
 
+interface CorrectionRow { sourceEventKey: string; gameDate: string; gamePk: number | null; playerId: string; stat: string; value: string }
+
+/**
+ * The reversing row and the corrected row for one key, given every row the key has (its base row and its rev and cor
+ * rows). Null when there is nothing to correct: no rows, or the key already sums to the value.
+ */
+function planCorrection(rows: CorrectionRow[], sourceEventKey: string, correctedValue: number): { revision: number; rows: (CorrectionRow & { reversesKey?: string })[] } | null {
+  if (rows.length === 0) return null;
+  const effective = rows.reduce((s: number, r) => s + Number(r.value), 0);
+  if (Math.abs(effective - correctedValue) < 1e-9) return null; // already correct
+  const base = rows.find((r) => r.sourceEventKey === sourceEventKey)!;
+  // One past the last, not a count: earlier corrections may be folded away.
+  const revision = Math.max(0, ...rows.map((r) => Number(/:rev:(\d+)$/.exec(r.sourceEventKey)?.[1] ?? 0))) + 1;
+  const same = { gameDate: base.gameDate, gamePk: base.gamePk, playerId: base.playerId, stat: base.stat };
+  return {
+    revision,
+    rows: [
+      { sourceEventKey: `${sourceEventKey}:rev:${revision}`, ...same, value: String(-effective), reversesKey: sourceEventKey },
+      { sourceEventKey: `${sourceEventKey}:cor:${revision}`, ...same, value: String(correctedValue) },
+    ],
+  };
+}
+
+const CORRECTION_COLUMNS = {
+  sourceEventKey: hostedScoringEvents.sourceEventKey, gameDate: hostedScoringEvents.gameDate, gamePk: hostedScoringEvents.gamePk,
+  playerId: hostedScoringEvents.playerId, stat: hostedScoringEvents.stat, value: hostedScoringEvents.value,
+};
+
+/**
+ * correctStatEvent for every key of a sync run, in one transaction: two reads and one insert per batch however many
+ * stats moved. Box score values are cumulative, so while games are on every plate appearance moves several keys, and
+ * one at a time each cost its own transaction of about five round trips. Returns the keys that were corrected.
+ * A key with no base row in the table goes through correctStatEvent, as does every key where settled games are folded
+ * (a league site), whose lock and lookups are its own.
+ */
+export async function correctStatEvents(db: HostedDb, targets: { key: string; value: number }[]): Promise<Set<string>> {
+  const applied = new Set<string>();
+  const alone: { key: string; value: number }[] = foldedLedgerOn() ? targets : [];
+  for (const batch of foldedLedgerOn() ? [] : chunk(targets, 500)) {
+    const { done, noBase } = await db.transaction(async (tx) => {
+      const anchors = await tx
+        .select({ sourceEventKey: hostedScoringEvents.sourceEventKey, playerId: hostedScoringEvents.playerId, gameDate: hostedScoringEvents.gameDate, stat: hostedScoringEvents.stat })
+        .from(hostedScoringEvents)
+        .where(inArray(hostedScoringEvents.sourceEventKey, batch.map((t) => t.key)));
+      const found = new Set(anchors.map((a) => a.sourceEventKey));
+      const missing = batch.filter((t) => !found.has(t.key));
+      if (anchors.length === 0) return { done: [] as string[], noBase: missing };
+      const distinct = (xs: string[]) => Array.from(new Set(xs));
+      // Every rev and cor row copies its base row's player, date and stat, so this stays on the player/date index.
+      const rows = await tx.select(CORRECTION_COLUMNS).from(hostedScoringEvents).where(and(
+        inArray(hostedScoringEvents.playerId, distinct(anchors.map((a) => a.playerId))),
+        inArray(hostedScoringEvents.gameDate, distinct(anchors.map((a) => a.gameDate))),
+        inArray(hostedScoringEvents.stat, distinct(anchors.map((a) => a.stat))),
+      ));
+      const byKey = new Map<string, CorrectionRow[]>();
+      for (const r of rows) {
+        const key = r.sourceEventKey.replace(/:(rev|cor):\d+$/, "");
+        (byKey.get(key) ?? byKey.set(key, []).get(key)!).push(r);
+      }
+      const planned = batch.filter((t) => found.has(t.key)).flatMap((t) => {
+        const p = planCorrection(byKey.get(t.key) ?? [], t.key, t.value);
+        return p ? [{ key: t.key, rows: p.rows }] : [];
+      });
+      if (planned.length > 0) await tx.insert(hostedScoringEvents).values(planned.flatMap((p) => p.rows));
+      return { done: planned.map((p) => p.key), noBase: missing };
+    });
+    for (const key of done) applied.add(key);
+    alone.push(...noBase);
+  }
+  if (applied.size > 0) bumpLedger();
+  for (const { key, value } of alone) if ((await correctStatEvent(db, key, value)).applied) applied.add(key);
+  return applied;
+}
+
 /**
  * Correction: the stat's live value for a source key changes (MLB stat
  * corrections land up to 7 days later). Appends a reversing row for the
@@ -195,41 +269,17 @@ export async function correctStatEvent(
     const [gamePk, ...rest] = sourceEventKey.split(":");
     const inFold = !anchor && foldedLedgerOn() && /^\d+$/.test(gamePk) && rest.length >= 2;
     const rows = await tx
-      .select({
-        sourceEventKey: hostedScoringEvents.sourceEventKey, gameDate: hostedScoringEvents.gameDate, gamePk: hostedScoringEvents.gamePk,
-        playerId: hostedScoringEvents.playerId, stat: hostedScoringEvents.stat, value: hostedScoringEvents.value,
-      })
+      .select(CORRECTION_COLUMNS)
       .from(ledgerRows())
       .where(anchor
         ? and(eq(hostedScoringEvents.playerId, anchor.playerId), eq(hostedScoringEvents.gameDate, anchor.gameDate), keyMatch)
         : inFold
           ? and(eq(hostedScoringEvents.gamePk, Number(gamePk)), eq(hostedScoringEvents.playerId, rest.slice(0, -1).join(":")), keyMatch)
           : keyMatch);
-    if (rows.length === 0) return { applied: false };
-    const effective = rows.reduce((s: number, r) => s + Number(r.value), 0);
-    if (Math.abs(effective - correctedValue) < 1e-9) return { applied: false }; // already correct
-    const base = rows.find((r) => r.sourceEventKey === sourceEventKey)!;
-    // One past the last, not a count: earlier corrections may be folded away.
-    const revision = Math.max(0, ...rows.map((r) => Number(/:rev:(\d+)$/.exec(r.sourceEventKey)?.[1] ?? 0))) + 1;
-    await tx.insert(hostedScoringEvents).values([
-      {
-        sourceEventKey: `${sourceEventKey}:rev:${revision}`,
-        gameDate: base.gameDate,
-        gamePk: base.gamePk,
-        playerId: base.playerId,
-        stat: base.stat,
-        value: String(-effective),
-        reversesKey: sourceEventKey,
-      },
-      {
-        sourceEventKey: `${sourceEventKey}:cor:${revision}`,
-        gameDate: base.gameDate,
-        gamePk: base.gamePk,
-        playerId: base.playerId,
-        stat: base.stat,
-        value: String(correctedValue),
-      },
-    ]);
+    const planned = planCorrection(rows, sourceEventKey, correctedValue);
+    if (!planned) return { applied: false };
+    await tx.insert(hostedScoringEvents).values(planned.rows);
+    const { revision } = planned;
     return { applied: true, revision };
   }).then((r: { applied: boolean; revision?: number }) => { if (r.applied) bumpLedger(); return r; });
 }
