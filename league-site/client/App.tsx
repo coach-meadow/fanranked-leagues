@@ -11,7 +11,7 @@ import { queryClient } from "@/lib/queryClient";
 import { SIGNIN_PATH, SIGNUP_PATH } from "@/lib/signupFlow";
 import { LEAGUES_LANDING_PATH, MY_LEAGUES_PATH } from "@shared/hosted/leagueLinks";
 import { ResetPassword, SignIn } from "./accounts/pages";
-import { HEALTH_PATH, LEAGUES_PATH, MEMBERS_PATH } from "./admin/siteAdmin";
+import { HEALTH_PATH, LEAGUES_PATH, MEMBERS_PATH, SOURCES_PATH } from "./admin/siteAdmin";
 import { Landing, NotFound } from "./pages";
 import type { SetupView } from "@shared/hosted/siteSetup";
 import { useAuth } from "@/hooks/use-auth";
@@ -21,6 +21,7 @@ import { HAS_RULES_PAGE } from "./siteFrame";
 import { ValuesCredit } from "./ValuesCredit";
 
 const Setup = lazy(() => import("./setup/Setup"));
+const Sources = lazy(() => import("./setup/Sources"));
 const SiteHealthPage = lazy(() => import("./admin/pages").then((m) => ({ default: m.SiteHealthPage })));
 const MembersPage = lazy(() => import("./admin/pages").then((m) => ({ default: m.MembersPage })));
 const AllLeaguesPage = lazy(() => import("./admin/pages").then((m) => ({ default: m.AllLeaguesPage })));
@@ -56,7 +57,7 @@ function Home() {
 /** Not where setup happens: it shows no player values, and is there before the site can say whose they are. */
 function Credit() {
   const [location] = useLocation();
-  return SITE.setup && (location === "/" || location === "/setup") ? null : <ValuesCredit />;
+  return SITE.setup && (location === "/" || location.startsWith("/setup")) ? null : <ValuesCredit />;
 }
 
 const Loading = () => <div className="container mx-auto max-w-3xl px-4 py-10" aria-busy="true"><Skeleton className="h-8 w-2/3" /><Skeleton className="mt-5 h-40 w-full" /></div>;
@@ -69,6 +70,7 @@ function Pages() {
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/setup" component={Setup} />
+          <Route path={SOURCES_PATH} component={Sources} />
           <Route path={MY_LEAGUES_PATH} component={LeaguesIndex} />
           <Route path={LEAGUES_LANDING_PATH} component={Landing} />
           <Route path="/leagues/new" component={StartLeaguePage} />

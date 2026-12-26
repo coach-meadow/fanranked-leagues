@@ -47,6 +47,12 @@ const FAILED = sql`
     and not exists (select 1 from admin_job_runs g where g.job = f.job and g.ok and g.started_at > f.started_at)
   order by f.started_at desc`;
 
+/** The five-minute read of the box scores; its in-game twin runs the same one. */
+export function boxScores(nowMs: number): SiteHealth["stats"] {
+  const stats = workerStatuses(nowMs).find((w) => /^statSync:(?!.*(?:statcast|:inGame))/i.test(w.name));
+  return { lastGoodAt: iso(stats?.lastOkAt), problem: stats?.consecutiveErrors ? stats.lastError : null };
+}
+
 export async function siteHealth(nowMs = Date.now()): Promise<SiteHealth> {
   const [{ rows: [size] }, { rows: [listed] }, load, limit, traffic, calls, { rows: failed }, newer] = await Promise.all([
     db.execute<{ n: string }>(sql`select pg_database_size(current_database()) as n`),
@@ -54,15 +60,13 @@ export async function siteHealth(nowMs = Date.now()): Promise<SiteHealth> {
     readPlayerLoad(), memoryLimit(), trafficThisMonth(), wakeCalls(),
     db.execute<{ job: string; at: string; error: string | null }>(FAILED), newerVersion(SITE_VERSION.number),
   ]);
-  // The five-minute read of the box scores; its in-game twin runs the same one.
-  const stats = workerStatuses(nowMs).find((w) => /^statSync:(?!.*(?:statcast|:inGame))/i.test(w.name));
   const { backedUpAt, noUpdateEmail, sourceUrl, noDailyCount } = siteSettings().choices;
   const wake = wakeStatus();
   return {
     database: { up: true, size: { used: Number(size.n), limit: process.env.SUPABASE_URL?.includes(".supabase.co") ? FREE_LIMITS.supabaseDatabase : null } },
     memory: { used: process.memoryUsage().rss, limit },
     traffic: { ...traffic, limit: process.env.RENDER ? FREE_LIMITS.renderTraffic : null },
-    stats: { lastGoodAt: iso(stats?.lastOkAt), problem: stats?.consecutiveErrors ? stats.lastError : null },
+    stats: boxScores(nowMs),
     players: { loadedAt: load.finishedAt, count: Number(listed.n) },
     wakeUp: { on: wake.state === "on", reason: wake.reason, calls },
     backup: { lastAt: backedUpAt ?? null, due: backupDue(backedUpAt, nowMs) },

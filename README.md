@@ -148,6 +148,32 @@ The site updates its own database as it starts. Pick a day with no draft.
 **Did you change the code?** You can still take every new version. [UPDATING.md](UPDATING.md) says how, and an AI agent can
 follow it for you.
 
+## What the Site Connects To
+
+**Data Sources**, in setup and in your account menu, shows every one of these on one page: what it is for, what is in use,
+whether it is working and what else you could use.
+
+| Source | From | Address |
+|---|---|---|
+| Player Values | Last season's stats, your spreadsheet or a FanRanked key | `www.fanranked.com`, with a key only |
+| Projected Stats | None | |
+| Players and Rosters | MLB | `statsapi.mlb.com` |
+| Box Scores and Stats | MLB | `statsapi.mlb.com` |
+| Schedule and Lineups | MLB | `statsapi.mlb.com` |
+| Injuries and Transactions | MLB | `statsapi.mlb.com` |
+| First-Year Players | MLB | `statsapi.mlb.com` |
+| Hitter Splits | Baseball Savant | `baseballsavant.mlb.com` |
+| Hosting | Render, Railway or your own server | |
+| Database | Supabase or your own server | Your own |
+| Sign-In | Supabase or your own server | Your own |
+| Browser Alerts | Each member's browser | The browser maker's own: Google, Apple, Mozilla or Microsoft |
+| Discord | Discord, if you connect it | `discord.com`, `cdn.discordapp.com` |
+| Email | Resend, if you connect it | `api.resend.com` |
+| AI | Claude, if you add a key | `api.anthropic.com` |
+| Update Notices | GitHub | `api.github.com` |
+| Visitor Addresses | The lists Cloudflare, Google and Bing publish | `www.cloudflare.com`, `developers.google.com`, `www.bing.com` |
+| Daily Count to FanRanked | This site, unless you switch it off | `www.fanranked.com` |
+
 ## What the Site Sends to FanRanked
 
 Once a day the site tells FanRanked its version and how many leagues and teams it has, under a random id. It sends no names,

@@ -1,6 +1,7 @@
 /** The one thing the site tells FanRanked by itself, and its switch: beside the end of setup, and in Site Health. */
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
+import { DAILY_COUNT_TITLE } from "@shared/hosted/valuesApi";
 import { ask } from "../ask";
 import { Problem, useWork } from "./parts";
 
@@ -12,7 +13,7 @@ export function DailyCount({ on, className }: { on: boolean; className?: string 
     <div className={className}>
       <label className="flex items-center justify-between gap-4">
         <span>
-          <span className="block font-semibold">Daily Count to FanRanked</span>
+          <span className="block font-semibold">{DAILY_COUNT_TITLE}</span>
           <span className="block text-sm text-muted-foreground">Sends this site's version and its number of leagues and teams. No names or emails.</span>
         </span>
         <Switch checked={sends} disabled={save.busy} onCheckedChange={(next) => void change(next)} />

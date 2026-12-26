@@ -19,6 +19,11 @@ export const FrameHeadProvider = HeadContext.Provider;
 export const useLeagueFrame = () => useContext(FrameContext);
 export const useInFrameHead = () => useContext(HeadContext);
 
+/**The card gray with a light navy wash, 2% at the top to 5% at the bottom, fixed
+ *  to the viewport.
+ */
+export const PAGE_WASH: CSSProperties = { backgroundImage: "linear-gradient(180deg, hsl(var(--secondary) / 0.02) 0%, hsl(var(--secondary) / 0.05) 100%)", backgroundAttachment: "fixed" };
+
 /** Which frame a column of the League tab wears. */
 export const ZONE_FRAME: Record<LeaguePageZone, LeagueFrame> = { main: "navy", wide: "navy", moreMain: "navy", rail: "open", moreRail: "open" };
 

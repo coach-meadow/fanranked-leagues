@@ -2,6 +2,7 @@
  * The setup wizard's server (its page is league-site/client/setup).
  *
  *   GET  /api/setup             where setup stands (SetupView in shared/hosted/siteSetup.ts)
+ *   GET  /api/setup/sources     everything the site reads from and sends to, as it is now (SiteSourcesView)
  *   POST /api/setup/code        { code }: the one-time code from the host's settings or log
  *   POST /api/setup/database    builds every table and opens the site
  *   POST /api/setup/restore     a backup in place of an empty start (SiteRestored in shared/hosted/siteHealth.ts)
@@ -25,6 +26,7 @@ import { forgetCode, mayFinishSetup, siteOwned, takeCode, visitorOf } from "./ac
 import { finishSetup, keepSuggested, makeOwner, nameSite, playerLoad, whileUnowned } from "./actions";
 import { changeAiKey, siteAi } from "./ai";
 import { noticesRoutes } from "./notices.routes";
+import { siteSources } from "./sources";
 import { setupSteps } from "./steps";
 
 export type Answer = (work: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => Promise<void>;
@@ -54,6 +56,7 @@ export function setupRoutes(hooks: SetupHooks): Router {
     };
   };
   router.get("/api/setup", answer(view));
+  router.get("/api/setup/sources", mayFinishSetup, answer(() => siteSources(hooks.isBuilt())));
 
   // Twelve random characters can't be guessed at ten tries a minute.
   router.post("/api/setup/code", rateLimit({ name: "setup-code", windowMs: 60_000, max: 10 }), answer(async (req, res) => {

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -9,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { SETUP_STEPS, type SetupStep, type SetupStepId, type SetupView } from "@shared/hosted/siteSetup";
 import { SignInForm } from "../accounts/SignInForm";
+import { SOURCES_PATH } from "../admin/siteAdmin";
 import { Page } from "../Page";
 import { Agent } from "./Agent";
 import { DailyCount } from "./DailyCount";
@@ -100,6 +102,12 @@ function Checklist({ view, prompt, onPrompt, refresh }: { view: SetupView; promp
       <p className="mb-2 mt-2 text-sm text-muted-foreground">{done} of {all} done</p>
       <Progress value={(100 * done) / all} className="h-2.5 bg-muted" aria-label="Setup done" />
       {view.you !== "stranger" && <Agent view={view} code={code} prompt={prompt} onPrompt={onPrompt} refresh={refresh} />}
+      {view.you !== "stranger" && (
+        <Link href={SOURCES_PATH} className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-5 py-4 font-semibold hover:border-primary">
+          <span>Data Sources<span className="block text-sm font-normal text-muted-foreground">Everything your site connects to, on one page</span></span>
+          <span className="shrink-0 text-primary">Open</span>
+        </Link>
+      )}
       <ol className="mt-5 divide-y divide-border overflow-hidden rounded-xl border border-border">
         {SETUP_STEPS.map(({ id, title }, i) => {
           const step = view.steps.find((s) => s.id === id)!, can = !watching && canOpen(id, view), on = can && open === id;

@@ -11,6 +11,8 @@ import { resolveAuctionBudget } from "./tradeHistoryPricing";
 import type { ValueRow } from "./valueSource";
 
 export const VALUES_API_PATH = "/api/values/v1";
+/** The count a site sends (siteCount.ts). Here for the same reason as the offer below. */
+export const DAILY_COUNT_TITLE = "Daily Count to FanRanked";
 /** How the setup offers it. Here because this file keeps FanRanked's name on a site that has its own. */
 export const VALUES_OFFER = { title: "FanRanked Key", detail: "Frank's values and the FanRanked staff board" } as const;
 export const VALUES_CREDIT = { text: "Player values by FanRanked", url: "https://www.fanranked.com" } as const;

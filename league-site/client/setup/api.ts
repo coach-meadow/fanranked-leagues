@@ -1,5 +1,6 @@
 /** The setup's calls (league-site/server/setup/routes.ts and values/routes.ts). */
 import type { AgentKey, PlayerLoadView, SetupView, SiteAi, SiteDiscordSaved, SiteEmailSaved, SiteNotices } from "@shared/hosted/siteSetup";
+import type { SiteSourcesView } from "@shared/hosted/siteSources";
 import type { SiteRestored } from "@shared/hosted/siteHealth";
 import type { ValueSheetProblem } from "@shared/hosted/valueSheet";
 import { ask } from "../ask";
@@ -8,6 +9,7 @@ import { isNewServer } from "./rules";
 export interface ValuesView { source: "none" | "fanranked" | "sheet"; hasKey: boolean; problem: string | null; inUse: { source: string; players: number } | null }
 
 export const readSetup = () => ask<SetupView>("GET", "/api/setup");
+export const readSources = () => ask<SiteSourcesView>("GET", "/api/setup/sources");
 export const sendCode = (code: string) => ask("POST", "/api/setup/code", { code });
 export const buildDatabase = () => ask("POST", "/api/setup/database");
 export const makeOwner = (owner: { name: string; email: string; password: string }) => ask("POST", "/api/setup/owner", owner);

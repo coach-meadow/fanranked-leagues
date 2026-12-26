@@ -6,10 +6,12 @@ import { useAuth } from "@/hooks/use-auth";
 export const HEALTH_PATH = "/site";
 export const LEAGUES_PATH = "/site/leagues";
 export const MEMBERS_PATH = "/site/members";
+export const SOURCES_PATH = "/setup/sources";
 export const ADMIN_PAGES = [
   { path: LEAGUES_PATH, title: "All Leagues" },
   { path: HEALTH_PATH, title: "Site Health" },
   { path: MEMBERS_PATH, title: "Members" },
+  { path: SOURCES_PATH, title: "Data Sources" },
   { path: "/setup", title: "Setup" },
 ];
 

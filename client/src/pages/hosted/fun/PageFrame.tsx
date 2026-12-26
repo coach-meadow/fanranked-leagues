@@ -1,11 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Header, Footer } from "@/lib/siteFrame";
+import { PAGE_WASH } from "./leagueFrame";
 import { LeagueViewAsBanner } from "./ViewAsBanner";
-
-/**The card gray with a light navy wash, 2% at the top to 5% at the bottom, fixed
- *  to the viewport.
- */
-const PAGE_WASH: CSSProperties = { backgroundImage: "linear-gradient(180deg, hsl(var(--secondary) / 0.02) 0%, hsl(var(--secondary) / 0.05) 100%)", backgroundAttachment: "fixed" };
 
 /** The page around a hosted-league screen: the phone column, or the desktop page with the site header and wash, as one element tree, so a screen inside keeps its state when a phone turns or a window crosses 768px. Shell (phone) and DeskPage are this frame. */
 export function PageFrame({ phone, siteHeader = false, footer = true, children }: { phone: boolean; /** Phone: the site header on top (desktop always has it). */ siteHeader?: boolean; footer?: boolean; children: ReactNode }) {

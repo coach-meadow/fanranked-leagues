@@ -3,6 +3,7 @@ import { count, desc } from "drizzle-orm";
 import { players } from "../../../shared/schema";
 import { hostedLeagues } from "../../../shared/models/hostedLeagues";
 import { addressProblem } from "../../../shared/hosted/siteHealth";
+import { SETUP_OPTIONS } from "../../../shared/hosted/setupOptions";
 import { SETUP_STEPS, type SetupStep, type SetupStepId } from "../../../shared/hosted/siteSetup";
 import { db } from "../../../server/db";
 import { readPlayerLoad } from "../../../server/players/loadProgress";
@@ -10,7 +11,8 @@ import { siteSettings } from "../settings";
 import { valueSettings, type ValueChoice } from "../values/store";
 import { noticesResult } from "./notices";
 
-const VALUES: Record<ValueChoice, string> = { none: "Last Season's Stats", fanranked: "FanRanked Key", sheet: "Your Spreadsheet" };
+/** What the setup calls each choice. */
+export const valuesTitle = (choice: ValueChoice): string => SETUP_OPTIONS.values.find((o) => o.id === choice)!.title;
 
 /** `built`: the database has its tables. Before that there is nothing to read. */
 export async function setupSteps(built: boolean): Promise<SetupStep[]> {
@@ -26,7 +28,7 @@ export async function setupSteps(built: boolean): Promise<SetupStep[]> {
     if (adminEmails[0]) results.signIn = adminEmails[0];
     // A later day's refresh that is running or failed does not undo the first load.
     if (load.finishedAt && loaded.n > 0) results.players = `${loaded.n.toLocaleString("en-US")} players`;
-    if (choices.steps?.values) results.values = VALUES[values.source];
+    if (choices.steps?.values) results.values = valuesTitle(values.source);
     if (choices.steps?.name && name) results.name = name;
     if (choices.steps?.notices) results.notices = noticesResult();
     if (league) results.league = league.name;
