@@ -20,7 +20,7 @@ export function PicksDesk({ leagueId, franchises, myFranchiseId, isCommissioner 
   const rounds = boardRounds(board);
   const shade = (c: PickCell) => pickShade(c, teams, rounds, 0.55);
   const hint = (c: PickCell) => [`${fname(c.ownerId)}, ${board.season} ${c.label}`, c.traded && `from ${fname(c.originalId)}`, c.used && "used"].filter(Boolean).join(", ");
-  const look = (c: PickCell) => (c.ownerId === myFranchiseId ? "bg-[#3F7F22] text-white" : c.used ? "shadow-[inset_0_0_0_1px_hsl(var(--border))] text-muted-foreground" : "bg-muted/60 text-muted-foreground");
+  const look = (c: PickCell) => (c.ownerId === myFranchiseId ? "bg-[color:var(--brand-ink)] text-white" : c.used ? "shadow-[inset_0_0_0_1px_hsl(var(--border))] text-muted-foreground" : "bg-muted/60 text-muted-foreground");
 
   const cell = (c: PickCell) => {
     const mine = c.ownerId === myFranchiseId, f = d.byId.get(c.ownerId), manager = byManager && f?.manager;
@@ -70,7 +70,7 @@ export function PicksDesk({ leagueId, franchises, myFranchiseId, isCommissioner 
         info={<>
           <span>{d.order}</span>
           <span>Each square is the team that holds the pick. The greener it is, the earlier the pick.</span>
-          <KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-[#3F7F22]">My Picks</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-[2px] border border-border">Already Used</KeyMark>
+          <KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-[color:var(--brand-ink)]">My Picks</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-[2px] border border-border">Already Used</KeyMark>
         </>} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-2.5">
         <PickSwitches d={d} />

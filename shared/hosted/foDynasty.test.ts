@@ -114,12 +114,12 @@ test("the picks a team holds, the league's totals, the tiles and the charts", ()
   assert.deepEqual([page.league.seasons.value[0], page.league.total.value, page.league.earned, page.league.minors, page.league.picks, page.league.pickValue], [161, a.total.value! + team(page, "B").total.value! + c.total.value!, 116.5, 2, 12, 90]);
 
   assert.deepEqual(page.tiles.map((t) => [t.key, t.value, t.label]), [
-    ["now", "$161", "Frank $ on Rosters in 2027"], ["seven", "$931", "Seven-Year Frank $"], ["age", "27.4", "Average Age, Weighted by Value"],
+    ["now", "$161", "Proj $ on Rosters in 2027"], ["seven", "$931", "Seven-Year Proj $"], ["age", "27.4", "Average Age, Weighted by Value"],
     ["minors", "2", "Players in the Minors"], ["picks", "1 of 12", "Rookie Picks Traded"], ["best", "$262", "Most Valuable Player"],
   ]);
-  assert.deepEqual(page.tiles.map((t) => t.short), ["2027 Frank $", "Seven-Year Frank $", "Average Age", "In the Minors", "Picks Traded", "Juan Soto"], "one label a figure on the desktop's strip");
+  assert.deepEqual(page.tiles.map((t) => t.short), ["2027 Proj $", "Seven-Year Proj $", "Average Age", "In the Minors", "Picks Traded", "Juan Soto"], "one label a figure on the desktop's strip");
   assert.equal(page.tiles[0].sub, "8 players on 3 teams");
-  assert.equal(page.tiles[3].sub, "$14 of Frank $ by 2029");
+  assert.equal(page.tiles[3].sub, "$14 of Proj $ by 2029");
   assert.equal(page.tiles[5].sub, "Juan Soto, Bats");
   assert.match(page.tiles[2].sub!, /^Youngest: Bats, /);
 
@@ -132,10 +132,10 @@ test("the picks a team holds, the league's totals, the tiles and the charts", ()
   // The dot strips: one list a season, the picked team's dot last.
   const strips = a.strips[0];
   assert.deepEqual(strips.map((s) => s.key), ["value", "total", "u25", "age", "picks"]);
-  assert.deepEqual([strips[0].label, strips[0].value, strips[0].rank, strips[0].lo, strips[0].hi], ["Frank $ on the Roster, 2027", "$90", "1st most of 3", "$25 CUB", "ACE $90"]);
+  assert.deepEqual([strips[0].label, strips[0].value, strips[0].rank, strips[0].lo, strips[0].hi], ["Proj $ on the Roster, 2027", "$90", "1st most of 3", "$25 CUB", "ACE $90"]);
   assert.deepEqual(strips[0].dots.map((d) => d.mark), ["team", "team", "me"]);
   assert.equal(strips[4].label, "Pick Value to 2028");
-  assert.equal(a.strips[3][0].label, "Frank $ on the Roster, 2030");
+  assert.equal(a.strips[3][0].label, "Proj $ on the Roster, 2030");
 });
 
 test("the shape: a piece the league does not have is left off", () => {
@@ -149,7 +149,7 @@ test("the shape: a piece the league does not have is left off", () => {
   assert.deepEqual(bare.tiles.map((t) => t.key), ["players"]);
   assert.equal(bare.notes.length, 2);
   assert.match(bare.notes[0], /no keeper count yet.*Settings > Offseason > Keepers/);
-  assert.match(bare.notes[1], /Frank has no projection/);
+  assert.match(bare.notes[1], /There is no projection/);
   assert.deepEqual([bare.teams[0].picks, bare.teams[0].lastLine, bare.teams[0].earned, bare.teams[0].strips[0]], [null, null, null, []]);
   assert.deepEqual([bare.league.picks, bare.league.pickValue, bare.league.earned, bare.pickSeasons, bare.tradePicks], [null, null, null, [], []]);
   assert.equal(bare.copy.partnerPicks, null);
@@ -171,7 +171,7 @@ const SALARY: DfoInput["salary"] = {
   ]),
 };
 
-test("a salary league: salaries if every player stays, Frank's dollars less them, cap room with a Minors salary counted in part", () => {
+test("a salary league: salaries if every player stays, the projected dollars less them, cap room with a Minors salary counted in part", () => {
   const page = dynastyPage(input({ salary: SALARY }));
   assert.deepEqual([page.shape.cost, page.shape.cap, page.shape.capLimits, page.shape.releases, page.salarySeasons], ["salary", true, true, true, 4]);
   const a = team(page, "A"), b = team(page, "B");
@@ -294,7 +294,7 @@ test("dynastyWindow: places, shares, the gap to the top three, contention, falli
   assert.deepEqual(Dn.fallsOut, { season: 2028, place: 4 }, "the first season out after being in");
   assert.deepEqual(A.best, { place: 1, seasons: [2027, 2028, 2029, 2030] });
   assert.deepEqual(A.seasons[0].carriers, ["A:witt", "A:skenes", "A:vet"]);
-  assert.deepEqual([A.seasons[0].lo, A.seasons[0].hi], [null, null], "Frank's first season carries no range");
+  assert.deepEqual([A.seasons[0].lo, A.seasons[0].hi], [null, null], "The first season carries no range");
   assert.deepEqual([A.seasons[1].lo, A.seasons[1].hi], [71, 85], "one player's middle half around the team's 79");
   assert.equal(A.late?.from, 2030);
   assert.equal(A.late?.value, 220.5);

@@ -37,7 +37,7 @@ function TeamHead({ fo, t }: { fo: DeskProps; t: DfoTeam }) {
   const i = teams.indexOf(t), of = teams.length, go = (id: string) => fo.setPlace({ team: id }), next = t.seasons[0];
   const step = (by: number) => go(teams[(i + by + of) % of].franchiseId);
   const figs: [string, string, ReactNode][] = [
-    ...(shape.values ? [["Seven-Year Frank $", f.usd0(t.total.value), placeOf(t.totalRank.value, of)], [`Frank $ in ${page.seasons[0]}`, f.usd0(next.value), placeOf(next.rank.value, of)]] as [string, string, ReactNode][] : []),
+    ...(shape.values ? [["Seven-Year Proj $", f.usd0(t.total.value), placeOf(t.totalRank.value, of)], [`Proj $ in ${page.seasons[0]}`, f.usd0(next.value), placeOf(next.rank.value, of)]] as [string, string, ReactNode][] : []),
     ...(shape.earned ? [[`Earned in ${page.baseSeason}`, f.usd0(t.earned), placeOf(earnedRank(teams, t.franchiseId), of)]] as [string, string, ReactNode][] : []),
     ...(shape.values ? [["Average Age", f.age(t.age), t.ageRank != null && `${ordinal(t.ageRank)} youngest`]] as [string, string, ReactNode][] : []),
     ["Roster", String(t.roster.length), shape.minors ? `${t.minors} in the minors` : null],
@@ -95,14 +95,14 @@ function Statement({ fo, t }: { fo: DeskProps; t: DfoTeam }) {
   const line = (label: string, get: (s: DfoSeason) => ReactNode) => ({ label, get });
   // What a salary league and a league with rookie picks hold beside the dollars, a row a figure on the same seven columns.
   const more = [
-    ...(shape.cost === "salary" ? [line("Salaries if Every Player Stays", (s) => f.usd(s.salary)), ...(shape.values ? [line("Frank $ Less Salary", (s) => <span className={toneCls(s.net)}>{f.signed0(s.net)}</span>)] : []), ...(shape.cap ? [line("Cap Room", (s) => <span className={s.over ? "text-destructive" : undefined}>{f.usd(s.room)}</span>)] : [])] : []),
+    ...(shape.cost === "salary" ? [line("Salaries if Every Player Stays", (s) => f.usd(s.salary)), ...(shape.values ? [line("Proj $ Less Salary", (s) => <span className={toneCls(s.net)}>{f.signed0(s.net)}</span>)] : []), ...(shape.cap ? [line("Cap Room", (s) => <span className={s.over ? "text-destructive" : undefined}>{f.usd(s.room)}</span>)] : [])] : []),
     ...(shape.picks ? [line("Rookie Picks Held", (s) => s.picks ?? "-"), line("Pick Value", (s) => f.pick(s.pickValue))] : []),
   ];
   if (!shape.values && more.length === 0) return <span />;
   const seven = { gridTemplateColumns: `repeat(${page.seasons.length},minmax(0,1fr))` };
   return (
     <Card>
-      <CardHead title={`${t.name}: Seven-Season Statement`} info={<><span>Frank's dollars on today's roster in each season, under them where the team ranks in the league that season.</span><span>Ages are as of today, and Age under a season is the roster's age that season, weighted by value.</span></>} />
+      <CardHead title={`${t.name}: Seven-Season Statement`} info={<><span>The projected dollars on today's roster in each season, under them where the team ranks in the league that season.</span><span>Ages are as of today, and Age under a season is the roster's age that season, weighted by value.</span></>} />
       <div data-testid="fo-statement">
         {shape.values && (<>
           <Bar right={parts.map((g) => <KeyMark key={g.key} className={`h-[11px] w-[11px] rounded-[2px] ${g.fill}`}>{g.label}</KeyMark>)}><Segmented items={[...SPLITS]} active={by} onChange={setBy} label="Split by" /></Bar>

@@ -1182,7 +1182,7 @@ export function DraftRoom({ state, reveal, onPick, onRestart, onPoppedOut, onUnd
   const boardPlan = isFollow && filledBeforeDraft(state.config);
   const noImpactLine = boardPlan
     ? filledBeforeImpactLine(state.config.draftKind)
-    : commandCenter?.loading ? "Loading Frank projections." : "Frank projections are not available for this board yet.";
+    : commandCenter?.loading ? "Loading projections." : "Projections are not available for this board yet.";
   // Position-colored ticker and board: the Command Center room, and every mock and live room of
   // another sport. Live baseball rooms keep club colors.
   const posColors = cc || (sport !== "baseball" && (!liveMode || !!outsideRoom));

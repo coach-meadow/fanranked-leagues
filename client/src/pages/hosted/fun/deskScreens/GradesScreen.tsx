@@ -67,7 +67,7 @@ function AllTeams({ myFranchiseId, fname, flogo, onTeam, back, data, rows }: Pro
           return { key: r.franchiseId, className: me ? MY_ROW : "", cells: {
             n: <RankNum n={r.efficiency == null ? "-" : r.rank} />,
             team: <TeamMark id={r.franchiseId} name={fname(r.franchiseId)} logo={flogo(r.franchiseId)} size={30} onTeam={onTeam} />,
-            bar: <span role="img" aria-label={`${fmtInt(r.actual)} points started, ${fmtInt(bench)} left on the bench`} className="flex h-[22px] w-[220px] overflow-hidden rounded" style={{ background: TRACK }}>{seg(r.actual, me ? "#3F7F22" : "#1C3155", "#fff")}{seg(bench, BENCH, "#1A2233")}</span>,
+            bar: <span role="img" aria-label={`${fmtInt(r.actual)} points started, ${fmtInt(bench)} left on the bench`} className="flex h-[22px] w-[220px] overflow-hidden rounded" style={{ background: TRACK }}>{seg(r.actual, me ? "var(--brand-ink)" : "#1C3155", "#fff")}{seg(bench, BENCH, "#1A2233")}</span>,
             efficiency: <b>{pct(r.efficiency)}</b>, cost: r.catsLost ?? "-", flipped: r.flipped ?? "-",
           } };
         })} /></div>

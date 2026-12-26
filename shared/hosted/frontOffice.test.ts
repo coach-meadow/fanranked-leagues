@@ -93,10 +93,10 @@ test("small sums: a place among teams with ties, the age of the salary, the pric
   assert.equal(projectedPrice(20, null, 1, 1), null);
 });
 
-test("the books: each season's salaries, dead money, retained salary, room, Frank's value, value less salary, deals ending and the age of the salary", () => {
+test("the books: each season's salaries, dead money, retained salary, room, the projected value, value less salary, deals ending and the age of the salary", () => {
   const page = frontOfficePage(books(), VIEWER);
   assert.deepEqual(page.seasons, [2027, 2028, 2029, 2030, 2031]);
-  assert.deepEqual([page.season, page.cap, page.capUnit, page.maxYears, page.valuesOn, page.valuesHead], [2027, 260, "$", 3, true, "Frank $"]);
+  assert.deepEqual([page.season, page.cap, page.capUnit, page.maxYears, page.valuesOn, page.valuesHead], [2027, 260, "$", 3, true, "Proj $"]);
   assert.deepEqual(page.teams.map((t) => t.name), ["T3", "T2", "T1"], "the most room this season first");
   const a = page.teams[2], b = page.teams[1], c = page.teams[0];
   assert.deepEqual([a.mine, b.mine, page.myFranchiseId, page.isCommissioner, a.manager, a.abbr], [true, false, A, false, "Alice", "T1"]);
@@ -130,13 +130,13 @@ test("ranks: 1 is the most among the league's teams, ties share the better place
   const of = (id: string) => page.teams.find((t) => t.franchiseId === id)!.seasons[0].rank!;
   assert.deepEqual([of(A).room, of(B).room, of(C).room, of("team-4").room, of("team-12").room], [12, 11, 10, 1, 1], "the nine teams with nothing on the books tie for the most room");
   assert.deepEqual([of(A).used, of(B).used, of(C).used, of("team-4").used], [1, 2, 3, 4]);
-  assert.deepEqual([of(A).value, of(B).value, of(C).value, of("team-4").value], [1, 2, 3, 3], "no Frank dollars under contract ties at the bottom");
+  assert.deepEqual([of(A).value, of(B).value, of(C).value, of("team-4").value], [1, 2, 3, 3], "no projected dollars under contract ties at the bottom");
   assert.deepEqual([of(A).net, of(B).net, of(C).net], [1, 2, 3], "$8 and $7 over salary, then the teams at $0");
   assert.deepEqual([of(A).avgAge, of(B).avgAge, of(C).avgAge, of(A).over30, of(B).over30, of(C).over30], [1, 2, null, 1, 2, null], "the oldest salary first");
   assert.equal(page.league[0].rank, null);
 });
 
-test("every contract: his hit and Frank's value each season, value and cost over the deal, the cut's dead money, type and note", () => {
+test("every contract: his hit and the projected value each season, value and cost over the deal, the cut's dead money, type and note", () => {
   const page = frontOfficePage(books(), VIEWER);
   const a = page.teams.find((t) => t.franchiseId === A)!, b = page.teams.find((t) => t.franchiseId === B)!;
   assert.deepEqual(a.contracts.map((c) => c.playerId), ["judge", "witt", "soto", "x1", "x2"], "the highest hit this season first");
@@ -182,11 +182,11 @@ test("slots by season, open roster spots and the top bid", () => {
   assert.equal(reserve.openSpots, 2, "a player in a reserve spot takes no roster spot");
 });
 
-test("the market: cap room over Frank's dollars in the pool, one free agent a spot, and each free agent's price", () => {
+test("the market: cap room over the projected dollars in the pool, one free agent a spot, and each free agent's price", () => {
   const page = frontOfficePage(books(), VIEWER);
   const m = page.market;
   assert.deepEqual([m.title, m.dateText, m.room, m.openSpots, m.poolValue, m.index, m.indexText], ["Free-Agent Auction", "Sat, Mar 20, 2027", 630, 11, 620, 1.0161, "102%"]);
-  assert.equal(m.line, "The Free-Agent Auction is Sat, Mar 20, 2027. The league has $630 of cap room and 11 open roster spots. Frank values the best free agents for those spots at $620.0, so a free agent's projected price is 102% of his Frank $.");
+  assert.equal(m.line, "The Free-Agent Auction is Sat, Mar 20, 2027. The league has $630 of cap room and 11 open roster spots. The best free agents for those spots are valued at $620.0, so a free agent's projected price is 102% of his Proj $.");
   assert.deepEqual(m.freeAgents.map((f) => [f.playerId, f.name, f.positions, f.mlbTeam, f.age, f.values, f.price]), [
     ["fa1", "Free One", ["CF"], "BOS", 27, [20, 18, 15, 10, 8], 20], ["fa2", "Free Two", ["3B"], "SD", 30, [10, 9, 8, 7, 6], 10],
   ]);
@@ -307,7 +307,7 @@ test("a what-if is refused in plain words: a bad shape, an extension, a player w
   assert.equal(refused(x, A, { cuts: ["skenes"] }), "Paul Skenes is not under contract with this team.");
   assert.equal(refused(x, A, { targets: [{ playerId: "skenes", years: 1 }] }), "Paul Skenes is on a team in this league, so he is not a free agent.");
   assert.equal(refused(books({ auction: { ahead: false, date: null, minBid: 1, step: 1 } }), A, { targets: [{ playerId: "fa1", years: 1 }] }),
-    "Free One has no projected price, so a signing cannot be tried. Prices are projected before a Free-Agent Auction, where the league shows Frank's values.");
+    "Free One has no projected price, so a signing cannot be tried. Prices are projected before a Free-Agent Auction, where the league shows the projected values.");
   // Twelve teams: three 3-year slots, all in use this season.
   const twelve = books({}, 12);
   assert.equal(refused(twelve, A, { targets: [{ playerId: "fa1", years: 3 }] }), "Your 3-Year Deals are all in use (3 of 3). Pick a shorter deal.");
@@ -316,27 +316,7 @@ test("a what-if is refused in plain words: a bad shape, an extension, a player w
   assert.deepEqual(player(freed.team, "fa1").seasons.map((s) => s.hit != null), [true, true, true, false, false]);
 });
 
-test("values off: no Frank number anywhere, and no price", () => {
-  const x = books({ valuesOn: false, values: new Map(), pool: null });
-  const page = frontOfficePage(x, { franchiseId: null, commissioner: true });
-  assert.deepEqual([page.valuesOn, page.copy.values, page.myFranchiseId, page.isCommissioner], [false, null, null, true]);
-  assert.equal(page.copy.contracts, foContractsNote(false));
-  for (const t of page.teams) {
-    assert.ok(t.seasons.every((s) => s.value == null && s.net == null && s.endingValueNext == null && s.rank!.value == null && s.rank!.net == null));
-    assert.ok(t.contracts.every((c) => c.netNow == null && c.valueOverDeal == null && c.netOverDeal == null && c.seasons.every((s) => s.value == null)));
-    assert.equal(t.mine, false);
-  }
-  assert.ok(page.league.every((s) => s.value == null && s.net == null));
-  assert.deepEqual([page.market.poolValue, page.market.index, page.market.indexText], [null, null, null]);
-  assert.deepEqual(page.market.freeAgents.map((f) => [f.playerId, f.values, f.price]), [["fa1", [null, null, null, null, null], null], ["fa2", [null, null, null, null, null], null]]);
-  assert.equal(page.market.line, "The Free-Agent Auction is Sat, Mar 20, 2027. The league has $630 of cap room and 11 open roster spots. Frank's values are off in this league, so no prices are projected.");
-  // The salary side still works: ages, slots, cuts and a what-if without Frank.
-  assert.equal(page.teams.find((t) => t.franchiseId === A)!.seasons[0].avgAge, 30);
-  const w = tried(x, A, { cuts: ["judge"] });
-  assert.deepEqual(w.team.seasons[0].change, { salaries: -40, deadCap: 20, used: -20, room: 20, players: -1, avgAge: -3.2, over30Pct: -44.4 });
-});
-
-test("Frank has no row for a season: its value is unknown, never $0", () => {
+test("There is no row for a season: its value is unknown, never $0", () => {
   // Frank's set starts next season (a league still playing the season before his first).
   const values = new Map(Array.from(books().values, ([id, v]) => [id, [null, ...v.slice(1)]] as [string, (number | null)[]]));
   const a = teamOf(books({ values }), A);

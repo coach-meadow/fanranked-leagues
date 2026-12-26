@@ -92,6 +92,17 @@
   --accent-foreground: 215 50% 18%;
   --destructive: 0 84% 45%;
   --destructive-foreground: 0 0% 100%;
+  /* The brand green's shades on league screens, in place of hexes in the pages. A league site repaints them in its
+     host's color (league-site/client/siteColor.ts). on-navy and line are read on a navy bar. */
+  --brand-deep: #2F6416;
+  --brand-ink: #3F7F22;
+  --brand-mid: #4F9130;
+  --brand-soft: #69A34C;
+  --brand-pale: #8DBB72;
+  --brand-faint: #A4C791;
+  --brand-wash: #F1F7ED;
+  --brand-on-navy: #B4E096;
+  --brand-line: #7CC34E;
   /* Semantic status tokens: the app-wide "good/caution" pair that raw emerald-600/amber-600
      classes have been standing in for. Values match text-emerald-600 / text-amber-600 so
      converting call sites is visually a no-op. */

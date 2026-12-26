@@ -40,7 +40,7 @@ test("the deal's basis reads as the meter labels it", () => {
   assert.equal(dealBasisLabel({ seasons: { earned: 2026, projected: 2027 } }, "earned"), "2026 $ Earned");
   assert.equal(dealBasisLabel({ seasons: { earned: 2026, projected: 2027 } }, "projected"), "2027 Projected $");
   assert.equal(dealBasisLabel({ seasons: { earned: 2026, projected: null } }, "projected"), "2026 $ Earned", "no projection: earned");
-  assert.equal(dealProjectedNote(2027), "Frank's 2027 projection, priced with this league's scoring.");
+  assert.equal(dealProjectedNote(2027), "The 2027 projection, priced with this league's scoring.");
 });
 
 test("salaryOf adds the salaries the players carry, null with none", () => {

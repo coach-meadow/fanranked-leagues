@@ -70,7 +70,7 @@ export function DraftKeepersPanel({ seats, phone }: { seats: DraftKeeperSeats | 
         <div className="grid content-start gap-3">
           {seats.moves.map((m) => (
             <div key={m.playerId} className="rounded-[10px] border-2 border-[#498A28] bg-card px-4 py-3 dark:border-primary" data-testid="draft-keeper-move">
-              <div className="text-[13px] font-bold text-[#2F6F1A] dark:text-primary">{m.title}</div>
+              <div className="text-[13px] font-bold text-[color:var(--brand-deep)] dark:text-primary">{m.title}</div>
               <p className="mt-1.5 text-[13px] leading-normal text-muted-foreground">{m.body}</p>
             </div>
           ))}

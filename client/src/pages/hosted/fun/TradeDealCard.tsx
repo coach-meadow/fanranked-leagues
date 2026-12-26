@@ -158,7 +158,7 @@ export function FactTile({ k, v, s, tone }: { k: string; v: string; s?: string |
 /** A check under Your Move: a green tick, an amber warning or a red blocker. */
 export function CheckRow({ tone, text, bold }: { tone: "ok" | "warn" | "block"; text: string; bold?: string }) {
   const icon = tone === "ok"
-    ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#498A28" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5L20 7" /></svg>
+    ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(var(--primary))" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5L20 7" /></svg>
     : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={tone === "warn" ? "#9a5300" : "#b00f0f"} strokeWidth="3" strokeLinecap="round" aria-hidden><path d="M12 7v6M12 17h.01" /></svg>;
   const rest = bold && text.startsWith(bold) ? text.slice(bold.length) : null;
   return <div className={cx("tx-check", tone === "warn" && "is-warn", tone === "block" && "is-block")} data-testid={`check-${tone}`}>{icon}<span>{rest != null ? <><b>{bold}</b>{rest}</> : text}</span></div>;

@@ -135,7 +135,7 @@ export async function rankMetrics(db: HostedDb, league: any, userId: string | nu
       { key: "value", label: `${vs} $ Earned`, short: `${vs} $`, kind: "dollars" as const, note: `What each player earned in ${vs} in this league's scoring.` },
       { key: "valueRank", label: `${vs} Rank`, short: `${vs} Rank`, kind: "rank" as const },
     ] : []),
-    { key: "proj", label: `${ps} Projected $`, short: `${ps} Proj $`, kind: "dollars", note: ownSettings ? `Frank's ${ps} projection, priced in this league's settings.` : `Frank's ${ps} projection, priced for dynasty.` },
+    { key: "proj", label: `${ps} Projected $`, short: `${ps} Proj $`, kind: "dollars", note: ownSettings ? `The ${ps} projection, priced in this league's settings.` : `The ${ps} projection, priced for dynasty.` },
     { key: "projRank", label: `${ps} Projected Rank`, short: `${ps} Proj Rank`, kind: "rank" },
   ];
   const byPlayer: Record<string, Record<string, number>> = {};

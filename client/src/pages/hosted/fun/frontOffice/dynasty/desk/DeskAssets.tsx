@@ -15,7 +15,7 @@ import { Bar, Fig, FoCard, FoTable, PlayerCell, SegBar, TeamCell, TextLink, play
 type Look = "table" | "bars";
 const LOOKS: { key: Look; label: string }[] = [{ key: "table", label: "Clean Table" }, { key: "bars", label: "Seven-Season Bars" }];
 /** A block a season, next season the darkest: navy, and green on the reader's team. */
-const NAVY = ["#1C3155", "#33496F", "#4B6187", "#64799D", "#8092B0", "#9CABC2", "#B8C3D4"], GREEN = ["#2F6416", "#3F7F22", "#4F9130", "#69A34C", "#86B56D", "#A4C791", "#C1D9B4"];
+const NAVY = ["#1C3155", "#33496F", "#4B6187", "#64799D", "#8092B0", "#9CABC2", "#B8C3D4"], GREEN = ["var(--brand-deep)", "var(--brand-ink)", "var(--brand-mid)", "var(--brand-soft)", "var(--brand-pale)", "var(--brand-faint)", "color-mix(in srgb, var(--brand-faint) 65%, white)"];
 const ink = (mine: boolean, i: number) => (i >= (mine ? 3 : 4) ? "text-[#132339]" : "text-white");
 
 export function DeskAssets({ fo }: { fo: DeskProps }) {

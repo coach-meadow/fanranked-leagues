@@ -46,11 +46,11 @@ export function DraftPool({ fo }: { fo: KfoProps }) {
     { k: "name", label: "Player", w: "minmax(160px,1.6fr)", l: true, sv: (p) => p.name, cell: (p) => <><KPn id={p.playerId} name={p.name} marks={kfoMarks(p)} /><Sub team={p.mlbTeam}>{playerLineFor(fo, p)}</Sub></> },
     { k: "by", label: "Thrown Back By", w: "minmax(170px,1.3fr)", l: true, sv: (p) => teamOf.get(p.franchiseId)?.name, cell: (p) => <><TeamName mine={teamOf.get(p.franchiseId)?.mine} id={p.franchiseId}>{teamOf.get(p.franchiseId)?.name}</TeamName><Sub>{p.backLine}</Sub></> },
     ...(shape.earned ? [{ k: "earned", label: `${page.baseSeason} Earned`, w: "minmax(70px,.7fr)", sv: (p: KfoPlayer) => p.earned, cell: (p: KfoPlayer) => f.fv(p.earned) }] : []),
-    ...(shape.values ? [{ k: "v0", label: `Frank $ ${page.seasons[0]}`, w: "minmax(76px,.8fr)", sv: (p: KfoPlayer) => p.seasons[0]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[0]?.value) }] : []),
+    ...(shape.values ? [{ k: "v0", label: `Proj $ ${page.seasons[0]}`, w: "minmax(76px,.8fr)", sv: (p: KfoPlayer) => p.seasons[0]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[0]?.value) }] : []),
     ...(shape.values && auction ? [{ k: "price", label: "Projected Price", w: "minmax(90px,.9fr)", sv: (p: KfoPlayer) => p.price, cell: (p: KfoPlayer) => <V b>{f.usd(p.price)}</V> }] : []),
     // A league with no draft order (a synced league) has no pick to project.
     ...(shape.values && !auction && !bare ? [{ k: "pick", label: "Projected Pick", w: "minmax(110px,1fr)", cell: (p: KfoPlayer) => <V b sub={p.pickTeam ?? undefined}>{p.pick ?? "-"}</V> }] : []),
-    ...(shape.values && page.seasons[1] != null ? [{ k: "v1", label: `Frank $ ${page.seasons[1]}`, w: "minmax(76px,.8fr)", sv: (p: KfoPlayer) => p.seasons[1]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[1]?.value) }] : []),
+    ...(shape.values && page.seasons[1] != null ? [{ k: "v1", label: `Proj $ ${page.seasons[1]}`, w: "minmax(76px,.8fr)", sv: (p: KfoPlayer) => p.seasons[1]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[1]?.value) }] : []),
   ];
   return (
     <div data-testid="fo-pool">
@@ -82,7 +82,7 @@ export function DraftPoolPhone({ fo }: { fo: KfoProps }) {
   const auction = shape.draft === "auction";
   const cols: Col<KfoPlayer>[] = [
     { k: "name", label: "Player", w: "minmax(0,1fr)", l: true, cell: (p) => <><KPn id={p.playerId} name={p.name} phone marks={kfoMarks(p)} /><Sub team={p.mlbTeam}>{playerLineFor(fo, p, `by ${teamOf.get(p.franchiseId)?.abbr ?? ""}`)}</Sub></> },
-    ...(shape.values ? [{ k: "v0", label: "Frank $", w: "60px", cell: (p: KfoPlayer) => f.fv(p.seasons[0]?.value) }] : []),
+    ...(shape.values ? [{ k: "v0", label: "Proj $", w: "60px", cell: (p: KfoPlayer) => f.fv(p.seasons[0]?.value) }] : []),
     ...(shape.values && auction ? [{ k: "price", label: "Price", w: "56px", cell: (p: KfoPlayer) => <V b>{f.usd(p.price)}</V> }] : []),
     ...(shape.values && !auction && !bare ? [{ k: "pick", label: "Pick", w: "76px", cell: (p: KfoPlayer) => <V b sub={p.pickTeam ?? undefined}>{p.pick ?? "-"}</V> }] : []),
   ];

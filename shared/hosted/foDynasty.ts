@@ -237,11 +237,11 @@ function stripsFor(x: DfoInput, shape: DfoShape, teams: readonly DfoTeam[], i: n
       foStrip({ key, label, word, fmt, teams: teams.map((t) => ({ abbr: t.abbr, value: get(t) })), me: i, was: opts.was ? get(opts.was) : null, two: opts.two ?? null });
     const out: (FoStrip | null)[] = [];
     if (shape.values) {
-      out.push(strip("value", `Frank $ on the Roster, ${season}`, (t) => t.seasons[k].value, usd0, "most"));
-      out.push(strip("total", "Seven-Year Frank $", (t) => t.total.value, usd0, "most"));
+      out.push(strip("value", `Proj $ on the Roster, ${season}`, (t) => t.seasons[k].value, usd0, "most"));
+      out.push(strip("total", "Seven-Year Proj $", (t) => t.total.value, usd0, "most"));
     }
     if (shape.cost === "salary" && k < (x.salary?.seasons ?? 0)) {
-      if (shape.values) out.push(strip("net", `Frank $ Less Salary, ${season}`, (t) => t.seasons[k].net, signed0, "best"));
+      if (shape.values) out.push(strip("net", `Proj $ Less Salary, ${season}`, (t) => t.seasons[k].net, signed0, "best"));
       if (shape.cap) out.push(strip("room", `Cap Room, ${season}`, (t) => t.seasons[k].room, usd0, "most"));
     }
     if (shape.values) {
@@ -289,8 +289,8 @@ export function dynastyPage(x: DfoInput): DynastyFrontOffice {
   // ── tiles ──
   const tiles: FoTile[] = [];
   if (shape.values) {
-    tiles.push({ key: "now", value: usd0(leagueSeasons.value[0]), label: `Frank $ on Rosters in ${first}`, short: `${first} Frank $`, sub: `${plural(players.length, "player")} on ${plural(teams.length, "team")}` });
-    tiles.push({ key: "seven", value: usd0(leagueTotal.value), label: "Seven-Year Frank $", short: "Seven-Year Frank $", sub: `${first} to ${last} · ${usd0(leagueSeasons.value[seasons.length - 1])} of it in ${last}` });
+    tiles.push({ key: "now", value: usd0(leagueSeasons.value[0]), label: `Proj $ on Rosters in ${first}`, short: `${first} Proj $`, sub: `${plural(players.length, "player")} on ${plural(teams.length, "team")}` });
+    tiles.push({ key: "seven", value: usd0(leagueTotal.value), label: "Seven-Year Proj $", short: "Seven-Year Proj $", sub: `${first} to ${last} · ${usd0(leagueSeasons.value[seasons.length - 1])} of it in ${last}` });
     const aged = teams.filter((t) => t.age != null);
     const young = aged.reduce<DfoTeam | null>((a, t) => (a == null || t.age! < a.age! ? t : a), null);
     if (young) tiles.push({ key: "age", value: averageTeamAge(aged)!.toFixed(1), label: "Average Age, Weighted by Value", short: "Average Age", sub: `Youngest: ${young.name}, ${young.age!.toFixed(1)}` });
@@ -300,7 +300,7 @@ export function dynastyPage(x: DfoInput): DynastyFrontOffice {
     const capTotal = sumOf(caps);
     tiles.push({ key: "salary", value: usd0(leagueSeasons.salary[0]), label: `${first} Salaries`, short: `${first} Salaries`, sub: capTotal != null ? `Of ${usd0(capTotal)} in caps, if every player stays` : "If every player stays" });
   }
-  if (shape.minors) tiles.push({ key: "minors", value: String(minorsAll.length), label: "Players in the Minors", short: "In the Minors", sub: shape.values ? `${usd0(sumOf(minorsAll.map((p) => counted(p.values[2]))) ?? 0)} of Frank $ by ${seasons[2]}` : null });
+  if (shape.minors) tiles.push({ key: "minors", value: String(minorsAll.length), label: "Players in the Minors", short: "In the Minors", sub: shape.values ? `${usd0(sumOf(minorsAll.map((p) => counted(p.values[2]))) ?? 0)} of Proj $ by ${seasons[2]}` : null });
   if (shape.picks) tiles.push({ key: "picks", value: `${moved} of ${pickCount}`, label: `${x.picks.draftWord === "Rookie Draft" ? "Rookie " : ""}Picks Traded`, short: "Picks Traded", sub: `Through the ${pickSeasons[pickSeasons.length - 1]} ${x.picks.draftWord.toLowerCase()}` });
   if (shape.values) {
     const best = players.reduce<DfoPlayer | null>((a, p) => (p.total != null && (a == null || p.total > a.total!) ? p : a), null);
@@ -318,14 +318,14 @@ export function dynastyPage(x: DfoInput): DynastyFrontOffice {
   const notes: string[] = [];
   if (shape.noCount) notes.push("This league has no keeper count yet, so every player carries over. The commissioner sets Keepers per Team under Settings > Offseason > Keepers.");
   if (shape.releases) notes.push("Every player stays at his new salary unless his team releases him by the Release Deadline. Releases are made on My Team.");
-  if (!shape.values) notes.push("Frank has no projection for anyone on these rosters yet, so the page shows the rosters, their ages and their picks.");
+  if (!shape.values) notes.push("There is no projection for anyone on these rosters yet, so the page shows the rosters, their ages and their picks.");
   const has = [shape.values ? "its age" : null, shape.minors ? "its minor leaguers" : null, shape.picks ? "its rookie picks" : null].filter((s): s is string => !!s);
   const assetsNote = shape.values
-    ? `Every team's roster in Frank's dollars for the next seven seasons${has.length ? `, with ${andList(has)}` : ""}. Click a team to open its best players.`
+    ? `Every team's roster in projected dollars for the next seven seasons${has.length ? `, with ${andList(has)}` : ""}. Click a team to open its best players.`
     : `Every team's roster${has.length ? `, with ${andList(has)}` : ""}. Click a team to open its players.`;
   const assetsFoot = [
-    shape.values ? `Frank $ is Frank's projected value for each season, ${frankDollarsWords(x.valueBasis)}; a player projected under $0 adds nothing to his team. Under a number: the team's rank in the league that season. Average Age is weighted by seven-year Frank $.` : null,
-    shape.cost === "salary" ? `Salaries are what the roster costs each season if every player stays, with the league's yearly raise, through ${seasons[(x.salary?.seasons ?? 1) - 1]}; Surplus is Frank $ less those salaries.` : null,
+    shape.values ? `Proj $ is the projected value for each season, ${frankDollarsWords(x.valueBasis)}; a player projected under $0 adds nothing to his team. Under a number: the team's rank in the league that season. Average Age is weighted by seven-year Proj $.` : null,
+    shape.cost === "salary" ? `Salaries are what the roster costs each season if every player stays, with the league's yearly raise, through ${seasons[(x.salary?.seasons ?? 1) - 1]}; Surplus is Proj $ less those salaries.` : null,
     shape.picks ? "Pick Value is the site's value for every rookie pick held, by round and draft slot; it is on the trade values' scale, not dollars." : null,
     shape.earned ? `Earned is what the roster earned in ${x.baseSeason} in this league's scoring.` : null,
   ].filter(Boolean).join(" ");
@@ -340,13 +340,13 @@ export function dynastyPage(x: DfoInput): DynastyFrontOffice {
     metrics: x.metrics,
     copy: {
       assetsNote, assetsFoot,
-      playersNote: shape.values ? "Every player on a roster as an asset: Frank's dollars season by season, the seven-year total, and where the dynasty boards rank him." : "Every player on a roster, and where the dynasty boards rank him.",
-      playersFoot: [x.metrics ? "Consensus is the dynasty consensus rank and Staff Rank is the staff dynasty board." : null, shape.values ? "A dash under Frank $ is a prospect Frank does not project yet." : null].filter(Boolean).join(" "),
+      playersNote: shape.values ? "Every player on a roster as an asset: The projected dollars season by season, the seven-year total, and where the dynasty boards rank him." : "Every player on a roster, and where the dynasty boards rank him.",
+      playersFoot: [x.metrics ? "Consensus is the dynasty consensus rank and Staff Rank is the staff dynasty board." : null, shape.values ? "A dash under Proj $ is a prospect with no projection yet." : null].filter(Boolean).join(" "),
       statementFoot: `Under a number: where the team ranks in the league that season. After a what-if, the change from today's roster takes its place.${shape.picks ? ` Rookie picks run through the ${pickSeasons[pickSeasons.length - 1]} draft.` : ""}${shape.cost === "salary" ? ` Salaries are projected through ${seasons[(x.salary?.seasons ?? 1) - 1]}.` : ""}`,
-      whatIfFoot: `Trade sends a player${shape.picks ? " or pick" : ""} to the partner; Cut drops him from the roster. The ledger prices each side in Frank's dollars by season. This is a second read beside the trade calculator's verdict, which stays on the dynasty trade values.`,
+      whatIfFoot: `Trade sends a player${shape.picks ? " or pick" : ""} to the partner; Cut drops him from the roster. The ledger prices each side in projected dollars by season. This is a second read beside the trade calculator's verdict, which stays on the dynasty trade values.`,
       partnerPicks: shape.picks && partnerRound.length ? `Its picks in rounds 1 and ${LISTED_ROUNDS} through ${partnerRound[partnerRound.length - 1]} follow.` : null,
-      runwayNote: "Each column is one season of a roster's Frank $, split by age group, on one scale for every team. Under it, the team's rank that season.",
-      plotFoot: `Each dot is a player at his age and his Frank $ for ${first} to ${last}. Players worth less than ${u}1 over seven years are left off.`,
+      runwayNote: "Each column is one season of a roster's Proj $, split by age group, on one scale for every team. Under it, the team's rank that season.",
+      plotFoot: `Each dot is a player at his age and his Proj $ for ${first} to ${last}. Players worth less than ${u}1 over seven years are left off.`,
     },
   };
 }
@@ -551,8 +551,8 @@ export function dynastyWindow(x: DfoInput, o: DfoWindowOpts): DfoWindow {
 
   const first = seasons[0];
   const notes = [
-    `Frank's dollars for every counted player, added up season by season. ${first} is Frank's projection for that season; the seasons after it are his seven-year values, expected values that fold in the chance a player stops earning, so every team's total falls after ${first}.`,
-    "The bar beside each column is the middle half of outcomes for the roster. A player Frank projects under $0 adds nothing to his team.",
+    `The projected dollars for every counted player, added up season by season. ${first} is the projection for that season; the seasons after it are his seven-year values, expected values that fold in the chance a player stops earning, so every team's total falls after ${first}.`,
+    "The bar beside each column is the middle half of outcomes for the roster. A player projected under $0 adds nothing to his team.",
     o.counted === "keepers" && o.keeperCount != null
       ? `Keepers counts each team's picked keepers, filled up to ${o.keeperCount} with its likely ones (its Suggested Keepers). Whole Roster counts every rostered player.`
       : "Every rostered player counts.",

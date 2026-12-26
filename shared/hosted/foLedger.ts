@@ -79,7 +79,7 @@ export function keeperStrip(books: readonly KfoBook[], m: KeeperMoney, o: { stag
         : { head: String(b.season), value: fmtMoney(b.room, m.unit), label: `${b.n} Kept · Room`, on };
     }
     return m.values
-      ? { head: String(b.season), value: fmtValue(b.value, m.unit), label: "Frank $ Kept", on }
+      ? { head: String(b.season), value: fmtValue(b.value, m.unit), label: "Proj $ Kept", on }
       : { head: String(b.season), value: String(b.n), label: "Kept", on };
   });
 }
@@ -93,7 +93,7 @@ export function assetsStrip(t: Pick<DfoTeam, "seasons"> | null, o: { stage: Asse
       o.stage === "draft" ? { head: "Seasons", value: String(o.seasons), label: "Valued", on: false } : { head: "Order", value: "Not Set", label: "Yet", on: false },
     ];
   }
-  return t.seasons.slice(0, 4).map((s, i) => ({ head: String(s.season), value: fmtValue(s.value, o.unit), label: s.rank.value != null ? `${ordinal(s.rank.value)} in League` : "Frank $", on: i === 0 }));
+  return t.seasons.slice(0, 4).map((s, i) => ({ head: String(s.season), value: fmtValue(s.value, o.unit), label: s.rank.value != null ? `${ordinal(s.rank.value)} in League` : "Proj $", on: i === 0 }));
 }
 
 // ── Players grouped ─────────────────────────────────────────────────────────
@@ -156,13 +156,13 @@ export function keepAction(o: { kept: boolean; cannot: string | null; keeping: n
 /** A keeper team's Seasons tab: Kept with Salary and Room (Salary Cap), or Kept with Frank $ kept and thrown back. */
 export function keeperSeasons(books: readonly KfoBook[], m: KeeperMoney): { head: string[]; rows: string[][] } {
   if (isSalary(m)) return { head: ["Season", "Kept", "Salary", "Room"], rows: books.map((b) => [String(b.season), String(b.n), fmtMoney(b.cost, m.unit), fmtMoney(b.room, m.unit)]) };
-  if (m.values) return { head: ["Season", "Kept", "Frank $", "Thrown Back"], rows: books.map((b) => [String(b.season), String(b.n), fmtValue(b.value, m.unit), fmtValue(b.thrownBack, m.unit)]) };
+  if (m.values) return { head: ["Season", "Kept", "Proj $", "Thrown Back"], rows: books.map((b) => [String(b.season), String(b.n), fmtValue(b.value, m.unit), fmtValue(b.thrownBack, m.unit)]) };
   return { head: ["Season", "Kept"], rows: books.map((b) => [String(b.season), String(b.n)]) };
 }
 
 /** A dynasty team's Seasons tab: Frank $ on the roster for each of the seasons valued. */
 export function assetSeasons(t: Pick<DfoTeam, "seasons">, unit = "$"): { head: string[]; rows: string[][] } {
-  return { head: ["Season", "Frank $"], rows: t.seasons.map((s) => [String(s.season), fmtValue(s.value, unit)]) };
+  return { head: ["Season", "Proj $"], rows: t.seasons.map((s) => [String(s.season), fmtValue(s.value, unit)]) };
 }
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
@@ -210,10 +210,10 @@ export function keeperBoard(o: { teams: readonly KfoTeam[]; m: KeeperMoney; decl
     return { id: t.franchiseId, name: t.name, me: t.mine, cells };
   });
   const roomWord = o.auction ? "Auction Room" : "Cap Room";
-  const what = isSalary(m) ? `${roomWord} by Season` : m.values ? "Frank $ Kept by Season" : "Keepers";
+  const what = isSalary(m) ? `${roomWord} by Season` : m.values ? "Proj $ Kept by Season" : "Keepers";
   const info = isSalary(m)
     ? `Each team's ${roomWord.toLowerCase()} for each season: ${o.auction ? "the budget" : "the cap"} less what its keepers cost that season. Kept is how many it keeps.`
-    : m.values ? "The Frank $ of each team's keepers for each season. Kept is how many it keeps." : "How many each team keeps.";
+    : m.values ? "The Proj $ of each team's keepers for each season. Kept is how many it keeps." : "How many each team keeps.";
   return { what, info: o.declared ? `${info} Declared is whether it has saved its keepers.` : info, cols, rows };
 }
 
@@ -234,8 +234,8 @@ export function assetsBoard(o: { teams: readonly DfoTeam[]; seasons: readonly nu
   });
   const last = o.seasons[n - 1];
   return {
-    what: "Frank $ by Season",
-    info: `The Frank $ of every player on each team's roster${o.minors ? ", Minors included," : ""} for each season. ${plural(n, "Year")} adds ${o.seasons[0]} to ${last}${o.minors ? "; Minors is how many prospects it holds" : ""}.`,
+    what: "Proj $ by Season",
+    info: `The Proj $ of every player on each team's roster${o.minors ? ", Minors included," : ""} for each season. ${plural(n, "Year")} adds ${o.seasons[0]} to ${last}${o.minors ? "; Minors is how many prospects it holds" : ""}.`,
     cols, rows,
   };
 }

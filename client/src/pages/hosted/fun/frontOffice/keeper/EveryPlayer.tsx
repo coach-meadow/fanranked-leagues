@@ -42,7 +42,7 @@ export function everyPlayerCols(fo: KfoProps): Col<KfoPlayer>[] {
   if (shape.cost === "none") {
     if (shape.earned) cols.push({ ...earned, sep: true });
     if (shape.values) {
-      S.forEach((season, k) => cols.push({ k: `v${k}`, label: `Frank $ ${season}`, w: "minmax(84px,.8fr)", sep: k === 0, sv: (p) => p.seasons[k]?.value, cell: (p) => <V b={k === 0}>{f.fv(p.seasons[k]?.value)}</V> }));
+      S.forEach((season, k) => cols.push({ k: `v${k}`, label: `Proj $ ${season}`, w: "minmax(84px,.8fr)", sep: k === 0, sv: (p) => p.seasons[k]?.value, cell: (p) => <V b={k === 0}>{f.fv(p.seasons[k]?.value)}</V> }));
       cols.push({ k: "tot", label: `${seasonsWord(S.length)} Total`, w: "minmax(110px,1fr)", sep: true, sv: (p) => p.total, cell: (p) => <V b>{f.fv(p.total)}</V> });
     }
   } else {
@@ -55,11 +55,11 @@ export function everyPlayerCols(fo: KfoProps): Col<KfoPlayer>[] {
       cell: (p) => <V b sub={shape.cost === "salary" ? p.raiseLine ?? undefined : p.moved ?? (p.seasons[0]?.roundValue ? `Round Value ${p.seasons[0].roundValue}` : undefined)}>{p.seasons[0]?.out ? "Not Keepable" : p.seasons[0]?.label}</V>,
     });
     if (shape.values) {
-      cols.push({ k: "v0", label: `Frank $ ${S[0]}`, w: "minmax(80px,.8fr)", sv: (p) => p.seasons[0]?.value, cell: (p) => f.fv(p.seasons[0]?.value) });
+      cols.push({ k: "v0", label: `Proj $ ${S[0]}`, w: "minmax(80px,.8fr)", sv: (p) => p.seasons[0]?.value, cell: (p) => f.fv(p.seasons[0]?.value) });
       cols.push({ k: "s0", label: "Surplus", w: "minmax(66px,.7fr)", sv: (p) => p.seasons[0]?.surplus, cell: (p) => <span className={cn("font-semibold", toneCls(p.seasons[0]?.surplus))}>{f.sur(p.seasons[0]?.surplus)}</span> });
     }
     [1, 2].filter((k) => S[k] != null).forEach((k) => {
-      cols.push({ k: `c${k}`, label: `${S[k]} ${short}`, w: "minmax(80px,.8fr)", sep: k === 1, sv: (p) => p.seasons[k]?.cost, cell: (p) => <V sub={shape.values && p.seasons[k]?.value != null ? `Frank ${f.fv(p.seasons[k].value)}` : undefined}>{p.seasons[k]?.label}</V> });
+      cols.push({ k: `c${k}`, label: `${S[k]} ${short}`, w: "minmax(80px,.8fr)", sep: k === 1, sv: (p) => p.seasons[k]?.cost, cell: (p) => <V sub={shape.values && p.seasons[k]?.value != null ? `Projected ${f.fv(p.seasons[k].value)}` : undefined}>{p.seasons[k]?.label}</V> });
       if (shape.values) cols.push({ k: `s${k}`, label: "Surplus", w: "minmax(66px,.7fr)", sv: (p) => p.seasons[k]?.surplus, cell: (p) => <span className={toneCls(p.seasons[k]?.surplus)}>{f.sur(p.seasons[k]?.surplus)}</span> });
     });
     if (shape.values) cols.push({ k: "thru", label: "Keep Through", w: "minmax(96px,.8fr)", sep: true, sv: (p) => p.keepThrough ?? 0, cell: (p) => (p.keepThrough == null ? <span className="text-muted-foreground">Not in {S[0]}</span> : <V b>{p.keepThrough}</V>) });
@@ -108,7 +108,7 @@ export function EveryPlayerPhone({ fo }: { fo: KfoProps }) {
   const cols: Col<KfoPlayer>[] = [
     { k: "name", label: "Player", w: "minmax(0,1fr)", l: true, sv: (p) => p.name, cell: (p) => <><KPn id={p.playerId} name={p.name} phone marks={kfoMarks(p)} /><Sub team={p.mlbTeam} wrap>{playerLineFor(fo, p, abbr.get(p.franchiseId), rk.opt ? `${rk.head} ${rk.show(p.playerId)}` : null)}</Sub></> },
     ...(shape.cost !== "none" ? [{ k: "c0", label: shape.cost === "salary" ? "Salary" : "Round", w: "60px", sv: (p: KfoPlayer) => p.seasons[0]?.cost, cell: (p: KfoPlayer) => <V b>{p.seasons[0]?.out ? "None" : p.seasons[0]?.label}</V> }] : []),
-    ...(shape.values ? [{ k: "v0", label: "Frank $", w: "58px", sv: (p: KfoPlayer) => p.seasons[0]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[0]?.value) }] : []),
+    ...(shape.values ? [{ k: "v0", label: "Proj $", w: "58px", sv: (p: KfoPlayer) => p.seasons[0]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[0]?.value) }] : []),
     ...(shape.values && shape.cost !== "none" ? [{ k: "s0", label: "Surplus", w: "64px", sv: (p: KfoPlayer) => p.seasons[0]?.surplus, cell: (p: KfoPlayer) => <span className={cn("font-semibold", toneCls(p.seasons[0]?.surplus))}>{f.sur(p.seasons[0]?.surplus)}</span> }] : []),
     ...(shape.values && shape.cost === "none" && page.seasons[1] != null ? [{ k: "v1", label: String(page.seasons[1]), w: "58px", sv: (p: KfoPlayer) => p.seasons[1]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[1]?.value) }] : []),
   ];

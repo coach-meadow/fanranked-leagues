@@ -100,10 +100,10 @@ test("ledgerStrip: four seasons of room with the deal count; a tight room reads 
   assert.deepEqual(ledgerStrip(seasons, "years", 3, true).map((c) => c.label), ["Room", "Room", "Room"]);
 });
 
-test("seasonsTable: Season, Used, Room, Deals, and Frank $ only where values show", () => {
+test("seasonsTable: Season, Used, Room, Deals, and Proj $ only where values show", () => {
   assert.deepEqual(seasonsTable(seasons.slice(0, 2), { values: false }).head, ["Season", "Used", "Room", "Deals"]);
   const t = seasonsTable(seasons.slice(0, 1), { values: true });
-  assert.deepEqual(t.head, ["Season", "Used", "Room", "Deals", "Frank $"]);
+  assert.deepEqual(t.head, ["Season", "Used", "Room", "Deals", "Proj $"]);
   assert.deepEqual(t.rows[0], ["2026", "$257", "$3", "23", "$280.4"]);
 });
 

@@ -40,7 +40,7 @@ function TeamPicker({ picker, compact }: { picker: CommishBarPicker; compact: bo
               const sel = t.id === picker.value;
               return (
                 <button key={t.id} type="button" role="option" aria-selected={sel} onClick={() => { setOpen(false); if (!sel) picker.onPick(t.id); }}
-                  className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 border-b border-border/70 px-3.5 text-left text-[13px] font-semibold last:border-b-0 ${sel ? "bg-primary/10 text-[#3E7A21] dark:text-primary" : "hover:bg-card"}`}>
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 border-b border-border/70 px-3.5 text-left text-[13px] font-semibold last:border-b-0 ${sel ? "bg-primary/10 text-[color:var(--brand-ink)] dark:text-primary" : "hover:bg-card"}`}>
                   <span className="min-w-0 break-words">{t.name}</span>
                   <span className="shrink-0 text-[12px] font-medium text-muted-foreground">{t.record ?? ""}</span>
                 </button>

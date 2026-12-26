@@ -17,7 +17,7 @@ import { CommissionerLine, pendingDrafts, preDraftQueues, type PreDraftRead } fr
 import { goWithin } from "./SetupChecklist";
 
 function StepMark({ done }: { done: boolean }) {
-  return <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px] ${done ? "border-[#3F7F22] bg-[#3F7F22] text-white" : "border-[#B4BECB] bg-background"}`}>{done && <Check className="h-3 w-3" strokeWidth={3.5} />}</span>;
+  return <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px] ${done ? "border-[color:var(--brand-ink)] bg-[color:var(--brand-ink)] text-white" : "border-[#B4BECB] bg-background"}`}>{done && <Check className="h-3 w-3" strokeWidth={3.5} />}</span>;
 }
 
 /** Before the Draft, on the manager's own team: each step, where it stands and the button that finishes it. */

@@ -61,7 +61,7 @@ export function FreeAgentMarketPhone({ fo }: { fo: FoProps }) {
           {show.price && <Cell b>{f.usd(p.price)}</Cell>}
         </GRow>
       ))}
-      {show.price && <PanelFoot className="px-3.5">Price is {head} times the price index: the league's cap room over Frank's dollars in the pool.</PanelFoot>}
+      {show.price && <PanelFoot className="px-3.5">Price is {head} times the price index: the league's cap room over the projected dollars in the pool.</PanelFoot>}
     </div>
   );
 }

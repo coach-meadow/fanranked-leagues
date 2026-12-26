@@ -68,7 +68,7 @@ export function StandingsInfo({ s, cutSpots = 0, divs, bench, ta, views = false 
     {h2h && <span>The newest week is on the right.</span>}
     {divs && <span>{divs.note}</span>}
     {h2h ? <span>{RECORD_LEGEND}{s.tiebreakerLine ? ` ${s.tiebreakerLine}` : ""}{s.median ? " The record includes a game against the league median each week." : ""}</span>
-      : s?.kind === "roto" ? <><span>Classic roto: best in a category earns N points, worst earns 1; ties split.</span>{views && <><KeyMark style={{ background: "#1C3155" }}>Hitting Points</KeyMark><KeyMark style={{ background: "#3F7F22" }}>Pitching Points</KeyMark><span>In By Category, green is a top-three spot.</span></>}</> : null}
+      : s?.kind === "roto" ? <><span>Classic roto: best in a category earns N points, worst earns 1; ties split.</span>{views && <><KeyMark style={{ background: "#1C3155" }}>Hitting Points</KeyMark><KeyMark style={{ background: "var(--brand-ink)" }}>Pitching Points</KeyMark><span>In By Category, green is a top-three spot.</span></>}</> : null}
     {views && (s?.kind === "roto" || s?.kind === "points") && <span>{s.kind === "roto" ? "This Week is the places gained or lost since the standings a week ago." : "Last Week is what a team added in the latest week on record."}</span>}
     {bench && <span>Optimal is the best legal lineup each day; Bench Pts is what it would have added.</span>}
     <span>Moves are adds, drops, claims and trades this season. {ta.waiverNote}</span>

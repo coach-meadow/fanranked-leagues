@@ -15,7 +15,7 @@ test("practiceRanksFor: whole places over the pool, a player a ranking leaves ou
   assert.equal(practiceRanksFor("board:x", pool), null, "a board still loading has no ranks yet");
 });
 
-test("practiceRanksFor: a site's ADP, the dynasty and staff boards, and Frank's dollars (most first)", () => {
+test("practiceRanksFor: a site's ADP, the dynasty and staff boards, and the projected dollars (most first)", () => {
   const siteAdp = new Map([["NFBC", new Map([["a", 2.5], ["c", 9.1], ["zz", 1]])]]);
   assert.deepEqual([...practiceRanksFor("adp:NFBC", pool, { siteAdp })!], [["a", 1], ["c", 2]]);
   assert.equal(practiceRanksFor("adp:Fantasy Baseball Leagues", pool, { siteAdp }), null, "not loaded yet");

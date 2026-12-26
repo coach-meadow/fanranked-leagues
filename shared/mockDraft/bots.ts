@@ -194,7 +194,7 @@ export function leagueTeamName(config: Pick<DraftConfig, "teamNames">, teamIndex
 const BOARD_FOLLOWER_LABEL = "Follows Board";
 
 /** Frank-board rooms (frankBoard.ts): `wAdp` is Frank's value rank. */
-const FRANK_FOLLOWER_LABEL = "Follows Frank";
+const FRANK_FOLLOWER_LABEL = "Follows the projections";
 
 /** Tendency label for a CPU team, or null for the human / bare states. */
 export function teamLabel(state: Pick<DraftState, "config" | "profiles">, teamIndex: number): string | null {

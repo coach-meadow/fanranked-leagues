@@ -45,14 +45,14 @@ test("lineSeasons: the seasons asked, never below zero; null when not covered", 
   assert.equal(lineSeasons(null, 2027, 1), null);
 });
 
-test("MLB player: Frank's dollars each season; no line = flat rank value", () => {
+test("MLB player: The projected dollars each season; no line = flat rank value", () => {
   const vet = { prospect: false, dynastyValueRank: 37 };
   assert.deepEqual(playerSeasonValues(vet, line([20, 15, 11, 7, 4, 2, 1]), 2027, 1.2), [20, 15, 11, 7, 4]);
   const r = 1.2 * rankValue(37);
   assert.deepEqual(playerSeasonValues(vet, null, 2027, 1.2), [r, r, r, r, r]);
 });
 
-test("prospect: rank value before the ETA season, Frank from the ETA season on", () => {
+test("prospect: rank value before the ETA season, Projected from the ETA season on", () => {
   const r = rankValue(40);
   const kid = { prospect: true, eta: 2029, dynastyValueRank: 40 };
   // Frank already above the rank value at the ETA: plain hand-off at 2029.
@@ -63,12 +63,12 @@ test("prospect: rank value before the ETA season, Frank from the ETA season on",
   assert.deepEqual(playerSeasonValues(kid, null, 2027, 1), [r, r, r, r, r]);
 });
 
-test("prospect hand-off guard: keeps his rank value until Frank's line catches up (De Vries case)", () => {
+test("prospect hand-off guard: keeps his rank value until the projected line catches up (De Vries case)", () => {
   // ETA this season, but Frank has him arriving later (about $0 for three seasons).
   const elite = { prospect: true, eta: 2027, dynastyValueRank: 59 };
   const r = rankValue(59);
   const v = playerSeasonValues(elite, line([0, 0.3, 0.6, 7, 14, 20, 24]), 2027, 1);
-  assert.deepEqual(v, [r, r, r, r, 14], "Frank takes over once he reaches the rank value");
+  assert.deepEqual(v, [r, r, r, r, 14], "Projected takes over once he reaches the rank value");
   // Once handed off, Frank's own dips are kept.
   const dip = playerSeasonValues({ ...elite, dynastyValueRank: 400 }, line([30, 2, 25, 25, 25, 25, 25]), 2027, 1);
   assert.deepEqual(dip, [30, 2, 25, 25, 25]);

@@ -228,9 +228,9 @@ const PROJECTIONS: TeamViewDef = {
   note: (p, ctx) => {
     const proj = p.range.kind === "proj" ? p.range.proj : null;
     const starters = ctx.pool ? "" : ` ${STARTERS_NOTE}`;
-    if (proj === "next") return `Frank's full-season line for ${p.label}.${starters}`;
-    if (proj === "ros") return `Frank's line for every game left in the regular season.${starters}`;
-    return `Frank's line for the games and probable starts in the period.${starters}`;
+    if (proj === "next") return `The projected full-season line for ${p.label}.${starters}`;
+    if (proj === "ros") return `The projected line for every game left in the regular season.${starters}`;
+    return `The projected line for the games and probable starts in the period.${starters}`;
   },
   lead: { H: ["HAB", "PA"], P: ["GS", "IP"] },
   projected: true,
@@ -367,7 +367,7 @@ const SCHEDULE: TeamViewDef = {
   group: "ahead",
   periods: optionPeriods(SCHEDULE_OPTS, SCHEDULE_LABEL),
   note: (p, ctx) => (p.key === "rate"
-    ? `Rated 1 to 10 for ${ctx.pool ? "the" : "your"} player from Frank's streamers, 5 an average day. Hitters: the park, the probable starter and bullpen, and the hitter's split against that hand. Pitchers: their starts. A day already played has no rating.`
+    ? `Rated 1 to 10 for ${ctx.pool ? "the" : "your"} player from the daily projections, 5 an average day. Hitters: the park, the probable starter and bullpen, and the hitter's split against that hand. Pitchers: their starts. A day already played has no rating.`
     : `Home or road, the opponent and its probable starter with his hand. Outlined cells are ${ctx.pool ? "the" : "your"} pitcher's starts.`),
   lead: { H: ["HAB"], P: ["IP"] },
   projected: false,
@@ -476,7 +476,7 @@ const KEEPER_VALUE: TeamViewDef = {
   label: "Keeper Value",
   group: "value",
   periods: optionPeriods(["next"] as const, { next: "Next Season" }),
-  note: () => "What each player costs to keep next season, what Frank projects him to be worth, and the difference.",
+  note: () => "What each player costs to keep next season, what he is projected to be worth, and the difference.",
   lead: { H: ["HAB"], P: ["IP"] },
   projected: false,
   // The day view underneath stays the day's (the strip and the team header read it); the table reads its own answer.
@@ -505,7 +505,7 @@ export function viewColumns(view: TeamViewDef, side: "H" | "P", cats: readonly s
 }
 
 /** Shown in place of the strip and the numbers while Frank has no fresh run (off-season, a stale run). */
-export const PROJ_UNAVAILABLE = "Frank's projections are not available right now.";
+export const PROJ_UNAVAILABLE = "The projections are not available right now.";
 
 /**
  * A side's lead columns ahead of its categories. A league that already scores PA or GS shows it once, in its

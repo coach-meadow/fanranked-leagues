@@ -6,5 +6,5 @@ import { cn } from "@/lib/utils";
  */
 export function TabTag({ tag, onNavy = false }: { tag?: string; onNavy?: boolean }) {
   if (!tag) return null;
-  return <span className={cn("ml-1 text-[12px] font-bold", onNavy ? "text-[#9fd97c]" : "text-[#3C7220] dark:text-primary")} data-testid="tab-tag">{tag}</span>;
+  return <span className={cn("ml-1 text-[12px] font-bold", onNavy ? "text-[color:var(--brand-on-navy)]" : "text-[color:var(--brand-ink)] dark:text-primary")} data-testid="tab-tag">{tag}</span>;
 }

@@ -47,7 +47,7 @@ test("keeperLine at the deadline: the count, what keeping costs, the Suggested K
 test("keeperLine in season: next year's deadline on the line, or Not Set", () => {
   const l = keeperLine({ ...MIDWEST, stage: "in", deadline: { day: "Mon, Mar 1, 2027", away: null } });
   assert.deepEqual([l.k, l.due, l.calm], ["In Season", "Keeper Deadline Mon, Mar 1, 2027", true]);
-  assert.equal(l.line, "2 of 2 kept, $56.6 of 2027 Frank $. Keeping is free in this league; you can change them until the keeper deadline.");
+  assert.equal(l.line, "2 of 2 kept, $56.6 of 2027 Proj $. Keeping is free in this league; you can change them until the keeper deadline.");
   assert.equal(keeperLine({ ...MIDWEST, stage: "in", deadline: null }).due, "Keeper Deadline Not Set");
   assert.equal(keeperLine({ ...CAP, stage: "in" }).line, MIDWEST.suggestLine, "a cap league's line is the Suggested Keepers' own");
 });
@@ -78,13 +78,13 @@ test("assetsLine: in season, the offseason, before the startup draft", () => {
   const o = { team: "Northside Nine", total: 1500, rank: 3, u25Rank: 8, seasons, tradeDeadline: { day: "Sat, Aug 15", away: "36 days" }, draft: null, unit: "$" };
   const i = assetsLine({ ...o, stage: "in" });
   assert.deepEqual([i.k, i.due], ["In Season", "Sat, Aug 15 · 36 days"]);
-  assert.equal(i.line, "Northside Nine has $1,500.0 of seven-year Frank $, 3rd in the league, and 8th for players under 25.");
-  assert.equal(i.info, "Trade Deadline: Sat, Aug 15. Seven-year Frank $ counts 2027 to 2033.");
+  assert.equal(i.line, "Northside Nine has $1,500.0 of seven-year Proj $, 3rd in the league, and 8th for players under 25.");
+  assert.equal(i.info, "Trade Deadline: Sat, Aug 15. Seven-year Proj $ counts 2027 to 2033.");
   const off = assetsLine({ ...o, stage: "off", draft: { day: "Sun, Mar 14", away: "99 days" } });
   assert.deepEqual([off.k, off.due], ["Offseason", "Draft Sun, Mar 14"]);
   assert.equal(assetsLine({ ...o, stage: "off" }).due, "Trades Are Open");
   assert.equal(assetsLine({ ...o, stage: "pre", draft: { day: "Sun, Mar 14", away: "22 days" } }).line, "Sun, Mar 14. Everyone you take stays year to year, so seven seasons of value count, not just this one.");
-  assert.deepEqual(assetsChecklist({ seasons }).map((c) => c.line), ["Not set yet: the commissioner sets it", "The full roster, Minors included", "Seven seasons of Frank $, 2027 to 2033"]);
+  assert.deepEqual(assetsChecklist({ seasons }).map((c) => c.line), ["Not set yet: the commissioner sets it", "The full roster, Minors included", "Seven seasons of Proj $, 2027 to 2033"]);
 });
 
 test("foRoomLine: what is live in the Draft Room", () => {
@@ -96,15 +96,15 @@ test("foRoomLine: what is live in the Draft Room", () => {
 });
 
 test("the heads, the empty cards and the pool heads", () => {
-  assert.deepEqual(keeperHead({ stage: "kd", season: 2027, salary: false, values: true }), { title: "Pick My Keepers", meta: "2027 Frank $" });
+  assert.deepEqual(keeperHead({ stage: "kd", season: 2027, salary: false, values: true }), { title: "Pick My Keepers", meta: "2027 Proj $" });
   assert.deepEqual(keeperHead({ stage: "in", season: 2027, salary: true, values: true }), { title: "My Keepers for 2027", meta: "2027 Salary" });
   assert.deepEqual(keeperHead({ stage: "draft", season: 2027, salary: false, values: false }), { title: "My Keepers, Locked", meta: "" });
   assert.deepEqual(keeperHead({ stage: "pre", season: 2027, salary: true, values: true }), { title: "My Team", meta: "" });
-  assert.equal(assetsMeta(7, true), "Seven-Year Frank $");
+  assert.equal(assetsMeta(7, true), "Seven-Year Proj $");
   assert.equal(assetsMeta(7, false), "");
   assert.equal(emptyPlayers("keeper", "pre"), "No players yet. Your roster fills at the draft; keepers start next year.");
   assert.equal(emptyPlayers("dynasty", "draft"), "No players yet. Your team shows here when the startup draft ends.");
   assert.deepEqual(poolHead({ kind: "dynasty", stage: "off", season: 2027 }), { title: "Prospects Not on a Roster", meta: "Prospect Rank", short: "Best Prospects Not on a Roster" });
-  assert.deepEqual(poolHead({ kind: "keeper", stage: "next", season: 2027 }), { title: "Draft Pool", meta: "2027 Frank $", short: "Best Players Thrown Back" });
-  assert.deepEqual(poolHead({ kind: "keeper", stage: "pre", season: 2027 }), { title: "Players by 2027 Frank $", meta: "Frank $", short: "Best Players by 2027 Frank $" });
+  assert.deepEqual(poolHead({ kind: "keeper", stage: "next", season: 2027 }), { title: "Draft Pool", meta: "2027 Proj $", short: "Best Players Thrown Back" });
+  assert.deepEqual(poolHead({ kind: "keeper", stage: "pre", season: 2027 }), { title: "Players by 2027 Proj $", meta: "Proj $", short: "Best Players by 2027 Proj $" });
 });

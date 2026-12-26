@@ -621,4 +621,4 @@ export const DEAL_METER_TITLE = "Players' Dollars";
 export const dealBasisLabel = (deal: Pick<TradeDollars, "seasons">, basis: DealBasis): string =>
   (basis === "projected" && deal.seasons.projected != null ? `${deal.seasons.projected} Projected $` : `${deal.seasons.earned} $ Earned`);
 /** The line under the meter while it reads Frank's projection. */
-export const dealProjectedNote = (season: number): string => `Frank's ${season} projection, priced with this league's scoring.`;
+export const dealProjectedNote = (season: number): string => `The ${season} projection, priced with this league's scoring.`;

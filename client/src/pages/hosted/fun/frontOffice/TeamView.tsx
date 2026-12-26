@@ -309,7 +309,7 @@ const BLOCK: Record<NonNullable<BlockCell["kind"]>, string> = {
   sal: "bg-secondary text-white",
   /** Counts nothing against the cap this season (a rookie deal in a Minors spot): an outline. */
   min: "bg-background text-secondary shadow-[inset_0_0_0_1px_hsl(var(--secondary))] dark:text-foreground dark:shadow-[inset_0_0_0_1px_hsl(var(--border))]",
-  tgt: "bg-[#e9f2e4] text-[#2f6316] shadow-[inset_0_0_0_1px_hsl(var(--primary))] dark:bg-primary/15 dark:text-primary",
+  tgt: "bg-[color:var(--brand-wash)] text-[color:var(--brand-deep)] shadow-[inset_0_0_0_1px_hsl(var(--primary))] dark:bg-primary/15 dark:text-primary",
   dead: "bg-[#c9463d] text-white",
   ret: "bg-[#e3a13a] text-[#132339]",
 };
@@ -393,7 +393,7 @@ function TeamBooksPhone({ fo, base }: { fo: FoProps; base: FoTeam }) {
               <Pn id={c.playerId} name={c.name} phone struck={isCut} />
               <Sub tone={isCut ? "down" : null} wrap team={c.mlbTeam}>{isCut ? `${f.usd(c.cutCost)} of dead money` : isHeld(c) && c.note ? c.note : [playerSub({ positions: c.positions, age: null }), c.yearsText, `Through ${c.finalSeason}`].join(" · ")}</Sub>
             </Cell>
-            <Cell><span className="font-semibold">{isHeld(c) ? "-" : f.usd(isCut ? c.salary : c.seasons[0]?.hit ?? c.salary)}</span>{values && !isHeld(c) && c.seasons[0]?.value != null && <Sub>Frank {f.fv(c.seasons[0].value)}</Sub>}</Cell>
+            <Cell><span className="font-semibold">{isHeld(c) ? "-" : f.usd(isCut ? c.salary : c.seasons[0]?.hit ?? c.salary)}</span>{values && !isHeld(c) && c.seasons[0]?.value != null && <Sub>Projected {f.fv(c.seasons[0].value)}</Sub>}</Cell>
             {canTry && <Cell>{((c.seasons[0]?.hit !== 0 && !isHeld(c)) || isCut) && <TryButton phone state={cutTried(c.playerId) ? "cut" : null} onClick={() => wi.apply(toggleCut(wi.scenario, c.playerId))}>{cutTried(c.playerId) ? "Undo" : "Cut"}</TryButton>}</Cell>}
           </GRow>
         );

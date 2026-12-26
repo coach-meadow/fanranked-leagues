@@ -622,7 +622,7 @@ export function startupDraftLateProblem(league: { kind?: string | null; mode?: s
  */
 export function autodraftStartLine(teams: number, open: number, house: number): string {
   const openText = open === 1 ? "One open team is drafted automatically." : `${open} open teams are drafted automatically.`;
-  const houseText = house === 1 ? "One house team is drafted by Frank." : `${house} house teams are drafted by Frank.`;
+  const houseText = house === 1 ? "One house team is drafted by the computer." : `${house} house teams are drafted by the computer.`;
   return `Draft started with ${teams} teams. ${[house > 0 ? houseText : "", open > 0 || house === 0 ? openText : ""].filter(Boolean).join(" ")}`;
 }
 

@@ -360,7 +360,7 @@ function JoinCreateButtons({ navigate }: { navigate: (to: string) => void }) {
 /** Header colors: green for playoff leagues, navy for regular season ones. The green is a
  *  shade darker than the brand green so white text on it reads.
  */
-const HEAD_PLAYOFF = "bg-[#3d7521]";
+const HEAD_PLAYOFF = "bg-[color:var(--brand-ink)]";
 const HEAD_SEASON = "bg-secondary";
 
 /** One short line under My Teams and Leagues, with Manage opening the league (or a list of them). */

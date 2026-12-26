@@ -98,8 +98,8 @@ export function OffseasonOverview(p: OffseasonProps) {
           </Safe>
           <div className="h-1.5" />
           <Safe>
-            <Head title="Frank Seven-Year Window" right={seven?.note} />
-            {seven ? <SevenBars w={seven} /> : r.seven.isLoading || r.seven.isError ? <Pending q={r.seven} what="Frank's seven years" /> : <div className="text-[12px] text-muted-foreground">Not in Frank's seven-year set.</div>}
+            <Head title="Seven-Year Window" right={seven?.note} />
+            {seven ? <SevenBars w={seven} /> : r.seven.isLoading || r.seven.isError ? <Pending q={r.seven} what="The seven projected years" /> : <div className="text-[12px] text-muted-foreground">Not in the seven-year set.</div>}
           </Safe>
           <div className="h-1.5" />
           <Safe>
@@ -120,7 +120,7 @@ export function BoardDots({ strip }: { strip: BoardStrip }) {
       <div className="relative mx-2 mb-1.5 mt-1 h-[84px]" data-testid="overview-board-strip">
         <div className="absolute inset-x-0 bottom-3 h-0.5 bg-border" />
         {c && <>
-          <span className="absolute bottom-3 h-[66px] w-0.5 bg-[#498A28]" style={{ left: `calc(${c.pos}% - 1px)` }} />
+          <span className="absolute bottom-3 h-[66px] w-0.5 bg-primary" style={{ left: `calc(${c.pos}% - 1px)` }} />
           {/* The label reads to the right of the marker, or to its left near the strip's end so it stays inside. */}
           <span className="absolute top-0 whitespace-nowrap text-[10.5px] font-bold text-primary" style={c.pos > 70 ? { right: `calc(${100 - c.pos}% + 4px)` } : { left: `calc(${c.pos}% + 4px)` }}>Consensus #{c.rank}</span>
         </>}
@@ -146,7 +146,7 @@ export function SevenBars({ w }: { w: NonNullable<ReturnType<typeof sevenWindow>
       {w.bars.map((b) => (
         <div key={b.season} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" style={{ height: H + 52 }}>
           <span className="text-[11px] font-bold">{b.value}</span>
-          <div className={`w-[70%] rounded-t ${b.peak ? "bg-[#2F6A1A]" : "bg-[#498A28]"}`} style={{ height: Math.max(2, Math.round(b.share * H)) }} />
+          <div className={`w-[70%] rounded-t ${b.peak ? "bg-[color:var(--brand-deep)]" : "bg-primary"}`} style={{ height: Math.max(2, Math.round(b.share * H)) }} />
           <span className="text-[11px] font-semibold">{b.season}</span>
           {b.age && <span className="text-[10px] text-muted-foreground">{b.age}</span>}
         </div>

@@ -75,7 +75,7 @@ test("adpSourceOptions per page: default first, rookie has none to pick", () => 
   assert.deepEqual(adpSourceOptions("baseball", "redraft"), ["fanranked", "consensus"]);
 });
 
-test("frank: Frank's value rank is the price, never offered as a choice", () => {
+test("frank: The projected value rank is the price, never offered as a choice", () => {
   const dollars = new Map(POOL.map((p, i) => [p.id, i]));
   const out = applyAdpSource(POOL, "frank", { teams: 12, frankDollars: dollars });
   // The last pool player has the most dollars, so he is #1.

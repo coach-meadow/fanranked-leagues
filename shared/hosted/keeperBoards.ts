@@ -161,7 +161,7 @@ export function keeperMarket(x: KeeperMarketInput): KeeperMarket {
     const salary = r.kind === "salary" ? cost : 0;
     const { budgetTotal, moneyLeft, inf } = keeperAuctionMoney({ budget: x.auction.budget, teams: nTeams, spots: x.spots, salary, pool: x.pool, keptIds, kept }, u);
     tiles.push({ key: "money", label: "Money Left for the Auction", value: fmtMoney(moneyLeft, u), sub: `Of ${fmtMoney(budgetTotal, u)} in budgets`, tone: null });
-    tiles.push({ key: "inflation", label: "Auction Inflation", value: inf.label, sub: inf.example ?? "Frank has no projection to price it yet", tone: null });
+    tiles.push({ key: "inflation", label: "Auction Inflation", value: inf.label, sub: inf.example ?? "There is no projection to price it yet", tone: null });
     if (inf.inflation != null && kept) {
       inflation = {
         title: "What Inflation Means",
@@ -458,7 +458,7 @@ export function auctionRoomKeepers(x: { budget: number; spots: number; unit: str
   for (const [id, v] of listed.slice(0, AUCTION_PRICED_MAX)) { const p = inflatedPrice(v, inf.rate, x.minBid); prices[id] = { value: fmtValue(v, u), price: p == null ? "-" : fmtMoney(p, u) }; }
   return {
     inflation: inf,
-    line: inf.inflation == null ? "Frank has no projection to price the auction yet." : `Auction inflation ${inf.label}. ${inf.example}`,
+    line: inf.inflation == null ? "There is no projection to price the auction yet." : `Auction inflation ${inf.label}. ${inf.example}`,
     budgets: (x.hidden ? x.teams.filter((t) => t.mine) : x.teams).map((t) => ({ franchiseId: t.franchiseId, name: t.name, mine: t.mine, afterKeepers: fmtMoney(cents(x.budget - t.keptSalary), u), kept: plural(t.kept, "keeper"), left: fmtMoney(t.left, u) })),
     heads: { value: "Proj $", price: "Inflated Price" },
     prices,
@@ -517,7 +517,7 @@ export function picksKeeper(r: KeeperDeskRules, x: { teams: number; picks: reado
     labels: table.map((_, i) => pickRoundValueLabel(i + 1, table, r.unit)!),
     season: r.season,
     marks: keeperPickMarks(r, x.picks, x.keep),
-    note: `Round Value: the average ${r.season} Proj $ of the ${x.teams} players a round takes on Frank's board. Keeper marks a ${r.season} pick a team's keepers will use, seated the way the draft seats them.${x.hidden ? " Other teams' keepers stay hidden until the deadline, so only yours are marked." : ""}`,
+    note: `Round Value: the average ${r.season} Proj $ of the ${x.teams} players a round takes on the projected board. Keeper marks a ${r.season} pick a team's keepers will use, seated the way the draft seats them.${x.hidden ? " Other teams' keepers stay hidden until the deadline, so only yours are marked." : ""}`,
   };
 }
 
@@ -604,7 +604,7 @@ export function dynastyPower(x: { baseSeason: number; teams: readonly PowerTeamI
     .sort((a, b) => a.cells[0].rank - b.cells[0].rank || a.name.localeCompare(b.name));
   const panels: PowerPanel[] = seasons.map((season, i) => {
     const bars = rows.map((r) => ({ ...r.cells[i], franchiseId: r.franchiseId, name: r.name, mine: r.mine })).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-    return { season, title: String(season), bars, summary: `${season}, Frank's value by team: ${bars.map((b) => `${b.name} ${b.label} (${b.rankLabel})`).join(", ")}.` };
+    return { season, title: String(season), bars, summary: `${season}, the projected value by team: ${bars.map((b) => `${b.name} ${b.label} (${b.rankLabel})`).join(", ")}.` };
   });
   const sums = rows.map((r) => ({ r, amount: cents(r.cells.reduce((a, c) => a + c.amount, 0)) }));
   const totalRows: PowerTotal[] = sums.map(({ r, amount }) => ({
@@ -620,12 +620,12 @@ export function dynastyPower(x: { baseSeason: number; teams: readonly PowerTeamI
     if (g) g.seasons.push(p.season); else groups.push({ who, seasons: [p.season] });
   }
   const lead = empty || !rows.length ? null : `${groups.map((g) => `${andList(g.who)} ${g.who.length > 1 ? "share the lead" : "leads"} ${g.seasons.length === seasons.length ? `all ${numWord(seasons.length)} seasons` : `in ${andList(g.seasons.map(String))}`}`).join("; ")}.`;
-  const under = `A player Frank projects under ${u}0 adds nothing.`;
-  const note = empty ? `Frank has no projection for anyone on these rosters yet, so Dynasty Power has nothing to add up.`
-    : x.keepCount == null ? `Each team's whole roster: every player's Frank dollars for the season added up, ${frankDollarsWords(x.valueBasis)}. ${under}`
-    : `Each team's ${x.keepCount === 1 ? "best player" : `${x.keepCount} best players`} by ${n} Proj $, the most it can keep${x.minorsFree ? ", and its Minors players, who keep free" : ""}: their Frank dollars for each season added up, ${frankDollarsWords(x.valueBasis)}. ${under} It reads rosters, not keeper declarations.`;
+  const under = `A player projected under ${u}0 adds nothing.`;
+  const note = empty ? `There is no projection for anyone on these rosters yet, so Dynasty Power has nothing to add up.`
+    : x.keepCount == null ? `Each team's whole roster: every player's projected dollars for the season added up, ${frankDollarsWords(x.valueBasis)}. ${under}`
+    : `Each team's ${x.keepCount === 1 ? "best player" : `${x.keepCount} best players`} by ${n} Proj $, the most it can keep${x.minorsFree ? ", and its Minors players, who keep free" : ""}: their projected dollars for each season added up, ${frankDollarsWords(x.valueBasis)}. ${under} It reads rosters, not keeper declarations.`;
   return {
-    head: `Frank's value of each roster, ${seasons[0]} to ${seasons[seasons.length - 1]} · ${plural(x.teams.length, "team")}`,
+    head: `The projected value of each roster, ${seasons[0]} to ${seasons[seasons.length - 1]} · ${plural(x.teams.length, "team")}`,
     seasons, panels, max: niceMax(Math.max(0, ...totals.flatMap((o) => o.amounts))),
     heads: { team: "Team", seasons: seasons.map((s) => `${s} Value`) },
     rows,
@@ -716,7 +716,7 @@ export function keeperReminderCopy(p: KeeperReminderNotice): KeeperReminderCopy 
     }
     : null;
   const w = v?.underWater ?? null;
-  const underWater = w ? `Under water: ${w.name} costs ${w.cost} in ${v!.season} if you keep him, and Frank projects ${w.value} (${w.surplus}).` : null;
+  const underWater = w ? `Under water: ${w.name} costs ${w.cost} in ${v!.season} if you keep him, and the projection is ${w.value} (${w.surplus}).` : null;
   const action = release ? "Release players on My Team." : "Declare them on My Team.";
   const short = [
     v?.best.length ? `Best keeps: ${v.best.map((b) => `${shortNameOf(b.name)} ${b.amount}`).join(", ")}.` : null,

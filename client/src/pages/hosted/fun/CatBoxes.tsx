@@ -46,7 +46,7 @@ function LineLabel({ text, size, onNavy = false }: { text: string; size: BoxSize
 
 /** On the navy phone hero (the synced look's Matchups hero, slice M13 Nov 23 2026): the left team white, the right
  *  team the app's light green, tied faint white. */
-const ON_NAVY = { won: "#fff", lost: "#7CC34E", tied: "rgba(255,255,255,0.25)" };
+const ON_NAVY = { won: "#fff", lost: "var(--brand-line)", tied: "rgba(255,255,255,0.25)" };
 
 function Boxes({ cats, winners, size, fill = false, onNavy = false }: { cats: string[]; winners: Record<string, string>; size: BoxSize; fill?: boolean; onNavy?: boolean }) {
   const sctx = useLeagueScoring();

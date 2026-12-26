@@ -110,7 +110,7 @@ function MoneyCard({ fo }: { fo: KfoProps }) {
   return (
     <Card>
       <CardHead title={`${page.season} ${page.draftWord} Money`} right={<span className="text-[12.5px] tabular-nums text-muted-foreground">{f.usd0(page.league[0].room)} across {page.teams.length} teams</span>}
-        info={<><span>Each bar is a team's budget: its kept salaries, then what is left. Beside it, the roster spots to fill and the money for each.</span>{page.teams.some((t) => t.unsaved) && <span>A team that has not saved keepers shows Frank's Suggested Keepers.</span>}</>} />
+        info={<><span>Each bar is a team's budget: its kept salaries, then what is left. Beside it, the roster spots to fill and the money for each.</span>{page.teams.some((t) => t.unsaved) && <span>A team that has not saved keepers shows the Suggested Keepers.</span>}</>} />
       <div className="flex gap-4 border-b border-border px-5 py-2.5 text-[12.5px]"><KeyMark className={`h-[11px] w-[11px] rounded-[2px] ${FILL_SALARY}`}>{page.copy.keptHead}</KeyMark><KeyMark className={`h-[11px] w-[11px] rounded-[2px] ${FILL_ROOM}`}>{page.copy.roomHead}</KeyMark></div>
       {teams.map((t) => {
         const b = t.books[0], cost = b.cost ?? 0, room = b.room ?? 0, whole = cost + Math.max(0, room);

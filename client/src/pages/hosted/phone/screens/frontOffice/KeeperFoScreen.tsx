@@ -35,7 +35,7 @@ import "./fo.css";
 
 const ROWS_SHOWN = 6;
 /** The spec's short tile labels, by the statement line they come from; any other line keeps its own label. */
-const TILE_LABEL: Readonly<Record<string, string>> = { n: "Keepers", spots: "Spots to Fill", value: "Frank $ Kept" };
+const TILE_LABEL: Readonly<Record<string, string>> = { n: "Keepers", spots: "Spots to Fill", value: "Proj $ Kept" };
 
 export function KeeperFoScreen({ ctx }: HostedScreenProps) {
   const [place, setPlace] = useFoPlace(KEEPER_VIEWS);
@@ -101,7 +101,7 @@ function LeagueKeepers({ fo }: { fo: KfoProps }) {
     <HostedRoot>
       {date && <div className="onl">{date}</div>}
       <KeeperTiles page={page} />
-      <SectionHead title="League Keepers" meta={priced ? `${page.seasons[fo.si] ?? page.season} Frank $ Kept` : "Kept"} />
+      <SectionHead title="League Keepers" meta={priced ? `${page.seasons[fo.si] ?? page.season} Proj $ Kept` : "Kept"} />
       {teams.map((t) => {
         const b = book(t);
         return (
@@ -183,11 +183,11 @@ function Desk({ fo, base }: { fo: KfoProps; base: KfoTeam }) {
       </StatusRow>
       {tiles.length > 0 && <Kpis items={tiles} n={tiles.length} />}
       <div className="ctl" style={{ paddingTop: 0 }}>
-        <div className="xs">{free ? "Most Frank $ first" : "Most surplus first"}</div>
+        <div className="xs">{free ? "Most Proj $ first" : "Most surplus first"}</div>
         {rk.opt && <MenuButton onClick={() => setMenu(true)} testId="fo-keep-rankby">Rank By: {rk.head}</MenuButton>}
       </div>
       <div className="hp5-shpick">
-        <SectionHead title={<>{base.name}{picker.length > 1 && <span className="hp5-caret" aria-hidden="true"> ▾</span>}</>} meta={shape.values ? `${page.seasons[0]} Frank $` : undefined} level={3} />
+        <SectionHead title={<>{base.name}{picker.length > 1 && <span className="hp5-caret" aria-hidden="true"> ▾</span>}</>} meta={shape.values ? `${page.seasons[0]} Proj $` : undefined} level={3} />
         {picker.length > 1 && (
           <select aria-label="Team" value={base.franchiseId} onChange={(e) => fo.setPlace({ team: e.target.value })}>
             {picker.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -200,7 +200,7 @@ function Desk({ fo, base }: { fo: KfoProps; base: KfoTeam }) {
             <HostedPlayerRow key={r.playerId} name={p.name} playerId={p.playerId} club={p.mlbTeam} pos={posList(p.positions).join(", ")}
               meta={[ageText(p.age), shape.cost === "pick" ? p.now : null, rk.text(p.playerId)]}
               right={free ? (shape.values ? val(r.value, page.unit) : undefined) : r.cost ?? "-"}
-              detail={!free && shape.values ? <>Frank {val(r.value, page.unit)}{r.surplus != null && <> · <Chg n={r.surplus} unit={page.unit} /></>}</> : undefined}
+              detail={!free && shape.values ? <>Projected {val(r.value, page.unit)}{r.surplus != null && <> · <Chg n={r.surplus} unit={page.unit} /></>}</> : undefined}
               act={act(r, p)} />
           ))}
         </PlayerList>

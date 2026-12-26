@@ -86,7 +86,7 @@ function SeasonStats({ f, proj }: { f: ReturnType<typeof cardStatFacts>; proj: a
     }
     const cols = COLS[set];
     const rows: TableRow[] = seasons.map((r) => ({ key: String(r.season), cells: { ...Object.fromEntries(cols.map((c) => [c.key, c.fmt(r[c.key])])), year: <b className="font-semibold">{r.season}</b>, team: <Team team={r.team} />, age: r.age ?? "-" } }));
-    if (set === "std" && line) rows.push({ key: "proj", tone: "frank", testId: "stats-row-projection", cells: { ...Object.fromEntries(cols.map((c) => [c.key, c.fmt(line[c.key])])), year: <b className="font-semibold">{proj.season} Proj</b>, team: "Frank", age: seasonAge(seasons, proj.season) ?? "-" } });
+    if (set === "std" && line) rows.push({ key: "proj", tone: "frank", testId: "stats-row-projection", cells: { ...Object.fromEntries(cols.map((c) => [c.key, c.fmt(line[c.key])])), year: <b className="font-semibold">{proj.season} Proj</b>, team: "Projected", age: seasonAge(seasons, proj.season) ?? "-" } });
     if (career && CAREER_SETS.has(set)) rows.push({ key: "career", tone: "me", cells: { ...Object.fromEntries(cols.map((c) => [c.key, c.fmt(career[c.key])])), year: "Career", team: "-", age: "-" } });
     return <CardTable label={`${SET_LABELS[set]} stats by season`} testId="stats-tables" cols={[{ key: "year", label: "Year", w: set === "std" ? 82 : 52 }, { key: "team", label: "Team", w: 54, right: false }, { key: "age", label: "Age", w: 40, right: true }, ...cols.map((c) => ({ key: c.key, label: SHORT_HEAD[c.label] ?? c.label, title: SHORT_HEAD[c.label] ? c.label : undefined, mark: f.leagueStats.has(c.key) }))]} rows={rows} />;
   };

@@ -99,7 +99,7 @@ function EveryCap({ fo }: { fo: FoProps }) {
   return (
     <Card className="!mb-6">
       <CardHead title={`Every Team's Cap in ${page.seasons[si]}`} right={<span className="text-[12px] text-muted-foreground">To Scale</span>}
-        info={<>{frank && <span>The green line is Frank's dollars under contract that season. A line past the end of the navy means the players are worth more than they are paid.</span>}<span>The open end of each bar is room under the {f.usd(cap)} cap. Click a team to open its sheet.</span></>} />
+        info={<>{frank && <span>The green line is the projected dollars under contract that season. A line past the end of the navy means the players are worth more than they are paid.</span>}<span>The open end of each bar is room under the {f.usd(cap)} cap. Click a team to open its sheet.</span></>} />
       <ToolRow>
         <Segmented items={sorts} active={sort} onChange={setSort} label="Order of the teams" />
         <span className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground"><KeyMark className={`${SQUARE} ${NAVY_FILL}`}>Salaries</KeyMark><KeyMark className={`${SQUARE} ${RED_FILL}`}>Dead and Retained</KeyMark>{frank && <KeyMark className={`${SQUARE} bg-primary`}>{head}</KeyMark>}</span>
@@ -154,7 +154,7 @@ function ComingOff({ fo }: { fo: FoProps }) {
       {list.length === 0 ? <Empty className="px-2 md:px-2">No deal on the books ends after {season}.</Empty> : (all ? list : list.slice(0, 7)).map((c) => (
         <div key={c.playerId} className={cn("border-b border-border/70 px-2 py-2 text-[13px]", !!page.myFranchiseId && c.franchiseId === page.myFranchiseId && "bg-primary/10")}>
           <span className="flex justify-between gap-2"><Pn id={c.playerId} name={c.name} /><span className="whitespace-nowrap tabular-nums"><b className="font-semibold">{f.usd(c.seasons[si]?.hit)}</b>{frank && <span className={cn("ml-1.5", NAME_GREEN)}>{f.fv(next(c))}</span>}</span></span>
-          <span className={cn("relative my-1 block h-[9px] overflow-hidden rounded-[3px]", TRACK)}><i className={cn("absolute inset-y-0 left-0 rounded-[3px]", NAVY_FILL)} style={{ width: `${pct(c.seasons[si]?.hit, most)}%` }} />{frank && <i className="absolute inset-y-0 left-0 rounded-[3px] bg-[#8CC96A]" style={{ width: `${pct(next(c), most)}%` }} />}</span>
+          <span className={cn("relative my-1 block h-[9px] overflow-hidden rounded-[3px]", TRACK)}><i className={cn("absolute inset-y-0 left-0 rounded-[3px]", NAVY_FILL)} style={{ width: `${pct(c.seasons[si]?.hit, most)}%` }} />{frank && <i className="absolute inset-y-0 left-0 rounded-[3px] bg-[color:var(--brand-pale)]" style={{ width: `${pct(next(c), most)}%` }} />}</span>
           <span className="text-[12px] text-muted-foreground">{c.teamName}</span>
         </div>
       ))}
@@ -249,10 +249,10 @@ function TeamSheet({ fo, team }: { fo: FoProps; team: FoTeam }) {
     const cell = c.seasons[si], hit = cell?.hit ?? 0;
     if (!(hit > 0)) return [];
     const worth = known && cell?.value != null && cell.value >= hit;
-    return [{ key: c.playerId, player: true, v: hit, name: c.name, short: lastName(c.name), tone: worth ? "bg-primary text-white" : `${NAVY_FILL} text-white`, line: `${values && cell?.value != null ? `Frank ${f.fv(cell.value)}, t` : "T"}hrough ${c.finalSeason}` }];
+    return [{ key: c.playerId, player: true, v: hit, name: c.name, short: lastName(c.name), tone: worth ? "bg-primary text-white" : `${NAVY_FILL} text-white`, line: `${values && cell?.value != null ? `Projected ${f.fv(cell.value)}, t` : "T"}hrough ${c.finalSeason}` }];
   });
   const charges: Piece[] = team.charges.flatMap((c, i) => (c.bySeason[si] > 0 ? [{ key: `${c.kind}-${i}`, v: c.bySeason[si], name: c.name ?? c.label, short: c.name ? lastName(c.name) : c.label, tone: `${RED_FILL} text-white`, line: c.label }] : []));
-  const room: Piece[] = books && books.room > 0 ? [{ key: "room", v: books.room, name: "Cap Room", short: "Cap Room", tone: "border border-dashed border-[#9AB98A] bg-background text-[#3F7F22] dark:text-primary", line: null }] : [];
+  const room: Piece[] = books && books.room > 0 ? [{ key: "room", v: books.room, name: "Cap Room", short: "Cap Room", tone: "border border-dashed border-[color:var(--brand-faint)] bg-background text-[color:var(--brand-ink)] dark:text-primary", line: null }] : [];
   const pieces = sortRows([...paid, ...charges, ...room], (p) => p.v, -1);
   const boxes = treemap(pieces.map((p) => p.v), { x: 0, y: 0, w: W, h: H });
   /** The name a block has room for: all of it, the last name, or none. */

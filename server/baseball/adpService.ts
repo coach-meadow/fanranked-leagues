@@ -151,7 +151,7 @@ async function loadTwoWayFrankPrices(): Promise<Map<string, TwoWayFrankPrice>> {
   try {
     return twoWayFrankPrices(await getPreseasonBoard());
   } catch (e) {
-    console.warn("[baseball-adp] Frank board read failed:", e instanceof Error ? e.message : e);
+    console.warn("[baseball-adp] Projected board read failed:", e instanceof Error ? e.message : e);
     return new Map();
   }
 }
@@ -212,7 +212,7 @@ export function boardFromFeeds(
   for (const [playerId, price] of Array.from(twoWayFrank.entries())) {
     if (byPlayer.has(playerId)) continue;
     byPlayer.set(playerId, {
-      name: price.name, team: price.team, positions: price.positions, adps: [{ source: "Frank", adp: price.adp }], stdev: null, bySite: {},
+      name: price.name, team: price.team, positions: price.positions, adps: [{ source: "Projected", adp: price.adp }], stdev: null, bySite: {},
     });
   }
 

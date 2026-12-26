@@ -230,7 +230,7 @@ function TeamDesk({ fo, base, pickFirst = false }: { fo: KfoProps; base: KfoTeam
     ...(!free ? [{ k: "sal", label: shape.cost === "salary" ? `${shape.locked ? page.season : page.baseSeason} Salary` : "Drafted", w: "minmax(72px,.7fr)", cls: num, ...(shape.cost === "salary" ? { sv: ({ p }: Row) => p.nowAmount } : {}), cell: ({ p }: Row) => (shape.cost === "salary" ? f.usd(p.nowAmount) : p.now ?? "-") }] : []),
     ...(shape.earned ? [{ k: "earned", label: `${page.baseSeason} Earned`, w: free ? "minmax(84px,.8fr)" : "minmax(80px,.8fr)", g: VALUE, cls: num, sv: ({ p }: Row) => p.earned, cell: ({ p }: Row) => f.fv(p.earned) }] : []),
     ...(rk.opt ? [{ k: "rank", label: rk.head, w: free ? "minmax(84px,.8fr)" : "minmax(80px,.8fr)", g: VALUE, cls: num, sv: ({ p }: Row) => rk.sv(p.playerId), cell: ({ p }: Row) => rk.show(p.playerId) }] : []),
-    ...(shape.values ? [{ k: "v0", label: `${page.season} Frank $`, w: "minmax(92px,.9fr)", g: VALUE, cls: num, sv: ({ r }: Row) => r.value, cell: ({ r }: Row) => f.fv(r.value) }] : []),
+    ...(shape.values ? [{ k: "v0", label: `${page.season} Proj $`, w: "minmax(92px,.9fr)", g: VALUE, cls: num, sv: ({ r }: Row) => r.value, cell: ({ r }: Row) => f.fv(r.value) }] : []),
     ...(!free && shape.values ? [{ k: "s0", label: `${page.season} Surplus`, w: "minmax(80px,.8fr)", g: VALUE, cls: num, sv: ({ r }: Row) => r.surplus, cell: ({ r }: Row) => <span className={cn("font-semibold", toneCls(r.surplus))}>{f.sur(r.surplus)}</span> }] : []),
     ...page.seasons.map((season, k): GCol<Row> => ({
       k: `b${k}`, label: String(season), w: free ? "minmax(96px,1fr)" : "minmax(92px,1fr)", c: true, g: COST, sv: ({ p }) => seasonSort(p, k, free),
@@ -328,9 +328,9 @@ function TeamDeskPhone({ fo, base, pickFirst = false }: { fo: KfoProps; base: Kf
   const readOnly = shape.locked;
   const cols: Col<Row>[] = [
     { k: "name", label: "Player", w: "minmax(0,1fr)", l: true, sv: ({ p }) => p.name, cell: ({ r, p }) => <><KPn id={p.playerId} name={p.name} off={!d.keep.has(r.playerId)} phone marks={kfoMarks(p)} /><Sub team={p.mlbTeam} wrap>{playerLineFor(fo, p, shape.cost === "pick" ? p.now : null, r.spot, rk.opt ? `${rk.head} ${rk.show(p.playerId)}` : null)}</Sub></> },
-    ...(shape.cost !== "none" ? [{ k: "c0", label: shape.cost === "salary" ? "Salary" : "Round", w: "58px", ...(shape.cost === "salary" ? { sv: ({ p }: Row) => seasonSort(p, 0, false) } : {}), cell: ({ r }: Row) => <V b sub={shape.values && r.value != null ? `Frank ${f.fv(r.value)}` : undefined}>{r.cost ?? "-"}</V> }] : []),
+    ...(shape.cost !== "none" ? [{ k: "c0", label: shape.cost === "salary" ? "Salary" : "Round", w: "58px", ...(shape.cost === "salary" ? { sv: ({ p }: Row) => seasonSort(p, 0, false) } : {}), cell: ({ r }: Row) => <V b sub={shape.values && r.value != null ? `Projected ${f.fv(r.value)}` : undefined}>{r.cost ?? "-"}</V> }] : []),
     ...(shape.values ? [shape.cost === "none"
-      ? { k: "v0", label: "Frank $", w: "56px", sv: ({ r }: Row) => r.value, cell: ({ r }: Row) => <V b>{f.fv(r.value)}</V> }
+      ? { k: "v0", label: "Proj $", w: "56px", sv: ({ r }: Row) => r.value, cell: ({ r }: Row) => <V b>{f.fv(r.value)}</V> }
       : { k: "s0", label: "Surplus", w: "62px", sv: ({ r }: Row) => r.surplus, cell: ({ r }: Row) => <span className={cn("font-semibold", toneCls(r.surplus))}>{f.sur(r.surplus)}</span> }] : []),
     { k: "act", label: readOnly ? "Kept" : "Keep", w: "90px", sv: ({ r }) => (d.keep.has(r.playerId) ? 1 : 0), cell: ({ r }) => <KeepButton row={r} d={d} phone readOnly={readOnly} /> },
   ];
@@ -364,7 +364,7 @@ function TeamDeskPhone({ fo, base, pickFirst = false }: { fo: KfoProps; base: Kf
       {page.metrics && <div className="px-3 pb-2"><RankBy metrics={page.metrics} rk={rk} phone /></div>}
       <GridTable cols={cols} rows={rows} rowKey={({ r }) => r.playerId} sort={sort} onSort={(k) => setSort(nextSort(sort, k))} limit={all ? undefined : top} phone minH={54} tone={({ r }, i) => (keepLook(view, r.playerId, d.keep.has(r.playerId)) === "kept" ? "mine" : i % 2 === 1 ? "alt" : null)} rowTestId={({ r }) => `fo-roster-${r.playerId}`} />
       {rows.length > top && <PhoneButtons><TryButton phone onClick={() => setAll(!all)}>{all ? `Show the top ${top}` : `Show all ${rows.length}`}</TryButton></PhoneButtons>}
-      {!bare && <PhoneNote>{shape.cost === "none" ? "Most Frank $ first." : "Most surplus first."} {readOnly ? "The statement and the dots move with every change." : "A green outline is a suggestion or an unsaved pick. A navy button is a keeper saved on file."}</PhoneNote>}
+      {!bare && <PhoneNote>{shape.cost === "none" ? "Most Proj $ first." : "Most surplus first."} {readOnly ? "The statement and the dots move with every change." : "A green outline is a suggestion or an unsaved pick. A navy button is a keeper saved on file."}</PhoneNote>}
     </>
   );
   const rules = (

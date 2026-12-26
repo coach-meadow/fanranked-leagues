@@ -96,7 +96,7 @@ export function practiceRankByOptions(src: PracticeRankSources): RankByOption[] 
     OPTION.season_long,
     ...(src.dynasty ? [OPTION.dynasty] : []),
     ...(src.staff ? [STAFF_OPTION] : []),
-    ...(src.frank ? [{ key: "frank" as const, label: "Frank Value", short: "Frank" }] : []),
+    ...(src.frank ? [{ key: "frank" as const, label: "Projected Value", short: "Projected" }] : []),
     ...src.boards.map((b) => ({ key: boardRankBy(b.id), label: b.name, short: b.name })),
   ];
 }

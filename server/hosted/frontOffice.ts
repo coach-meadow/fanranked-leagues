@@ -123,7 +123,7 @@ async function loadBooks(db: HostedDb, league: any, viewer: FrontOfficeViewer, o
   const last = lastRolloverOf(settings);
   const [facts, values, identity, earnedRead] = await Promise.all([
     playerFacts(db, ids),
-    contractValues(db, league, ids, seasons, pricing).then((v) => v.byPlayer).catch((e: any) => { console.warn("[front-office] Frank's values:", e?.message ?? e); return new Map<string, (number | null)[]>(); }),
+    contractValues(db, league, ids, seasons, pricing).then((v) => v.byPlayer).catch((e: any) => { console.warn("[front-office] the projected values:", e?.message ?? e); return new Map<string, (number | null)[]>(); }),
     poolIdentities(db, franchises.map((f) => f.userId)),
     // The last season with stats in this league's scoring: this one once it has any, else the one before.
     latestWith([season, season - 1], (s) => earnedOf(league, s).catch((e: any) => { console.warn("[front-office] dollars earned:", e?.message ?? e); return new Map<string, number>(); })),

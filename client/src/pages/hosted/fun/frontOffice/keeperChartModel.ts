@@ -17,7 +17,7 @@ export const chartPriced = (shape: Shape): boolean => shape.cost === "salary" ||
 /** The orders a book offers, and the one in force for a pick. */
 export function chartOrders(shape: Shape, pick: ChartOrder): { order: ChartOrder; orders: { key: ChartOrder; label: string }[] } {
   const order: ChartOrder = !shape.values ? "cost" : shape.cost === "none" ? "val" : pick;
-  const orders: { key: ChartOrder; label: string }[] = !shape.values ? [] : shape.cost === "none" ? [{ key: "val", label: "Most Frank $" }] : [{ key: "net", label: "Most Surplus" }, { key: "val", label: "Most Frank $" }, { key: "cost", label: "Highest Cost" }];
+  const orders: { key: ChartOrder; label: string }[] = !shape.values ? [] : shape.cost === "none" ? [{ key: "val", label: "Most Proj $" }] : [{ key: "net", label: "Most Surplus" }, { key: "val", label: "Most Proj $" }, { key: "cost", label: "Highest Cost" }];
   return { order, orders };
 }
 

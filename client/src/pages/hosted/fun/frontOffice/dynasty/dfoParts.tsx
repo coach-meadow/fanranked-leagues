@@ -36,7 +36,7 @@ export function playerLine(p: Pick<DfoPlayer, "positions" | "age">, ...extra: (s
 }
 
 /** What the League Assets columns can show, as the switch and the group head name it. */
-export const METRIC_LABEL: Record<DfoMetric, string> = { value: "Frank $", hit: "Hitters", pit: "Pitchers", u25: "25 and Under", old: "30 and Over", salary: "Salaries", net: "Surplus" };
+export const METRIC_LABEL: Record<DfoMetric, string> = { value: "Proj $", hit: "Hitters", pit: "Pitchers", u25: "25 and Under", old: "30 and Over", salary: "Salaries", net: "Surplus" };
 /** The switch's choices for this league: a league without Frank's dollars has none of his, one without salaries none of theirs. */
 export function metricsFor(page: DynastyFrontOffice): DfoMetric[] {
   return [...(page.shape.values ? (["value", "hit", "pit", "u25", "old"] as const) : []), ...(page.shape.cost === "salary" ? (["salary", ...(page.shape.values ? (["net"] as const) : [])] as const) : [])];

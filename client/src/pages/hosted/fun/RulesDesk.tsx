@@ -230,7 +230,7 @@ function Facts({ rows }: { rows: RuleBookRow[] }) {
   );
 }
 
-const RING = ["#3F7F22", "#1C3155", "#8793A5", "#8FBF72", "#5C7FB8", "#C3CBD6"];
+const RING = ["var(--brand-ink)", "#1C3155", "#8793A5", "var(--brand-pale)", "#5C7FB8", "#C3CBD6"];
 
 /** The pot as a ring, split by payout, with what each place takes; the league's other money rules under it. */
 export function DuesRing({ section, dues, pay }: { section: RuleBookSection; dues: any; pay: any }) {

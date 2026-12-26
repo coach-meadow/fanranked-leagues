@@ -4,7 +4,7 @@
  */
 .shf {
   --shf-fg: #132339; --shf-line: #E2E6E9; --shf-line7: rgba(226, 230, 233, .7); --shf-card: #F9FAFB; --shf-muted: #5C6F8A;
-  --shf-green: #498A28; --shf-green-ink: #3E7A21; --shf-navy: #1C3354; --shf-bg: #fff; --shf-rail: #33465F; --shf-ring: #B6BFC9;
+  --shf-green: hsl(var(--primary)); --shf-green-ink: var(--brand-ink); --shf-navy: #1C3354; --shf-bg: #fff; --shf-rail: #33465F; --shf-ring: #B6BFC9;
   --shf-on: rgba(73, 138, 40, .1); --shf-val: #33465F; --shf-tag: rgba(28, 51, 84, .1); --shf-amber: rgba(219, 119, 6, .15); --shf-amber-ink: #A65A04;
   --shf-strip: #EEF5EA; --shf-dot: #D5DBE2; --shf-danger: #D31212;
   font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4; color: var(--shf-fg); -webkit-font-smoothing: antialiased;

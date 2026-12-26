@@ -174,7 +174,7 @@ test("Best Value (Nov 2026): a pool row's market ADP rides apart as marketAdp; a
   assert.ok(!("marketAdp" in s.pool.find((p) => p.id === "p1")!), "no field without one");
 });
 
-test("a season league's scoring as the room's, or null when Frank cannot score it the league's way (Nov 1 2026)", () => {
+test("a season league's scoring as the room's, or null when Projected cannot score it the league's way (Nov 1 2026)", () => {
   const FIVE = ["R", "HR", "RBI", "SB", "AVG", "W", "SV", "K_P", "ERA", "WHIP"];
   // Standard 5x5 roto is the mock's original room: no scoring stored.
   assert.deepEqual(liveRoomScoring({ format: "roto_5x5", categories: FIVE }), { scoring: null });

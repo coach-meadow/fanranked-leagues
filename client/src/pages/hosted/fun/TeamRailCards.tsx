@@ -36,7 +36,7 @@ export function RosterValueCard({ leagueId, franchiseId }: { leagueId: string; f
   const facts: [string, string][] = [
     ["Hitters", fmtValue(e.hitters)], ["Pitchers", fmtValue(e.pitchers)],
     ...(data.averageAge != null ? [["Average Age", Number(data.averageAge).toFixed(1)] as [string, string]] : []),
-    ...(data.projected ? [[`Frank ${data.projected.season} Projected`, `${fmtValue(data.projected.total)} (${ordinal(data.projected.rank)})`] as [string, string]] : []),
+    ...(data.projected ? [[`${data.projected.season} Projected`, `${fmtValue(data.projected.total)} (${ordinal(data.projected.rank)})`] as [string, string]] : []),
   ];
   const big = "font-display leading-none tabular-nums text-secondary dark:text-foreground";
   return (

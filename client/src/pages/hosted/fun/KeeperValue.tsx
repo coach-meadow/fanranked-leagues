@@ -131,7 +131,7 @@ function CommittedBars({ c }: { c: CommittedChart }) {
         return (
           <g key={b.season} tabIndex={0} aria-label={`${b.season}: ${b.label}${b.over != null ? `, $${b.over} over the cap` : ""}`} className="outline-none focus-visible:opacity-80">
             <title>{`${b.season}: ${b.label}${b.capLabel ? ` of ${b.capLabel}` : ""}`}</title>
-            <rect x={cx - bw / 2} y={y(b.amount)} width={bw} height={Math.max(0, base - y(b.amount))} rx={3} fill="#3F7F22" />
+            <rect x={cx - bw / 2} y={y(b.amount)} width={bw} height={Math.max(0, base - y(b.amount))} rx={3} fill="var(--brand-ink)" />
             <text x={cx} y={y(b.amount) - 6} textAnchor="middle" fontSize={12} fontWeight={700} fill={ink}>{b.label}</text>
             <text x={cx} y={172} textAnchor="middle" fontSize={11} fill={mut}>{b.season}</text>
             {!flatCap && b.cap != null && <line x1={cx - slot / 2 + 4} x2={cx + slot / 2 - 4} y1={y(b.cap)} y2={y(b.cap)} className={capLine} strokeWidth={2} />}

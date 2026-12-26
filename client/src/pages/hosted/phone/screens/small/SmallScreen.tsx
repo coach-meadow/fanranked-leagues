@@ -61,7 +61,7 @@ export function SmallScreen({ ctx, today }: HostedScreenProps) {
 /** The manager line under a team's name: You, the manager, Open Team, or Frank's house team. */
 function managerOf(f: any, mine: string | null): string {
   if (f.id === mine) return "You";
-  if (f.house) return "Frank drafts this team";
+  if (f.house) return "The computer drafts this team";
   if (f.open || (!f.manager && f.userId === null)) return "Open Team";
   return f.manager ?? "Manager";
 }

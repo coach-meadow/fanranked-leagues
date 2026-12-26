@@ -325,12 +325,12 @@ export function TeamPicksCard({ leagueId, franchises, franchiseId, onMore }: { l
     const cls = "min-w-0 rounded-[5px] py-1.5 text-center text-[12px] font-semibold leading-[1.3] tabular-nums";
     if (c.ownerId !== franchiseId) return <span key={key} title={`${title}, traded to ${fname(c.ownerId)}`} className={`${cls} border border-dashed border-[#B4BECB] !py-[5px] text-muted-foreground dark:border-border`}>{c.round}<span className="block text-[11px] font-normal">to {abbr(c.ownerId)}</span></span>;
     const own = c.originalId === franchiseId;
-    return <span key={key} title={own ? `${title}, own pick` : `${title}, from ${fname(c.originalId)}`} className={`${cls} text-white ${own ? "bg-[#1C3155] dark:bg-[#3A5486]" : "bg-[#3F7F22]"}`}>{c.round}{!own && <span className="block text-[11px] font-normal">{abbr(c.originalId)}</span>}</span>;
+    return <span key={key} title={own ? `${title}, own pick` : `${title}, from ${fname(c.originalId)}`} className={`${cls} text-white ${own ? "bg-[#1C3155] dark:bg-[#3A5486]" : "bg-[color:var(--brand-ink)]"}`}>{c.round}{!own && <span className="block text-[11px] font-normal">{abbr(c.originalId)}</span>}</span>;
   };
   return (
     <Card>
       <CardHead title="Draft Picks"
-        info={<><KeyMark className={`${box} bg-[#1C3155] dark:bg-[#3A5486]`}>The team's own pick</KeyMark><KeyMark className={`${box} bg-[#3F7F22]`}>A pick from another team</KeyMark>{gone && <KeyMark className={`${box} border border-dashed border-[#B4BECB]`}>Traded away, and who holds it</KeyMark>}</>}
+        info={<><KeyMark className={`${box} bg-[#1C3155] dark:bg-[#3A5486]`}>The team's own pick</KeyMark><KeyMark className={`${box} bg-[color:var(--brand-ink)]`}>A pick from another team</KeyMark>{gone && <KeyMark className={`${box} border border-dashed border-[#B4BECB]`}>Traded away, and who holds it</KeyMark>}</>}
         right={<><span className="text-[12px] text-muted-foreground">{held} Held</span>{onMore && <button type="button" onClick={onMore} className="text-[12px] font-semibold text-primary hover:underline">Picks Board <span aria-hidden>›</span></button>}</>} />
       <div className="grid gap-2.5 py-2.5">
         {boards.map((b) => {

@@ -81,13 +81,13 @@ export let ADP_SOURCE_COPY: Record<AdpSource, { label: string; blurb: string }> 
   ffc: { label: "FFC", blurb: "FantasyFootballCalculator ADP only." },
   market: { label: "Market Values", blurb: "Bots price players off FantasyCalc trade values." },
   consensus: { label: "Expert Consensus", blurb: "Bots draft straight off the consensus board." },
-  frank: { label: "Frank Values", blurb: "No ADP for the season yet, so the bots draft off Frank's projected values." },
+  frank: { label: "Projected Values", blurb: "No ADP for the season yet, so the bots draft off the projected values." },
 }; onNameChange(() => { ADP_SOURCE_COPY = {
   fanranked: { label: "ADP", blurb: `Real picks from ${siteName()} mock drafts. The live ADP feed fills the gaps until our sample is deep enough.` },
   ffc: { label: "FFC", blurb: "FantasyFootballCalculator ADP only." },
   market: { label: "Market Values", blurb: "Bots price players off FantasyCalc trade values." },
   consensus: { label: "Expert Consensus", blurb: "Bots draft straight off the consensus board." },
-  frank: { label: "Frank Values", blurb: "No ADP for the season yet, so the bots draft off Frank's projected values." },
+  frank: { label: "Projected Values", blurb: "No ADP for the season yet, so the bots draft off the projected values." },
 }; });
 
 /** Which sources a page offers. The default (fanranked) is always first. */

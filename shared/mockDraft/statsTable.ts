@@ -429,7 +429,7 @@ export interface StatSourceFacts {
  */
 export function statSourceOptions(f: StatSourceFacts): StatSourceOption[] {
   const statsYear = f.statsSeason ?? (f.projSeason == null ? null : f.projBasis === "preseason" ? f.projSeason - 1 : f.projSeason);
-  const projLabel = f.projBasis === "ros" ? "Rest of Season Projections" : f.projSeason != null ? `${f.projSeason} Projections` : "Frank Projections";
+  const projLabel = f.projBasis === "ros" ? "Rest of Season Projections" : f.projSeason != null ? `${f.projSeason} Projections` : "Projections";
   return [
     ...(f.noProjections ? [] : [{ key: "projections" as const, label: projLabel }]),
     { key: "season", label: statsYear != null ? `${statsYear} Stats` : "Last Season Stats" },

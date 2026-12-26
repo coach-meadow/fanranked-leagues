@@ -18,8 +18,8 @@ export function seasonValueHeads({ pitcher, seasonValue, valueView, onValueView 
   const read: ValueView = seasonValue?.kind === "earned" ? valueView : "gross";
   const picker = seasonValue?.kind === "earned" && seasonValue.season != null && onValueView ? <SeasonValuePicker view={read} onChange={onValueView} className="h-[18px] pt-0 leading-[18px]" /> : null;
   const readWord = read === "gross" ? "" : ` (${VALUE_VIEW_COPY[read].label}: ${VALUE_VIEW_COPY[read].note.toLowerCase()})`;
-  const rankTitle = seasonValue?.kind === "projected" ? `Rank among ${side} by Frank's ${valueYear ?? "next season"} projection, priced in this league's dollars` : `Rank among ${side} by ${valueYear ?? "last season's"} dollars earned in this league${readWord}`;
-  const overallTitle = seasonValue?.kind === "projected" ? `Rank among hitters and pitchers together by Frank's ${valueYear ?? "next season"} projection` : `Rank among hitters and pitchers together by ${valueYear ?? "last season's"} dollars earned${readWord}`;
-  const dollarTitle = seasonValue?.kind === "projected" ? `Frank's ${valueYear ?? "next season"} dollars in this league` : `Dollars earned in this league in ${valueYear ?? "last season"}${readWord}`;
+  const rankTitle = seasonValue?.kind === "projected" ? `Rank among ${side} by the ${valueYear ?? "next season"} projection, priced in this league's dollars` : `Rank among ${side} by ${valueYear ?? "last season's"} dollars earned in this league${readWord}`;
+  const overallTitle = seasonValue?.kind === "projected" ? `Rank among hitters and pitchers together by the ${valueYear ?? "next season"} projection` : `Rank among hitters and pitchers together by ${valueYear ?? "last season's"} dollars earned${readWord}`;
+  const dollarTitle = seasonValue?.kind === "projected" ? `The ${valueYear ?? "next season"} dollars in this league` : `Dollars earned in this league in ${valueYear ?? "last season"}${readWord}`;
   return { read, label: valueLabel, picker, cols: [{ label: "Rank", title: rankTitle }, { label: "Overall", title: overallTitle }, { label: "$", title: dollarTitle }] };
 }

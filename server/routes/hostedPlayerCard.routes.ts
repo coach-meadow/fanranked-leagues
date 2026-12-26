@@ -46,7 +46,7 @@ router.get("/api/hosted/leagues/:id/fun/player/:playerId/frank", isAuthenticated
     if (!m) return res.status(404).json({ error: "League not found" });
     if (!m.isMember) return res.status(403).json({ error: "Not a member of this league" });
     res.json(await playerCardFrank(db as any, String(req.params.playerId), await leagueFrankPricing(m.league as any)));
-  } catch (err) { replyFailed(res, err, "[player-frank] failed:", "Frank's seasons did not load."); }
+  } catch (err) { replyFailed(res, err, "[player-frank] failed:", "The projected seasons did not load."); }
 });
 
 /**
@@ -75,7 +75,7 @@ router.get("/api/hosted/leagues/:id/fun/player/:playerId/seven-year", isAuthenti
     if (!m) return res.status(404).json({ error: "League not found" });
     if (!m.isMember) return res.status(403).json({ error: "Not a member of this league" });
     res.json(await playerSevenYearPriced(db as any, String(req.params.playerId), await leagueFrankPricing(m.league as any)));
-  } catch (err) { replyFailed(res, err, "[player-seven-year] failed:", "Frank's seven years did not load."); }
+  } catch (err) { replyFailed(res, err, "[player-seven-year] failed:", "The seven projected years did not load."); }
 });
 
 /**

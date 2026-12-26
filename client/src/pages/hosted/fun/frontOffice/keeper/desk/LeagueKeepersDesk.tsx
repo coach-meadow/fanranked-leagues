@@ -40,7 +40,7 @@ function Roster({ fo, t }: { fo: DeskProps; t: KfoTeam }) {
     { k: "name", label: `${t.name} Roster`, w: "", l: true, cell: (p) => <PlayerCell fo={fo} p={p} off={!p.kept} /> },
     { k: "status", label: "Status", w: "", l: true, cell: (p) => <KeptWord p={p} /> },
     ...(page.shape.earned ? [{ k: "earned", label: `${page.baseSeason} Earned`, w: "", cell: (p: KfoPlayer) => f.fv(p.earned) }] : []),
-    ...(page.shape.values ? page.seasons.map((s, k) => ({ k: `v${k}`, label: `Frank $ ${s}`, w: "", cell: (p: KfoPlayer) => <V b={k === 0}>{f.fv(p.seasons[k]?.value)}</V> })) : []),
+    ...(page.shape.values ? page.seasons.map((s, k) => ({ k: `v${k}`, label: `Proj $ ${s}`, w: "", cell: (p: KfoPlayer) => <V b={k === 0}>{f.fv(p.seasons[k]?.value)}</V> })) : []),
   ];
   return <div className="border-y border-border bg-background font-normal" data-testid={`fo-roster-of-${t.franchiseId}`}><DeskGrid cols={cols} rows={rosterFor(page.players, t.franchiseId)} rowKey={(p) => p.playerId} mine={(p) => p.kept} /></div>;
 }
@@ -87,7 +87,7 @@ function Line({ fo, open, toggle }: { fo: DeskProps; open: string | null; toggle
     <div className="overflow-x-auto"><div className="min-w-[980px]">
       <div className={`grid items-center gap-x-3 border-b border-border bg-muted/60 px-5 py-2 text-[12px] font-bold text-muted-foreground ${LINE_GRID}`}>
         <span>Team</span>
-        <span className="flex flex-wrap gap-x-4 font-semibold"><KeyMark className="h-[11px] w-[11px] rounded-full bg-secondary dark:bg-[#8FA3C4]">Kept</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-full border-2 border-[#8793A5]">Thrown Back</KeyMark><span>{page.season} Frank $, {f.usd0(0)} to {f.usd0(max)}</span></span>
+        <span className="flex flex-wrap gap-x-4 font-semibold"><KeyMark className="h-[11px] w-[11px] rounded-full bg-secondary dark:bg-[#8FA3C4]">Kept</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-full border-2 border-[#8793A5]">Thrown Back</KeyMark><span>{page.season} Proj $, {f.usd0(0)} to {f.usd0(max)}</span></span>
         <span>Last Keeper In</span><span>Best Thrown Back</span><span className="text-right">Kept</span><span className="text-right">{page.shape.earned && "Earned"}</span>
       </div>
       {rows.map((t) => {
@@ -100,7 +100,7 @@ function Line({ fo, open, toggle }: { fo: DeskProps; open: string | null; toggle
                 {ticks.map((n) => <i key={n} aria-hidden className="absolute inset-y-0 w-px bg-border" style={{ left: `${share(n, end)}%` }} />)}
                 <i aria-hidden className="absolute inset-x-0 top-[17px] h-0.5 bg-[#D5DBE5] dark:bg-border" />
                 {back.map((p) => <i key={p.playerId} title={`${p.name} ${f.fv(v0(p))}, thrown back`} className="absolute top-3 -ml-1.5 h-3 w-3 rounded-full border-2 border-[#8793A5] bg-background" style={at(p)} />)}
-                {kept.map((p) => <i key={p.playerId} title={`${p.name} ${f.fv(v0(p))}, ${t.unsaved ? "suggested" : "kept"}`} className={cn("absolute top-[11px] -ml-[7px] h-3.5 w-3.5 rounded-full border-2 border-background", t.unsaved ? "bg-[#A9B5C6]" : t.mine ? "bg-[#3F7F22] dark:bg-primary" : "bg-secondary dark:bg-[#8FA3C4]")} style={at(p)} />)}
+                {kept.map((p) => <i key={p.playerId} title={`${p.name} ${f.fv(v0(p))}, ${t.unsaved ? "suggested" : "kept"}`} className={cn("absolute top-[11px] -ml-[7px] h-3.5 w-3.5 rounded-full border-2 border-background", t.unsaved ? "bg-[#A9B5C6]" : t.mine ? "bg-[color:var(--brand-ink)] dark:bg-primary" : "bg-secondary dark:bg-[#8FA3C4]")} style={at(p)} />)}
                 {kept[0] && <span className="absolute top-[25px] -translate-x-full whitespace-nowrap pr-2 text-[11px] font-normal leading-[14px] text-muted-foreground" style={at(kept[0])}>{plotName(kept[0].name)}</span>}
               </span>
               <span>{who(t.last, t)}</span><span>{who(t.back, t, true)}</span>

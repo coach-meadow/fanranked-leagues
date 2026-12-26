@@ -49,7 +49,7 @@
 .txf .tx-chip i { width: 7px; height: 7px; border-radius: 99px; background: currentColor; display: inline-block; }
 .txf .tx-open { background: hsl(var(--secondary) / .1); color: hsl(var(--secondary)); }
 .txf .tx-you, .txf .tx-counter { background: hsl(var(--warning) / .14); color: #9a5300; }
-.txf .tx-review { background: hsl(var(--primary) / .12); color: #2f6b14; }
+.txf .tx-review { background: hsl(var(--primary) / .12); color: var(--brand-deep); }
 .txf .tx-done { background: hsl(var(--primary)); color: #fff; }
 .txf .tx-closed { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
 .txf .tx-veto { background: hsl(var(--destructive) / .1); color: #b00f0f; }

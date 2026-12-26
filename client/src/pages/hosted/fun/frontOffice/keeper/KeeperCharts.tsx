@@ -36,7 +36,7 @@ function useCharts(fo: KfoProps, phone: boolean) {
       cell: (t) => <Track segs={barSegments(b0(t), shape, max).map((g) => ({ fill: KD_FILL[g.fill], w: g.w }))} />,
     },
     ...(priced ? [{ k: "cost", label: shape.cost === "salary" ? "Salary" : "Rd Value", w: phone ? "58px" : "minmax(60px,.6fr)", cell: (t: KfoTeam) => f.usd0(b0(t).cost) }] : []),
-    ...(shape.values ? [{ k: "val", label: "Frank $", w: phone ? "56px" : "minmax(60px,.6fr)", cell: (t: KfoTeam) => <span className={!priced ? "font-semibold text-[#3f7d1f] dark:text-primary" : undefined}>{f.usd0(b0(t).value)}</span> }] : []),
+    ...(shape.values ? [{ k: "val", label: "Proj $", w: phone ? "56px" : "minmax(60px,.6fr)", cell: (t: KfoTeam) => <span className={!priced ? "font-semibold text-[color:var(--brand-ink)] dark:text-primary" : undefined}>{f.usd0(b0(t).value)}</span> }] : []),
     ...(priced && shape.values ? [{ k: "net", label: "Surplus", w: phone ? "60px" : "minmax(60px,.6fr)", cell: (t: KfoTeam) => <span className={cn("font-semibold", toneCls(b0(t).net))}>{f.signed0(b0(t).net)}</span> }] : []),
     ...(phone ? [] : [{ k: "n", label: "Keepers", w: "minmax(56px,.5fr)", cell: (t: KfoTeam) => b0(t).n }]),
   ];
@@ -83,11 +83,11 @@ export function KeeperCharts({ fo }: { fo: KfoProps }) {
           <Head title={copy.barsTitle}>{c.orders.length > 0 && <Seg items={c.orders} active={c.order} onChange={c.setOrder} itemClassName="min-h-[28px]" label="Order" />}</Head>
           {c.priced && shape.values && (
             <PanelBody className="pb-2 text-[11.5px] text-muted-foreground">
-              <LegendKey className={KD_FILL.sal}>{copy.keptHead}</LegendKey><LegendKey className={KD_FILL.val}>Surplus: Frank $ Over the Cost</LegendKey><LegendKey className={KD_FILL.dead}>Cost Over Frank $</LegendKey>
+              <LegendKey className={KD_FILL.sal}>{copy.keptHead}</LegendKey><LegendKey className={KD_FILL.val}>Surplus: Proj $ Over the Cost</LegendKey><LegendKey className={KD_FILL.dead}>Cost Over Proj $</LegendKey>
             </PanelBody>
           )}
           <GridTable cols={c.cols} rows={c.rows} rowKey={(t) => t.franchiseId} tint={false} tone={(t, i) => (t.franchiseId === c.hi ? "mine" : rowTone(i))} />
-          {!bare && <PanelFoot>{shape.values ? "The whole bar is the Frank $ a team keeps. " : ""}Click a team to mark {c.showMap ? "its players on the map and " : ""}its card below.</PanelFoot>}
+          {!bare && <PanelFoot>{shape.values ? "The whole bar is the Proj $ a team keeps. " : ""}Click a team to mark {c.showMap ? "its players on the map and " : ""}its card below.</PanelFoot>}
         </Panel>
         {c.showMap && (
           <Panel className="max-w-full flex-[0_0_664px]" data-testid="fo-chart-map">

@@ -50,7 +50,7 @@ export function teamFigures(page: Pick<KeeperFrontOffice, "teams" | "players" | 
   const priced = chartPriced(shape);
   const out: TeamFigure[] = [{ key: "n", label: "Keepers", value: `${b.n} of ${shape.count}`, sub: team.setLine }];
   if (priced) out.unshift({ key: "cost", label: page.copy.keptHead, value: f.usd0(b.cost), sub: place((t) => t.books[0].cost) });
-  if (shape.values) out.unshift({ key: "value", label: "Frank $ Kept", value: f.usd0(b.value), sub: place((t) => t.books[0].value) });
+  if (shape.values) out.unshift({ key: "value", label: "Proj $ Kept", value: f.usd0(b.value), sub: place((t) => t.books[0].value) });
   if (priced && shape.values) out.push({ key: "net", label: "Surplus", value: f.signed0(b.net), sub: place((t) => t.books[0].net) });
   if (!priced && shape.values && !shape.locked) out.push({ key: "back", label: "Thrown Back", value: f.usd0(b.thrownBack), sub: plural(page.players.filter((p) => p.franchiseId === team.franchiseId).length - b.n, "player") });
   if (shape.earned && !priced) out.push({ key: "earned", label: `Earned in ${page.baseSeason}`, value: f.usd0(team.earned), sub: place((t) => t.earned) });

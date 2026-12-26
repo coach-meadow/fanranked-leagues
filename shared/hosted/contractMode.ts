@@ -253,7 +253,7 @@ export const CONTRACT_MODE_LINES = {
   slots: "How many contracts of each length a team can hold at once. A blank box uses the count sized to the league. A slot comes back when its contract ends. Rookie deals do not use a slot.",
   salary: "A player's auction price is his first salary. At each rollover it rises by half of what he out-earned it by that season, rounded up to a whole dollar. A waiver claim's winning bid is his salary, and a free agent who cleared waivers signs for the lowest salary, both on 1-year contracts.",
   cap: "Contract Mode keeps every contract on the team salary cap, so the cap stays on.",
-  values: "On: each contract shows Frank's projected value for every season beside its salary, priced in this league's settings. Each manager can still hide them for themselves.",
+  values: "On: each contract shows the projected value for every season beside its salary, priced in this league's settings. Each manager can still hide them for themselves.",
   tagsOn: "On: in the Decision Window each team can tag one player a year, a 1-year deal at the average of the top 5 salaries at his position or 120% of his salary, whichever is more. The same player cannot be tagged two years running.",
   tagsOff: "Off: a deal that runs out goes back to the free-agent pool, never tagged.",
   rookieDeals: `Rookie draft picks sign ${ROOKIE_DEAL_YEARS}-year rookie deals at ${fmtMoney(ROOKIE_DEAL_SALARY)}, which do not use a contract slot. A rookie deal counts nothing against the cap while he is in a Minors spot, and its years start in his first season out of the Minors. At the rollover its salary rises by all of what he out-earned it by.`,

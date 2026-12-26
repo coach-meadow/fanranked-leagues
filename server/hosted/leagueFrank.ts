@@ -42,7 +42,7 @@ export const frankBasisOf = (pricing: FrankLeaguePricing): FrankBasis => (pricin
 /** Frank's seasons for the players in the league's settings, or none where the projections table is missing (a test database without it). */
 export async function frankSeasonsFor(db: HostedDb, ids: readonly string[], pricing: FrankLeaguePricing): Promise<Map<string, SevenYearSeasonRow[]>> {
   if (!ids.length || !(await tableExists(db, "player_projections"))) return new Map();
-  const rows = await loadSevenYearSeasons(ids, db).catch((err) => { console.warn("[leagueFrank] Frank's seasons unavailable:", err?.message ?? err); return new Map<string, SevenYearSeasonRow[]>(); });
+  const rows = await loadSevenYearSeasons(ids, db).catch((err) => { console.warn("[leagueFrank] the projected seasons unavailable:", err?.message ?? err); return new Map<string, SevenYearSeasonRow[]>(); });
   return seasonsPriced(rows, pricing);
 }
 
@@ -109,6 +109,6 @@ export function poolPriced(pairs: readonly (readonly [string, number])[], season
  */
 export async function frankSeasonPool(db: HostedDb, season: number, pricing: FrankLeaguePricing): Promise<Map<string, number>> {
   if (!(await tableExists(db, "player_projections"))) return new Map();
-  const pairs = await loadSevenYearSeasonDollarPairs(season, db).catch((err) => { console.warn("[leagueFrank] Frank's season dollars unavailable:", err?.message ?? err); return [] as [string, number][]; });
+  const pairs = await loadSevenYearSeasonDollarPairs(season, db).catch((err) => { console.warn("[leagueFrank] the projected season dollars unavailable:", err?.message ?? err); return [] as [string, number][]; });
   return poolPriced(pairs, season, pricing);
 }

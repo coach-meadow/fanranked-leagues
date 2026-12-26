@@ -274,13 +274,13 @@ export function outlookTiles(ctx: OutlookContext, o: PlayerOutlook, yearOne: num
   const yearsOut = yearOne != null ? n - yearOne : null;
   const value: OutlookTile = {
     key: "value", label: `${n} Proj $`, value: next.valueLabel, tone: null,
-    sub: next.value == null ? "Frank has no projection for him" : yearsOut != null && yearsOut >= 0 && yearsOut < 7 ? `Frank, year ${YEAR_WORDS[yearsOut]} of seven` : "Frank's projection",
+    sub: next.value == null ? "There is no projection for him" : yearsOut != null && yearsOut >= 0 && yearsOut < 7 ? `Projected, year ${YEAR_WORDS[yearsOut]} of seven` : "The projection",
   };
   if (ctx.kind === "values") {
     const from = yearOne;
     return [earned, cost, value, {
       key: "total", label: "Seven-Year Total", value: fmtValue(o.frankTotal, unit), tone: null,
-      sub: o.frankTotal == null ? "Frank has no projection for him" : from != null && o.frankSeasons > 0 ? `Frank, ${from} to ${from + o.frankSeasons - 1}` : "Frank's seasons added up",
+      sub: o.frankTotal == null ? "There is no projection for him" : from != null && o.frankSeasons > 0 ? `Projected, ${from} to ${from + o.frankSeasons - 1}` : "The projected seasons added up",
     }];
   }
   const s = next.surplus;
@@ -330,9 +330,9 @@ export function outlookHint(ctx: OutlookContext, opts: { finish?: PlayerFinish |
     ? (hasEscalator(ctx.rules) ? `Raises assume ${opts.team ? "each player" : "he"} repeats his ${b} finish${rank != null ? ` (#${rank})` : ""}, as the Keeper Preview does.`
       : hasKeeperRaise(ctx.rules) ? "Each season adds the league's keeper raise." : "This league keeps salaries without a raise.")
     : ctx.kind === "pick"
-      ? `A round is priced at Round Value: the average Proj $ of the ${ctx.teams} players it takes on Frank's board.${ctx.rules.cost.model === "draft_round" && ctx.rules.cost.escalation > 0 ? ` Each season he is kept, his round moves ${ctx.rules.cost.escalation} earlier.` : ""}`
+      ? `A round is priced at Round Value: the average Proj $ of the ${ctx.teams} players it takes on the projected board.${ctx.rules.cost.model === "draft_round" && ctx.rules.cost.escalation > 0 ? ` Each season he is kept, his round moves ${ctx.rules.cost.escalation} earlier.` : ""}`
       : "This league keeps players at no cost, so the outlook shows value only.";
-  return opts.range ? `${cost} The range is Frank's 25th to 75th percentile.` : cost;
+  return opts.range ? `${cost} The range is the 25th to 75th percentile.` : cost;
 }
 
 // My Team's Keeper Value view and its rail cards ─────────────────
@@ -402,9 +402,9 @@ export function teamOutlook(ctx: OutlookContext, list: readonly { o: PlayerOutlo
     tone: priced ? toneOf(surplusTotal) : null,
   };
   const dollars = frankDollarsWords(ctx.valueBasis);
-  const note = ctx.kind === "salary" ? `The last three columns are ${n} if he is kept. ${n} Proj $ is Frank's projection ${dollars}; Keeper Cost is the keeper engine's price after the raise.`
-    : ctx.kind === "pick" ? `The last three columns are ${n} if he is kept. ${n} Proj $ is Frank's projection ${dollars}; Keeper Cost is the round keeping him takes, priced at Round Value.`
-    : `${n} Proj $ is Frank's projection ${dollars}; the seven-year total adds up all of Frank's seasons.`;
+  const note = ctx.kind === "salary" ? `The last three columns are ${n} if he is kept. ${n} Proj $ is the projection ${dollars}; Keeper Cost is the keeper engine's price after the raise.`
+    : ctx.kind === "pick" ? `The last three columns are ${n} if he is kept. ${n} Proj $ is the projection ${dollars}; Keeper Cost is the round keeping him takes, priced at Round Value.`
+    : `${n} Proj $ is the projection ${dollars}; the seven-year total adds up all of the projected seasons.`;
   const bestKeeps = priced ? sorted.filter(({ o }) => (o.seasons[0].surplus ?? 0) > 0).slice(0, 3).map(({ o, who }) => ({ playerId: who.playerId, name: who.name, surplus: o.seasons[0].surplusLabel })) : [];
   let committed: CommittedChart | null = null;
   if (ctx.kind === "salary" && opts.caps) {
@@ -670,7 +670,7 @@ export interface KeeperSuggestion { ids: string[]; line: string }
  * `line` says why, under the button.
  */
 export function suggestKeepers(r: KeeperDeskRules, team: DeskTeam): KeeperSuggestion {
-  if (!team.players.some((p) => finite(p.next?.value))) return { ids: [], line: `Frank has no ${r.season} projection for anyone on this roster yet, so Suggested Keepers has nothing to go on.` };
+  if (!team.players.some((p) => finite(p.next?.value))) return { ids: [], line: `There is no ${r.season} projection for anyone on this roster yet, so Suggested Keepers has nothing to go on.` };
   const priced = r.kind !== "values";
   // A slot cost (First Picks, Named Picks) has no surplus of its own until the set seats him; his value stands in.
   const score = (p: DeskPlayer) => (priced && finite(p.next?.surplus) ? p.next!.surplus! : p.next?.value ?? -Infinity);
@@ -883,8 +883,8 @@ export function keeperSheetValue(ctx: OutlookContext, o: PlayerOutlook, opts: { 
 /** The sheet's note on what the surplus is; null in a values-only league. */
 export function keeperSheetNote(ctx: OutlookContext): string | null {
   const n = ctx.baseSeason + 1;
-  return ctx.kind === "salary" ? `Beside each player: his ${n} salary after the raise, then his surplus at it (Frank's ${n} Proj $ minus that salary).`
-    : ctx.kind === "pick" ? `Beside each player: the round keeping him costs, then his surplus (Frank's ${n} Proj $ minus the round's Round Value).`
+  return ctx.kind === "salary" ? `Beside each player: his ${n} salary after the raise, then his surplus at it (the ${n} Proj $ minus that salary).`
+    : ctx.kind === "pick" ? `Beside each player: the round keeping him costs, then his surplus (the ${n} Proj $ minus the round's Round Value).`
     : null;
 }
 
@@ -895,7 +895,7 @@ export const underWaterLine = (n: number) => `${n === 1 ? "1 player is" : `${n} 
 
 export const PICKUP_SURPLUS_HEAD = "Pickup Surplus";
 /** What the Pickup Surplus column is, for its header's tip. */
-export const PICKUP_SURPLUS_TIP = "Frank's Proj $ minus the salary his pickup signs for: a FAAB claim at the minimum bid, an add at once at the league's pickup salary.";
+export const PICKUP_SURPLUS_TIP = "Proj $ minus the salary his pickup signs for: a FAAB claim at the minimum bid, an add at once at the league's pickup salary.";
 
 /** A free agent's Proj $ against what a pickup signs him for (salaryCost.pickupSalary). */
 export interface PickupValue {
@@ -927,7 +927,7 @@ export function pickupSurplusLine(rule: PickupRule, next: { season: number; valu
   if (!next || !finite(next.value)) return null;
   const salary = pickupSalary(rule, bid).salary;
   const surplus = cents(next.value - salary);
-  return `Frank projects ${fmtValue(next.value, rule.unit)} for him in ${next.season}: ${fmtSurplus(surplus, rule.unit)} ${surplus < 0 ? "under" : "over"} the ${fmtMoney(salary, rule.unit)} he signs for.`;
+  return `The projection is ${fmtValue(next.value, rule.unit)} for him in ${next.season}: ${fmtSurplus(surplus, rule.unit)} ${surplus < 0 ? "under" : "over"} the ${fmtMoney(salary, rule.unit)} he signs for.`;
 }
 
 // ── The API (GET /api/hosted/leagues/:id/keeper-outlook) ─────────────────────
@@ -951,11 +951,11 @@ export function frankBySeason(frank: readonly FrankSeason[], seasons: readonly n
 }
 
 /** The column beside a contract's salary. */
-export const CONTRACT_VALUE_HEAD = "Frank $";
+export const CONTRACT_VALUE_HEAD = "Proj $";
 /** Under a contract card or the books where Frank's values show and the league's own pricing cannot be read: standard 12-team dollars. */
-export const CONTRACT_VALUE_NOTE = "Frank $ is Frank's projected value for each season, in standard 12-team dollars, not this league's own.";
+export const CONTRACT_VALUE_NOTE = "Proj $ is the projected value for each season, in standard 12-team dollars, not this league's own.";
 /** Under a contract card, the books or the Front Office: Frank $ priced in this league's settings, or standard 12-team dollars only where those cannot be read. */
 export const contractValueNote = (basis: FrankBasis | undefined): string =>
-  basis === "league" ? `Frank $ is Frank's projected value for each season, ${frankDollarsWords("league")}.` : CONTRACT_VALUE_NOTE;
+  basis === "league" ? `Proj $ is the projected value for each season, ${frankDollarsWords("league")}.` : CONTRACT_VALUE_NOTE;
 /** The per-manager switch's words. */
-export const CONTRACT_VALUE_TOGGLE = "Show Frank's Values";
+export const CONTRACT_VALUE_TOGGLE = "Show Projected Values";

@@ -303,7 +303,7 @@ export function KeepersEditor({ keepers, onChange, leagueType, draft, onDraft, h
                 <Select value={resolveBlindAuction({ keepers: k }).mode} onChange={(mode) => setContracts({ faAuction: mode })}>{FA_AUCTION_SETTING.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
               </Field>
             </div>
-            <div className="mt-3"><Toggle variant="plain" label="Frank's Values on Contracts" hint={CONTRACT_MODE_LINES.values} checked={cs.showValues} onChange={(on) => setContracts({ showValues: on })} /></div>
+            <div className="mt-3"><Toggle variant="plain" label="Projected Values on Contracts" hint={CONTRACT_MODE_LINES.values} checked={cs.showValues} onChange={(on) => setContracts({ showValues: on })} /></div>
             <div className="mt-3"><Toggle variant="plain" label="Franchise Tag" hint={cs.tags ? CONTRACT_MODE_LINES.tagsOn : CONTRACT_MODE_LINES.tagsOff} checked={cs.tags} onChange={(on) => setContracts({ tags: on })} /></div>
             {/* Not a choice: a contract league signs its drafted prospects to rookie deals. */}
             {/* How salaries change and the rookie deals are set when the league is created, in the setup

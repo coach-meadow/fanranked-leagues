@@ -249,7 +249,7 @@ function DynastyPowerHome({ ctx }: { ctx: HostedScreenCtx }) {
   const others = panels.slice(1).map((x) => x.title).join(", ");
   return (
     <>
-      <SectionHead title="Dynasty Power" meta={`${panels[0].title} · Frank $ by Roster`} />
+      <SectionHead title="Dynasty Power" meta={`${panels[0].title} · Proj $ by Roster`} />
       <HostedCard>
         <div className="xs" style={{ padding: "10px 12px 4px" }}>{[p.mine, p.lead].filter(Boolean).join(" ")}</div>
         {all && panels.length > 1 && <div className="pad" style={{ padding: "6px 12px" }}><Seg items={panels.map((x) => ({ id: String(x.season), label: x.title }))} active={String(panel.season)} onChange={setSeason} /></div>}

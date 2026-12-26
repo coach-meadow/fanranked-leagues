@@ -28,7 +28,7 @@ export const FRAME_CARD: Record<LeagueFrame, string> = {
 };
 /** The head's own padding and color. Links, muted text and buttons inside a navy head take light colors. */
 export const FRAME_HEAD: Record<LeagueFrame, string> = {
-  navy: "min-h-[50px] bg-secondary px-5 py-1.5 text-secondary-foreground [&_.text-primary]:text-[#B4E096] [&_.text-muted-foreground]:text-[#D3DBE8] [&_.bg-secondary]:border [&_.bg-secondary]:border-[#50648A]",
+  navy: "min-h-[50px] bg-secondary px-5 py-1.5 text-secondary-foreground [&_.text-primary]:text-[color:var(--brand-on-navy)] [&_.text-muted-foreground]:text-[#D3DBE8] [&_.bg-secondary]:border [&_.bg-secondary]:border-[#50648A]",
   open: "min-h-[46px] border-b border-secondary py-1.5",
 };
 /** Side padding for a module's rows, notes and body. */

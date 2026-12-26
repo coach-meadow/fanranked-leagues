@@ -17,7 +17,7 @@ import { StatTabBoundary } from "./statTabParts";
 /** Rankings purple, articles green, game lines blue, staff notes orange, moves red. */
 const TAG_TONE: Record<PlayerFeedKind, { bg: string; fg: string }> = {
   game: { bg: "#EAF0FB", fg: "#1D4ED8" },
-  article: { bg: "#EAF4E3", fg: "#3C7A1F" },
+  article: { bg: "var(--brand-wash)", fg: "var(--brand-ink)" },
   rank: { bg: "#F3ECFB", fg: "#6D28D9" },
   staff: { bg: "#FFF4E5", fg: "#9A4A00" },
   move: { bg: "#FCE6E6", fg: "#B42318" },

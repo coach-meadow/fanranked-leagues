@@ -26,7 +26,7 @@ import { useUrlParam } from "./tabParam";
 import { RankNum } from "./teamRows";
 
 type Props = Pick<LeagueStandingsProps, "d" | "myFranchiseId" | "ta" | "onTeam"> & { leagueId: string };
-const NAVY = "#1C3155", GREEN = "#3F7F22", TRACK = "#E7EBF1", OTHERS = "#B4BECB";
+const NAVY = "#1C3155", GREEN = "var(--brand-ink)", TRACK = "#E7EBF1", OTHERS = "#B4BECB";
 const WEEKS = ["#1C3155", "#46608C", "#7F93B5"];
 
 function useWeekRace(leagueId: string): { race: WeekRace; ready: boolean; loading: boolean } {

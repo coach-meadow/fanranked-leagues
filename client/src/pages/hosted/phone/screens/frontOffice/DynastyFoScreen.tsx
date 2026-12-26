@@ -38,9 +38,9 @@ const ASSETS_SHOWN = 3;
 const SEG: readonly DfoMetric[] = ["value", "hit", "pit"];
 const SEG_LABEL: Partial<Record<DfoMetric, string>> = { value: "All" };
 /** The spec's shorter tile labels for the two that run long (shared/hosted/foDynasty.ts words them for the desktop). */
-const tileLabel = (page: DynastyPage, t: { key: string; label: string }) => (t.key === "now" ? `Frank $ on Rosters, ${page.seasons[0]}` : t.key === "age" ? "Age, Weighted by Value" : t.label);
+const tileLabel = (page: DynastyPage, t: { key: string; label: string }) => (t.key === "now" ? `Proj $ on Rosters, ${page.seasons[0]}` : t.key === "age" ? "Age, Weighted by Value" : t.label);
 /** "Seven-Year Frank $": the head over the seven-year figures. */
-const sevenHead = (page: DynastyPage) => `${countWord(page.seasons.length)}-Year Frank $`;
+const sevenHead = (page: DynastyPage) => `${countWord(page.seasons.length)}-Year Proj $`;
 
 export function DynastyFoScreen({ ctx }: HostedScreenProps) {
   const [place, setPlace] = useFoPlace(DYNASTY_VIEWS);
@@ -109,7 +109,7 @@ function LeagueAssets({ fo }: { fo: DfoProps }) {
         </div>
       )}
       <div style={{ height: 8 }} />
-      {m == null ? <QuietLine>Frank has no dollars for these rosters yet.</QuietLine> : shown.map((t) => (
+      {m == null ? <QuietLine>There are no dollars for these rosters yet.</QuietLine> : shown.map((t) => (
         <TeamBarRow key={t.franchiseId} me={t.mine} on={teamPick != null && t.franchiseId === team?.franchiseId} name={t.name} sub={seasonsLine(page.seasons, t.seasons.map((b) => metricOf(b, m)), (n) => usd(n, page.unit))}
           width={barWidth(t.total[m] ?? 0, top)} big={usd(t.total[m], page.unit)} onClick={() => setTeam(t.franchiseId)} testId={`fo-assets-team-${t.franchiseId}`} />
       ))}
@@ -117,7 +117,7 @@ function LeagueAssets({ fo }: { fo: DfoProps }) {
       {team && <TopAssets fo={fo} team={team} />}
       {menu && (
         <MenuSheet title={menuWord} value={extraPick ?? ""} onClose={() => setMenu(false)} onPick={(v) => setExtra(v ? (v as DfoMetric) : null)}
-          options={[{ value: "", label: menuWord === "Age" ? "All Ages" : "Frank $ by Group" }, ...extra.map((k) => ({ value: k, label: METRIC_LABEL[k] }))]} />
+          options={[{ value: "", label: menuWord === "Age" ? "All Ages" : "Proj $ by Group" }, ...extra.map((k) => ({ value: k, label: METRIC_LABEL[k] }))]} />
       )}
     </HostedRoot>
   );

@@ -22,7 +22,7 @@ test("the board's ADP by player once NFBC holds drafts for the season (from Sep 
   assert.equal(adp.size, 2);
 });
 
-test("no market for the season yet: last March's NFBC, or none at all, gives nothing (the solo mock prices off Frank then)", () => {
+test("no market for the season yet: last March's NFBC, or none at all, gives nothing (the solo mock prices off Projected then)", () => {
   assert.equal(marketAdpFor(board("2026-03-29T00:00:00.000Z"), 2027), null);
   assert.equal(marketAdpFor(board(null), 2027), null, "CBS alone never stands in for the season's market");
   assert.equal(marketAdpFor(board("2026-10-25T00:00:00.000Z"), Number.NaN), null);
@@ -68,14 +68,14 @@ test("a side feed with 2027 lists counts again, and fills NFBC's gaps", () => {
   assert.equal(board.asOf.CBS, cbsOct);
 });
 
-test("NFBC counts however old, so the Frank board's test still reads its date", () => {
+test("NFBC counts however old, so the Projected board's test still reads its date", () => {
   const march = "2026-03-30T06:00:01.723Z";
   const board = boardFromFeeds([row("NFBC ADP", "wood", 10, march)], NOV_4);
   assert.equal(board.asOf.NFBC, march);
   assert.equal(marketAdpFor(board, 2027), null);
 });
 
-test("with no Frank price, the two-way pitcher record stays on its old feed reading, without calling that feed current", () => {
+test("with no Projected price, the two-way pitcher record stays on its old feed reading, without calling that feed current", () => {
   const board = boardFromFeeds([
     row("NFBC ADP", ohtani.hitterId, 4, NFBC_SCRAPE),
     row("CBS ADP", ohtani.pitcherId, 325, CBS_AUG),
@@ -105,7 +105,7 @@ test("a current side feed's unranked rows stay off: a new list carries them over
 
 const FRANK_SP = new Map([[ohtani.pitcherId, { name: ohtani.pitcherName, team: "LAD", positions: ["SP"], adp: 148 }]]);
 
-test("a two-way pitcher with no market reading takes Frank's rank, in order, and no feed claims it", () => {
+test("a two-way pitcher with no market reading takes the rank, in order, and no feed claims it", () => {
   const board = boardFromFeeds([
     row("NFBC ADP", ohtani.hitterId, 4, NFBC_SCRAPE),
     row("NFBC ADP", "late", 300, NFBC_SCRAPE),
@@ -113,28 +113,28 @@ test("a two-way pitcher with no market reading takes Frank's rank, in order, and
   ], NOV_4, FRANK_SP);
   assert.deepEqual(board.players.map((p) => [p.playerId, p.adp]), [[ohtani.hitterId, 4], [ohtani.pitcherId, 148], ["late", 300]]);
   const arm = board.players[1];
-  assert.deepEqual(arm.sources, ["Frank"]);
+  assert.deepEqual(arm.sources, ["Projected"]);
   assert.equal(arm.adpStdev, null, "no market spread, so the bots use the engine's fallback");
   assert.deepEqual(arm.positions, ["SP"]);
-  assert.deepEqual(Object.keys(board.asOf), ["NFBC"], "Frank is not a market, so it reports no age");
+  assert.deepEqual(Object.keys(board.asOf), ["NFBC"], "Projected is not a market, so it reports no age");
 });
 
-test("the Frank price applies once a feed rejoins, and keeps the record on the board with no feed row at all", () => {
+test("the Projected price applies once a feed rejoins, and keeps the record on the board with no feed row at all", () => {
   const cbsOct = "2026-10-20T12:00:00.000Z";
   const rejoined = boardFromFeeds([row("CBS ADP", ohtani.pitcherId, 301, cbsOct, "unranked")], NOV_4, FRANK_SP);
-  assert.deepEqual(rejoined.players.map((p) => [p.adp, p.sources]), [[148, ["Frank"]]]);
+  assert.deepEqual(rejoined.players.map((p) => [p.adp, p.sources]), [[148, ["Projected"]]]);
   const none = boardFromFeeds([row("NFBC ADP", "wood", 10, NFBC_SCRAPE)], NOV_4, FRANK_SP);
   assert.deepEqual(none.players.map((p) => p.playerId), ["wood", ohtani.pitcherId]);
 });
 
-test("a real market reading beats Frank's price", () => {
+test("a real market reading beats the price", () => {
   const nfbc = boardFromFeeds([row("NFBC ADP", ohtani.pitcherId, 90, NFBC_SCRAPE)], NOV_4, FRANK_SP);
   assert.deepEqual(nfbc.players.map((p) => [p.adp, p.sources]), [[90, ["NFBC"]]]);
   const cbs = boardFromFeeds([row("CBS ADP", ohtani.pitcherId, 120, "2026-10-20T12:00:00.000Z")], NOV_4, FRANK_SP);
   assert.deepEqual(cbs.players.map((p) => [p.adp, p.sources]), [[120, ["CBS"]]]);
 });
 
-test("twoWayFrankPrices: the two-way pitchers off Frank's board, nothing outside the preseason", () => {
+test("twoWayFrankPrices: the two-way pitchers off the projected board, nothing outside the preseason", () => {
   const players = [
     { id: "wood", name: "James Wood", team: "WSH", pos: ["OF"], rk: 9 },
     { id: ohtani.hitterId, name: ohtani.hitterName, team: "LAD", pos: ["DH"], rk: 11 },

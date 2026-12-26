@@ -350,7 +350,7 @@ function BandTabs({ tabs, tab, onPick }: { tabs: { key: Tab; label: string }[]; 
   const current = rest.find((t) => t.key === tab);
   const pick = (t: Tab) => { setOpen(false); onPick(t); };
   const item = "relative flex h-11 flex-auto items-center justify-center whitespace-nowrap px-1 font-display text-[18px] leading-none tracking-[0.03em]";
-  const bar = <span className="absolute inset-x-[24%] bottom-0 h-[3px] bg-[#7CC34E]" aria-hidden="true" />;
+  const bar = <span className="absolute inset-x-[24%] bottom-0 h-[3px] bg-[color:var(--brand-line)]" aria-hidden="true" />;
   return (
     <div ref={wrap} className="relative z-10 shrink-0 bg-secondary sm:hidden" data-testid="tabs-player-band">
       <div className="flex">

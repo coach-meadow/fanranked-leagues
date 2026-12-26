@@ -36,7 +36,7 @@ export function RoomHouseVote({ leagueId, settings, hasTeam, compact = false }: 
   if (v.houseTeams.length) {
     body = (
       <>
-        <div>Every member said yes, so {v.houseTeams.length === 1 ? "this seat is a house team" : "these seats are house teams"} that Frank drafts. House teams can't win the room.</div>
+        <div>Every member said yes, so {v.houseTeams.length === 1 ? "this seat is a house team" : "these seats are house teams"} that the computer drafts. House teams can't win the room.</div>
         <ul className="mt-1.5 flex flex-wrap gap-1.5">
           {v.houseTeams.map((t) => <li key={t.id} className="rounded-full border border-border px-2.5 py-0.5 text-[12px] font-semibold">{t.name}</li>)}
         </ul>
@@ -45,7 +45,7 @@ export function RoomHouseVote({ leagueId, settings, hasTeam, compact = false }: 
   } else if (v.vote && !v.problem) {
     body = (
       <>
-        <div><span className="font-semibold">{v.vote.askedBy ?? "A member"}</span> asked to fill {houseVoteSeatsText(v.openSeats)} with house teams that Frank drafts.</div>
+        <div><span className="font-semibold">{v.vote.askedBy ?? "A member"}</span> asked to fill {houseVoteSeatsText(v.openSeats)} with house teams that the computer drafts.</div>
         <div className="mt-0.5 text-muted-foreground"><span className="font-semibold text-foreground tabular-nums">{v.vote.yes} of {v.vote.of}</span> members said yes. It passes once every member does, and a join or leave ends the vote. House teams can't win.</div>
         <div className="mt-2">{v.vote.mine
           ? <SmallButton size="xs" variant="outline" onClick={() => act("withdraw")}>Withdraw My Yes</SmallButton>
@@ -55,7 +55,7 @@ export function RoomHouseVote({ leagueId, settings, hasTeam, compact = false }: 
   } else if (!v.problem) {
     body = (
       <>
-        <div className="text-muted-foreground">This room has {v.openSeats === 1 ? "1 empty seat" : `${v.openSeats} empty seats`}. If every member says yes, {v.openSeats === 1 ? "it becomes a house team" : "they become house teams"} that Frank drafts, and the draft is set for the next day. House teams can't win, and a join or leave ends the vote.</div>
+        <div className="text-muted-foreground">This room has {v.openSeats === 1 ? "1 empty seat" : `${v.openSeats} empty seats`}. If every member says yes, {v.openSeats === 1 ? "it becomes a house team" : "they become house teams"} that the computer drafts, and the draft is set for the next day. House teams can't win, and a join or leave ends the vote.</div>
         <div className="mt-2"><SmallButton size="xs" variant="outline" onClick={() => act("ask")}>Ask to Fill {houseVoteSeatsText(v.openSeats)}</SmallButton></div>
       </>
     );

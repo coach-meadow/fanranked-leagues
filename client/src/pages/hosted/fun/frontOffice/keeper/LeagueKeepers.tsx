@@ -75,8 +75,8 @@ export function teamColumns(fo: KfoProps, open: string | null, setOpen: (id: str
   }
   if (shape.values) {
     cols.push(shape.cost === "none"
-      ? { k: "val", label: "Frank $ Kept", w: "minmax(96px,.9fr)", g: keep, sv: (t) => t.books[0].value, cell: (t) => <V b sub={t.books[0].rank.value != null ? `${ordinal(t.books[0].rank.value)} most` : undefined} className={grey(t)}>{f.usd0(t.books[0].value)}</V>, sub: (x: KfoPlayer) => <V b>{f.fv(x.seasons[0]?.value)}</V>, total: <span className={lgCls}>{f.usd0(lg.value)}</span> }
-      : { k: "val", label: "Frank $", w: "minmax(64px,.7fr)", g: keep, sv: (t) => t.books[0].value, cell: (t) => f.usd0(t.books[0].value), sub: (x: KfoPlayer) => f.fv(x.seasons[0]?.value), total: f.usd0(lg.value) });
+      ? { k: "val", label: "Proj $ Kept", w: "minmax(96px,.9fr)", g: keep, sv: (t) => t.books[0].value, cell: (t) => <V b sub={t.books[0].rank.value != null ? `${ordinal(t.books[0].rank.value)} most` : undefined} className={grey(t)}>{f.usd0(t.books[0].value)}</V>, sub: (x: KfoPlayer) => <V b>{f.fv(x.seasons[0]?.value)}</V>, total: <span className={lgCls}>{f.usd0(lg.value)}</span> }
+      : { k: "val", label: "Proj $", w: "minmax(64px,.7fr)", g: keep, sv: (t) => t.books[0].value, cell: (t) => f.usd0(t.books[0].value), sub: (x: KfoPlayer) => f.fv(x.seasons[0]?.value), total: f.usd0(lg.value) });
     if (shape.cost !== "none") cols.push({ k: "net", label: "Surplus", w: "minmax(64px,.7fr)", g: keep, sv: (t) => t.books[0].net, cell: (t) => <span className={cn("font-semibold", toneCls(t.books[0].net))}>{f.signed0(t.books[0].net)}</span>, sub: (x: KfoPlayer) => <span className={toneCls(x.seasons[0]?.surplus)}>{f.sur(x.seasons[0]?.surplus)}</span>, total: f.signed0(lg.net) });
   }
   if (shape.cost === "salary") {
@@ -96,7 +96,7 @@ export function teamColumns(fo: KfoProps, open: string | null, setOpen: (id: str
   }
   // The seasons after next, if the same keepers stay.
   if (shape.cost !== "none" || shape.values) {
-    const g = shape.cost === "salary" ? "Salary if Kept Again" : shape.cost === "pick" ? (shape.values ? "Round Value if Kept Again" : "Keepers if Kept Again") : "Their Frank $ Later";
+    const g = shape.cost === "salary" ? "Salary if Kept Again" : shape.cost === "pick" ? (shape.values ? "Round Value if Kept Again" : "Keepers if Kept Again") : "Their Proj $ Later";
     later.forEach((season, i) => {
       const k = i + 1;
       const priced = shape.cost === "salary" || (shape.cost === "pick" && shape.values);
@@ -105,8 +105,8 @@ export function teamColumns(fo: KfoProps, open: string | null, setOpen: (id: str
       cols.push({
         k: `y${k}`, label: String(season), w: shape.cost === "none" ? "minmax(64px,.6fr)" : "minmax(74px,.8fr)", g,
         sv: (t) => (priced ? t.books[k].cost : shape.cost === "pick" ? t.books[k].n : t.books[k].value),
-        cell: (t) => (priced ? <V sub={shape.values ? `Frank ${f.usd0(t.books[k].value)}` : undefined} className={grey(t)}>{f.usd0(t.books[k].cost)}</V> : <span className={grey(t)}>{shape.cost === "pick" ? t.books[k].n : f.usd0(t.books[k].value)}</span>),
-        sub: (x: KfoPlayer) => (!x.kept ? null : shape.cost === "none" ? f.fv(x.seasons[k]?.value) : <V sub={shape.values && x.seasons[k]?.value != null ? `Frank ${f.fv(x.seasons[k].value)}` : undefined}>{x.seasons[k]?.label}</V>),
+        cell: (t) => (priced ? <V sub={shape.values ? `Projected ${f.usd0(t.books[k].value)}` : undefined} className={grey(t)}>{f.usd0(t.books[k].cost)}</V> : <span className={grey(t)}>{shape.cost === "pick" ? t.books[k].n : f.usd0(t.books[k].value)}</span>),
+        sub: (x: KfoPlayer) => (!x.kept ? null : shape.cost === "none" ? f.fv(x.seasons[k]?.value) : <V sub={shape.values && x.seasons[k]?.value != null ? `Projected ${f.fv(x.seasons[k].value)}` : undefined}>{x.seasons[k]?.label}</V>),
         total: <span className={lgCls}>{priced ? f.usd0(league[k].cost) : shape.cost === "pick" ? league[k].n : f.usd0(league[k].value)}</span>,
       });
     });
@@ -163,7 +163,7 @@ export function LeagueKeepersPhone({ fo }: { fo: KfoProps }) {
     },
     { k: "n", label: "Keeping", w: "76px", sv: (t) => (t.unsaved ? -1 : t.books[0].n), cell: (t) => <KeepingCell t={t} count={shape.count} />, sub: (x: KfoPlayer) => (x.kept ? <V b>{shape.cost === "none" ? (x.status === "Suggested" ? "Suggested" : "Kept") : x.seasons[0]?.label}</V> : null) },
     ...(priced ? [{ k: "cost", label: shape.cost === "salary" ? "Salary" : "Rd Value", w: "56px", sv: (t: KfoTeam) => t.books[0].cost, cell: (t: KfoTeam) => f.usd0(t.books[0].cost) }] : []),
-    ...(shape.values ? [{ k: "val", label: "Frank $", w: "54px", sv: (t: KfoTeam) => t.books[0].value, cell: (t: KfoTeam) => <span className={grey(t)}>{f.usd0(t.books[0].value)}</span>, sub: (x: KfoPlayer) => f.fv(x.seasons[0]?.value) }] : []),
+    ...(shape.values ? [{ k: "val", label: "Proj $", w: "54px", sv: (t: KfoTeam) => t.books[0].value, cell: (t: KfoTeam) => <span className={grey(t)}>{f.usd0(t.books[0].value)}</span>, sub: (x: KfoPlayer) => f.fv(x.seasons[0]?.value) }] : []),
     ...(shape.values && shape.cost !== "none" ? [{ k: "net", label: "Surplus", w: "64px", sv: (t: KfoTeam) => t.books[0].net, cell: (t: KfoTeam) => <span className={cn("font-semibold", toneCls(t.books[0].net))}>{f.signed0(t.books[0].net)}</span>, sub: (x: KfoPlayer) => <span className={toneCls(x.seasons[0]?.surplus)}>{f.sur(x.seasons[0]?.surplus)}</span> }] : []),
   ];
   return (

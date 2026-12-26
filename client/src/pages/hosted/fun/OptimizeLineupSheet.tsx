@@ -80,7 +80,7 @@ export function OptimizeLineupSheet({ leagueId, date, franchiseId, custom, teamO
           </span>
         </>}>
         <div data-testid="optimize-lineup">
-          {q.isLoading && <div className={`${line} text-muted-foreground`}>Reading Frank's projections...</div>}
+          {q.isLoading && <div className={`${line} text-muted-foreground`}>Reading the projections...</div>}
           {q.isError && <div role="alert" className={`${line} text-destructive`}>{errMsg(q.error)}</div>}
           {s && (s.from !== s.to || s.date !== date) && <div className={`${line} border-b border-border/70 text-[12px] text-muted-foreground`}>Projections cover {s.from === s.to ? fmtDay(s.from) : `${fmtDay(s.from)} to ${fmtDay(s.to)}`}. The moves save for {fmtDay(s.date)}.</div>}
           {s?.note && <div role="status" className={line}>{s.note}</div>}
@@ -110,7 +110,7 @@ export function OptimizeLineupSheet({ leagueId, date, franchiseId, custom, teamO
   return (
     <Sheet title={OPTIMIZE_TITLE} onClose={onClose} wide>
       <div className="mt-2 flex flex-col gap-2 text-[13px]" data-testid="optimize-lineup">
-        {q.isLoading && <div className="text-muted-foreground">Reading Frank's projections...</div>}
+        {q.isLoading && <div className="text-muted-foreground">Reading the projections...</div>}
         {q.isError && <div role="alert" className="text-destructive">{errMsg(q.error)}</div>}
         {s && (s.from !== s.to || s.date !== date) && <div className="text-[12px] text-muted-foreground">Projections cover {s.from === s.to ? s.from : `${s.from} to ${s.to}`}. The moves save for {s.date}.</div>}
         {s?.note && <div role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2">{s.note}</div>}

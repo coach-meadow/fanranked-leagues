@@ -73,7 +73,7 @@ export function MembersCard({ seats, isCommissioner, myFranchiseIds, readsEmails
   const byId = new Map(franchises.map((f) => [f.id, f] as [string, any]));
   const managers = seatedManagers(franchises);
   const keepers = keepersSetOf(franchises);
-  const open = (f: any) => (f.house ? "Frank drafts this team" : <>Open{f.previousManager && <span className="mt-0.5 block text-[12px] font-normal text-muted-foreground">{f.previousManager.name} on {f.previousManager.host}</span>}</>);
+  const open = (f: any) => (f.house ? "The computer drafts this team" : <>Open{f.previousManager && <span className="mt-0.5 block text-[12px] font-normal text-muted-foreground">{f.previousManager.name} on {f.previousManager.host}</span>}</>);
   const inDiscord = (id: string) => { const x = discord.get(id); return x && (x.inServer ? "In Discord" : x.linked ? "Linked, Not in Server" : "No Discord"); };
 
   const [sort, setSort] = useState<DeskSort>({ key: "n", dir: "asc" });

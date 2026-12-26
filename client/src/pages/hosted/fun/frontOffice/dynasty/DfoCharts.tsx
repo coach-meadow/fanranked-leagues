@@ -15,7 +15,7 @@ import { plotName } from "../plotLabels";
 import type { DfoProps } from "./dfoParts";
 
 type ChartSort = "value" | "u25" | "age";
-const SORT_LABEL: Record<ChartSort, string> = { value: "Most Frank $", u25: "Most From 25 and Under", age: "Youngest" };
+const SORT_LABEL: Record<ChartSort, string> = { value: "Most Proj $", u25: "Most From 25 and Under", age: "Youngest" };
 const GROUPS = [["u25", KD_FILL.u25], ["mid", KD_FILL.mid], ["old", KD_FILL.old]] as const;
 
 function useCharts(fo: DfoProps) {
@@ -50,14 +50,14 @@ export function DfoCharts({ fo }: { fo: DfoProps }) {
   const cols: Col<DfoTeam>[] = [
     { k: "name", label: "Team", w: "minmax(140px,1.2fr)", l: true, cell: (t) => <TeamButton mine={t.mine} aria-pressed={t.franchiseId === c.hi?.franchiseId} onClick={() => c.setHi(t.franchiseId)} teamId={t.franchiseId}>{t.name}</TeamButton> },
     { k: "bar", label: `${f.usd0(0)} to ${f.usd0(max)}`, w: "minmax(80px,3fr)", l: true, cell: (t) => <Track segs={GROUPS.map(([g, fill]) => ({ fill, w: share(t.seasons[si][g], max) }))} /> },
-    { k: "val", label: "Frank $", w: "minmax(60px,.6fr)", cell: (t) => <V b>{f.usd0(t.seasons[si].value)}</V> },
+    { k: "val", label: "Proj $", w: "minmax(60px,.6fr)", cell: (t) => <V b>{f.usd0(t.seasons[si].value)}</V> },
     { k: "u25", label: "25 and Under", w: "minmax(84px,.7fr)", cell: (t) => f.usd0(t.seasons[si].u25) },
     { k: "age", label: "Average Age", w: "minmax(80px,.7fr)", cell: (t) => f.age(t.seasons[si].age) },
   ];
   const colsRank = `60px repeat(${page.seasons.length},minmax(0,1fr))`;
   return (
     <div data-testid="fo-charts">
-      <Band items={page.charts.band.map((y) => ({ key: String(y.season), title: String(y.season), lines: [`Frank ${f.usd0(y.value)}`, ...(y.leader ? [`Leader ${y.leader.abbr} ${f.usd0(y.leader.value)}`] : [])] }))} active={String(season)} onPick={(k) => fo.setPlace({ season: Number(k) })} />
+      <Band items={page.charts.band.map((y) => ({ key: String(y.season), title: String(y.season), lines: [`Projected ${f.usd0(y.value)}`, ...(y.leader ? [`Leader ${y.leader.abbr} ${f.usd0(y.leader.value)}`] : [])] }))} active={String(season)} onPick={(k) => fo.setPlace({ season: Number(k) })} />
 
       <div className="mt-3.5 flex flex-wrap items-start gap-3.5">
         <Panel className="flex-[1_1_520px]" data-testid="fo-chart-bars">
@@ -70,7 +70,7 @@ export function DfoCharts({ fo }: { fo: DfoProps }) {
           <Scroll minWidth={520}>
             <GridTable cols={cols} rows={c.rows} rowKey={(t) => t.franchiseId} tint={false} tone={(t, i) => (t.franchiseId === c.hi?.franchiseId ? "mine" : i % 2 === 1 ? "alt" : null)} />
           </Scroll>
-          {!fo.bare && <PanelFoot>Each bar is a roster's Frank $ that season, split by how old its players are now. Click a team to mark it on the plot, the cards and the rank grid.</PanelFoot>}
+          {!fo.bare && <PanelFoot>Each bar is a roster's Proj $ that season, split by how old its players are now. Click a team to mark it on the plot, the cards and the rank grid.</PanelFoot>}
         </Panel>
 
         <Panel className="max-w-full flex-[0_0_664px]" data-testid="fo-chart-plot">
@@ -80,7 +80,7 @@ export function DfoCharts({ fo }: { fo: DfoProps }) {
             {page.shape.minors && <LegendKey round className="border-[1.5px] border-[#a9b4c4] bg-background">In the Minors</LegendKey>}
             <LegendKey round className="bg-primary">{c.hi?.name}</LegendKey>
           </div>
-          <AxisLabel className="px-5 pt-2.5">Seven-Year Frank $</AxisLabel>
+          <AxisLabel className="px-5 pt-2.5">Seven-Year Proj $</AxisLabel>
           <Plot w={560} h={320} points={labelled(fo, c.points, 6)} x0={plot.x0} x1={plot.x1} yMax={plot.yMax} xTicks={plot.xTicks.map((at) => ({ at, text: String(at) }))} yTicks={plot.yTicks.map((at) => ({ at, text: f.usd0(at) }))} />
           <AxisLabel className="px-6 pb-1.5 text-right">Age Today</AxisLabel>
           {!fo.bare && <PanelFoot className="border-t border-border/70">{page.copy.plotFoot}</PanelFoot>}
@@ -95,7 +95,7 @@ export function DfoCharts({ fo }: { fo: DfoProps }) {
       </Panel>
 
       <Panel className="mt-3.5" data-testid="fo-chart-ranks">
-        <Head title="League Rank by Season"><HeadNote>Who holds each place in Frank $ on the roster, {page.seasons[0]} to {page.seasons[page.seasons.length - 1]} · {c.hi?.name} filled</HeadNote></Head>
+        <Head title="League Rank by Season"><HeadNote>Who holds each place in Proj $ on the roster, {page.seasons[0]} to {page.seasons[page.seasons.length - 1]} · {c.hi?.name} filled</HeadNote></Head>
         <Scroll minWidth={760}>
           <GHead cols={colsRank}><HC l>Place</HC>{page.seasons.map((s) => <HC key={s} c>{s}</HC>)}</GHead>
           {page.charts.ranks.map((r, i) => (
@@ -139,7 +139,7 @@ export function DfoChartsPhone({ fo }: { fo: DfoProps }) {
   const cols: Col<DfoTeam>[] = [
     { k: "name", label: "Team", w: "56px", l: true, cell: (t) => <TeamButton mine={t.mine} className="min-h-[34px]" aria-pressed={t.franchiseId === c.hi?.franchiseId} onClick={() => c.setHi(t.franchiseId)}>{t.abbr}</TeamButton> },
     { k: "bar", label: "To Scale", w: "minmax(80px,3fr)", l: true, cell: (t) => <Track segs={GROUPS.map(([g, fill]) => ({ fill, w: share(t.seasons[si][g], max) }))} /> },
-    { k: "val", label: "Frank $", w: "58px", cell: (t) => <V b>{f.usd0(t.seasons[si].value)}</V> },
+    { k: "val", label: "Proj $", w: "58px", cell: (t) => <V b>{f.usd0(t.seasons[si].value)}</V> },
     { k: "age", label: "Age", w: "48px", cell: (t) => f.age(t.seasons[si].age) },
   ];
   const colsRank = `38px repeat(${page.seasons.length},minmax(0,1fr))`;
@@ -151,7 +151,7 @@ export function DfoChartsPhone({ fo }: { fo: DfoProps }) {
       <GridTable cols={cols} rows={c.rows} rowKey={(t) => t.franchiseId} tint={false} phone minH={44} tone={(t, i) => (t.franchiseId === c.hi?.franchiseId ? "mine" : i % 2 === 1 ? "alt" : null)} />
 
       <PhoneHead>Age Against Value</PhoneHead>
-      {!fo.bare && <PhoneNote top>{c.hi?.name} in green. Up is seven-year Frank $; across is age today, {plot.xTicks[0]} to {plot.xTicks[plot.xTicks.length - 1]}. Tap a team above to mark it.</PhoneNote>}
+      {!fo.bare && <PhoneNote top>{c.hi?.name} in green. Up is seven-year Proj $; across is age today, {plot.xTicks[0]} to {plot.xTicks[plot.xTicks.length - 1]}. Tap a team above to mark it.</PhoneNote>}
       <Plot phone w={318} h={230} points={labelled(fo, c.points, 3)} x0={plot.x0} x1={plot.x1} yMax={plot.yMax} xTicks={plot.xTicks.map((at) => ({ at, text: String(at) }))} yTicks={plot.yTicks.map((at) => ({ at, text: f.usd0(at) }))} />
 
       <PhoneHead>Seven-Season Runway</PhoneHead>

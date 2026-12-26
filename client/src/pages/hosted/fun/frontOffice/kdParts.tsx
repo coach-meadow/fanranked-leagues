@@ -276,7 +276,7 @@ export function Plot({ w, h, points, x0 = 0, x1, yMax, xTicks, yTicks, even, pho
           <span key={p.key} className={cn("absolute rounded-full", p.hi ? "z-[2] -ml-[5.5px] -mt-[5.5px] h-[11px] w-[11px] border-2 border-primary" : "-ml-1 -mt-1 h-2 w-2 border-[1.5px]",
             p.on ? (p.hi ? "bg-primary" : "border-secondary bg-secondary") : cn("bg-background", !p.hi && "border-[#a9b4c4]"))} style={{ left: px(p.x), top: py(p.y) }} />
         ))}
-        {points.filter((p) => p.label).map((p) => <span key={`l${p.key}`} className="absolute z-[3] -mt-2 ml-2.5 whitespace-nowrap bg-background/85 px-[3px] text-[10.5px] font-semibold text-[#2f6316] dark:text-primary" style={{ left: px(p.x), top: py(p.y) }}>{p.label}</span>)}
+        {points.filter((p) => p.label).map((p) => <span key={`l${p.key}`} className="absolute z-[3] -mt-2 ml-2.5 whitespace-nowrap bg-background/85 px-[3px] text-[10.5px] font-semibold text-[color:var(--brand-deep)] dark:text-primary" style={{ left: px(p.x), top: py(p.y) }}>{p.label}</span>)}
       </div>
     </div>
   );
@@ -327,7 +327,7 @@ export function RunCards({ children, phone }: { children: ReactNode; phone?: boo
 export type KPillLook = "kept" | "hint" | "plain" | "out";
 const KPILL: Record<KPillLook, string> = {
   kept: "bg-secondary font-semibold text-white",
-  hint: cn("border border-dashed border-primary bg-[#f1f7ed] font-semibold dark:bg-primary/15", "text-[#2f6316] dark:text-primary"),
+  hint: cn("border border-dashed border-primary bg-[color:var(--brand-wash)] font-semibold dark:bg-primary/15", "text-[color:var(--brand-deep)] dark:text-primary"),
   plain: "border border-transparent text-muted-foreground",
   out: "bg-[#f3f5f7] font-medium text-muted-foreground dark:bg-muted",
 };

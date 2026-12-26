@@ -23,7 +23,7 @@ import { useBoxWidth } from "../../useBoxWidth";
 interface Marked { hi: string; setHi: (id: string) => void }
 
 /** The blocks of a bar, the best keeper darkest. */
-const NAVY_STEPS = ["#1C3155", "#33496F", "#4B6187", "#5B7096", "#64799D"], GREEN_STEPS = ["#2F6416", "#37711C", "#3F7F22", "#478728", "#4F9130"];
+const NAVY_STEPS = ["#1C3155", "#33496F", "#4B6187", "#5B7096", "#64799D"], GREEN_STEPS = ["var(--brand-deep)", "color-mix(in srgb, var(--brand-deep), var(--brand-ink))", "var(--brand-ink)", "color-mix(in srgb, var(--brand-ink), var(--brand-mid))", "var(--brand-mid)"];
 /** A team that has not saved: grey, dark enough for its white names. */
 const UNSAVED_STEPS = ["#525E70", "#5B6779", "#647082", "#6B7789"];
 const step = (list: readonly string[], i: number) => list[Math.min(i, list.length - 1)];
@@ -127,7 +127,7 @@ function CostBars({ fo, m, order }: { fo: DeskProps; m: Marked; order: ChartOrde
   const grid = shape.values ? "grid-cols-[180px_minmax(0,1fr)_76px_76px_76px_76px]" : "grid-cols-[180px_minmax(0,1fr)_76px_76px]";
   return (<>
     <div className={`grid gap-x-4 border-b border-border bg-muted/60 px-5 py-2 text-right text-[12px] font-bold text-muted-foreground ${grid}`}>
-      <span className="text-left">Team</span><span className="text-left">{f.usd0(0)} to {f.usd0(max)}</span><span>{shape.cost === "salary" ? "Salary" : "Rd Value"}</span>{shape.values && <><span>Frank $</span><span>Surplus</span></>}<span>Keepers</span>
+      <span className="text-left">Team</span><span className="text-left">{f.usd0(0)} to {f.usd0(max)}</span><span>{shape.cost === "salary" ? "Salary" : "Rd Value"}</span>{shape.values && <><span>Proj $</span><span>Surplus</span></>}<span>Keepers</span>
     </div>
     {chartTeams(page.teams, order).map((t) => {
       const b = t.books[0];
@@ -155,13 +155,13 @@ function KeptChart({ fo, m }: { fo: DeskProps; m: Marked }) {
   const [pick, setPick] = useState<BarView>(items[0]?.key ?? "cost");
   const [orderPick, setOrder] = useState<ChartOrder>("net");
   const { order, orders } = chartOrders(shape, orderPick);
-  const title = pick === "cost" ? copy.barsTitle : pick === "scale" ? "Every Keeper by Team" : "Frank $ Kept by Team, to Scale";
+  const title = pick === "cost" ? copy.barsTitle : pick === "scale" ? "Every Keeper by Team" : "Proj $ Kept by Team, to Scale";
   return (
     <ChartCard fo={fo} m={m} title={title} testId="fo-chart-bars"
-      info={<><span>{pick === "cost" ? "The whole bar is the Frank $ a team keeps, set against what its keepers cost." : pick === "scale" ? "Every dot is a keeper, placed at his Frank $ for next season." : "Each block is a keeper, as wide as his Frank $ for next season. Hold the pointer on a block for who is in it."}</span><span>Press a team to mark it on every chart. A grey team has not saved its keepers.</span></>}
+      info={<><span>{pick === "cost" ? "The whole bar is the Proj $ a team keeps, set against what its keepers cost." : pick === "scale" ? "Every dot is a keeper, placed at his Proj $ for next season." : "Each block is a keeper, as wide as his Proj $ for next season. Hold the pointer on a block for who is in it."}</span><span>Press a team to mark it on every chart. A grey team has not saved its keepers.</span></>}
       tools={items.length > 1 && <Segmented items={items} active={pick} onChange={(v: BarView) => setPick(v)} />}>
       {pick === "cost" && shape.values && (
-        <DeskBar><span className="mr-auto text-[12px] text-muted-foreground"><LegendKey className={KD_FILL.sal}>{copy.keptHead}</LegendKey><LegendKey className={KD_FILL.val}>Surplus: Frank $ Over the Cost</LegendKey><LegendKey className={KD_FILL.dead}>Cost Over Frank $</LegendKey></span>{orders.length > 1 && <Segmented items={orders} active={order} onChange={(v: ChartOrder) => setOrder(v)} label="Order" />}</DeskBar>
+        <DeskBar><span className="mr-auto text-[12px] text-muted-foreground"><LegendKey className={KD_FILL.sal}>{copy.keptHead}</LegendKey><LegendKey className={KD_FILL.val}>Surplus: Proj $ Over the Cost</LegendKey><LegendKey className={KD_FILL.dead}>Cost Over Proj $</LegendKey></span>{orders.length > 1 && <Segmented items={orders} active={order} onChange={(v: ChartOrder) => setOrder(v)} label="Order" />}</DeskBar>
       )}
       {pick === "blocks" ? <Blocks fo={fo} m={m} /> : pick === "scale" ? <OnAScale fo={fo} m={m} /> : <CostBars fo={fo} m={m} order={order} />}
     </ChartCard>
@@ -200,7 +200,7 @@ function MapChart({ fo, m }: { fo: DeskProps; m: Marked }) {
       tools={<Segmented items={[{ key: "all", label: "All Players" }, { key: "kept", label: "Kept" }, { key: "back", label: "Thrown Back" }]} active={show} onChange={(v: MapView) => setShow(v)} label="Which players" />}>
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-border px-5 py-2.5 text-[12px] text-muted-foreground">
         <KeyMark className="h-[11px] w-[11px] rounded-full bg-secondary dark:bg-[#8FA3C4]">Kept</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-full border-2 border-[#8793A5]">Not Kept</KeyMark>
-        <KeyMark className="h-[11px] w-[11px] rounded-full bg-[#3F7F22] dark:bg-primary">{team}, Kept</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-full border-2 border-[#3F7F22] dark:border-primary">{team}, Not Kept</KeyMark>
+        <KeyMark className="h-[11px] w-[11px] rounded-full bg-[color:var(--brand-ink)] dark:bg-primary">{team}, Kept</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-full border-2 border-[color:var(--brand-ink)] dark:border-primary">{team}, Not Kept</KeyMark>
       </div>
       <div ref={ref} className="px-5 pb-3 pt-2">
         <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} className="block text-[12px] tabular-nums" role="img" aria-label={`${page.copy.mapY} against ${page.copy.mapX}`}>
@@ -233,12 +233,12 @@ function RunwayChart({ fo, m }: { fo: DeskProps; m: Marked }) {
   const rows = runwayRows(page.teams, by);
   const max = Math.max(1, ...rows.map((r) => r.hi)), end = max * 1.1;
   const ticks = roundTicks(max, 6), at = (n: number) => `${share(n, end)}%`;
-  const what = by === "value" ? "Frank $ of today's keepers" : `${page.copy.keptHead} of today's keepers`;
+  const what = by === "value" ? "Proj $ of today's keepers" : `${page.copy.keptHead} of today's keepers`;
   const label = (t: KfoTeam, a: { season: number; v: number }, first: boolean) => <span className={first ? cn("font-semibold", t.unsaved ? "text-muted-foreground" : "text-foreground") : "text-muted-foreground"}>{yy(a.season)} {f.usd0(a.v)}</span>;
   return (
     <ChartCard fo={fo} m={m} title={`${seasonsWord(page.seasons.length)} Runway`} testId="fo-chart-runway"
       info={<><span>A dot a season: the {what} if they are kept again each year. The big dot is {page.seasons[0]}, the open one {page.seasons[page.seasons.length - 1]}.</span><span>The figure at the right is the last season less the first.</span></>}
-      tools={both && <Segmented items={[{ key: "value", label: "Frank $" }, { key: "cost", label: page.copy.keptHead }]} active={by} onChange={(v: RunwayBy) => setBy(v)} label="Drawn by" />}>
+      tools={both && <Segmented items={[{ key: "value", label: "Proj $" }, { key: "cost", label: page.copy.keptHead }]} active={by} onChange={(v: RunwayBy) => setBy(v)} label="Drawn by" />}>
       <div className="relative py-2 text-[12px] tabular-nums">
         <div aria-hidden className={`pointer-events-none absolute inset-0 pb-9 ${RUN}`}><span /><span className="relative h-full">{ticks.map((n) => <i key={n} className="absolute inset-y-0 w-px bg-border" style={{ left: at(n) }} />)}</span><span /></div>
         {rows.map(({ team: t, at: dots, lo, hi, change }) => {
@@ -250,7 +250,7 @@ function RunwayChart({ fo, m }: { fo: DeskProps; m: Marked }) {
                 <i aria-hidden className={cn("absolute top-4 h-1 rounded", on ? "bg-[#A5D08C] dark:bg-[#4F7A3A]" : "bg-[#C9D1DE] dark:bg-[#3B4A63]")} style={{ left: at(lo), width: `${share(hi - lo, end)}%` }} />
                 {[...dots].reverse().map((a) => {
                   const big = a === first, open = a === last;
-                  return <i key={a.season} title={`${a.season}: ${f.usd0(a.v)}`} className={cn("absolute rounded-full", big ? "top-[10px] -ml-2 h-4 w-4" : open ? "top-3 -ml-1.5 h-3 w-3 border-2 bg-background" : "top-[13px] -ml-[5px] h-2.5 w-2.5", open ? (on ? "border-[#3F7F22] dark:border-primary" : "border-secondary dark:border-[#8FA3C4]") : on ? "bg-[#3F7F22] dark:bg-primary" : "bg-secondary dark:bg-[#8FA3C4]")} style={{ left: at(a.v) }} />;
+                  return <i key={a.season} title={`${a.season}: ${f.usd0(a.v)}`} className={cn("absolute rounded-full", big ? "top-[10px] -ml-2 h-4 w-4" : open ? "top-3 -ml-1.5 h-3 w-3 border-2 bg-background" : "top-[13px] -ml-[5px] h-2.5 w-2.5", open ? (on ? "border-[color:var(--brand-ink)] dark:border-primary" : "border-secondary dark:border-[#8FA3C4]") : on ? "bg-[color:var(--brand-ink)] dark:bg-primary" : "bg-secondary dark:bg-[#8FA3C4]")} style={{ left: at(a.v) }} />;
                 })}
                 <span className="absolute top-[9px] -translate-x-full whitespace-nowrap pr-3" style={{ left: at(lo) }}>{falls ? label(t, last, false) : label(t, first, true)}</span>
                 <span className="absolute top-[9px] whitespace-nowrap pl-3.5" style={{ left: at(hi) }}>{falls ? label(t, first, true) : label(t, last, false)}</span>

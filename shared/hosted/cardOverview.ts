@@ -123,9 +123,9 @@ export function rankTiles(o: {
   const s = o.seven;
   const has = !!s?.seasons.length;
   const sevenTile: OverviewTile = {
-    label: "Frank Seven-Year",
+    label: "Seven-Year",
     value: has ? `$${Math.round(sevenTotal(s!))}` : "-",
-    sub: !o.loaded.seven ? null : has ? SEVEN_BASIS_WORDS[s!.basis] : "Not in Frank's seven-year set",
+    sub: !o.loaded.seven ? null : has ? SEVEN_BASIS_WORDS[s!.basis] : "Not in the seven-year set",
     tone: null,
   };
   return [staffTile, dynTile, redraftTile, adpTile, leagueTile, sevenTile];

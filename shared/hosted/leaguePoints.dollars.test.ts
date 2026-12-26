@@ -126,7 +126,7 @@ test("seasonsInPointsDollars: matched seasons take the points' dollars; the part
   assert.deepEqual(out[0], { ...rows[0], dollars: 0, p25: 0, p75: 0 }, "before the priced season: no part under replacement");
   assert.deepEqual(out[1], { ...rows[1], dollars: -1.7, p25: -1.7, p75: -1.7 }, "the priced season: the league price under $0");
   assert.equal(storedBelow(rows[2]), -2.5);
-  assert.deepEqual(out[2], { ...rows[2], dollars: -2.5, p25: -2.5, p75: -2.5 }, "a later season: Frank's stored part");
+  assert.deepEqual(out[2], { ...rows[2], dollars: -2.5, p25: -2.5, p75: -2.5 }, "a later season: The stored part");
   assert.deepEqual(out[3], { ...rows[3], dollars: 10.6, p25: 5.6, p75: 15.6 }, "above replacement: no part under it, though the row has one");
   assert.deepEqual(out[4], edged[4], "a season the points lack keeps the edge rule");
   assert.equal(out[3].rank, 9, "every other field kept");

@@ -27,7 +27,7 @@ type Percentiles = Record<"hitting" | "pitching", Record<string, Record<string, 
 
 /** The In This League rows' first cells: "2026 Season", "2027 Frank Proj" (in season, "Frank ROS Proj"). */
 export function leagueStripLabels(year: number | null | undefined, proj: { season?: number } | null): { season: string; proj: string } {
-  return { season: year ? `${year} Season` : "Season", proj: proj?.season ? `${proj.season} Frank Proj` : "Frank ROS Proj" };
+  return { season: year ? `${year} Season` : "Season", proj: proj?.season ? `${proj.season} Proj` : "ROS Proj" };
 }
 
 /** In This League's note: how many of the league's categories show, and on which side. */
@@ -99,7 +99,7 @@ export function StatsTab({ d, playerId }: { d: any; playerId: string }) {
   ];
   // Frank's full next season under his seasons; a rest-of-season line is not a season, so it stays in the strip only.
   const projection: StatsCardProjection | undefined = proj?.season
-    ? { side: f.pitcher ? "pitching" : "hitting", season: proj.season, label: `${proj.season} Proj`, source: "Frank", line: ledgerValueLine(proj.box ?? {}, proj.stats ?? {}, f.role) }
+    ? { side: f.pitcher ? "pitching" : "hitting", season: proj.season, label: `${proj.season} Proj`, source: "Projected", line: ledgerValueLine(proj.box ?? {}, proj.stats ?? {}, f.role) }
     : undefined;
   return (
     <div className="flex flex-col gap-4" data-testid="card-stats-tab">

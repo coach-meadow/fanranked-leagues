@@ -101,14 +101,14 @@ function TeamPlayers({ ctx, cap, sheet, name }: { ctx: PanelCtx; cap: ReturnType
         detail={v != null || c.hit !== c.salary ? <>
           {/* What counts differs from his salary (IL relief, a split): the salary too, so the Frank gap adds up. */}
           {c.hit !== c.salary && salaryLine(c.salary, 0)}{c.hit !== c.salary && v != null && " · "}
-          {v != null && <>Frank {val(v, unit)}{sur != null && <> · <Chg n={sur} unit={unit} /></>}</>}
+          {v != null && <>Projected {val(v, unit)}{sur != null && <> · <Chg n={sur} unit={unit} /></>}</>}
         </> : undefined}
         act={ctx.isCommissioner ? { label: "Edit", kind: "out", ariaLabel: `Edit ${p?.name ?? "salary"}`, onClick: () => setEditing({ ...c, franchiseId: sheet.franchiseId, name: p?.name ?? c.playerId }) } : undefined} />
     );
   };
   return (
     <>
-      <SectionHead title={name} meta={anyValue ? "Salary, Frank $ Under" : "Salary"} level={3} />
+      <SectionHead title={name} meta={anyValue ? "Salary, Proj $ Under" : "Salary"} level={3} />
       {list.length === 0 ? <QuietLine>{capSheetEmptyLine(season)}</QuietLine> : (
         <PlayerList more={list.length > PLAYERS_SHOWN ? (all ? "Show Fewer" : `All ${list.length} Players`) : undefined} onMore={() => setAll(!all)}>
           {(all ? list : list.slice(0, PLAYERS_SHOWN)).map(row)}

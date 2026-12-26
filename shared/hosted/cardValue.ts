@@ -90,7 +90,7 @@ export interface CareerSeasonValue {
 
 export interface ValueTile { label: string; value: string; sub: string; tone: "pos" | null }
 export interface ValueBar { season: number; age: number | null; dollars: number; text: string; kind: "actual" | "frank"; latest: boolean }
-export interface ValueRow { season: number; source: "Actual" | "Frank"; value: string; rank: string; middle: string }
+export interface ValueRow { season: number; source: "Actual" | "Projected"; value: string; rank: string; middle: string }
 
 /** How many of his past seasons the bars and the table show, newest last. */
 export const PAST_SEASONS_SHOWN = 5;
@@ -134,15 +134,15 @@ export function valueTabOf(x: {
       tone: null,
     },
     {
-      label: next ? `${next.season} Frank, ${league ? "This League" : "Standard"}` : "Frank, Next Season",
+      label: next ? `${next.season} Projected, ${league ? "This League" : "Standard"}` : "Projected, Next Season",
       value: next ? fmtValue(next.dollars) : "-",
-      sub: next ? (next.rank != null ? `${ord(next.rank)} ${league ? "in this league" : "in standard 12-team dollars"}` : "") : frank ? "Frank has no projection for him" : "Loading",
+      sub: next ? (next.rank != null ? `${ord(next.rank)} ${league ? "in this league" : "in standard 12-team dollars"}` : "") : frank ? "There is no projection for him" : "Loading",
       tone: next ? "pos" : null,
     },
     {
-      label: "Frank Seven-Year",
+      label: "Seven-Year",
       value: fr ? whole(fr.total) : "-",
-      sub: fr ? [fr.totalRank != null ? `${ord(fr.totalRank)} of ${fr.universe.toLocaleString("en-US")}` : null, fr.peakSeason != null ? `peak ${fr.peakSeason}${peakAge != null ? ` at ${peakAge}` : ""}` : null].filter(Boolean).join(" · ") : frank ? "Not in Frank's set" : "Loading",
+      sub: fr ? [fr.totalRank != null ? `${ord(fr.totalRank)} of ${fr.universe.toLocaleString("en-US")}` : null, fr.peakSeason != null ? `peak ${fr.peakSeason}${peakAge != null ? ` at ${peakAge}` : ""}` : null].filter(Boolean).join(" · ") : frank ? "Not in the set" : "Loading",
       tone: null,
     },
     {
@@ -159,12 +159,12 @@ export function valueTabOf(x: {
   ];
   const rows: ValueRow[] = [
     ...past.map((c) => ({ season: c.season, source: "Actual" as const, value: fmtValue(c.value), rank: ord(c.rank), middle: "-" })),
-    ...ahead.map((s) => ({ season: s.season, source: "Frank" as const, value: fmtValue(s.dollars), rank: ord(s.rank), middle: s.p25 != null && s.p75 != null ? `${whole(s.p25)} to ${whole(s.p75)}` : "-" })),
+    ...ahead.map((s) => ({ season: s.season, source: "Projected" as const, value: fmtValue(s.dollars), rank: ord(s.rank), middle: s.p25 != null && s.p75 != null ? `${whole(s.p25)} to ${whole(s.p75)}` : "-" })),
   ];
   const note = [
     "Actual seasons are priced in this league's settings.",
-    league ? `Frank's seasons are ${frankDollarsWords("league")} too.` : `Frank's seasons are ${frankDollarsWords("standard")}: this league's settings can't be read for them.`,
-    "An actual season's rank is his place in that season's values here; a Frank season's is his place among every player in Frank's set, priced the same way. Middle Half is his 25th to 75th percentile outcome.",
+    league ? `The projected seasons are ${frankDollarsWords("league")} too.` : `The projected seasons are ${frankDollarsWords("standard")}: this league's settings can't be read for them.`,
+    "An actual season's rank is his place in that season's values here; a projected season's is his place among every player in the set, priced the same way. Middle Half is his 25th to 75th percentile outcome.",
   ].join(" ");
   return { tiles, bars, rows, note };
 }

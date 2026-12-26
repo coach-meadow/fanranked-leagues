@@ -61,7 +61,7 @@ export let LEAGUE_PAGE_MODULES: readonly LeaguePageModule[] = [
   { id: "keeperMarket", title: "Keeper Market", blurb: "What the league keeps for next season, the money left for the auction and the inflation it makes, and each team's cap room or rounds used.", sizes: ["main", "rail"], zone: "wide" },
   // Phase 4 (surface 11): Dynasty Power, keeper and dynasty leagues only; full width under the Keeper Market, where its
   // three season charts sit side by side.
-  { id: "dynastyPower", title: "Dynasty Power", blurb: "Each team's Frank value over its roster for the next three seasons, and where it ranks each season.", sizes: ["main", "rail"], zone: "wide" },
+  { id: "dynastyPower", title: "Dynasty Power", blurb: "Each team's projected value over its roster for the next three seasons, and where it ranks each season.", sizes: ["main", "rail"], zone: "wide" },
   { id: "scheduleCompare", title: "Schedule Comparison", blurb: "Every team's record against every other team's schedule.", sizes: ["main"], zone: "wide" },
   { id: "draft", title: "Draft", blurb: "The draft's status, order and room link.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "hot", title: "Who Is Hot", blurb: "The hottest rostered and free players over the last two weeks.", sizes: ["main", "rail"], zone: "moreMain" },
@@ -115,7 +115,7 @@ export let LEAGUE_PAGE_MODULES: readonly LeaguePageModule[] = [
   { id: "keeperMarket", title: "Keeper Market", blurb: "What the league keeps for next season, the money left for the auction and the inflation it makes, and each team's cap room or rounds used.", sizes: ["main", "rail"], zone: "wide" },
   // Phase 4 (surface 11): Dynasty Power, keeper and dynasty leagues only; full width under the Keeper Market, where its
   // three season charts sit side by side.
-  { id: "dynastyPower", title: "Dynasty Power", blurb: "Each team's Frank value over its roster for the next three seasons, and where it ranks each season.", sizes: ["main", "rail"], zone: "wide" },
+  { id: "dynastyPower", title: "Dynasty Power", blurb: "Each team's projected value over its roster for the next three seasons, and where it ranks each season.", sizes: ["main", "rail"], zone: "wide" },
   { id: "scheduleCompare", title: "Schedule Comparison", blurb: "Every team's record against every other team's schedule.", sizes: ["main"], zone: "wide" },
   { id: "draft", title: "Draft", blurb: "The draft's status, order and room link.", sizes: ["main", "rail"], zone: "moreMain" },
   { id: "hot", title: "Who Is Hot", blurb: "The hottest rostered and free players over the last two weeks.", sizes: ["main", "rail"], zone: "moreMain" },

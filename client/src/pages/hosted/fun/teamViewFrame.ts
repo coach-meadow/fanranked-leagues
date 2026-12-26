@@ -44,7 +44,7 @@ export function framedView(view: TeamViewDef, period: TeamPeriod, { points = fal
       case "stats": case "sched": return undefined;
       case "pergame": return side === "H" ? "Per game played" : "Per start or appearance";
       case "splits": case "trends": return period.label;
-      case "proj": return proj === "next" ? `Frank, full season ${period.label}` : `Frank, ${period.label.toLowerCase()}`;
+      case "proj": return proj === "next" ? `Projected, full season ${period.label}` : `Projected, ${period.label.toLowerCase()}`;
       default: return null;
     }
   };

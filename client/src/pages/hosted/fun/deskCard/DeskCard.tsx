@@ -45,7 +45,7 @@ const DeskNotes = lazy(() => import("./DeskNotes").then((m) => ({ default: m.Des
 
 /** On the navy header: a light outline, white words. */
 const HEAD_BUTTON = `inline-flex h-7 items-center justify-center whitespace-nowrap rounded-md border border-[#7F90AE] text-[12px] font-semibold text-white hover:bg-white/10 ${FOCUS}`;
-const GOOD = "text-[#B4E096]", BAD = "text-[#FFB4A8]";
+const GOOD = "text-[color:var(--brand-on-navy)]", BAD = "text-[#FFB4A8]";
 
 function Fact({ label, value, extra, extraTone, after }: { label: string; value: string; extra?: string; extraTone?: string; after?: ReactNode }) {
   return <span className="inline-flex flex-wrap items-center gap-x-[5px]">{label} <b className="font-semibold text-white">{value}</b>{extra && <span className={extraTone}>{extra}</span>}{after}</span>;

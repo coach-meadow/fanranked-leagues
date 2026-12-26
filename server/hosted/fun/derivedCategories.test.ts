@@ -33,7 +33,7 @@ test("valueLineCat: a key the line names as before, every other league category 
   assert.equal(boardCatValue(hitter, "KPCT", "H", ctx), 0.22);
 });
 
-test("the Projected view: K% and R+RBI from Frank's components; NSVH, BB/9 and BAA blank, since Frank projects no blown saves, walks or at-bats against", () => {
+test("the Projected view: K% and R+RBI from the components; NSVH, BB/9 and BAA blank, since Projected projects no blown saves, walks or at-bats against", () => {
   const idx: ProjectionIndex = { hitters: new Map([["bat", ROW(projH)]]), pitchers: new Map([["arm", ROW(projP)]]) };
   const bat = projectedFor("bat", "H", idx, { cats: HIT, ctx }).cats!;
   assert.deepEqual(bat, { R: 45, HR: 15, KPCT: 0.22, R_RBI: 93 });

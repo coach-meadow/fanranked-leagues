@@ -20,7 +20,7 @@ export const SHADE_CLASS: Record<PercentileBand | Shade, string> = {
   r3: "bg-[#F1ABAB] dark:bg-red-500/[0.34]",
 };
 /** A league category's column head: the green underline. */
-export const LEAGUE_HEAD = "shadow-[inset_0_-3px_0_#498A28] text-foreground";
+export const LEAGUE_HEAD = "shadow-[inset_0_-3px_0_hsl(var(--primary))] text-foreground";
 const TONE_TEXT = { good: "text-primary", bad: "text-destructive" } as const;
 const TONE_TILE = { good: "bg-[#F2F8EE] dark:bg-green-500/[0.10]", bad: "bg-[#FDF2F2] dark:bg-red-500/[0.10]" } as const;
 
@@ -66,7 +66,7 @@ const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** One Statcast bar: the stat, his value, the bar to his percentile, the percentile. */
 export function PctBar({ b }: { b: StatcastBar }) {
-  const fill = b.tone === "good" ? "bg-[#498A28]" : b.tone === "bad" ? "bg-[#D64545]" : "bg-[#8A93A6]";
+  const fill = b.tone === "good" ? "bg-primary" : b.tone === "bad" ? "bg-[#D64545]" : "bg-[#8A93A6]";
   const text = b.tone ? TONE_TEXT[b.tone] : "text-muted-foreground";
   return (
     <div className="grid grid-cols-[110px_56px_minmax(0,1fr)_44px] items-center gap-2.5 text-[12.5px]">
@@ -80,7 +80,7 @@ export function PctBar({ b }: { b: StatcastBar }) {
 
 const TAG_CLASS: Record<LatestItem["kind"], string> = {
   game: "bg-[#EAF0FB] text-[#1D4ED8] dark:bg-blue-500/15 dark:text-blue-300",
-  article: "bg-[#EAF4E3] text-[#3C7A1F] dark:bg-green-500/15 dark:text-green-300",
+  article: "bg-[color:var(--brand-wash)] text-[color:var(--brand-ink)] dark:bg-green-500/15 dark:text-green-300",
   rank: "bg-[#F3ECFB] text-[#6D28D9] dark:bg-violet-500/15 dark:text-violet-300",
   move: "bg-[#FCE6E6] text-[#B42318] dark:bg-red-500/15 dark:text-red-300",
 };

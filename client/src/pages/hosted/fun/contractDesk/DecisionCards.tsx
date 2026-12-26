@@ -31,7 +31,7 @@ export function DealsCard({ read }: { read: OffseasonDesk }) {
   const cols: Col[] = [
     { key: "name", label: "Player" }, { key: "term", label: "Term" }, { key: "salary", label: "Salary", align: "r" },
     ...(players.some((p) => earnedOf(p) != null) ? [{ key: "earned", label: `Earned in ${data.season - 1}`, align: "r" as const }] : []),
-    ...(showValues && players.some((p) => valueOf(p) != null) ? [{ key: "value", label: `Frank $ ${data.season}`, align: "r" as const }] : []),
+    ...(showValues && players.some((p) => valueOf(p) != null) ? [{ key: "value", label: `Proj $ ${data.season}`, align: "r" as const }] : []),
     { key: "act", label: "Your Decision", align: "r", noSort: true },
   ];
   return (

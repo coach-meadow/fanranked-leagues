@@ -105,7 +105,7 @@ test("bestBallValues: each value is the lineup with him minus the lineup without
   }
 });
 
-test("weeklyDraws: a season of simulated weeks adds up to Frank's season points", () => {
+test("weeklyDraws: a season of simulated weeks adds up to the projected season points", () => {
   for (const [id, pos, lines] of [["h", "1B", hitter(1)], ["part", "1B", hitter(0.9, 400)], ["s", "SP", starter(1)], ["r", "RP", reliever(1)]] as const) {
     const season = (lines.hitter ? pointsScore(lines.hitter as StatLine, WEIGHTS) : 0) + (lines.pitcher ? pointsScore(lines.pitcher as StatLine, WEIGHTS) : 0);
     const d = weeklyDraws(id, lines, pos, WEIGHTS, 26, 4000);

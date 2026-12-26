@@ -456,7 +456,7 @@ export function renderNotificationEmail(raw: OutboxNotification, opts: RenderEma
     // SC3: a slow draft's email, sent only to members who want it (by default those with no push).
     slow_clock_email: {
       subject: `You're on the clock (pick ${n.payload?.pickNo ?? ""})`,
-      lead: `It's your pick in your ${isFootballKind(n.payload?.kind) ? "playoff draft" : "draft"}.${deadlineStr ? ` Your clock runs out ${deadlineStr}.` : ""} If it runs out, Frank picks for you.`,
+      lead: `It's your pick in your ${isFootballKind(n.payload?.kind) ? "playoff draft" : "draft"}.${deadlineStr ? ` Your clock runs out ${deadlineStr}.` : ""} If it runs out, the site picks for you.`,
     },
     clock_warning: {
       subject: `${draftLead(n.payload)}Clock warning: pick ${n.payload?.pickNo ?? ""} expires soon`,

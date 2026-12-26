@@ -160,8 +160,8 @@ function Offseason({ p, r, season, link }: { p: Props; r: OverviewReads; season:
             </Sec>
           </Safe>
           <Safe>
-            <Sec title="Frank Seven-Year Window" right={seven?.note}>
-              <div className="px-1 pt-3">{seven ? <div className="[&_span]:!text-[11px] [&_span]:first-letter:uppercase"><SevenBars w={seven} /></div> : r.seven.isLoading || r.seven.isError ? <Pending q={r.seven} what="Frank's seven years" /> : <div className="text-[13px] text-muted-foreground">Not in Frank's seven-year set.</div>}</div>
+            <Sec title="Seven-Year Window" right={seven?.note}>
+              <div className="px-1 pt-3">{seven ? <div className="[&_span]:!text-[11px] [&_span]:first-letter:uppercase"><SevenBars w={seven} /></div> : r.seven.isLoading || r.seven.isError ? <Pending q={r.seven} what="The seven projected years" /> : <div className="text-[13px] text-muted-foreground">Not in the seven-year set.</div>}</div>
             </Sec>
           </Safe>
         </div>

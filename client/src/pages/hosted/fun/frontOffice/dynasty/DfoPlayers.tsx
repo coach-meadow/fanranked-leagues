@@ -105,7 +105,7 @@ export function DfoPlayersPhone({ fo }: { fo: DfoProps }) {
       {rk.opt && <div className="px-3 pb-2"><RankBy metrics={page.metrics} rk={rk} phone /></div>}
       <GridTable cols={cols} rows={v.rows} rowKey={(p) => p.key} sort={v.sort} onSort={v.onSort} limit={v.limit} tone={(p, i) => rowTone(i, p.franchiseId === page.myFranchiseId)} phone />
       {v.more && <PhoneButtons><TryButton phone onClick={v.toggleAll} data-testid="fo-players-all">{v.allLabel}</TryButton></PhoneButtons>}
-      {!fo.bare && <PhoneNote>{shape.values ? `Frank's dollars for ${page.seasons[0]} and ${page.seasons[1]} and the seven-year total. A dash is a prospect Frank does not project yet.` : page.copy.playersNote}</PhoneNote>}
+      {!fo.bare && <PhoneNote>{shape.values ? `The projected dollars for ${page.seasons[0]} and ${page.seasons[1]} and the seven-year total. A dash is a prospect with no projection yet.` : page.copy.playersNote}</PhoneNote>}
     </div>
   );
 }

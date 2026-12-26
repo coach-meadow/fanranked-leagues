@@ -79,9 +79,9 @@ function PoolList({ fo, rows, head, from }: { fo: DeskProps; rows: KfoPlayer[]; 
     { k: "name", label: "Player", w: "", l: true, sv: (p) => p.name, cell: (p) => <PlayerCell fo={fo} p={p} /> },
     { k: "by", label: "Thrown Back By", w: "", l: true, sv: (p) => teamOf.get(p.franchiseId)?.name, cell: (p) => <><TeamName mine={p.franchiseId === page.myFranchiseId}>{teamOf.get(p.franchiseId)?.name}</TeamName>{shape.cost !== "none" && p.backLine && <Sub>{p.backLine}</Sub>}</> },
     ...(shape.earned ? [{ k: "earned", label: `${page.baseSeason} Earned`, w: "", sv: (p: KfoPlayer) => p.earned, cell: (p: KfoPlayer) => f.fv(p.earned) }] : []),
-    ...(shape.values ? [{ k: "v0", label: `Frank $ ${page.seasons[0]}`, w: "", sv: v0, cell: (p: KfoPlayer) => <V b={!auction}>{f.fv(v0(p))}</V> }] : []),
+    ...(shape.values ? [{ k: "v0", label: `Proj $ ${page.seasons[0]}`, w: "", sv: v0, cell: (p: KfoPlayer) => <V b={!auction}>{f.fv(v0(p))}</V> }] : []),
     ...(shape.values && auction ? [{ k: "price", label: "Projected Price", w: "", sv: (p: KfoPlayer) => p.price, cell: (p: KfoPlayer) => <V b>{f.usd(p.price)}</V> }] : []),
-    ...(shape.values && page.seasons[1] != null ? [{ k: "v1", label: `Frank $ ${page.seasons[1]}`, w: "", sv: (p: KfoPlayer) => p.seasons[1]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[1]?.value) }] : []),
+    ...(shape.values && page.seasons[1] != null ? [{ k: "v1", label: `Proj $ ${page.seasons[1]}`, w: "", sv: (p: KfoPlayer) => p.seasons[1]?.value, cell: (p: KfoPlayer) => f.fv(p.seasons[1]?.value) }] : []),
   ];
   const my = page.teams.find((t) => t.franchiseId === page.myFranchiseId);
   return <DeskGrid cols={cols} rows={rows} rowKey={(p) => `${p.franchiseId}:${p.playerId}`} sort={sort} onSort={(k) => setSort(nextSort(sort, k))} tight mine={(p) => (picks ? !!my && p.pickTeam === my.abbr : p.franchiseId === page.myFranchiseId)} />;
@@ -94,7 +94,7 @@ function Wings({ fo }: { fo: DeskProps }) {
   const rows = page.pool.teams.flatMap((r) => { const t = teamOf.get(r.franchiseId); return t ? [t] : []; });
   const max = Math.max(1, ...rows.flatMap((t) => [over0(t.books[0].value), over0(t.books[0].thrownBack)]));
   return (<>
-    <div className="flex justify-between py-2 text-[12px] font-semibold"><span className="text-[#3f7d1f] dark:text-primary">Kept</span><span className="text-muted-foreground">Thrown Back</span></div>
+    <div className="flex justify-between py-2 text-[12px] font-semibold"><span className="text-[color:var(--brand-ink)] dark:text-primary">Kept</span><span className="text-muted-foreground">Thrown Back</span></div>
     {rows.map((t) => {
       const b = t.books[0];
       return (
@@ -148,7 +148,7 @@ export function DraftPoolDesk({ fo, card }: { fo: DeskProps; card: FrontCard }) 
       })}
       <LeagueFrameProvider value="open">
         <Card className="text-[13px]">
-          <CardHead title={wings ? "Kept and Thrown Back" : pool.titleB} info={wings ? <span>Frank $ on each team's keepers against Frank $ on the players it throws back, on one scale. A grey figure is a team that has not saved its keepers.</span> : <span>{pool.foot}</span>} />
+          <CardHead title={wings ? "Kept and Thrown Back" : pool.titleB} info={wings ? <span>Proj $ on each team's keepers against Proj $ on the players it throws back, on one scale. A grey figure is a team that has not saved its keepers.</span> : <span>{pool.foot}</span>} />
           {wings ? <Wings fo={fo} /> : <BidTable fo={fo} />}
         </Card>
       </LeagueFrameProvider>

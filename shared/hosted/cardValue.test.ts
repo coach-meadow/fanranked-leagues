@@ -39,7 +39,7 @@ const FRANK: CardFrankRead = {
   seasons: [{ season: 2027, dollars: 46.5, p25: 47, p75: 47, rank: 1 }, { season: 2028, dollars: 24.9, p25: 16, p75: 34, rank: 1 }],
 };
 
-test("valueTabOf: the mockup's tiles, bars and rows from the profile, Career and Frank's reads", () => {
+test("valueTabOf: the mockup's tiles, bars and rows from the profile, Career and the reads", () => {
   const v = valueTabOf({
     season: { year: 2026, dollars: 49.3, rank: 2, rate: 40.7, net: 55.7 },
     career: [{ season: 2024, age: 22, value: -4, rank: 194 }, { season: 2025, age: 23, value: 14.5, rank: 50 }, { season: 2026, age: 24, value: 49.3, rank: 2 }, { season: 2023, age: 21, value: null, rank: null }],
@@ -47,8 +47,8 @@ test("valueTabOf: the mockup's tiles, bars and rows from the profile, Career and
   });
   assert.deepEqual(v.tiles.map((t) => [t.label, t.value, t.sub]), [
     ["2026 Value, This League", "$49.3", "#2 of all players · Rate $40.7 · Net $55.7"],
-    ["2027 Frank, This League", "$46.5", "#1 in this league"],
-    ["Frank Seven-Year", "$179", "#1 of 6,518 · peak 2027 at 25"],
+    ["2027 Projected, This League", "$46.5", "#1 in this league"],
+    ["Seven-Year", "$179", "#1 of 6,518 · peak 2027 at 25"],
     ["Win-Now Share", "39%", "of his seven-year value comes in 2027-28"],
   ]);
   assert.deepEqual(v.bars.map((b) => [b.season, b.kind, b.text, b.age, b.latest]), [
@@ -56,21 +56,21 @@ test("valueTabOf: the mockup's tiles, bars and rows from the profile, Career and
   ]);
   assert.deepEqual(v.rows.map((r) => [r.season, r.source, r.value, r.rank, r.middle]), [
     [2024, "Actual", "-$4.0", "#194", "-"], [2025, "Actual", "$14.5", "#50", "-"], [2026, "Actual", "$49.3", "#2", "-"],
-    [2027, "Frank", "$46.5", "#1", "$47 to $47"], [2028, "Frank", "$24.9", "#1", "$16 to $34"],
+    [2027, "Projected", "$46.5", "#1", "$47 to $47"], [2028, "Projected", "$24.9", "#1", "$16 to $34"],
   ]);
-  assert.match(v.note, /Frank's seasons are priced in this league's settings too\./);
+  assert.match(v.note, /The projected seasons are priced in this league's settings too\./);
 });
 
-test("valueTabOf: where the league's settings can't be read, Frank's dollars are standard and the tab says so", () => {
+test("valueTabOf: where the league's settings can't be read, the projected dollars are standard and the tab says so", () => {
   const v = valueTabOf({ season: null, career: [], frank: { ...FRANK, basis: "standard" }, ageNow: null, today: "2026-12-11" });
-  assert.equal(v.tiles[1].label, "2027 Frank, Standard");
+  assert.equal(v.tiles[1].label, "2027 Projected, Standard");
   assert.equal(v.tiles[1].sub, "#1 in standard 12-team dollars");
   assert.equal(v.tiles[2].sub, "#1 of 6,518 · peak 2027", "no age: the peak alone");
   assert.match(v.note, /in standard 12-team dollars: this league's settings can't be read for them\./);
   assert.equal(v.tiles[0].value, "-");
 });
 
-test("valueTabOf: while Frank's read loads, its tiles say so; a player outside Frank's set says that", () => {
+test("valueTabOf: while the read loads, its tiles say so; a player outside the set says that", () => {
   assert.equal(valueTabOf({ season: null, career: [], frank: null, ageNow: null, today: "2026-12-11" }).tiles[2].sub, "Loading");
-  assert.equal(valueTabOf({ season: null, career: [], frank: { available: false, basis: "league" }, ageNow: null, today: "2026-12-11" }).tiles[2].sub, "Not in Frank's set");
+  assert.equal(valueTabOf({ season: null, career: [], frank: { available: false, basis: "league" }, ageNow: null, today: "2026-12-11" }).tiles[2].sub, "Not in the set");
 });

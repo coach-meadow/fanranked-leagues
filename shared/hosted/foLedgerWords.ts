@@ -88,8 +88,8 @@ export function keeperLine(o: KeeperLineInput): StageLine {
         calm: true,
         line: salary ? o.suggestLine
           : o.cost === "pick" ? `${o.countLine}. Each keeper costs a draft round; you can change them until the keeper deadline.`
-          : `${o.countLine}${o.values && o.keptValue != null ? `, ${fmtValue(o.keptValue, o.unit)} of ${o.season} Frank $` : ""}. Keeping is free in this league; you can change them until the keeper deadline.`,
-        info: salary ? `A keeper's ${o.season} salary is his salary now plus the league's raise.${o.values ? ` Surplus is his ${o.season} Frank $ less that salary.` : ""}`
+          : `${o.countLine}${o.values && o.keptValue != null ? `, ${fmtValue(o.keptValue, o.unit)} of ${o.season} Proj $` : ""}. Keeping is free in this league; you can change them until the keeper deadline.`,
+        info: salary ? `A keeper's ${o.season} salary is his salary now plus the league's raise.${o.values ? ` Surplus is his ${o.season} Proj $ less that salary.` : ""}`
           : `Keepers per team: up to ${o.count}${o.cost === "none" ? ", at no cost" : ""}.${deadlineAt ? ` Declare them by ${deadlineAt}.` : ""}`,
       };
     case "kd":
@@ -151,8 +151,8 @@ export function assetsLine(o: { stage: AssetsStage; team: string; total: number 
         k: "In Season",
         due: o.tradeDeadline ? dayAway(o.tradeDeadline) : "Season Under Way",
         calm: true,
-        line: `${o.team} has ${fmtValue(o.total, o.unit)} of ${sevenWord(n)} Frank $${o.rank != null ? `, ${ordinal(o.rank)} in the league` : ""}${o.u25Rank != null ? `, and ${ordinal(o.u25Rank)} for players under 25` : ""}.`,
-        info: `${o.tradeDeadline ? `Trade Deadline: ${o.tradeDeadline.day}. ` : ""}${capFirst(sevenWord(n))} Frank $ counts ${span}.`,
+        line: `${o.team} has ${fmtValue(o.total, o.unit)} of ${sevenWord(n)} Proj $${o.rank != null ? `, ${ordinal(o.rank)} in the league` : ""}${o.u25Rank != null ? `, and ${ordinal(o.u25Rank)} for players under 25` : ""}.`,
+        info: `${o.tradeDeadline ? `Trade Deadline: ${o.tradeDeadline.day}. ` : ""}${capFirst(sevenWord(n))} Proj $ counts ${span}.`,
       };
     case "off":
       return {
@@ -160,7 +160,7 @@ export function assetsLine(o: { stage: AssetsStage; team: string; total: number 
         due: o.draft ? `Draft ${o.draft.day}` : "Trades Are Open",
         calm: true,
         line: `Rosters carried over.${o.draft ? ` The spring draft is ${o.draft.day}; the best players on no roster, prospects included, go there.` : " Trades are open."}`,
-        info: `${capFirst(sevenWord(n))} Frank $ now counts ${span}.`,
+        info: `${capFirst(sevenWord(n))} Proj $ now counts ${span}.`,
       };
     case "pre":
       return {
@@ -181,7 +181,7 @@ export function assetsChecklist(o: { seasons: readonly number[] }): { title: str
   return [
     { title: "Draft Order", line: "Not set yet: the commissioner sets it", ok: false },
     { title: "Rounds", line: "The full roster, Minors included", ok: true },
-    ...(n ? [{ title: "Values", line: `${capFirst(countWord(n))} seasons of Frank $, ${o.seasons[0]} to ${o.seasons[n - 1]}`, ok: true }] : []),
+    ...(n ? [{ title: "Values", line: `${capFirst(countWord(n))} seasons of Proj $, ${o.seasons[0]} to ${o.seasons[n - 1]}`, ok: true }] : []),
   ];
 }
 
@@ -199,7 +199,7 @@ export function foRoomLine(o: { kind: "keeper" | "dynasty"; auction: boolean; st
 
 /** The head over a keeper team's players and the figure's name on its right. */
 export function keeperHead(o: { stage: KeeperStage; season: number; salary: boolean; values: boolean }): { title: string; meta: string } {
-  const meta = o.stage === "pre" ? "" : o.salary ? `${o.season} Salary` : o.values ? `${o.season} Frank $` : "";
+  const meta = o.stage === "pre" ? "" : o.salary ? `${o.season} Salary` : o.values ? `${o.season} Proj $` : "";
   switch (o.stage) {
     case "pre": return { title: "My Team", meta };
     case "in": return { title: `My Keepers for ${o.season}`, meta };
@@ -209,7 +209,7 @@ export function keeperHead(o: { stage: KeeperStage; season: number; salary: bool
 }
 
 /** "Seven-Year Frank $": the head over a dynasty roster's figures. */
-export const assetsMeta = (seasons: number, values: boolean): string => (values ? `${capFirst(countWord(seasons))}-Year Frank $` : "");
+export const assetsMeta = (seasons: number, values: boolean): string => (values ? `${capFirst(countWord(seasons))}-Year Proj $` : "");
 
 /** The empty players card. */
 export function emptyPlayers(kind: "keeper" | "dynasty", stage: KeeperStage | AssetsStage): string {
@@ -220,8 +220,8 @@ export function emptyPlayers(kind: "keeper" | "dynasty", stage: KeeperStage | As
 /** The pool's head and the figure on its right. */
 export function poolHead(o: { kind: "keeper" | "dynasty"; stage: KeeperStage | AssetsStage; season: number }): { title: string; meta: string; short: string } {
   if (o.kind === "dynasty" && o.stage === "off") return { title: "Prospects Not on a Roster", meta: "Prospect Rank", short: "Best Prospects Not on a Roster" };
-  if (o.stage === "next") return { title: "Draft Pool", meta: `${o.season} Frank $`, short: "Best Players Thrown Back" };
-  return { title: `Players by ${o.season} Frank $`, meta: "Frank $", short: `Best Players by ${o.season} Frank $` };
+  if (o.stage === "next") return { title: "Draft Pool", meta: `${o.season} Proj $`, short: "Best Players Thrown Back" };
+  return { title: `Players by ${o.season} Proj $`, meta: "Proj $", short: `Best Players by ${o.season} Proj $` };
 }
 
 /** "seven-year" for the seasons a dynasty read values. */

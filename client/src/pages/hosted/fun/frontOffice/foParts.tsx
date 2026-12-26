@@ -70,7 +70,7 @@ export { sortRows } from "./sortRows";
 
 /** The site tokens stand in for both in dark mode. */
 export const NAVY = "text-secondary dark:text-foreground";
-export const NAME_GREEN = "text-[#3f7d1f] dark:text-primary";
+export const NAME_GREEN = "text-[color:var(--brand-ink)] dark:text-primary";
 /** The amber of a word that warns (Not Saved, Suggested, Not Saved). */
 export const AMBER = "text-[hsl(32,95%,32%)] dark:text-warning";
 export const UP = "font-semibold text-success";
@@ -131,7 +131,7 @@ export function TextTabs<T extends string>(props: { items: readonly { key: T; la
       <div role="tablist" aria-label={props.label} className="flex flex-wrap gap-x-5">
         {props.items.map((t) => {
           const on = t.key === props.active;
-          return <button key={t.key} type="button" role="tab" aria-selected={on} data-testid={`fo-view-${t.key}`} onClick={() => props.onChange(t.key)} className={cn("whitespace-nowrap border-b-2 py-1.5 text-[13px] font-semibold", FOCUS, on ? "border-[#7CC158] text-white" : "border-transparent text-[#D3DBE8] hover:text-white")}>{t.label}</button>;
+          return <button key={t.key} type="button" role="tab" aria-selected={on} data-testid={`fo-view-${t.key}`} onClick={() => props.onChange(t.key)} className={cn("whitespace-nowrap border-b-2 py-1.5 text-[13px] font-semibold", FOCUS, on ? "border-[color:var(--brand-line)] text-white" : "border-transparent text-[#D3DBE8] hover:text-white")}>{t.label}</button>;
         })}
       </div>
     );

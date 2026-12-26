@@ -83,7 +83,7 @@ function statementLines(fo: DfoProps): Line[] {
   const usd0 = (n: number) => f.usd0(n);
   return [
     ...(shape.values ? [
-      { key: "value", label: "Frank $ on the Roster", fmt: usd0, delta: dd, word: "most", row: "tot", phone: true },
+      { key: "value", label: "Proj $ on the Roster", fmt: usd0, delta: dd, word: "most", row: "tot", phone: true },
       { key: "hit", label: "Hitters", fmt: usd0, delta: dd, word: "most" },
       { key: "pit", label: "Pitchers", fmt: usd0, delta: dd, word: "most" },
       { key: "u25", label: "From Players 25 and Under", fmt: usd0, delta: dd, word: "most", phone: true },
@@ -93,7 +93,7 @@ function statementLines(fo: DfoProps): Line[] {
     ] as Line[] : []),
     ...(shape.cost === "salary" ? [
       { key: "salary", label: "Salaries if Every Player Stays", phoneLabel: "Salaries", fmt: (n: number) => f.usd(n), delta: dd, word: "highest", lessIsGood: true, phone: true },
-      ...(shape.values ? [{ key: "net", label: "Frank $ Less Salary", phoneLabel: "Less Salary", fmt: (n: number) => f.signed0(n), delta: dd, word: "best", row: "b", signed: true }] : []),
+      ...(shape.values ? [{ key: "net", label: "Proj $ Less Salary", phoneLabel: "Less Salary", fmt: (n: number) => f.signed0(n), delta: dd, word: "best", row: "b", signed: true }] : []),
       ...(shape.cap ? [{ key: "room", label: "Cap Room", fmt: (n: number) => f.usd(n), delta: dd, word: "most", row: "b", phone: true }] : []),
     ] as Line[] : []),
     ...(shape.picks ? [

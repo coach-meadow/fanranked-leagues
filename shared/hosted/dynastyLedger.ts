@@ -213,7 +213,7 @@ export function ledgerStrip(seasons: readonly LedgerSeason[], stage: LedgerStage
 /** The Seasons tab: Season, Used, Room, Deals, and Frank $ on your own when the league shows values. */
 export function seasonsTable(seasons: readonly LedgerSeason[], o: { values: boolean; unit?: string }): { head: string[]; rows: string[][] } {
   const unit = o.unit ?? "$";
-  const head = ["Season", "Used", "Room", "Deals", ...(o.values ? ["Frank $"] : [])];
+  const head = ["Season", "Used", "Room", "Deals", ...(o.values ? ["Proj $"] : [])];
   const rows = seasons.map((s) => [String(s.season), fmtMoney(s.used, unit), fmtMoney(s.room, unit), String(s.players), ...(o.values ? [fmtValue(s.value ?? null, unit)] : [])]);
   return { head, rows };
 }

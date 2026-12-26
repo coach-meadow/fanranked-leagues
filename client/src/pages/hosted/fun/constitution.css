@@ -3,7 +3,7 @@
 .cn {
   --cn-bg: hsl(var(--background)); --cn-fg: hsl(var(--foreground)); --cn-border: hsl(var(--border)); --cn-card: hsl(var(--card));
   --cn-muted: hsl(var(--muted)); --cn-mfg: hsl(var(--muted-foreground)); --cn-line2: hsl(var(--border) / .6);
-  --cn-green: #498A28; --cn-green-d: #3C7220; --cn-navy: #1C3354; --cn-amber: #DB7706; --cn-amber-d: #9A4A06; --cn-red: #C62828;
+  --cn-green: hsl(var(--primary)); --cn-green-d: var(--brand-ink); --cn-navy: #1C3354; --cn-amber: #DB7706; --cn-amber-d: #9A4A06; --cn-red: #C62828;
   --cn-blue: #2D5286; --cn-blue-t: #E7EEF7; --cn-orange-t: #FCEFD9; --cn-green-t: #EAF3E3;
   font-family: Inter, sans-serif; font-size: 13px; line-height: 1.45; color: var(--cn-fg);
 }

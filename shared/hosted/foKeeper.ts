@@ -367,14 +367,14 @@ function poolOf(x: KfoInput, works: readonly TeamWork[], players: KfoPlayer[], t
   const picksOpen = teams.reduce((a, t) => a + (x.desk.kind === "pick" ? b0(t).picksLeft ?? 0 : b0(t).spots), 0);
   const line = x.auction
     ? (shape.values && inf?.inflation != null && finite(moneyLeft)
-      ? `${usd0(moneyLeft, u)} of ${x.cap ? "cap room" : "auction money"} is left to chase ${usd0(money!.valueLeft, u)} of Frank's dollars, so prices should run ${Math.abs(Math.round(inf.inflation * 100))}% ${inf.inflation < 0 ? "under" : "over"} Frank $.`
+      ? `${usd0(moneyLeft, u)} of ${x.cap ? "cap room" : "auction money"} is left to chase ${usd0(money!.valueLeft, u)} of projected dollars, so prices should run ${Math.abs(Math.round(inf.inflation * 100))}% ${inf.inflation < 0 ? "under" : "over"} Proj $.`
       : finite(moneyLeft) ? `${usd0(moneyLeft, u)} is left for the ${plural(back.length, "player")} thrown back.` : `${plural(back.length, "player")} go back into the auction.`)
     : `${plural(back.length, "player")} go back into the pool and ${plural(picksOpen, "pick")} are left to take them.${shape.values ? " Projected Pick lines the pool up against the picks still open, best player first." : ""}`;
   return {
     kind, titleA: "Best Players Thrown Back", titleB: kind === "bid" ? "Who Can Bid" : kind === "early" ? "Early Picks Still Held" : "What Each Team Throws Back",
-    barHead: kind === "bid" ? "Room, to Scale" : kind === "early" ? `Rounds 1 to ${shape.earlyRounds}, to Scale` : shape.values ? "Frank $ Thrown Back, to Scale" : "Players Thrown Back, to Scale",
+    barHead: kind === "bid" ? "Room, to Scale" : kind === "early" ? `Rounds 1 to ${shape.earlyRounds}, to Scale` : shape.values ? "Proj $ Thrown Back, to Scale" : "Players Thrown Back, to Scale",
     line: `${draftDay ? `${draftDay.label}, ${draftDay.day}` : `${n} ${x.auction ? "Auction" : "Draft"}`}. ${line}`,
-    foot: `${x.auction ? `Max Bid is a team's room less ${fmtMoney(x.auction.minBid, u)} for each of its other open spots${x.desk.capLimits ? ", and no more than its cap room allows" : ""}.${shape.values ? " Projected Price is Frank $ times auction inflation." : ""}` : shape.values ? "Projected Pick reads round, then pick in the round, then the team on the clock." : ""} Free agents now on waivers are left out.`.trim(),
+    foot: `${x.auction ? `Max Bid is a team's room less ${fmtMoney(x.auction.minBid, u)} for each of its other open spots${x.desk.capLimits ? ", and no more than its cap room allows" : ""}.${shape.values ? " Projected Price is Proj $ times auction inflation." : ""}` : shape.values ? "Projected Pick reads round, then pick in the round, then the team on the clock." : ""} Free agents now on waivers are left out.`.trim(),
     playerIds: back.map((p) => p.playerId), teams: rows, barMax: Math.max(1, ...rows.map((r) => r.bar), ...(kind === "early" ? teams.map((t) => b0(t).earlyOf ?? 0) : [])),
     ...(open ? { openPicks: open.map(({ round, slot, franchiseId }) => ({ round, slot, franchiseId })) } : {}),
   };
@@ -405,7 +405,7 @@ function tilesOf(x: KfoInput, works: readonly TeamWork[], teams: KfoTeam[], play
   if (shape.values) {
     const perTeam = finite(now.value) && N ? usd0(now.value / N, u) : null;
     out.push({
-      key: "value", value: usd0(now.value, u), label: noneSaved ? "Frank $ Suggested" : "Frank $ Kept", short: noneSaved ? "Frank $ Suggested" : "Frank $ Kept",
+      key: "value", value: usd0(now.value, u), label: noneSaved ? "Proj $ Suggested" : "Proj $ Kept", short: noneSaved ? "Proj $ Suggested" : "Proj $ Kept",
       sub: shape.cost === "none" ? (perTeam ? (noneSaved ? `${perTeam} a team if every team saves its ${shape.count}` : `${perTeam} a team`) : null)
         : now.net != null ? `${signed0(now.net, u)} over ${shape.cost === "salary" ? "their salary" : "their Round Value"}` : null,
     });
@@ -413,16 +413,16 @@ function tilesOf(x: KfoInput, works: readonly TeamWork[], teams: KfoTeam[], play
   if (money) out.push({ key: "money", value: usd0(money.moneyLeft, u), label: "Money Left for the Auction", short: "Auction Money Left", sub: N ? `Average ${usd0(money.moneyLeft / N, u)} a team` : null });
   const back = players.filter((p) => !p.kept);
   const backValue = sum(back.map((p) => (finite(p.seasons[0]?.value) ? Math.max(0, p.seasons[0].value!) : null)));
-  out.push({ key: "back", value: String(back.length), label: "Players Thrown Back", short: "Thrown Back", sub: shape.values && backValue != null ? `${usd0(backValue, u)} of Frank $ goes back to the ${x.auction ? "auction" : "draft"}` : `Back to the ${x.auction ? "auction" : "draft"}` });
+  out.push({ key: "back", value: String(back.length), label: "Players Thrown Back", short: "Thrown Back", sub: shape.values && backValue != null ? `${usd0(backValue, u)} of Proj $ goes back to the ${x.auction ? "auction" : "draft"}` : `Back to the ${x.auction ? "auction" : "draft"}` });
   // The best player thrown back (a draft, not an auction, where the inflation tile stands instead).
   const best = shape.values && !money ? [...back].sort((a, b) => (b.seasons[0]?.value ?? -Infinity) - (a.seasons[0]?.value ?? -Infinity))[0] : undefined;
-  if (money && shape.values) out.push({ key: "inflation", value: money.inf.label, label: "Auction Inflation", short: "Auction Inflation", sub: money.inf.example ?? "Frank has no projection to price it yet" });
+  if (money && shape.values) out.push({ key: "inflation", value: money.inf.label, label: "Auction Inflation", short: "Auction Inflation", sub: money.inf.example ?? "There is no projection to price it yet" });
   else if (best && finite(best.seasons[0]?.value)) {
     const by = teams.find((t) => t.franchiseId === best.franchiseId)?.abbr;
     out.push({ key: "bestBack", value: fmtValue(best.seasons[0].value, u), label: "Best Player Thrown Back", short: best.name, sub: `${best.name}${by ? `, by ${by}` : ""}` });
   }
   const later = shape.cost === "none" && shape.values && lg[1] && finite(lg[1].value) && finite(now.value) ? lg[1] : null;
-  if (later) out.push({ key: "later", value: usd0(later.value, u), label: `Their Frank $ in ${later.season}`, short: `Kept $ in ${later.season}`, sub: `${signed0(later.value! - now.value!, u)} from ${n}` });
+  if (later) out.push({ key: "later", value: usd0(later.value, u), label: `Their Proj $ in ${later.season}`, short: `Kept $ in ${later.season}`, sub: `${signed0(later.value! - now.value!, u)} from ${n}` });
   const facts: KfoFacts = {
     declaredTeams, teams: N,
     keptValue: shape.values && finite(now.value) ? now.value : null,
@@ -468,11 +468,11 @@ function lineDefs(x: KfoInput, shape: KfoShape): LineDef[] {
     if (shape.cost === "salary") out.push({ key: "perSpot", label: "Dollars per Open Spot", get: (b) => b.perSpot, fmt: (n) => fmtMoney(tenths(n), u), rank: "perSpot", word: "most" });
   }
   if (shape.values) {
-    out.push({ key: "value", label: "Frank $ Kept", get: (b) => b.value, fmt: (n) => usd0(n, u), rank: "value", word: "most", b: true });
+    out.push({ key: "value", label: "Proj $ Kept", get: (b) => b.value, fmt: (n) => usd0(n, u), rank: "value", word: "most", b: true });
     if (shape.cost !== "none") {
       out.push({ key: "net", label: "Surplus", get: (b) => b.net, fmt: (n) => signed0(n, u), rank: "net", word: "best", tot: true, signedTone: true });
       out.push({ key: "worth", label: "Keepers Worth Their Cost", get: (b) => b.worth, fmt: String, count: true, note: (b) => `of ${b.n}` });
-    } else out.push({ key: "thrownBack", label: "Frank $ Thrown Back", get: (b) => b.thrownBack, fmt: (n) => usd0(n, u), lessIsGood: true });
+    } else out.push({ key: "thrownBack", label: "Proj $ Thrown Back", get: (b) => b.thrownBack, fmt: (n) => usd0(n, u), lessIsGood: true });
   }
   return out;
 }
@@ -499,7 +499,7 @@ type BookFigures = Omit<KfoBook, "rank">;
 interface StripDef { key: string; label: string; get: (b: BookFigures) => number | null; fmt: (n: number) => string; word: string }
 function stripDefs(x: KfoInput, shape: KfoShape): StripDef[] {
   const u = x.desk.unit;
-  const value: StripDef = { key: "value", label: "Frank $ Kept", get: (b) => b.value, fmt: (n) => usd0(n, u), word: "most" };
+  const value: StripDef = { key: "value", label: "Proj $ Kept", get: (b) => b.value, fmt: (n) => usd0(n, u), word: "most" };
   const net: StripDef = { key: "net", label: "Surplus", get: (b) => b.net, fmt: (n) => signed0(n, u), word: "best" };
   const v = shape.values ? [value] : [];
   if (shape.cost === "salary") return [{ key: "room", label: roomHeadOf(x), get: (b) => b.room, fmt: (n) => usd0(n, u), word: "most" }, ...v, ...(shape.values ? [net] : []), { key: "perSpot", label: "Dollars per Open Spot", get: (b) => b.perSpot, fmt: (n) => fmtMoney(tenths(n), u), word: "most" }];
@@ -523,7 +523,7 @@ function viewOf(x: KfoInput, shape: KfoShape, works: readonly TeamWork[], w: Tea
   const roster: KfoRosterRow[] = rows.map(({ p, on, seasons }) => {
     const cannot = p.cost.kind === "not_keepable" ? p.cost.reason : seasons[0]?.out ? p.o?.seasons[0]?.cost.reason ?? "back to the draft" : null;
     const blocks: KfoBlock[] = seasons.map((s, k) => ({
-      label: s.out ? "Out" : s.label, sub: shape.values && s.value != null ? `Frank ${fmtValue(s.value, u)}` : null,
+      label: s.out ? "Out" : s.label, sub: shape.values && s.value != null ? `Projected ${fmtValue(s.value, u)}` : null,
       kind: s.out ? "out" : on ? "kept" : shape.cost === "none" ? "plain" : "open",
       st: !on || k === 0 || !!seasons[k - 1]?.out, en: !on || k === last || !!seasons[k + 1]?.out,
     }));
@@ -566,7 +566,7 @@ function viewOf(x: KfoInput, shape: KfoShape, works: readonly TeamWork[], w: Tea
 }
 
 /** Where the suggestion comes from: Frank's own (suggestKeepers), or a synced league's keeper order (KfoInput.suggested). */
-const suggestionWord = (x: KfoInput, t: KfoTeamInput, n: number) => (x.suggested?.[t.franchiseId] ? (n === 1 ? "the Suggested Keeper" : "the Suggested Keepers") : "Frank's suggestion");
+const suggestionWord = (x: KfoInput, t: KfoTeamInput, n: number) => (x.suggested?.[t.franchiseId] ? (n === 1 ? "the Suggested Keeper" : "the Suggested Keepers") : "the suggestion");
 
 /**
  * The notice over Pick Your Keepers while a team has nothing saved: what the ticks are, the deadline, and what the
@@ -589,12 +589,12 @@ function noticeOf(x: KfoInput, t: KfoTeamInput, w: TeamWork, changes: number): N
 /** The words under Pick Your Keepers: what the green and the navy mean, what Cost to Keep is, and what Frank $ is. */
 function pickFootOf(x: KfoInput, shape: KfoShape, unsaved: boolean): string {
   const legend = x.locked ? ""
-    : unsaved ? `A green row with a dashed outline is ${x.suggested ? "a Suggested Keeper" : "Frank's suggestion"}, not saved yet. A navy cost is a keeper saved on file. `
+    : unsaved ? `A green row with a dashed outline is ${x.suggested ? "a Suggested Keeper" : "the suggestion"}, not saved yet. A navy cost is a keeper saved on file. `
     : "A green row with a dashed outline is a pick not saved yet. A navy cost is a keeper saved on file. ";
   const cost = shape.cost === "salary" ? `Cost to Keep is his keeper salary each season if he is kept every season until then, with each season's raise. A finish raise repeats where he finished in ${x.baseSeason}.`
     : shape.cost === "pick" ? "Cost to Keep is the round he costs each season if he is kept every season until then. Out means he cannot be kept that season."
     : "Cost to Keep is what keeping him costs in each season under this league's rules (Free while the league is on No Cost).";
-  const values = shape.values ? ` Frank $ is Frank's projected value for ${x.seasons[0]}, ${frankWords(x)}.` : "";
+  const values = shape.values ? ` Proj $ is the projected value for ${x.seasons[0]}, ${frankWords(x)}.` : "";
   return `${legend}${cost}${values}`;
 }
 
@@ -649,7 +649,7 @@ function copyOf(x: KfoInput, shape: KfoShape, teams: readonly KfoTeam[]): Keeper
   const hiddenNote = shape.hidden ? " Other teams' declarations stay hidden until the deadline, so their rows show Suggested Keepers." : "";
   // Suggested Keepers are drawn grey until a team saves; the note says which rows are which.
   const unsaved = teams.filter((t) => t.unsaved).length;
-  const src = x.suggested ? "the" : "Frank's";
+  const src = x.suggested ? "the" : "the";
   const whose = x.locked ? `The keeper cut for ${n} has run, so every player on a roster is kept.`
     : !shape.values ? `Teams that have declared show their declared keepers; the rest show none until they declare.${shape.hidden ? " Other teams' declarations stay hidden until the deadline." : ""}`
     : unsaved === 0 ? `Every team has saved its keepers.${hiddenNote}`
@@ -660,25 +660,25 @@ function copyOf(x: KfoInput, shape: KfoShape, teams: readonly KfoTeam[]): Keeper
       : shape.cost === "pick" ? `Who every team is keeping and the draft picks it gives up. ${whose} Click a team to open its roster.`
       : `Who every team is keeping. Keepers are free here, so the only limit is the count of ${shape.count}. ${whose} Click a team to open its roster.`,
     leagueFoot: [
-      shape.values && unsaved > 0 ? (x.suggested ? "Grey figures are the Suggested Keepers of a team that has not saved." : "Grey figures are Frank's suggestion for a team that has not saved.") : "",
+      shape.values && unsaved > 0 ? (x.suggested ? "Grey figures are the Suggested Keepers of a team that has not saved." : "Grey figures are the suggestion for a team that has not saved.") : "",
       shape.paid && shape.earned ? `Paid and Earned are the ${b} roster's salaries and what those players earned in this league's scoring.` : shape.earned ? `Earned is what the ${b} roster earned in this league's scoring.` : "",
-      shape.cost === "salary" && shape.values ? "Surplus is Frank $ less the keeper salary." : shape.cost === "pick" && shape.values ? `Round Value is the average Frank $ of the players a round takes in a ${N}-team draft. Surplus is Frank $ less the Round Value of the picks used.` : "",
+      shape.cost === "salary" && shape.values ? "Surplus is Proj $ less the keeper salary." : shape.cost === "pick" && shape.values ? `Round Value is the average Proj $ of the players a round takes in a ${N}-team draft. Surplus is Proj $ less the Round Value of the picks used.` : "",
       shape.cost === "salary" && x.cap ? `${roomHeadOf(x)} is ${x.auction ? "the auction budget" : "the cap"} less Kept Salary.` : "",
-      shape.cost === "salary" ? `Salary if Kept Again adds each season's raise${shape.values ? "; under it, Frank $ for the same players" : ""}.` : "",
+      shape.cost === "salary" ? `Salary if Kept Again adds each season's raise${shape.values ? "; under it, Proj $ for the same players" : ""}.` : "",
       shape.cost === "pick" ? `Two keepers from one round move one to the next ${x.rules.cost.collision === "later" ? "later" : "earlier"} open round.` : "",
       shape.cost === "none" && shape.values ? `Last Keeper In is the least valuable player inside the ${shape.count}. Best Thrown Back is the most valuable player left out.` : "",
     ].filter(Boolean).join(" "),
-    playersNote: shape.cost === "none" ? (shape.values ? "Every player on a roster, by Frank's dollars for the next four seasons." : "Every player on a roster.") : `Every player on a roster, priced for each season he could be kept.${shape.values ? " Surplus is Frank $ less what he costs to keep." : ""}`,
+    playersNote: shape.cost === "none" ? (shape.values ? "Every player on a roster, by projected dollars for the next four seasons." : "Every player on a roster.") : `Every player on a roster, priced for each season he could be kept.${shape.values ? " Surplus is Proj $ less what he costs to keep." : ""}`,
     costHead: shape.cost === "salary" ? "Keeper Salary" : shape.cost === "pick" ? "Keeper Round" : "Cost",
     keptHead: shape.cost === "salary" ? "Kept Salary" : shape.cost === "pick" ? "Round Value Used" : "Kept",
     roomHead: roomHeadOf(x),
-    barsTitle: !shape.values ? "Keepers by Team" : shape.cost === "salary" ? "Kept Salary and Surplus by Team, to Scale" : shape.cost === "pick" ? "Round Value Used and Surplus by Team, to Scale" : "Frank $ Kept by Team, to Scale",
-    mapTitle: shape.cost === "none" ? `${b} Earned Against ${n} Frank $` : "Cost vs Value Map",
+    barsTitle: !shape.values ? "Keepers by Team" : shape.cost === "salary" ? "Kept Salary and Surplus by Team, to Scale" : shape.cost === "pick" ? "Round Value Used and Surplus by Team, to Scale" : "Proj $ Kept by Team, to Scale",
+    mapTitle: shape.cost === "none" ? `${b} Earned Against ${n} Proj $` : "Cost vs Value Map",
     mapX: shape.cost === "salary" ? `${n} Keeper Salary` : shape.cost === "pick" ? `Round Value of His ${n} Keeper Round` : `${b} Dollars Earned`,
-    mapY: `${n} Frank $`,
+    mapY: `${n} Proj $`,
     mapNote: shape.cost === "none" ? "On the line he is projected for what he earned last season. Filled dots are kept." : "Above the line he is worth more than he costs; below it he costs more than he is worth. Filled dots are kept.",
-    runNote: shape.cost === "none" ? "Each column is the Frank $ of today's keepers in that season." : "Each column is one season: the navy is what today's keepers cost if they are kept again, the green line is their Frank $. Under it, the surplus.",
-    values: `Frank $ is Frank's projected value for each season, ${frankWords(x)}.`,
+    runNote: shape.cost === "none" ? "Each column is the Proj $ of today's keepers in that season." : "Each column is one season: the navy is what today's keepers cost if they are kept again, the green line is their Proj $. Under it, the surplus.",
+    values: `Proj $ is the projected value for each season, ${frankWords(x)}.`,
   };
 }
 

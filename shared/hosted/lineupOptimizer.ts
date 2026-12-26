@@ -249,12 +249,12 @@ export const OPTIMIZE_TITLE = "Optimize Lineup";
 /** How the pick is made, ready to print under the moves. */
 export function optimizeMethodLine(kind: "points" | "categories"): string {
   return kind === "points"
-    ? "Starts the players Frank projects for the most points, keeping every position rule. A player with a game always starts ahead of one without."
+    ? "Starts the players projected for the most points, keeping every position rule. A player with a game always starts ahead of one without."
     : "Scores each player on what his projected line adds to your team in each category, with every category weighted the same, keeping every position rule. A player with a game always starts ahead of one without.";
 }
 /** The line when the lineup already is the best one. */
 export function optimizeNoMovesLine(weekly: boolean): string {
-  return `Your lineup is already the best one Frank projects for this ${weekly ? "week" : "day"}.`;
+  return `Your lineup is already the best one projected for this ${weekly ? "week" : "day"}.`;
 }
 /** Why there is nothing to optimize, by reason code. */
 export const OPTIMIZE_REASON_LINES: Readonly<Record<string, string>> = {
@@ -262,7 +262,7 @@ export const OPTIMIZE_REASON_LINES: Readonly<Record<string, string>> = {
   no_slots: "The commissioner has not set roster slots yet.",
   best_ball: "Best ball picks your best lineup every day on its own, so there is nothing to set.",
   past_day: "That day is over. Optimize Lineup sets today and the days ahead.",
-  no_projections: "Frank has no projections for this period yet, so there is nothing to optimize.",
+  no_projections: "There are no projections for this period yet, so there is nothing to optimize.",
 };
 /** A capped pitcher's note. */
 export const OPTIMIZE_CAPPED_LINE = "Left on the bench: his start or innings would pass the league's cap for this period.";

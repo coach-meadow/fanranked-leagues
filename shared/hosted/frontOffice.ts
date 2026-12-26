@@ -148,7 +148,7 @@ export const FO_BOOKS_NOTE = `Each season counts the contracts that cover it at 
 
 /** Over Every Contract. */
 export const foContractsNote = (valuesOn: boolean): string => (valuesOn
-  ? "Every contract in the league: his cap hit each season beside Frank's value, what the deal costs and is worth from this season on, and the dead money a cut today would leave."
+  ? "Every contract in the league: his cap hit each season beside the projected value, what the deal costs and is worth from this season on, and the dead money a cut today would leave."
   : "Every contract in the league: his cap hit each season, what the deal costs from this season on, and the dead money a cut today would leave.");
 
 /** Under the what-if: the cut and target rules, a sentence each. */
@@ -192,9 +192,9 @@ export function foMarketLine(m: { ahead: boolean; dateText: string | null; /** S
   const books = `The league has ${fmtMoney(m.room, unit)} of cap room and ${spotsWords(m.openSpots)}.`;
   if (!m.ahead) return `No Free-Agent Auction is coming up, so no prices are projected. ${books}`;
   const when = m.throughText ? `The Free-Agent Auction is open through ${m.throughText}. ` : m.dateText ? `The Free-Agent Auction is ${m.dateText}. ` : "";
-  if (!m.valuesOn) return `${when}${books} Frank's values are off in this league, so no prices are projected.`;
-  if (m.index == null || m.poolValue == null) return `${when}${books} Frank has no values for the free agents yet, so no prices are projected.`;
-  return `${when}${books} Frank values the best free agents for those spots at ${fmtValue(m.poolValue, unit)}, so a free agent's projected price is ${priceIndexText(m.index)} of his Frank $.`;
+  if (!m.valuesOn) return `${when}${books} the projected values are off in this league, so no prices are projected.`;
+  if (m.index == null || m.poolValue == null) return `${when}${books} there are no values for the free agents yet, so no prices are projected.`;
+  return `${when}${books} The best free agents for those spots are valued at ${fmtValue(m.poolValue, unit)}, so a free agent's projected price is ${priceIndexText(m.index)} of his Proj $.`;
 }
 
 const WHAT_IF_REFUSALS = {
@@ -208,7 +208,7 @@ const WHAT_IF_REFUSALS = {
   team: "That team is not in this league.",
   notHis: (name: string) => `${name} is not under contract with this team.`,
   rostered: (name: string) => `${name} is on a team in this league, so he is not a free agent.`,
-  noPrice: (name: string) => `${name} has no projected price, so a signing cannot be tried. Prices are projected before a Free-Agent Auction, where the league shows Frank's values.`,
+  noPrice: (name: string) => `${name} has no projected price, so a signing cannot be tried. Prices are projected before a Free-Agent Auction, where the league shows the projected values.`,
 } as const;
 
 /** Why a what-if cannot be run, in plain words, or null. The books' own refusals (not his player, no slot left) come from frontOfficeWhatIf. */

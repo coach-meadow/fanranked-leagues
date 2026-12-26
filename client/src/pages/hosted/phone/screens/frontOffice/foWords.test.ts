@@ -40,10 +40,10 @@ test("arbitrationTerm: Final Year when the term ends in the season being raised"
 });
 
 test("booksSortWord: what the League Books are sorted by", () => {
-  assert.equal(booksSortWord("room", "Frank $"), "cap room");
-  assert.equal(booksSortWord("pay", "Frank $"), "payroll");
-  assert.equal(booksSortWord("val", "Frank $"), "Frank $");
-  assert.equal(booksSortWord("net", "Frank $"), "Frank $ less salary");
+  assert.equal(booksSortWord("room", "Proj $"), "cap room");
+  assert.equal(booksSortWord("pay", "Proj $"), "payroll");
+  assert.equal(booksSortWord("val", "Proj $"), "Proj $");
+  assert.equal(booksSortWord("net", "Proj $"), "Proj $ less salary");
 });
 
 test("lotBidLine and closesWords: a lot's detail line", () => {

@@ -24,7 +24,7 @@ export function DeskKeeper({ leagueId, playerId }: { leagueId: string; playerId:
       <Figures items={p.tiles.map((t) => ({ ...t, tone: t.key === "value" ? "pos" as const : t.tone }))} />
       <Sec title={priced ? "Cost vs Value, Next Four Seasons" : "Value, Next Four Seasons"} info={<>
         <span className="inline-flex items-center gap-1.5"><LegendKey kind="value" />Proj $</span>
-        <span className="inline-flex items-center gap-1.5"><LegendKey kind="range" />Likely Range, Frank's 25th to 75th percentile</span>
+        <span className="inline-flex items-center gap-1.5"><LegendKey kind="range" />Likely Range, the 25th to 75th percentile</span>
         {priced && <span className="inline-flex items-center gap-1.5"><LegendKey kind="cost" />Keeper Cost</span>}
         {p.hint && <span>{p.hint}</span>}
       </>}>

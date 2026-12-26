@@ -21,12 +21,12 @@ export interface DeskProps extends KfoProps { logoOf: (franchiseId: string) => s
 
 /** The charts' colors, as fills and strokes an svg takes in both themes. */
 export const INK = {
-  green: "fill-[#3F7F22] dark:fill-primary", navy: "fill-secondary dark:fill-[#8FA3C4]", slate: "fill-[#4B6187] dark:fill-[#8FA3C4]", grey: "fill-[#A9B5C6] dark:fill-[#55647D]",
-  greenLine: "stroke-[#3F7F22] dark:stroke-primary", navyLine: "stroke-secondary dark:stroke-[#8FA3C4]", greyLine: "stroke-[#8793A5]",
+  green: "fill-[color:var(--brand-ink)] dark:fill-primary", navy: "fill-secondary dark:fill-[#8FA3C4]", slate: "fill-[#4B6187] dark:fill-[#8FA3C4]", grey: "fill-[#A9B5C6] dark:fill-[#55647D]",
+  greenLine: "stroke-[color:var(--brand-ink)] dark:stroke-primary", navyLine: "stroke-secondary dark:stroke-[#8FA3C4]", greyLine: "stroke-[#8793A5]",
   text: "fill-foreground font-semibold", mute: "fill-muted-foreground", grid: "stroke-border",
 } as const;
 /** The same colors for a block of the page. */
-export const BG = { green: "bg-[#3F7F22] dark:bg-primary", grey: "bg-[#B8C3D4] dark:bg-[#55647D]", greyDeep: "bg-[#8793A5]", mine: "bg-primary/10" } as const;
+export const BG = { green: "bg-[color:var(--brand-ink)] dark:bg-primary", grey: "bg-[#B8C3D4] dark:bg-[#55647D]", greyDeep: "bg-[#8793A5]", mine: "bg-primary/10" } as const;
 
 /** The light bar under the head: a second title, or a view's controls. */
 export function DeskBar({ title, tinted, children, testId }: { title?: ReactNode; /** On the pale ground of a table's head. */ tinted?: boolean; children?: ReactNode; testId?: string }) {
@@ -67,7 +67,7 @@ export const ownerOf = (name: string) => (/s$/i.test(name) ? `${name}'` : `${nam
 /** The place in a list, in the display face. */
 export const Place = ({ n }: { n: ReactNode }) => <span className="font-display text-[20px] leading-none text-primary">{n}</span>;
 
-export const KeptWord = ({ p }: { p: KfoPlayer }) => <span className={p.kept ? "text-[#3f7d1f] dark:text-primary" : "text-muted-foreground"}>{p.status}</span>;
+export const KeptWord = ({ p }: { p: KfoPlayer }) => <span className={p.kept ? "text-[color:var(--brand-ink)] dark:text-primary" : "text-muted-foreground"}>{p.status}</span>;
 
 /**
  * A table of the frame (DeskTable) from the views' own columns (../../kdParts Col): sorted by the column pressed, the

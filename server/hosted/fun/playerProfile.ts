@@ -411,7 +411,7 @@ async function frankSeasonOf(db: HostedDb, playerId: string, season: number, fra
     if (pricing.kind === "unavailable") return undefined;
     return await playerCardFrankSeason(db, playerId, season, pricing);
   } catch (err) {
-    console.warn("[playerProfile] Frank's season unavailable:", (err as Error)?.message ?? err);
+    console.warn("[playerProfile] the projected season unavailable:", (err as Error)?.message ?? err);
     return undefined;
   }
 }

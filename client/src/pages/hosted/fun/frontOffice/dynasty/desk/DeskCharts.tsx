@@ -34,7 +34,7 @@ const markedRow = (on: boolean) => cn("grid items-center gap-x-3 border-b border
 
 const ROSTER_LOOKS = [{ key: "bars", label: "Stacked Bars" }, { key: "mosaic", label: "League Mosaic" }, { key: "hills", label: "Age Hills" }, { key: "wings", label: "Young and Old" }] as const;
 type RosterLook = (typeof ROSTER_LOOKS)[number]["key"];
-const ORDERS = [{ key: "value", label: "Most Frank $" }, { key: "u25", label: "Most From 25 and Under" }, { key: "age", label: "Youngest" }] as const;
+const ORDERS = [{ key: "value", label: "Most Proj $" }, { key: "u25", label: "Most From 25 and Under" }, { key: "age", label: "Youngest" }] as const;
 type Order = (typeof ORDERS)[number]["key"];
 
 function Rosters({ fo, hi, mark }: Marked) {
@@ -43,9 +43,9 @@ function Rosters({ fo, hi, mark }: Marked) {
   const [order, setOrder] = useState<Order>("value");
   const teams = sortRows(page.teams, (t) => { const s = t.seasons[si]; return order === "age" ? (s.age == null ? null : -s.age) : s[order]; }, -1);
   const info = (<>
-    <span>Each roster's Frank $ in {page.seasons[si]}, split by how old its players are today. Click a team to mark it on the other charts.</span>
-    {look === "mosaic" && <span>Width is the roster's Frank $, height is the share from each age group.</span>}
-    {look === "hills" && <span>Each hill is a roster's Frank $ spread over its players' ages today, on one scale for every team.</span>}
+    <span>Each roster's Proj $ in {page.seasons[si]}, split by how old its players are today. Click a team to mark it on the other charts.</span>
+    {look === "mosaic" && <span>Width is the roster's Proj $, height is the share from each age group.</span>}
+    {look === "hills" && <span>Each hill is a roster's Proj $ spread over its players' ages today, on one scale for every team.</span>}
   </>);
   const shared = { fo, hi, mark, teams };
   return (
@@ -114,7 +114,7 @@ function Hills({ fo, hi, mark, teams }: RosterProps) {
   const hills = teams.map((t) => ageHill(page.players, t.franchiseId, si));
   const top = Math.max(1, ...hills.flat());
   return (
-    <Plot box={box} w={w} h={h} label="Frank $ by player age, a hill a team">
+    <Plot box={box} w={w} h={h} label="Proj $ by player age, a hill a team">
       {hillAges.filter((a) => a % 2 === 0).map((a) => <g key={a}><line x1={x(a)} x2={x(a)} y1={16} y2={foot} className={GRID} /><T x={x(a)} y={h - 6} a="middle">{a}</T></g>)}
       {teams.map((t, j) => {
         const b = 66 + j * rh, on = t.franchiseId === hi.franchiseId;
@@ -135,7 +135,7 @@ function Wings({ fo, hi, mark, teams }: RosterProps) {
   const cols = { gridTemplateColumns: "210px minmax(0,1fr) 74px minmax(0,1fr) 70px 90px" };
   const wing = (v: number, fill: string) => <i className={cn("block h-[22px] rounded-[3px]", fill)} style={{ width: `${share(v, max) * 0.82}%` }} />;
   return (<>
-    <div className="grid gap-x-3 border-b border-border bg-muted/60 px-5 py-2 text-[12px] font-semibold text-muted-foreground" style={cols}><span>Team</span><span className="text-right">25 and Under</span><span className="text-center">26 to 29</span><span>30 and Over</span><span className="text-right">Frank $</span><span className="text-right">Average Age</span></div>
+    <div className="grid gap-x-3 border-b border-border bg-muted/60 px-5 py-2 text-[12px] font-semibold text-muted-foreground" style={cols}><span>Team</span><span className="text-right">25 and Under</span><span className="text-center">26 to 29</span><span>30 and Over</span><span className="text-right">Proj $</span><span className="text-right">Average Age</span></div>
     {teams.map((t) => {
       const s = t.seasons[si];
       return (
@@ -168,7 +168,7 @@ function Ages({ fo, hi, mark }: Marked) {
   const dot = "h-[11px] w-[11px] rounded-full";
   return (
     <Card>
-      <CardHead title="Age Against Value" info={<><span>{page.copy.plotFoot}</span>{look === "bubbles" && <span>The bigger the circle, the more Frank $ the team has at that age. Youngest team first.</span>}{look === "cols" && <span>Click an age for its players.</span>}</>} right={<Segmented items={[...AGE_LOOKS]} active={look} onChange={setLook} />} />
+      <CardHead title="Age Against Value" info={<><span>{page.copy.plotFoot}</span>{look === "bubbles" && <span>The bigger the circle, the more Proj $ the team has at that age. Youngest team first.</span>}{look === "cols" && <span>Click an age for its players.</span>}</>} right={<Segmented items={[...AGE_LOOKS]} active={look} onChange={setLook} />} />
       <div data-testid="fo-chart-plot">
         <Bar right={look === "bubbles" ? null : look === "cols" ? <><KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-[#B8C3D4] dark:bg-[#5A6B85]">League</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-primary">{hi.name}</KeyMark></>
           : <><KeyMark className={`${dot} bg-secondary`}>In the Majors</KeyMark>{page.shape.minors && <KeyMark className={`${dot} border-2 border-secondary bg-background`}>In the Minors</KeyMark>}<KeyMark className={`${dot} bg-primary`}>{hi.name}</KeyMark></>}>
@@ -201,7 +201,7 @@ function DotMap({ fo, hi, players, dollars }: AgeProps) {
   const taken = rich.slice(0, 90).map((p): [number, number, number, number] => [x(p.age!) - 5, y(p.total!) - 5, x(p.age!) + 5, y(p.total!) + 5]);
   taken.push([0, y(0) + 2, w, h]);
   return (
-    <Plot box={box} w={w} h={h} label="Each player's age today against his seven-year Frank $">
+    <Plot box={box} w={w} h={h} label="Each player's age today against his seven-year Proj $">
       {dollars.yTicks.map((v) => <g key={v}><line x1={x0} x2={x1} y1={y(v)} y2={y(v)} className={GRID} /><T x={x0 - 8} y={y(v) + 4} a="end">{fo.f.usd0(v)}</T></g>)}
       {plot.xTicks.map((a) => <T key={a} x={x(a)} y={h - 26} a="middle">{a}</T>)}
       <T x={x1} y={h - 6} a="end">Age Today</T>
@@ -224,7 +224,7 @@ function AgeCols({ fo, hi, players }: AgeProps) {
   const h = 360, top = Math.max(1, richest.total), bw = w / cols.length, tall = (v: number) => ((h - 60) * v) / top;
   const teamName = new Map(page.teams.map((t) => [t.franchiseId, t.name] as const));
   return (<>
-    <Plot box={box} w={w} h={h} label="Seven-year Frank $ by player age">
+    <Plot box={box} w={w} h={h} label="Seven-year Proj $ by player age">
       {cols.map((c, i) => (
         <g key={c.age} onClick={() => { setAge(c.age); setAll(false); }} className="cursor-pointer">
           <title>{`Age ${ageLabel(c.age)}, ${plural(c.players.length, "player")}`}</title>
@@ -265,7 +265,7 @@ function Lanes({ fo, hi, players, dollars }: AgeProps) {
   const lanes = ageLanes(players), lh = 108, h = lanes.length * lh + 26, x = (v: number) => 130 + ((w - 230) * v) / (yMax || 1);
   const on = (p: DfoPlayer) => p.franchiseId === hi.franchiseId;
   return (
-    <Plot box={box} w={w} h={h} label="Players by age group along seven-year Frank $">
+    <Plot box={box} w={w} h={h} label="Players by age group along seven-year Proj $">
       {yTicks.map((v) => <g key={v}><line x1={x(v)} x2={x(v)} y1={0} y2={h - 24} className={GRID} /><T x={x(v)} y={h - 6} a="middle">{f.usd0(v)}</T></g>)}
       {lanes.map((lane, j) => {
         const mid = j * lh + lh / 2, at = swarm(lane.players.map((p) => x(p.total!)), mid), dots = lane.players.map((p, i) => ({ p, x: at[i][0], y: at[i][1] }));
@@ -289,7 +289,7 @@ function Bubbles({ fo, hi, mark, players }: AgeProps) {
   const rows = teamAges(page.teams, players), rh = 42, h = rows.length * rh + 30, x0 = sideRoom(page.teams.map((t) => t.name), 13, 40);
   const x = (i: number) => x0 + (i * (w - x0 - 120)) / (chartAges.length - 1), top = Math.max(1, ...rows.flatMap((r) => r.cells.map((c) => c.total)));
   return (
-    <Plot box={box} w={w} h={h} label="Each team's Frank $ at each age">
+    <Plot box={box} w={w} h={h} label="Each team's Proj $ at each age">
       {rows.map(({ team, cells }, j) => {
         const on = team.franchiseId === hi.franchiseId, y = j * rh + rh / 2;
         return (
@@ -323,9 +323,9 @@ function Runway({ fo, hi, mark }: Marked) {
   const on = (t: DfoTeam) => t.franchiseId === hi.franchiseId;
   return (
     <Card>
-      <CardHead title="Seven-Season Runway" info={<><span>Each roster's Frank $ in every season, on one scale. Each band is a team and the whole stream is the league.</span><span>Click a team to mark it.</span></>} right={<MarkTeam teams={page.teams} value={hi.franchiseId} onChange={mark} />} />
+      <CardHead title="Seven-Season Runway" info={<><span>Each roster's Proj $ in every season, on one scale. Each band is a team and the whole stream is the league.</span><span>Click a team to mark it.</span></>} right={<MarkTeam teams={page.teams} value={hi.franchiseId} onChange={mark} />} />
       <div data-testid="fo-chart-runway">
-        <Plot box={box} w={w} h={h} label="The league's Frank $ by season, a band a team">
+        <Plot box={box} w={w} h={h} label="The league's Proj $ by season, a band a team">
           {order.map((t, j) => {
             const top = tops[j].map((y, k): Pt => [x(k), y]), under = tops[j + 1].map((y, k): Pt => [x(k), y]).reverse();
             return (
@@ -352,7 +352,7 @@ function Ranks({ fo, hi, mark }: Marked) {
   const lines = placeLines(page).map((l) => ({ ...l, t: page.teams.find((t) => t.franchiseId === l.franchiseId)!, on: l.franchiseId === hi.franchiseId })).sort((a, b) => Number(a.on) - Number(b.on));
   return (
     <Card>
-      <CardHead title="League Rank by Season" info={<span>Who holds each place in Frank $ on the roster, {page.seasons[0]} to {page.seasons[n - 1]}. Click a team to mark it.</span>} right={<MarkTeam teams={page.teams} value={hi.franchiseId} onChange={mark} />} />
+      <CardHead title="League Rank by Season" info={<span>Who holds each place in Proj $ on the roster, {page.seasons[0]} to {page.seasons[n - 1]}. Click a team to mark it.</span>} right={<MarkTeam teams={page.teams} value={hi.franchiseId} onChange={mark} />} />
       <div data-testid="fo-chart-ranks">
         <Plot box={box} w={w} h={h} label="Each team's place by season">
           {page.seasons.map((s, k) => <T key={s} x={x(k)} y={h - 4} a="middle">{s}</T>)}

@@ -241,7 +241,7 @@ export function MembersPanel({ leagueId, leagueName, kind, franchises, commissio
                       <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${isCommish || isCo ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground"}`}>{isCommish ? "Commissioner" : isCo ? "Co-Commissioner" : "Manager"}</span>
                       {dc && <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${dc.inServer ? "bg-primary/10 text-primary" : dc.linked ? "bg-amber-100 text-amber-800" : "bg-muted text-muted-foreground"}`}>{dc.inServer ? "In Discord" : dc.linked ? "Linked, Not in Server" : "No Discord"}</span>}
                     </>
-                  ) : f.house ? <span>Frank drafts this team</span>
+                  ) : f.house ? <span>The computer drafts this team</span>
                     : <span data-testid="member-open-line">Open team{f.previousManager && <> · <span className="text-foreground">{f.previousManager.name}</span> on {f.previousManager.host}</>}</span>}
                 </div>
                 {(f.userId ? (seen || keeperStatus) : keeperChip) && (

@@ -483,7 +483,7 @@ export const houseVoteSeatsText = (n: number): string => (n === 1 ? "the empty s
 
 /** The league chat line when a member asks to fill the empty seats with house teams. Pure. */
 export const houseVoteStartedLine = (team: string, open: number, seated: number): string =>
-  `${team} asked to fill ${houseVoteSeatsText(open)} with house teams that Frank drafts. It passes once ${seated === 2 ? "both" : `all ${seated}`} members say yes, and a join or leave ends the vote.`;
+  `${team} asked to fill ${houseVoteSeatsText(open)} with house teams that the computer drafts. It passes once ${seated === 2 ? "both" : `all ${seated}`} members say yes, and a join or leave ends the vote.`;
 
 /** The league chat line when a join or leave ends an open vote. Pure. */
 export const houseVoteEndedLine = (change: "joined" | "left"): string =>
@@ -492,5 +492,5 @@ export const houseVoteEndedLine = (change: "joined" | "left"): string =>
 /** The league chat line when the last yes fills the room: its house teams by name, then its draft's start and clock. Pure. */
 export function houseTeamsLine(names: string[], startIso: string, clock: RoomClock): string {
   const seats = names.length === 1 ? `The empty seat is now a house team, ${names[0]},` : `The empty seats are now house teams, ${names[0]} to ${names[names.length - 1]},`;
-  return `Every member said yes. ${seats} and the draft is set for ${fmtDraftStartEt(startIso)}: ${roomPaceText(clock)}. The draft order is drawn. Frank drafts for the house teams, and they can't win the room.`;
+  return `Every member said yes. ${seats} and the draft is set for ${fmtDraftStartEt(startIso)}: ${roomPaceText(clock)}. The draft order is drawn. The computer drafts for the house teams, and they can't win the room.`;
 }

@@ -255,7 +255,7 @@ export function teamViewOffseason(f: TeamViewFacts): TeamViewOffseason | null {
       };
     }
     case "proj":
-      return noGames ? { title: "No Games Until Opening Day", body: `Frank projects the games ahead once the season starts${start}.`, links: projLinks(f) } : null;
+      return noGames ? { title: "No Games Until Opening Day", body: `The games ahead are projected once the season starts${start}.`, links: projLinks(f) } : null;
     case "splits":
     case "statcast": {
       // The season the answer read has not started: its lines come with its games.

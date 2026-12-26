@@ -26,7 +26,7 @@ export function DeskPlayers({ fo }: { fo: DeskProps }) {
   const look: Look = page.shape.values ? kept : "table";
   const v = usePlayers(fo, TABLE_ROWS, true);
   return (
-    <FoCard fo={fo} info={<><span>{page.copy.playersNote}</span>{page.copy.playersFoot && <span>{page.copy.playersFoot}</span>}{look === "teams" && <span>Each block is a player, as tall as his seven-year Frank $. Click one for his full line.</span>}</>}>
+    <FoCard fo={fo} info={<><span>{page.copy.playersNote}</span>{page.copy.playersFoot && <span>{page.copy.playersFoot}</span>}{look === "teams" && <span>Each block is a player, as tall as his seven-year Proj $. Click one for his full line.</span>}</>}>
       <div data-testid="fo-players">
         <Bar>
           {page.shape.values && <Segmented items={LOOKS} active={look} onChange={setLook} />}

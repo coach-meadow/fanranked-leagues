@@ -22,14 +22,14 @@ export function DeskValue({ d, careerUrl, frankUrl, trendUrl }: { d: any; career
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5" data-testid="card-tab-value">
       <Figures items={model.tiles} />
       <div className={TWO_COL}>
-        <Sec title="Past and Future Value" info={<><KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-secondary dark:bg-[#7F95BD]">Actual</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-primary">Frank</KeyMark></>}>
+        <Sec title="Past and Future Value" info={<><KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-secondary dark:bg-[#7F95BD]">Actual</KeyMark><KeyMark className="h-[11px] w-[11px] rounded-[2px] bg-primary">Projected</KeyMark></>}>
           {frankQ.error && <LoadError pad="px-0" error={frankQ.error} retry={() => frankQ.refetch()} />}
           {careerQ.error && <LoadError pad="px-0" error={careerQ.error} retry={() => careerQ.refetch()} />}
-          {model.bars.length ? <div className="pt-2"><Bars bars={model.bars} /></div> : loading ? <Loading pad="px-0" /> : <div className={MUTED_LINE}>No seasons to draw yet: he has no MLB season priced here and no projection from Frank.</div>}
+          {model.bars.length ? <div className="pt-2"><Bars bars={model.bars} /></div> : loading ? <Loading pad="px-0" /> : <div className={MUTED_LINE}>No seasons to draw yet: he has no MLB season priced here and no projection.</div>}
         </Sec>
         <Sec title="Season by Season" info={<span>{model.note}</span>}>
           {model.rows.length ? <CardTable label="Value season by season" cols={[{ key: "season", label: "Season", w: "17%", right: false }, { key: "age", label: "Age", w: "11%", right: true }, { key: "source", label: "Source", w: "19%", right: false }, { key: "value", label: "Value", w: "17%", right: true }, { key: "rank", label: "Rank", w: "14%", right: true }, { key: "middle", label: "Middle Half", w: "22%", right: true }]}
-            rows={model.rows.map((r) => { const g = r.source === "Frank" ? "text-primary" : ""; return { key: `${r.source}${r.season}`, cells: { season: { v: r.season, cls: `font-semibold ${g}` }, age: ageOf.get(r.season) ?? "-", source: { v: r.source, cls: g }, value: { v: r.value, cls: `font-semibold ${g}` }, rank: { v: r.rank, cls: g }, middle: r.middle } }; })} />
+            rows={model.rows.map((r) => { const g = r.source === "Projected" ? "text-primary" : ""; return { key: `${r.source}${r.season}`, cells: { season: { v: r.season, cls: `font-semibold ${g}` }, age: ageOf.get(r.season) ?? "-", source: { v: r.source, cls: g }, value: { v: r.value, cls: `font-semibold ${g}` }, rank: { v: r.rank, cls: g }, middle: r.middle } }; })} />
             : loading ? <Loading pad="px-0" /> : <div className={MUTED_LINE}>No seasons yet.</div>}
         </Sec>
       </div>
@@ -45,7 +45,7 @@ function Bars({ bars }: { bars: ValueBar[] }) {
   const y = (v: number) => top + (1 - (v - lo) / (hi - lo)) * (H - top - foot);
   const w = (W - 10) / bars.length;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" className="block w-full" style={AXIS} aria-label={bars.map((b) => `${b.season} ${b.kind === "frank" ? "Frank" : "actual"} ${b.text}`).join(", ")}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" className="block w-full" style={AXIS} aria-label={bars.map((b) => `${b.season} ${b.kind === "frank" ? "Projected" : "actual"} ${b.text}`).join(", ")}>
       {bars.map((b, i) => {
         const x = 5 + i * w, mid = x + w / 2, t = Math.min(y(0), y(b.dollars));
         return (

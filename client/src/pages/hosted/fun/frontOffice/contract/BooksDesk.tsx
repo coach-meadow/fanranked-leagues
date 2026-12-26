@@ -37,7 +37,7 @@ function useBooks(fo: FoProps) {
   const show = (b: FoSeason) => (metric === "val" ? f.usd0(b.value) : metric === "net" ? f.signed0(b.net) : f.usd(metric === "room" ? b.room : b.used));
   const tone = (b: FoSeason) => (metric === "room" && b.over ? "text-destructive" : metric === "net" ? toneOf(b.net) : "");
   // Frank has no set for some seasons: the line under the number falls back to what the books hold.
-  const sub = (b: FoSeason) => (under && b.value != null ? `Frank\u00a0${f.usd0(b.value)}` : (metric === "pay" && deadLine(b, f.usd)) || deals(b.players));
+  const sub = (b: FoSeason) => (under && b.value != null ? `Projected\u00a0${f.usd0(b.value)}` : (metric === "pay" && deadLine(b, f.usd)) || deals(b.players));
   const per = (x: number | null | undefined) => (x == null ? "-" : `${page.capUnit}${x.toFixed(2)}`);
   const tools = (
     <ToolRow>
@@ -120,7 +120,7 @@ function BooksTable({ fo, bk, bars, open, onOpen }: { fo: FoProps; bk: Books; ba
       {c.seasons.map((s, j) => (
         <td key={s.season} className={cn(td({ right: true, sep: j === 0 }), "tabular-nums")}>
           {s.hit == null ? (bars ? "" : "-") : bars ? <Block zero={s.hit === 0}>{f.usd(s.hit)}</Block> : f.usd(s.hit)}
-          {bk.under && s.hit != null && s.value != null && <span className={LINE}>{`Frank\u00a0${f.fv(s.value)}`}</span>}
+          {bk.under && s.hit != null && s.value != null && <span className={LINE}>{`Projected\u00a0${f.fv(s.value)}`}</span>}
         </td>
       ))}
       <td colSpan={3} className={cn(td({ right: true, last: true, sep: true }), "text-[12px] leading-snug text-muted-foreground")}>{c.note && (c.cutCost === 0 || isHeld(c)) ? c.note : <>Cut Cost {f.usd(c.cutCost)}{c.note && <span className="block">{c.note}</span>}</>}</td>
@@ -191,7 +191,7 @@ function TeamBooks({ fo, bk, open, onOpen }: { fo: FoProps; bk: Books; open: str
   const list = sortRows(page.teams, at, -1);
   const most = Math.max(1, ...page.teams.map((t) => Math.abs(at(t) ?? 0)));
   const total = page.league[si];
-  const width = figureWidth(["Cut Cost"], [...team.seasons.flatMap((b) => [[bk.show(b), bk.sub(b)]]), ...team.contracts.map((c) => c.seasons.flatMap((s) => [f.usd(s.hit), bk.under && s.value != null ? `Frank\u00a0${f.fv(s.value)}` : null]))]);
+  const width = figureWidth(["Cut Cost"], [...team.seasons.flatMap((b) => [[bk.show(b), bk.sub(b)]]), ...team.contracts.map((c) => c.seasons.flatMap((s) => [f.usd(s.hit), bk.under && s.value != null ? `Projected\u00a0${f.fv(s.value)}` : null]))]);
   const facts: [ReactNode, string][] = [
     ...(team.last ? [[f.usd(team.last.paid), "Paid"], [f.usd0(team.last.earned), "Earned"], [bk.per(team.last.perDollar), `Per ${page.capUnit}1`]] as [ReactNode, string][] : []),
     [team.seasons[0]?.ending, "Deals Ending"], [f.usd(team.seasons[0]?.endingSalary), "Salary Ending"], [`${team.slotsOpen} of ${team.slotsTotal}`, "Open Slots"],
@@ -234,7 +234,7 @@ function TeamBooks({ fo, bk, open, onOpen }: { fo: FoProps; bk: Books; open: str
                 <tr key={c.playerId} className={listRow(i)}>
                   <td className={td({ first: true })}><PlayerOne p={c} />{c.note && <span className={LINE}>{c.note}</span>}</td>
                   <td className={cn(td(), "whitespace-nowrap text-muted-foreground")}>{c.yearsLeft > 1 ? `Through ${c.finalSeason}` : c.yearsText}</td>
-                  {c.seasons.map((s) => <td key={s.season} className={cn(td({ right: true }), "tabular-nums")}>{s.hit == null ? "-" : f.usd(s.hit)}{bk.under && s.hit != null && s.value != null && <span className={LINE}>{`Frank\u00a0${f.fv(s.value)}`}</span>}</td>)}
+                  {c.seasons.map((s) => <td key={s.season} className={cn(td({ right: true }), "tabular-nums")}>{s.hit == null ? "-" : f.usd(s.hit)}{bk.under && s.hit != null && s.value != null && <span className={LINE}>{`Projected\u00a0${f.fv(s.value)}`}</span>}</td>)}
                   <td className={cn(td({ right: true, last: true }), "tabular-nums")}>{isHeld(c) ? "-" : f.usd(c.cutCost)}</td>
                 </tr>
               ))}

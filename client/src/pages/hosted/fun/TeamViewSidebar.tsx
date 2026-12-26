@@ -58,7 +58,7 @@ export function TeamViewSidebar({ active, onChange, hidden, needWidth, groups: g
     hover: navy ? "hover:bg-white/[0.08]" : "hover:bg-muted/60",
     text: navy ? "text-[#e9eff6]" : "text-foreground",
     icon: navy ? "text-[#aebcd0]" : "text-[hsl(215_18%_58%)] dark:text-muted-foreground",
-    on: navy ? "bg-[rgb(124_195_90/0.22)] text-[#b5e396]" : "bg-primary/[0.12] text-primary",
+    on: navy ? "bg-[rgb(124_195_90/0.22)] text-[color:var(--brand-on-navy)]" : "bg-primary/[0.12] text-primary",
   };
   const themeButton = (rail: boolean) => (
     <button type="button" onClick={() => save({ ...prefs, navy: !navy })} aria-label={navy ? "Light sidebar" : "Navy sidebar"} title={navy ? "Light sidebar" : "Navy sidebar"}

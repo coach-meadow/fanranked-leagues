@@ -1008,7 +1008,7 @@ function contractRows(s: WizardState): Draft[] {
     g(C, choice("cutPct", "Cut Penalty", String(c.cutPenaltyPct), CUT_PENALTY_PCTS.map((p) => ({ value: String(p), label: `${p}% per Season Left` })), (v) => set({ cutPenaltyPct: Number(v) }), { hint: CONTRACT_MODE_LINES.cutPenalty })),
     g(C, toggle("retained", "Retained Salary", c.retained.enabled, (on) => set({ retained: { ...c.retained, enabled: on } }), { hint: c.retained.enabled ? CONTRACT_MODE_LINES.retainedOn : CONTRACT_MODE_LINES.retainedOff })),
     g(C, toggle("capLoans", "Cap Loans", c.capLoans, (on) => set({ capLoans: on }), { hint: c.capLoans ? CONTRACT_MODE_LINES.capLoansOn : CONTRACT_MODE_LINES.capLoansOff })),
-    g(C, toggle("values", "Frank's Values on Contracts", c.showValues, (on) => set({ showValues: on }), { hint: CONTRACT_MODE_LINES.values })),
+    g(C, toggle("values", "Projected Values on Contracts", c.showValues, (on) => set({ showValues: on }), { hint: CONTRACT_MODE_LINES.values })),
   );
   return out;
 }

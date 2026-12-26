@@ -118,7 +118,7 @@ function RecordBar({ r }: { r: NonNullable<FranchiseSeasonLine["record"]> }) {
   const part = (n: number, cls: string, label = "") => (n > 0 ? <i className={`flex items-center justify-center overflow-hidden not-italic ${cls}`} style={{ flex: `${n} 0 0` }}>{label}</i> : null);
   return (
     <span role="img" aria-label={`Record ${wltText(r)}`} className="flex h-[18px] overflow-hidden rounded-[4px] text-[11px] font-semibold tabular-nums text-white">
-      {part(r.w, "bg-[#3F7F22]", String(r.w))}{part(r.t, "bg-[#C3CBD6] dark:bg-[#5B6B84]")}{part(r.l, "bg-[#1C3155] dark:bg-[#3A5486]", String(r.l))}
+      {part(r.w, "bg-[color:var(--brand-ink)]", String(r.w))}{part(r.t, "bg-[#C3CBD6] dark:bg-[#5B6B84]")}{part(r.l, "bg-[#1C3155] dark:bg-[#3A5486]", String(r.l))}
     </span>
   );
 }
@@ -168,7 +168,7 @@ const MEETINGS = 12;
 const whenOf = (m: PairMeeting, oneSeason: boolean) => `${m.season != null && !oneSeason ? `${m.season}, ` : ""}Week ${m.week}`;
 
 function MeetingBox({ m, oneSeason, onMeeting }: { m: PairMeeting; oneSeason: boolean } & Pick<Go, "onMeeting">) {
-  const edge = m.result === "W" ? "border-[#3F7F22] dark:border-[#8DBB72]" : m.result === "L" ? "border-[#C9372C] dark:border-[#E5796F]" : "border-[#C3CBD6] dark:border-[#5B6B84]";
+  const edge = m.result === "W" ? "border-[color:var(--brand-ink)] dark:border-[color:var(--brand-pale)]" : m.result === "L" ? "border-[#C9372C] dark:border-[#E5796F]" : "border-[#C3CBD6] dark:border-[#5B6B84]";
   const cls = `inline-block rounded-md border border-l-4 bg-background px-2.5 py-1 text-left text-[11.5px] text-muted-foreground ${edge}`;
   const inner = <><b className="block font-display text-[19px] font-normal leading-tight tabular-nums text-secondary dark:text-foreground">{meetingScore(m)}</b><span>{whenOf(m, oneSeason)}{m.playoff ? ", playoffs" : ""}</span></>;
   return m.season != null
@@ -220,7 +220,7 @@ function HeadToHead({ c, leagueId, me, flogo, onTeam, onRival, onMeeting }: { c:
           <span className="w-[180px] shrink-0">{team(r, 26)}</span>
           <span aria-hidden className="relative h-3 min-w-0 flex-1 rounded-[3px] bg-muted">
             <i className="absolute inset-y-0 left-1/2 w-px bg-[#C3CBD6] dark:bg-[#5B6B84]" />
-            <i className={`absolute top-0 h-3 rounded-[2px] ${d >= 0 ? "bg-[#3F7F22] dark:bg-[#8DBB72]" : "bg-[#C9372C] dark:bg-[#E5796F]"}`} style={d >= 0 ? { left: "50%", width: w } : { right: "50%", width: w }} />
+            <i className={`absolute top-0 h-3 rounded-[2px] ${d >= 0 ? "bg-[color:var(--brand-ink)] dark:bg-[color:var(--brand-pale)]" : "bg-[#C9372C] dark:bg-[#E5796F]"}`} style={d >= 0 ? { left: "50%", width: w } : { right: "50%", width: w }} />
           </span>
           <b className={`w-[52px] shrink-0 text-right font-semibold tabular-nums ${d > 0 ? "text-success" : d < 0 ? "text-destructive" : ""}`}>{d > 0 ? `+${d}` : d}</b>
           <span className="w-[104px] shrink-0 whitespace-nowrap text-right tabular-nums">{rivalTotalsText(r) ?? wltText(r.record)}</span>

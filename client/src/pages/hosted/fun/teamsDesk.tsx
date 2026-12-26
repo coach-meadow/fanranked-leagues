@@ -34,7 +34,7 @@ function Dots({ row, last }: { row: FranchiseRow; last: number }) {
     <span role="img" aria-label={words ? `Finishes: ${words}` : "No finishes in the books"} className="relative block h-[34px]">
       <i aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-border" />
       {places.flatMap(([p, years]) => years.map((y, i) => (
-        <i key={y} title={`${y}: ${ordinal(p)}`} className={`absolute top-1/2 h-[13px] w-[13px] rounded-full border-[1.5px] border-background ${p === 1 ? "bg-primary" : p <= 3 ? "bg-[#8DBB72]" : "bg-[#9FB0C6] dark:bg-[#64789A]"}`}
+        <i key={y} title={`${y}: ${ordinal(p)}`} className={`absolute top-1/2 h-[13px] w-[13px] rounded-full border-[1.5px] border-background ${p === 1 ? "bg-primary" : p <= 3 ? "bg-[color:var(--brand-pale)]" : "bg-[#9FB0C6] dark:bg-[#64789A]"}`}
           style={{ left: at(p), transform: `translate(-50%, calc(-50% - ${i * Math.min(DOT_STEP, STACK / Math.max(1, years.length - 1))}px))` }} />
       )))}
       {row.avg != null && <i aria-hidden className="absolute top-[3px] h-7 w-0.5 bg-secondary dark:bg-foreground" style={{ left: at(row.avg) }} />}

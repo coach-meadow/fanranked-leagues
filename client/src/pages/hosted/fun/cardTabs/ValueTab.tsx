@@ -41,10 +41,10 @@ export function ValueTab({ d, careerUrl, frankUrl, inSeason }: { d: any; careerU
       <CardTiles>{model.tiles.map((t) => <CardTile key={t.label} label={t.label} value={t.value} sub={t.sub} tone={t.tone} />)}</CardTiles>
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-col gap-2.5 lg:flex-[1.2_1_0%]">
-          <CardHead title="Past and Future Value" note="gray: actual · green: Frank" />
+          <CardHead title="Past and Future Value" note="gray: actual · green: Projected" />
           {frankQ.error && <LoadError pad="px-0" error={frankQ.error} retry={() => frankQ.refetch()} />}
           {careerQ.error && <LoadError pad="px-0" error={careerQ.error} retry={() => careerQ.refetch()} />}
-          {model.bars.length ? <Bars bars={model.bars} /> : loading ? <Loading pad="px-0" /> : <CardNote>No seasons to draw yet: he has no MLB season priced here and no projection from Frank.</CardNote>}
+          {model.bars.length ? <Bars bars={model.bars} /> : loading ? <Loading pad="px-0" /> : <CardNote>No seasons to draw yet: he has no MLB season priced here and no projection.</CardNote>}
           {inSeason}
         </div>
         <div className="flex min-w-0 flex-col gap-2 lg:flex-[1_1_0%]">
@@ -54,7 +54,7 @@ export function ValueTab({ d, careerUrl, frankUrl, inSeason }: { d: any; careerU
               <thead><tr><th scope="col" className={`${TH} w-[16%] !text-left`}>Season</th><th scope="col" className={`${TH} w-[18%] !text-left`}>Source</th><th scope="col" className={`${TH} w-[18%]`}>Value</th><th scope="col" className={`${TH} w-[18%]`}>Rank</th><th scope="col" className={`${TH} w-[30%]`}>Middle Half</th></tr></thead>
               <tbody>
                 {model.rows.map((r) => (
-                  <tr key={`${r.source}${r.season}`} className={r.source === "Frank" ? "text-primary" : undefined}>
+                  <tr key={`${r.source}${r.season}`} className={r.source === "Projected" ? "text-primary" : undefined}>
                     <td className={`${TD} !text-left font-semibold`}>{r.season}</td>
                     <td className={`${TD} !text-left`}>{r.source}</td>
                     <td className={`${TD} font-bold`}>{r.value}</td>
@@ -77,7 +77,7 @@ export function ValueTab({ d, careerUrl, frankUrl, inSeason }: { d: any; careerU
 function Bars({ bars }: { bars: ValueBar[] }) {
   const top = Math.max(1, ...bars.map((b) => b.dollars));
   return (
-    <div className="flex items-end gap-1.5" role="img" aria-label={bars.map((b) => `${b.season} ${b.kind === "frank" ? "Frank" : "actual"} ${b.text}`).join(", ")}>
+    <div className="flex items-end gap-1.5" role="img" aria-label={bars.map((b) => `${b.season} ${b.kind === "frank" ? "Projected" : "actual"} ${b.text}`).join(", ")}>
       {bars.map((b) => (
         <div key={`${b.kind}${b.season}`} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" style={{ height: BAR_PX + 52 }}>
           <span className="text-[11px] font-bold tabular-nums">{b.text}</span>

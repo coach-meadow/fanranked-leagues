@@ -19,10 +19,10 @@ import { SHARE_CARD_HINT } from "../../shell/viewSettingsContext";
 import { HostedIcon } from "../../icons";
 import type { HostedDayModel } from "./dayModel";
 
-const RANGE_HINT = "Stats ranges read real lines for the days you pick. Projected ranges read Frank's projections. Totals and the Total row follow the range.";
+const RANGE_HINT = "Stats ranges read real lines for the days you pick. Projected ranges read the projections. Totals and the Total row follow the range.";
 const START_HINT = "Moves bench players who have a game into open starting spots, for the day in view.";
 const ROWS_HINT = "This setting changes the Players tab only. Detailed: three lines a player (name, team and position; rank and value; the stat line). Compact: one row a player that you swipe sideways.";
-const VALUES_HINT = "Earned: what each player's last season was worth in this league's dollars. Projected: Frank's value for next season.";
+const VALUES_HINT = "Earned: what each player's last season was worth in this league's dollars. Projected: The projected value for next season.";
 const READ_HINT = VALUE_VIEWS.map((v) => `${VALUE_VIEW_COPY[v].label}: ${VALUE_VIEW_COPY[v].note}`).join(" ");
 
 /** One settings group: its label with the (i), then the control. */

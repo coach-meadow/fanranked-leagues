@@ -2,7 +2,7 @@
  * The colours read the site's tokens in dark mode so it has an equivalent.
  */
 .mta {
-  --mta-navy: #1C3354; --mta-green: #498A28; --mta-fg: #132339; --mta-muted: #5C6F8A; --mta-line: #E2E6E9;
+  --mta-navy: #1C3354; --mta-green: hsl(var(--primary)); --mta-fg: #132339; --mta-muted: #5C6F8A; --mta-line: #E2E6E9;
   --mta-line2: rgba(226, 230, 233, .75); --mta-card: #F9FAFB; --mta-pop: #F3F5F7; --mta-bg: #fff; --mta-danger: #B42318;
   --mta-sw-off: #CBD3DC; --mta-in: #CBD3DC; --mta-ib: #A9B4C2; --mta-label: #3D4F66; --mta-tip: #33465F; --mta-dim: #A8C79A;
   font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4; color: var(--mta-fg); -webkit-font-smoothing: antialiased;

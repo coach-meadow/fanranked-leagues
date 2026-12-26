@@ -108,7 +108,7 @@ function SeasonSheet({ ctx, books, cap }: { ctx: PanelCtx; books: any; cap: Retu
   return (
     <Card>
       <CardHead title="Cap Sheet"
-        info={<><span>{capSheetNote(unit, seasonCap ?? leagueCap, sheets[0]?.floor)}</span>{books.note && <span>{books.note}</span>}{showWorth && <span>Surplus is {frank ? "Frank's dollars for the season" : "what he earned"}, less his cap hit.</span>}{frank && books.values?.on && books.values.note && <span>{books.values.note}</span>}</>}
+        info={<><span>{capSheetNote(unit, seasonCap ?? leagueCap, sheets[0]?.floor)}</span>{books.note && <span>{books.note}</span>}{showWorth && <span>Surplus is {frank ? "The projected dollars for the season" : "what he earned"}, less his cap hit.</span>}{frank && books.values?.on && books.values.note && <span>{books.values.note}</span>}</>}
         right={(ctx.myFranchiseId || ctx.isCommissioner) && <TextButton onClick={() => setWhatIf(true)}>What If</TextButton>} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-2.5">
         <Segmented label="Season" items={books.seasons.map((y: number, k: number) => ({ key: String(k), label: String(y) }))} active={String(i)} onChange={(k: string) => setI(Number(k))} />
@@ -138,7 +138,7 @@ function FiveSeasons({ ctx, books, cap }: { ctx: PanelCtx; books: any; cap: Retu
   const earned = !frankHas(books, 0);
   return (
     <Card>
-      <CardHead title="Five Seasons" info={<>{books.values?.on && <span>Beside each salary is Frank's value for that season{earned ? `, or what he earned in ${books.seasons[0]}` : ""}.</span>}<span>{books.note}</span>{books.values?.on && books.values.note && <span>{books.values.note}</span>}</>} />
+      <CardHead title="Five Seasons" info={<>{books.values?.on && <span>Beside each salary is the projected value for that season{earned ? `, or what he earned in ${books.seasons[0]}` : ""}.</span>}<span>{books.note}</span>{books.values?.on && books.values.note && <span>{books.values.note}</span>}</>} />
       {books.values?.on && <label className="flex items-center gap-2 border-b border-border px-5 py-2.5 text-[12px] text-muted-foreground">{CONTRACT_VALUE_TOGGLE}<Switch checked={show} onCheckedChange={setShow} aria-label={CONTRACT_VALUE_TOGGLE} /></label>}
       <div className="grid divide-x divide-border" style={{ gridTemplateColumns: `repeat(${books.seasons.length},minmax(0,1fr))` }}>
         {books.seasons.map((y: number, i: number) => {

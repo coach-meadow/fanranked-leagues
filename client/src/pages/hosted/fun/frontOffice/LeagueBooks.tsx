@@ -70,7 +70,7 @@ export function LeagueBooksPhone({ fo }: { fo: FoProps }) {
               <Cell l>
                 <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : t.franchiseId)} className="block min-h-11 w-full border-0 bg-transparent p-0 text-left">
                   <TeamName mine={t.mine}>{t.name}</TeamName>
-                  {b && <Sub>Payroll {f.usd0(b.used)} · {deals(b.players)}{values && b.value != null ? ` · Frank ${f.usd0(b.value)}` : ""}</Sub>}
+                  {b && <Sub>Payroll {f.usd0(b.used)} · {deals(b.players)}{values && b.value != null ? ` · Projected ${f.usd0(b.value)}` : ""}</Sub>}
                 </button>
               </Cell>
               <Cell><span className={cn("font-display text-[22px] leading-none", b && ((metric === "room" && b.over) || (metric === "net" && b.net != null && b.net < 0)) && "text-destructive")}>{show(b)}</span></Cell>

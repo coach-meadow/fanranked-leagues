@@ -73,7 +73,7 @@ export function LeagueAssets({ fo }: { fo: DfoProps }) {
   const groups = [
     { span: 1 },
     ...(shape.earned ? [{ span: 1, sep: true, label: String(page.baseSeason) }] : []),
-    ...(m != null ? [{ span: n, sep: true, label: `${METRIC_LABEL[m]}${m === "value" || m === "salary" || m === "net" ? "" : " Frank $"} by Season` }, { span: 1, sep: true, label: m === "salary" || m === "net" ? "Total" : "Seven Years" }] : []),
+    ...(m != null ? [{ span: n, sep: true, label: `${METRIC_LABEL[m]}${m === "value" || m === "salary" || m === "net" ? "" : " Proj $"} by Season` }, { span: 1, sep: true, label: m === "salary" || m === "net" ? "Total" : "Seven Years" }] : []),
     ...(roster ? [{ span: roster, sep: true, label: "Roster" }] : []),
     ...(shape.picks ? [{ span: 2, sep: true, label: `Rookie Picks to ${picksTo}` }] : []),
   ];
@@ -133,7 +133,7 @@ export function LeagueAssetsPhone({ fo }: { fo: DfoProps }) {
           {t.rest && <NoteRow phone>{fo.bare ? `${plural(t.rest.count, "More Player", "More Players")} in the Team View` : `The other ${plural(t.rest.count, "player")} are in the Team View.`}</NoteRow>}
         </>)} />
       </PhoneTableCard>
-      {!fo.bare && <PhoneNote>{page.shape.values ? "Frank's dollars on each roster by season, and the seven-year total. Tap a team for its best players." : "Tap a team for its players."}</PhoneNote>}
+      {!fo.bare && <PhoneNote>{page.shape.values ? "The projected dollars on each roster by season, and the seven-year total. Tap a team for its best players." : "Tap a team for its players."}</PhoneNote>}
     </div>
   );
 }

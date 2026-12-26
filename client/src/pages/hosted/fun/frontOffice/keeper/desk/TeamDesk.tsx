@@ -48,7 +48,7 @@ function Ladder({ fo, d, base }: { fo: DeskProps; d: Desk; base: KfoTeam }) {
     ...(!free ? [{ k: "sal", label: shape.cost === "salary" ? `${shape.locked ? page.season : page.baseSeason} Salary` : "Drafted", w: "", ...(shape.cost === "salary" ? { sv: ({ p }: Row) => p.nowAmount } : {}), cell: ({ p }: Row) => (shape.cost === "salary" ? f.usd(p.nowAmount) : p.now ?? "-") }] : []),
     ...(shape.earned ? [{ k: "earned", label: free ? "Earned" : `${page.baseSeason} Earned`, w: "", sv: ({ p }: Row) => p.earned, cell: ({ p }: Row) => f.fv(p.earned) }] : []),
     ...(rk.opt ? [{ k: "rank", label: rk.head, w: "", sv: ({ p }: Row) => rk.sv(p.playerId), cell: ({ p }: Row) => rk.show(p.playerId) }] : []),
-    ...(shape.values ? [{ k: "v0", label: `${page.season} Frank $, to Scale`, w: "", l: true, sv: ({ r }: Row) => r.value, cell: ({ r }: Row) => (
+    ...(shape.values ? [{ k: "v0", label: `${page.season} Proj $, to Scale`, w: "", l: true, sv: ({ r }: Row) => r.value, cell: ({ r }: Row) => (
       <span className="flex min-w-[170px] items-center gap-2 pr-14"><i aria-hidden className={cn("block h-5 min-w-[3px] rounded-[3px]", fill(r.playerId))} style={{ width: `${share(over0(r.value), max)}%` }} /><b className="-mr-14 font-semibold tabular-nums">{f.fv(r.value)}</b></span>
     ) }] : []),
     ...(!free && shape.values ? [{ k: "s0", label: "Surplus", w: "", sv: ({ r }: Row) => r.surplus, cell: ({ r }: Row) => <span className={cn("font-semibold", toneCls(r.surplus))}>{f.sur(r.surplus)}</span> }] : []),
@@ -87,7 +87,7 @@ function LadderBar({ fo, d, title }: { fo: DeskProps; d: Desk; /** Team View nam
 const ladderInfo = (fo: DeskProps, d: Desk): ReactNode => {
   const { shape, copy, season } = fo.page;
   return (<>
-    {shape.values && <span>Each bar is a player's Frank $ for {season}, on one scale for the whole league. The navy line falls after the best {shape.count}, the most a team may keep.</span>}
+    {shape.values && <span>Each bar is a player's Proj $ for {season}, on one scale for the whole league. The navy line falls after the best {shape.count}, the most a team may keep.</span>}
     {!shape.locked && <span>Keep a player or throw him back. The statement and the dots move with every change, and nothing is saved until Save Keepers is pressed.</span>}
     <span>{d.view.foot}</span>{shape.values && <span>{copy.values}</span>}
   </>);
@@ -96,7 +96,7 @@ const ladderInfo = (fo: DeskProps, d: Desk): ReactNode => {
 // ── The statement and where the team stands ──────────────────────────────────
 
 /** The change line's color on the navy head. */
-const ON_NAVY = { good: "text-[#B4E096] dark:text-[#B4E096]", warn: "text-[#F5C26B] dark:text-[#F5C26B]", bad: "text-[#FFB4AE]", muted: "text-[#D3DBE8]" };
+const ON_NAVY = { good: "text-[color:var(--brand-on-navy)] dark:text-[color:var(--brand-on-navy)]", warn: "text-[#F5C26B] dark:text-[#F5C26B]", bad: "text-[#FFB4AE]", muted: "text-[#D3DBE8]" };
 
 function Statement({ fo, d, base }: { fo: DeskProps; d: Desk; base: KfoTeam }) {
   const { page } = fo;

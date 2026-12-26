@@ -61,7 +61,7 @@ export function FoChartsPhone({ fo }: { fo: FoProps }) {
                 <span className="whitespace-nowrap"><span className={cn("font-display text-[20px] leading-none", b.over && "text-destructive")}>{f.usd0(b.room)}</span> <span className="text-[11px] text-muted-foreground">room</span></span>
               </span>
               <CapBar b={b} cap={cap} values={values} />
-              <Sub className="mt-1">Payroll {f.usd0(b.used)}{values && b.value != null ? ` · Frank ${f.usd0(b.value)}` : ""} · {deals(b.players)}</Sub>
+              <Sub className="mt-1">Payroll {f.usd0(b.used)}{values && b.value != null ? ` · Projected ${f.usd0(b.value)}` : ""} · {deals(b.players)}</Sub>
             </button>
             {isOpen && (
               <div className="grid gap-2.5 border-b border-border/70 bg-[#f6f8fa] px-3.5 pb-3 pt-2.5 dark:bg-muted/40" style={{ gridTemplateColumns: `repeat(${t.seasons.length},minmax(0,1fr))` }}>
