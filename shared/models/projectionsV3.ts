@@ -199,4 +199,5 @@ export const projectionSnapshots = pgTable("projection_snapshots", {
     .on(t.season, t.system, t.snapshotDate, t.internalPlayerId, t.playerType, t.week)
     .where(sql`internal_player_id is not null and week is not null`),
   index("idx_psnap_season_system").on(t.season, t.system),
+  index("idx_psnap_season_week_system").on(t.season, t.week, t.system), // 0164
 ]);

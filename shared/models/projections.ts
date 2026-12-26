@@ -59,6 +59,8 @@ export const playerProjections = pgTable("player_projections", {
   ),
   index("idx_projections_season").on(table.season),
   index("idx_projections_type").on(table.playerType),
+  // 0164 adds idx_projections_version_season (model_version, season) INCLUDE (player_id, week, updated_at, created_at),
+  // which Drizzle cannot write here.
 ]);
 
 
