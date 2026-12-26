@@ -8,6 +8,7 @@ import { AskError } from "../ask";
 import { Field } from "../accounts/fields";
 import { finishStep, loadPlayers, readPlayers, readValues, saveValues, sendSheet, type ValuesView } from "./api";
 import { Choice, Fact, Fields, FileField, Group, Heads, linkClass, Problem, Rows, StepForm, useWork } from "./parts";
+import { RowsLeftOut } from "./RowsLeftOut";
 import type { StepProps } from "./Setup";
 
 const LOAD = ["setup", "players"];
@@ -103,14 +104,7 @@ function ValuesForm({ now, step, next, playersIn }: ValuesProps & { now: ValuesV
       )}
       {step.done && now.problem && source === now.source && !listed.length && <Problem>{now.problem}</Problem>}
       {rows && <p role="status" className="mt-4 font-semibold">{rows.saved.toLocaleString("en-US")} players saved, {rows.problems.length.toLocaleString("en-US")} left out</p>}
-      {listed.length > 0 && (
-        <div className="mt-3 max-h-72 overflow-y-auto rounded-lg border border-border bg-background" tabIndex={0} role="region" aria-label="Rows left out">
-          <table className="w-full text-left text-sm">
-            <thead><tr className="border-b border-border">{["Line", "Player", "Problem"].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead>
-            <tbody>{listed.map((p) => <tr key={p.line} className="border-b border-border align-top last:border-0"><td className="px-3 py-2">{p.line}</td><td className="whitespace-nowrap px-3 py-2">{p.player}</td><td className="px-3 py-2">{p.problem}</td></tr>)}</tbody>
-          </table>
-        </div>
-      )}
+      <RowsLeftOut rows={listed} />
     </StepForm>
   );
 }

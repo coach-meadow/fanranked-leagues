@@ -108,6 +108,8 @@ export function useRoomStats(input: { config: Pick<DraftConfig, "teams" | "slots
   const room = useMemo(() => roomDollarBook({ season: proj.season, dollars: proj.dollars }, league.data, leaguePending), [proj.season, proj.dollars, league.data, leaguePending]);
   // Answered, with no season: a league site with no FanRanked key has no projections, so its room opens on real stats.
   const noProjections = !!proj.raw && proj.season == null;
+  // A league site's projections are stats alone, so without dollars from another source the room has no $ column.
+  const noDollars = !!proj.raw && proj.dollars.size === 0 && room.byId.size === 0;
   const [picked, setSource] = useState<StatSource | null>(null);
   const source: StatSource = picked ?? (noProjections ? "season" : "projections");
   const [layout, setLayout] = useAllLayout();
@@ -129,10 +131,9 @@ export function useRoomStats(input: { config: Pick<DraftConfig, "teams" | "slots
   const valueLabel = dollarColumnLabel(earned ? season.data?.season ?? (proj.season != null && proj.basis === "preseason" ? proj.season - 1 : proj.season) : room.season);
   return {
     columns,
-    dollarLabel: dollarColumnLabel(room.season),
+    dollarLabel: noDollars ? null : dollarColumnLabel(room.season),
     dollars: room.byId,
-    // A site with no projections has no dollars either, for next season or the last.
-    value: valueLabel && !(noProjections && valueById.size === 0) ? { label: valueLabel, byId: valueById, ranks: valueRanks, view: earned ? valueView : null, setView: setValueView } : null,
+    value: valueLabel && !(noDollars && valueById.size === 0) ? { label: valueLabel, byId: valueById, ranks: valueRanks, view: earned ? valueView : null, setView: setValueView } : null,
     sources: options.map((o) => ({
       key: o.key, label: o.label,
       book: o.key === "season" ? seasonBook : o.key === "last3" ? lastBook : projBook,

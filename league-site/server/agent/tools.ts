@@ -14,7 +14,7 @@ import { connectDiscord, connectEmail, finishSetup, keepSuggested, nameSite, pla
 import { siteNotices, siteUrl } from "../setup/notices";
 import type { SetupHooks } from "../setup/routes";
 import { setupSteps } from "../setup/steps";
-import { changeValues, loadSheet, ValuesError } from "../values/change";
+import { changeValues, loadProjections, loadSheet, ValuesError } from "../values/change";
 import { SITE_VERSION } from "../health/version";
 import { siteSettings } from "../settings";
 import { LEAGUE_ANSWERS, planLeague, startLeague } from "./league";
@@ -92,6 +92,11 @@ export function agentServer(hooks: SetupHooks, key: string): McpServer {
     await keepSuggested("values");
     return chosen;
   });
+  tool("load_projections", {
+    description: "Optional. Loads next season's projected stats from the person's own spreadsheet as CSV text, for the draft room, player cards and team pages. Hitters and pitchers are separate sheets, one call each. A sheet needs a Player or MLB ID column and the usual stat columns (AB, H, HR ... or IP, ERA, SO ...).",
+    input: { csv: z.string() },
+    needs: "owner",
+  }, ({ csv }) => loadProjections(csv));
   tool("name_site", {
     description: "Sets the site's name, and its color and logo if given.",
     input: { name: z.string(), color: z.string().optional().describe("The buttons' and links' color, like #1c3a5e"), logo: z.string().optional().describe("A PNG, JPEG or WebP under 200 KB as a data: address") },

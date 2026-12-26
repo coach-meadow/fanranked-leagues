@@ -4,6 +4,8 @@ import { readPlayerLoad } from "../../../server/players/loadProgress";
 import { runsSignIn } from "../accounts/signInServer";
 import { boxScores } from "../health/health";
 import { siteSettings } from "../settings";
+import { valueSeason } from "../values/current";
+import { projectionsStatus } from "../values/projections";
 import { valueSettings } from "../values/store";
 import { siteAi } from "./ai";
 import { siteNotices } from "./notices";
@@ -41,6 +43,15 @@ async function values(): Promise<SourceNow> {
   return { using: valuesTitle(source), state: problem ? "problem" : "on", note: problem };
 }
 
+async function projections(): Promise<SourceNow> {
+  const saved = await projectionsStatus();
+  if (!saved) return { using: null, state: "off" };
+  // Last year's projections show nowhere.
+  if (saved.season !== valueSeason()) return { using: null, state: "off", note: `The last ones were for ${saved.season}.` };
+  const sides = [["hitters", saved.hitters], ["pitchers", saved.pitchers]] as const;
+  return { using: "Your Spreadsheet", state: "on", note: `${saved.season}: ${sides.map(([side, n]) => `${n.toLocaleString("en-US")} ${side}`).join(", ")}`, at: saved.savedAt };
+}
+
 function scores(mlb: SourceNow): SourceNow {
   const { lastGoodAt, problem } = boxScores(Date.now());
   return problem ? { using: "MLB", state: "problem", note: problem, at: lastGoodAt } : { ...mlb, at: lastGoodAt };
@@ -59,7 +70,7 @@ export async function siteSources(built: boolean): Promise<SiteSourcesView> {
   const home = runsSignIn() ? "Your Server" : "Supabase";
   return {
     values: built ? await values() : WAITING,
-    projections: onOff("", false),
+    projections: built ? await projections() : WAITING,
     players: built ? await players() : { ...WAITING, using: "MLB" },
     scores: scores(mlb), schedule: mlb, injuries: mlb, rookies: mlb, splits,
     hosting: { using: process.env.RENDER ? "Render" : process.env.RAILWAY_ENVIRONMENT_NAME ? "Railway" : "Your Server", state: "working" },

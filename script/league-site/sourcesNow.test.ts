@@ -14,6 +14,8 @@ mock.module("../../server/db.ts", { namedExports: { db: drizzle(pg), pool: {} } 
 const { forgetAnswers, siteSources } = await import("../../league-site/server/setup/sources");
 const { loadSiteSettings, saveSiteSettings } = await import("../../league-site/server/settings");
 const { saveValueSettings, noteProblem } = await import("../../league-site/server/values/store");
+const { saveProjections } = await import("../../league-site/server/values/projections");
+const { valueSeason } = await import("../../league-site/server/values/current");
 after(() => pg.close());
 
 const asked: string[] = [];
@@ -27,7 +29,7 @@ mock.method(globalThis, "fetch", async (url: string) => {
 test("before the database is built: MLB is tried, and what setup has yet to choose waits", async () => {
   const now = await siteSources(false);
   assert.deepEqual(Object.keys(now).sort(), SITE_SOURCES.map((s) => s.id).sort());
-  assert.deepEqual([now.scores.state, now.splits.state, now.values.state, now.database.state, now.projections.state], ["working", "working", "waiting", "waiting", "off"]);
+  assert.deepEqual([now.scores.state, now.splits.state, now.values.state, now.database.state, now.projections.state], ["working", "working", "waiting", "waiting", "waiting"]);
   assert.deepEqual(asked.sort(), ["baseballsavant.mlb.com", "statsapi.mlb.com"]);
   await siteSources(false);
   assert.equal(asked.length, 2, "opening the page again asks nobody");
@@ -41,7 +43,11 @@ test("a built site: what is in use, what is off and what went wrong", async () =
   let now = await siteSources(true);
   assert.deepEqual([now.values.using, now.values.state], ["Your Spreadsheet", "on"]);
   assert.deepEqual([now.splits.state, now.splits.note], ["problem", "Baseball Savant did not answer."]);
-  assert.deepEqual([now.email, now.dailyCount.state, now.players.state], [{ using: null, state: "off" }, "off", "waiting"]);
+  assert.deepEqual([now.email, now.dailyCount.state, now.players.state, now.projections.state], [{ using: null, state: "off" }, "off", "waiting", "off"]);
+  await saveProjections("hitters", valueSeason(), [{ mlbamId: 592450, stats: { ab: 1 } }]);
+  assert.deepEqual([(await siteSources(true)).projections.using, (await siteSources(true)).projections.note], ["Your Spreadsheet", `${valueSeason()}: 1 hitters, 0 pitchers`]);
+  await saveProjections("hitters", valueSeason() - 1, []);
+  assert.equal((await siteSources(true)).projections.state, "off", "last year's show nowhere");
   await noteProblem("no answer");
   now = await siteSources(true);
   assert.deepEqual([now.values.state, now.values.note], ["problem", "no answer"]);

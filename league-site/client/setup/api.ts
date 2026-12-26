@@ -18,6 +18,8 @@ export const loadPlayers = () => ask<PlayerLoadView>("POST", "/api/setup/players
 export const readValues = () => ask<ValuesView>("GET", "/api/admin/values");
 export const saveValues = (change: { source: ValuesView["source"]; apiKey?: string }) => ask<ValuesView>("PUT", "/api/admin/values", change);
 export const sendSheet = (csv: string) => ask<{ saved: number; problems: ValueSheetProblem[] }>("POST", "/api/admin/values/sheet", { csv });
+export const sendProjections = (csv: string) => ask<{ side: "hitters" | "pitchers"; saved: number; problems: ValueSheetProblem[] }>("POST", "/api/admin/projections", { csv });
+export const dropProjections = () => ask("DELETE", "/api/admin/projections");
 export const saveSite = (site: { name: string; color: string | null; logo?: string | null }) => ask("PUT", "/api/setup/site", site);
 export const readNotices = () => ask<SiteNotices>("GET", "/api/setup/notices");
 export const saveDiscord = (keys: { clientId: string; clientSecret: string; botToken: string; publicKey: string }) => ask<SiteDiscordSaved>("PUT", "/api/setup/notices/discord", keys);

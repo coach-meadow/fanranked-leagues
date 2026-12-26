@@ -18,8 +18,8 @@ export interface SiteSource {
   powers: string;
   /** What it can come from, the usual one first. One name means there is nothing else to pick yet. */
   from: readonly string[];
-  /** Where it is changed, when there is something to change: a step of the setup, or the site's health page. */
-  change?: SetupStepId | "health";
+  /** Where it is changed, when there is something to change: a step of the setup, the site's health page or a form on the page itself. */
+  change?: SetupStepId | "health" | "projections";
 }
 
 const MLB = ["MLB"];
@@ -27,7 +27,7 @@ const { values, notices } = SETUP_OPTIONS;
 
 export const SITE_SOURCES = [
   { id: "values", group: "baseball", title: "Player Values", powers: "Draft order, autopick, trade values", from: values.map((o) => o.title), change: "values" },
-  { id: "projections", group: "baseball", title: "Projected Stats", powers: "Projected stats and lineups", from: [] },
+  { id: "projections", group: "baseball", title: "Projected Stats", powers: "Next season's stats in the draft room, on player cards and team pages", from: ["Your Spreadsheet"], change: "projections" },
   { id: "players", group: "baseball", title: "Players and Rosters", powers: "Player pool, clubs, positions", from: MLB },
   { id: "scores", group: "baseball", title: "Box Scores and Stats", powers: "Scoring, standings, stats pages", from: MLB },
   { id: "schedule", group: "baseball", title: "Schedule and Lineups", powers: "Lineup locks, games this week, probable pitchers", from: MLB },
@@ -56,7 +56,7 @@ export interface SourceNow {
   /** Which of `from` is in use, or null for none. */
   using: string | null;
   state: SourceState;
-  /** What went wrong. */
+  /** What went wrong, or how much it holds. */
   note?: string | null;
   /** When it was last read. */
   at?: string | null;

@@ -1,4 +1,5 @@
 /** Data Sources: everything the site connects to on one page, with what each is for and what could replace it. */
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Redirect } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,15 +12,19 @@ import { whenText } from "../admin/healthWords";
 import { Page } from "../Page";
 import { readSetup, readSources } from "./api";
 import { linkClass, Problem } from "./parts";
+import { ProjectionsForm } from "./ProjectionsForm";
 import { canOpen } from "./rules";
 
 const TITLE = "Data Sources";
+const HERE = "here";
 const HEADS = ["Source", "What It Powers", "In Use", "Status", "Other Choices"];
 
 const TH = `border-b py-2 text-[12px] font-bold ${FRAME_TH.navy}`;
 
-/** Where a source is changed, once whoever is looking can change it. */
+/** Where a source is changed, once whoever is looking can change it. "here": a form under its row. */
 function changeHref({ change }: SiteSource, view: SetupView): string | null {
+  // A spreadsheet's names are matched to the loaded players.
+  if (change === "projections") return view.you === "admin" && view.steps.some((s) => s.id === "players" && s.done) ? HERE : null;
   if (change === "health") return view.you === "admin" ? HEALTH_PATH : null;
   return change && canOpen(change, view) ? `/setup?step=${change}` : null;
 }
@@ -36,14 +41,16 @@ function State({ now }: { now: SourceNow }) {
 
 function Sources({ sources, view, now }: { sources: readonly SiteSource[]; view: SetupView; now: Record<string, SourceNow> }) {
   const rows = sources.map((s) => ({ s, is: now[s.id], href: changeHref(s, view), others: otherChoices(s, now[s.id].using).join(", ") }));
-  const change = (s: SiteSource, href: string | null) => href && <Link href={href} className={linkClass} aria-label={`Change ${s.title}`}>Change</Link>;
+  const [open, setOpen] = useState(false);
+  const change = (s: SiteSource, href: string | null) => href === HERE ? <button type="button" className={`${linkClass} -my-2.5`} aria-expanded={open} aria-label={`Change ${s.title}`} onClick={() => setOpen(!open)}>{open ? "Close" : "Change"}</button> : href && <Link href={href} className={linkClass} aria-label={`Change ${s.title}`}>Change</Link>;
   return (
     <>
       <table className="hidden w-full table-fixed text-left text-[13px] md:table">
         <colgroup>{["21%", "25%", "17%", "15%", "14%", "8%"].map((width, i) => <col key={i} style={{ width }} />)}</colgroup>
         <thead><tr>{HEADS.map((h, i) => <th key={h} scope="col" className={`${TH} pr-4 ${i ? "" : FRAME_CELL.navy.first}`}>{h}</th>)}<th className={TH}><span className="sr-only">Change</span></th></tr></thead>
         <tbody>{rows.map(({ s, is, href, others }) => (
-          <tr key={s.id} className="border-b border-border/70 align-top last:border-b-0">
+          <Fragment key={s.id}>
+          <tr className="border-b border-border/70 align-top last:border-b-0">
             <td className={`py-3 pr-4 font-semibold ${FRAME_CELL.navy.first}`}>{s.title}</td>
             <td className="py-3 pr-4 text-muted-foreground">{s.powers}</td>
             <td className="py-3 pr-4">{is.using ?? "None"}</td>
@@ -51,17 +58,20 @@ function Sources({ sources, view, now }: { sources: readonly SiteSource[]; view:
             <td className="py-3 pr-4 text-muted-foreground">{others || "None"}</td>
             <td className={`py-3 text-right ${FRAME_CELL.navy.last}`}>{change(s, href)}</td>
           </tr>
+          {open && href === HERE && <tr className="border-b border-border/70"><td colSpan={6} className={`pb-5 ${FRAME_PAD.navy}`}><ProjectionsForm has={is.at != null || is.note != null} /></td></tr>}
+          </Fragment>
         ))}</tbody>
       </table>
       <ul className="divide-y divide-border/70 text-sm md:hidden">{rows.map(({ s, is, href, others }) => (
         <li key={s.id} className={`py-3.5 ${FRAME_PAD.navy}`}>
-          <div className="flex justify-between gap-3 text-base"><span className="font-semibold">{s.title}</span>{change(s, href)}</div>
+          <div className="flex items-center justify-between gap-3 text-base"><span className="font-semibold">{s.title}</span>{change(s, href)}</div>
           <p className="text-muted-foreground">{s.powers}</p>
           <dl className="mt-2 grid grid-cols-[104px_minmax(0,1fr)] gap-y-1">
             <dt className="text-muted-foreground">In Use</dt><dd>{is.using ?? "None"}</dd>
             <dt className="text-muted-foreground">Status</dt><dd><State now={is} /></dd>
             {others && <><dt className="text-muted-foreground">Other Choices</dt><dd>{others}</dd></>}
           </dl>
+          {open && href === HERE && <ProjectionsForm has={is.at != null || is.note != null} />}
         </li>
       ))}</ul>
     </>

@@ -156,7 +156,7 @@ whether it is working and what else you could use.
 | Source | From | Address |
 |---|---|---|
 | Player Values | Last season's stats, your spreadsheet or a FanRanked key | `www.fanranked.com`, with a key only |
-| Projected Stats | None | |
+| Projected Stats | Your spreadsheets | |
 | Players and Rosters | MLB | `statsapi.mlb.com` |
 | Box Scores and Stats | MLB | `statsapi.mlb.com` |
 | Schedule and Lineups | MLB | `statsapi.mlb.com` |
@@ -173,6 +173,20 @@ whether it is working and what else you could use.
 | Update Notices | GitHub | `api.github.com` |
 | Visitor Addresses | The lists Cloudflare, Google and Bing publish | `www.cloudflare.com`, `developers.google.com`, `www.bing.com` |
 | Daily Count to FanRanked | This site, unless you switch it off | `www.fanranked.com` |
+
+### Use Your Own Projections
+
+Open **Data Sources**, press **Change** beside **Projected Stats**, and choose two CSV files: one of hitters, one of pitchers.
+A projection site's own export usually works as it is. Each file needs a column named `Player`, `Name` or `MLB ID`, and these:
+
+| File | Needs | Also Reads |
+|---|---|---|
+| Hitters | `AB`, or `PA` and `BB`; `H` or `AVG` | `G`, `2B`, `3B`, `HR`, `R`, `RBI`, `SB`, `CS`, `SO`, `HBP`, `SF`, `IBB`, `GDP` |
+| Pitchers | `IP`; `ERA` or `ER` | `G`, `GS`, `W`, `L`, `SV`, `HLD`, `BS`, `QS`, `SO`, `BB`, `H`, `R`, `HR`, `HBP`, `WHIP`, `TBF`, `IBB` |
+
+They show in the draft room, on player cards and on team pages as next season's stats. They do not set dollar values or draft
+order: those come from **Player Values**. Rest-of-season projections during a season are not read yet. Only upload projections
+you have the right to share with your league.
 
 ## What the Site Sends to FanRanked
 

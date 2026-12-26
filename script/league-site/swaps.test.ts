@@ -20,7 +20,8 @@ mock.module("../../server/players/actualLines.ts", {
   },
 });
 // A new site: no source of player values picked yet. script/league-site/values.test.ts has the sites that did.
-mock.module("../../league-site/server/values/current.ts", { namedExports: { currentValues: async () => null } });
+mock.module("../../league-site/server/values/current.ts", { namedExports: { currentValues: async () => null, valueSeason: () => 2027 } });
+mock.module("../../league-site/server/values/projections.ts", { namedExports: { projectedLines: async () => null } });
 mock.module("../../server/hosted/fun/daySchedule.ts", {
   namedExports: {
     gamesBetween: async (_db: unknown, from: string, to: string) => [

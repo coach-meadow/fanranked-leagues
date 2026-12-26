@@ -1,7 +1,8 @@
 /**
  * server/hosted/frankValues.ts on a site without Frank: real stats from the site's own copy of MLB's public feed
  * (server/players) and the MLB schedule, dollars and ranks from the source the host picked
- * (league-site/server/values/current.ts), and no projections or boards. Each read of those answers what the original
+ * (league-site/server/values/current.ts), next season's stats from the projections the host uploaded
+ * (league-site/server/values/projections.ts), and no rest-of-season projections or boards. Each read of those answers what the original
  * does when it holds nothing, which its callers already show as a dash or leave out.
  */
 import { clockNow } from "../../../server/lib/clock";
@@ -9,7 +10,8 @@ import { db } from "../../../server/db";
 import { gamesBetween } from "../../../server/hosted/fun/daySchedule";
 import { getActualLines, seasonWithValueLines } from "../../../server/players/actualLines";
 import { etDate, shiftIsoDay } from "../../../shared/hosted/etTime";
-import { currentValues, type CurrentValues } from "../values/current";
+import { currentValues, valueSeason, type CurrentValues } from "../values/current";
+import { projectedLines } from "../values/projections";
 import type { StatLine } from "./frankPricing";
 
 interface ValueLines { hitters: StatLine[]; pitchers: StatLine[] }
@@ -18,9 +20,9 @@ const noLines = (): ValueLines => ({ hitters: [], pitchers: [] });
 export { getRangeValueLines, rangeSampleGate, seasonWithValueLines, VALUE_GATE } from "../../../server/players/actualLines";
 export { getLastSeasonsLedger, LAST_SEASONS_COUNT } from "../../../server/players/lastSeasons";
 
-/** What players have really done, by season or rolling window; the projected bases have no lines. */
+/** What players have really done, by season or rolling window, or what the host's projections say of next season. */
 export const getValueLines = async (season: number, basis: string, window = "season"): Promise<ValueLines> =>
-  basis === "ros" || basis === "preseason" ? noLines() : getActualLines(season, basis, window);
+  basis === "ros" ? noLines() : basis === "preseason" ? (await projectedLines(season)) ?? noLines() : getActualLines(season, basis, window);
 
 type Dollars = CurrentValues["players"][number] & { dollars: number };
 /** The players with a dollar value, most first. A source may only rank, and then the site has no dollars to show. */
@@ -37,13 +39,12 @@ export const givenLeagueValues = async (league: { id: string }): Promise<GivenLe
   return values && { season: values.season, players: values.players.map(({ playerId, dollars, kind }) => ({ playerId, dollars, kind })) };
 };
 
-/** With dollars, a next-season set, which is what turns the "$" column on. Without, the current season's, which has no lines. */
+/** With dollars or projections, a next-season set, which turns the "$" column and the projected line on. Without, the current season's, which has no lines. */
 export const getLeagueProjectionSet = async (): Promise<{ kind: "ros" | "preseason"; season: number; modelVersion: string }> => {
-  const values = await dollarsIn(null);
-  return values ? { kind: "preseason", season: values.season, modelVersion: "given" } : { kind: "ros", season: Number(etDate(clockNow()).slice(0, 4)), modelVersion: "none" };
+  const season = (await dollarsIn(null))?.season ?? ((await projectedLines(valueSeason())) ? valueSeason() : null);
+  return season !== null ? { kind: "preseason", season, modelVersion: "given" } : { kind: "ros", season: Number(etDate(clockNow()).slice(0, 4)), modelVersion: "none" };
 };
-/** Never: the set above has dollars and no stat lines. */
-export const preseasonReady = async (_season: number): Promise<boolean> => false;
+export const preseasonReady = async (season: number): Promise<boolean> => (await projectedLines(season)) !== null;
 
 export interface SevenYearSeasonRow {
   season: number;
@@ -72,12 +73,15 @@ export const loadSevenYearSeasonDollarPairs = async (season: number, _db?: unkno
 };
 
 /**
- * The draft room's Stats menu: a season's real lines, with no dollars on them. Asked for projections it answers no
- * season, which is how the draft room knows there are none.
+ * The draft room's Stats menu: a season's real lines or next season's projected ones, with no dollars on them. Asked for
+ * projections it does not have it answers no season, which is how the draft room knows there are none.
  */
-export async function computePublicPlayerValues(input?: { basis?: unknown } | null) {
+export async function computePublicPlayerValues(input?: { basis?: unknown; config?: unknown } | null) {
   const basis = input?.basis ?? "actuals";
-  if (basis !== "actuals") return { hitters: [], pitchers: [] };
+  if (basis !== "actuals") {
+    const season = valueSeason(), lines = await projectedLines(season);
+    return lines ? { season, basis: "preseason", ...lines } : noLines();
+  }
   const { season, lines } = await seasonWithValueLines(Number(etDate(clockNow()).slice(0, 4)));
   const rows = (side: StatLine[]) => side.map((l) => ({ playerId: l.playerId, name: l.name, team: l.team, positions: l.positions, games: l.stats.games ?? null, statsYtd: l.stats }));
   return { season, basis, hitters: rows(lines.hitters), pitchers: rows(lines.pitchers) };
