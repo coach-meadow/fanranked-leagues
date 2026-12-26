@@ -32,3 +32,7 @@ test("the code comes from the JSON body, whole or cut off", () => {
   assert.equal(errCode(new Error("404: League not found")), null);
   assert.equal(errCode(null), null);
 });
+
+test("a whole web page is never shown as the error", () => {
+  assert.equal(errMsg(new Error("502: <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\"…")), "Something went wrong. Try again in a minute.");
+});

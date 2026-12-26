@@ -18,6 +18,8 @@ export function errMsg(e: unknown): string {
     const m2 = /"(?:error|message)"\s*:\s*"((?:[^"\\]|\\.)*)"?/.exec(body);
     if (m2 && m2[1]) return m2[1].replace(/\\"/g, "\"");
   }
+  // A whole web page, such as Cloudflare's when the server is away.
+  if (/^<(!doctype|html)/i.test(body)) return "Something went wrong. Try again in a minute.";
   return stripped || "Something went wrong.";
 }
 
