@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bySeedOdds, chanceText, gamesBack, lastFinalWeek, seedColumnOdds, seedColumns, simulatePlayoffOdds, simulateSeedOdds, strengthOf, winChance, type OddsSeeding } from "./playoffOdds";
+import { bySeedOdds, chanceText, gamesBack, lastFinalWeek, seedColumnOdds, seedColumns, simulatePlayoffOdds, simulateSeedOdds, strengthOf, winChance, winTails, type OddsSeeding } from "./playoffOdds";
 import { mulberry32 } from "../mockDraft/rng";
-import { seedOrder } from "./standings";
+import { rankStandings, seedOrder, winPct, type Tiebreaker } from "./standings";
 
 test("strength pulls an early record toward average and blends in power when given", () => {
   assert.equal(Math.round(strengthOf(3, 0, 0) * 1000) / 1000, 0.667);
@@ -128,8 +128,52 @@ test("counting the seeds leaves the odds as they were, draw for draw", () => {
     return [Array.from(simulatePlayoffOdds(L.teams, L.remaining, spots, 500, next, per, seed, seeding).values()), draws];
   };
   assert.deepEqual(run(4, 1), [[99.8, 99, 97.8, 60.4, 33.4, 9, 0.4, 0.2], 14000]);
-  assert.deepEqual(run(4, 3, undefined, L.seeding), [[99.6, 95.6, 84.2, 69.8, 35.2, 11, 4, 0.6], 42000]);
-  assert.deepEqual(run(6, 3, L.winnersFirst, L.seeding), [[100, 99.8, 99.4, 95.6, 88.8, 72.8, 26.8, 16.8], 42000]);
+  assert.deepEqual(run(4, 1, undefined, L.seeding), [[99.8, 98, 87, 74.8, 31.8, 6.4, 1.8, 0.4], 14000]);
+  assert.deepEqual(run(6, 1, L.winnersFirst, L.seeding), [[100, 100, 100, 98, 93.2, 77.6, 24.8, 6.4], 14000]);
+  // A category matchup takes one draw, where it took one a category.
+  assert.equal(run(4, 3, undefined, L.seeding)[1], 14000);
+});
+
+test("a category matchup's one draw spreads the wins as a coin per category does", () => {
+  for (const [p, n] of [[0.5, 3], [0.63, 10], [0.2, 18]] as const) {
+    const tails = winTails(p, n);
+    const choose = (k: number) => { let c = 1; for (let i = 0; i < k; i++) c = (c * (n - i)) / (i + 1); return c; };
+    for (let k = 1; k <= n; k++) {
+      let want = 0;
+      for (let j = k; j <= n; j++) want += choose(j) * p ** j * (1 - p) ** (n - j);
+      assert.ok(Math.abs(tails[k - 1] - want) < 1e-12, `${k} or more of ${n} at ${p}`);
+    }
+  }
+  assert.deepEqual(winTails(0.37, 1), [0.37], "one win a matchup is the coin itself");
+});
+
+test("a simulated finish ranks as rankStandings ranks the same finish, every tie-breaker and division counted", () => {
+  const L = eightTeams();
+  const rng = mulberry32(5).next;
+  const h2h = new Map<string, { w: number; l: number; t: number }>();
+  for (const { a, b } of L.remaining) { const w = Math.floor(rng() * 3), l = 2 - w; h2h.set(`${a}|${b}`, { w, l, t: 1 }); h2h.set(`${b}|${a}`, { w: l, l: w, t: 1 }); }
+  // Close records, so most finishes need the tie-breakers.
+  const rows = L.seeding.rows.map((r, i) => ({ ...r, w: 10, l: 10, t: 0, pct: 0.5, pointsFor: 50 + (i % 2), catWins: i % 3, divW: i % 4, divL: 2, divT: 1 }));
+  const teams = L.teams.map((t, i) => ({ ...t, w: 10, l: 10, t: 0, pointsFor: rows[i].pointsFor }));
+  for (const tiebreakers of [["h2h", "points_for"], ["division", "h2h"], ["category_wins", "draft_position"]] as Tiebreaker[][]) for (let seed = 0; seed < 40; seed++) {
+    const seeding: OddsSeeding = { rows, h2h, tiebreakers, draftOrder: [...L.ids].reverse() };
+    const got = simulateSeedOdds(teams, L.remaining, 8, 1, mulberry32(seed).next, 1, undefined, seeding);
+    // The same season by hand: the same draws, the rows added up, ranked by the standings' own function.
+    const draw = mulberry32(seed).next;
+    const after = new Map(rows.map((r) => [r.franchiseId, { ...r }]));
+    const pairs = new Map(Array.from(h2h, ([k, v]) => [k, { ...v }]));
+    for (const { a, b } of L.remaining) {
+      const p = winChance(teams.find((t) => t.franchiseId === a)!.strength, teams.find((t) => t.franchiseId === b)!.strength);
+      const [won, lost] = draw() < p ? [a, b] : [b, a];
+      const W = after.get(won)!, X = after.get(lost)!;
+      W.w++; X.l++; W.pointsFor++; W.catWins++;
+      if (W.division === X.division) { W.divW++; X.divL++; }
+      pairs.get(`${won}|${lost}`)!.w++; pairs.get(`${lost}|${won}`)!.l++;
+    }
+    const want = rankStandings(Array.from(after.values()).map((r) => ({ ...r, pct: winPct(r.w, r.l, r.t) })), tiebreakers, pairs, seeding.draftOrder).map((r) => r.franchiseId);
+    const order = L.ids.slice().sort((x, y) => got.get(x)!.seeds.indexOf(100) - got.get(y)!.seeds.indexOf(100));
+    assert.deepEqual(order, want, `${tiebreakers.join(", ")}, season ${seed}`);
+  }
 });
 
 test("each team's seeds add to its odds, and each seed goes to one team, division winners first", () => {

@@ -6,7 +6,7 @@
  * Pure, so it tests without a database.
  */
 import { ordinal } from "./ordinal";
-import { rankStandings, type StandingRow, type Tiebreaker, winPct } from "./standings";
+import { rankTeams, winPct, type RankingFacts, type StandingRow, type Tiebreaker } from "./standings";
 
 /**
  * SC12: what the real seeding reads (standings.ts rankStandings): each team's row, each pair's record,
@@ -15,25 +15,56 @@ import { rankStandings, type StandingRow, type Tiebreaker, winPct } from "./stan
  */
 export interface OddsSeeding { rows: readonly StandingRow[]; h2h: ReadonlyMap<string, { w: number; l: number; t: number }>; tiebreakers: Tiebreaker[]; draftOrder: string[] }
 
-/** One simulated finish ranked as the seeding ranks it: the played rows plus each simulated game, by rankStandings. */
-function seededFinish(seeding: OddsSeeding, ids: readonly string[], games: readonly { a: number; b: number }[], wins: readonly number[], perMatchup: number): string[] {
-  const base = new Map(seeding.rows.map((r) => [r.franchiseId, r]));
-  const rows = new Map<string, StandingRow>(ids.map((id) => {
-    const r = base.get(id);
-    return [id, r ? { ...r } : { franchiseId: id, w: 0, l: 0, t: 0, pct: 0, pointsFor: 0, catWins: 0, divW: 0, divL: 0, divT: 0, division: null }];
-  }));
-  const h2h = new Map(Array.from(seeding.h2h, ([k, v]) => [k, { ...v }]));
-  const pair = (a: string, b: string, w: number, l: number) => { const x = h2h.get(`${a}|${b}`) ?? { w: 0, l: 0, t: 0 }; x.w += w; x.l += l; h2h.set(`${a}|${b}`, x); };
-  games.forEach((g, i) => {
-    const a = rows.get(ids[g.a])!, b = rows.get(ids[g.b])!;
-    const ka = wins[i], kb = perMatchup - wins[i];
-    a.w += ka; a.l += kb; b.w += kb; b.l += ka;
-    a.pointsFor += ka; b.pointsFor += kb; a.catWins += ka; b.catWins += kb;
-    if (a.division != null && a.division === b.division) { a.divW += ka; a.divL += kb; b.divW += kb; b.divL += ka; }
-    pair(a.franchiseId, b.franchiseId, ka, kb); pair(b.franchiseId, a.franchiseId, kb, ka);
-  });
-  const list = Array.from(rows.values()).map((r) => ({ ...r, pct: winPct(r.w, r.l, r.t) }));
-  return rankStandings(list, seeding.tiebreakers, h2h, seeding.draftOrder).map((r) => r.franchiseId);
+interface OddsGame { a: number; b: number }
+
+/**
+ * Ranks simulated finishes as the seeding does: the played rows plus each simulated game, by standings.ts rankTeams.
+ * A run ranks thousands of finishes, so teams are places in arrays that each finish starts over from the played season;
+ * a row and a head-to-head map per finish held the server up for about 0.4 s a league.
+ */
+function finishRanker(seeding: OddsSeeding, ids: readonly string[], games: readonly OddsGame[], perMatchup: number): (wins: readonly number[]) => number[] {
+  const n = ids.length;
+  const byId = new Map(seeding.rows.map((r) => [r.franchiseId, r]));
+  const start = (read: (r: StandingRow) => number) => Float64Array.from(ids, (id) => { const r = byId.get(id); return r ? read(r) : 0; });
+  const played = { w: start((r) => r.w), l: start((r) => r.l), pf: start((r) => r.pointsFor), cat: start((r) => r.catWins), divW: start((r) => r.divW), divL: start((r) => r.divL), h2hW: new Float64Array(n * n), h2hL: new Float64Array(n * n) };
+  // A simulated game is never a tie, so ties stay as played.
+  const t = start((r) => r.t), divT = start((r) => r.divT), h2hT = new Float64Array(n * n);
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+    const x = seeding.h2h.get(`${ids[a]}|${ids[b]}`);
+    if (x) { played.h2hW[a * n + b] = x.w; played.h2hL[a * n + b] = x.l; h2hT[a * n + b] = x.t; }
+  }
+  const now = { w: new Float64Array(n), l: new Float64Array(n), pf: new Float64Array(n), cat: new Float64Array(n), divW: new Float64Array(n), divL: new Float64Array(n), h2hW: new Float64Array(n * n), h2hL: new Float64Array(n * n) };
+  const { w, l, pf, cat, divW, divL, h2hW, h2hL } = now;
+  const pct = new Float64Array(n);
+  const divisionOf = ids.map((id) => byId.get(id)?.division ?? null);
+  const sameDivision = games.map((g) => divisionOf[g.a] != null && divisionOf[g.a] === divisionOf[g.b]);
+  const draftPos = new Map(seeding.draftOrder.map((id, i) => [id, i]));
+  const draft = ids.map((id) => draftPos.get(id) ?? 0);
+  const teams = ids.map((_, i) => i);
+  const facts: RankingFacts<number> = {
+    pct: (i) => pct[i],
+    pointsFor: (i) => pf[i],
+    catWins: (i) => cat[i],
+    divPct: (i) => winPct(divW[i], divL[i], divT[i]),
+    draftPosition: (i) => draft[i],
+    h2hPct: (i, group) => {
+      let hw = 0, hl = 0, ht = 0;
+      for (const o of group) if (o !== i) { const k = i * n + o; hw += h2hW[k]; hl += h2hL[k]; ht += h2hT[k]; }
+      return winPct(hw, hl, ht);
+    },
+  };
+  return (wins) => {
+    for (const k of Object.keys(now) as (keyof typeof now)[]) now[k].set(played[k]);
+    for (let i = 0; i < games.length; i++) {
+      const { a, b } = games[i], ka = wins[i], kb = perMatchup - ka;
+      w[a] += ka; l[a] += kb; w[b] += kb; l[b] += ka;
+      pf[a] += ka; pf[b] += kb; cat[a] += ka; cat[b] += kb;
+      if (sameDivision[i]) { divW[a] += ka; divL[a] += kb; divW[b] += kb; divL[b] += ka; }
+      h2hW[a * n + b] += ka; h2hL[a * n + b] += kb; h2hW[b * n + a] += kb; h2hL[b * n + a] += ka;
+    }
+    for (let i = 0; i < n; i++) pct[i] = winPct(w[i], l[i], t[i]);
+    return rankTeams(teams, seeding.tiebreakers, facts);
+  };
 }
 
 export interface OddsTeam { franchiseId: string; w: number; l: number; t: number; pointsFor: number; /** 0..1, how strong the team is; 0.5 is average. */ strength: number }
@@ -55,13 +86,28 @@ export function winChance(a: number, b: number): number {
   return 1 / (1 + Math.exp(-(a - b) * 4.4));
 }
 
+/**
+ * How many of a matchup's wins go to the first team, from one random draw: `atLeast[k - 1]` is the chance of k or more
+ * when each win is its own coin of chance `p` (the binomial tail). The same spread as one draw a win, at a fraction of
+ * the draws in a category league. With one win a matchup this is `rand() < p`.
+ */
+export function winTails(p: number, perMatchup: number): number[] {
+  // The chance of exactly k wins, built up one coin at a time.
+  let exact = [1];
+  for (let c = 0; c < perMatchup; c++) exact = Array.from({ length: c + 2 }, (_, k) => (exact[k] ?? 0) * (1 - p) + (exact[k - 1] ?? 0) * p);
+  const tails: number[] = [];
+  let sum = 0;
+  for (let k = perMatchup; k >= 1; k--) { sum += exact[k]; tails[k - 1] = sum; }
+  return tails;
+}
+
 /** Simulations a league gets by default. */
 export const ODDS_SIMS = 3000;
 /**
- * Random draws one odds run may spend in a league with several opponents a period (games x perMatchup x sims). A
- * 30-team, k=7 league has about 2,300 games left at the start: 2,300 x 18 x 3,000 is 124M draws, around 3 seconds of
- * blocked event loop in a single-process server. 10M draws is about 250 ms. One game a period never hits this, so
- * those leagues keep ODDS_SIMS and their seeded output.
+ * What one odds run may spend in a league with several opponents a period (games x perMatchup x sims), so a big schedule
+ * cannot hold the server up: a 30-team, k=7 league has about 2,300 games left at the start. Set when a matchup took one
+ * draw a category; it takes one in all since Dec 26 2026, so the cap is well inside what a run can afford now. One game a
+ * period never hits this, so those leagues keep ODDS_SIMS.
  */
 export const ODDS_DRAW_BUDGET = 10_000_000;
 export const ODDS_MIN_SIMS = 200;
@@ -75,8 +121,8 @@ export function simsFor(gameCount: number, perMatchup: number, opponentsPerPerio
 
 /**
  * `perMatchup` is how many wins a matchup hands out: 1 in a points league, the
- * category count in a category league (a week's 18 categories are split by
- * a weighted coin each), so simulated weeks weigh the same as played ones.
+ * category count in a category league (a week's 18 categories are split as
+ * by a weighted coin each, winTails), so simulated weeks weigh the same as played ones.
  */
 // Known simplification: a team's games inside one period share a single stat line in real life, but each game here is
 // drawn on its own coin, so the spread of a team's wins is understated when several opponents are played a period.
@@ -97,23 +143,25 @@ export function simulateSeedOdds(teams: OddsTeam[], remaining: OddsMatchup[], sp
   if (!teams.length || spots <= 0) return new Map(teams.map((t) => [t.franchiseId, { odds: 0, seeds: [] }]));
   const places = Math.min(spots, teams.length);
   const idx = new Map(teams.map((t, i) => [t.franchiseId, i]));
-  const games = remaining.filter((m) => idx.has(m.a) && idx.has(m.b)).map((m) => ({ a: idx.get(m.a)!, b: idx.get(m.b)!, p: winChance(teams[idx.get(m.a)!].strength, teams[idx.get(m.b)!].strength) }));
+  const games = remaining.filter((m) => idx.has(m.a) && idx.has(m.b)).map((m) => ({ a: idx.get(m.a)!, b: idx.get(m.b)!, tails: winTails(winChance(teams[idx.get(m.a)!].strength, teams[idx.get(m.b)!].strength), perMatchup) }));
   const made = new Array(teams.length).fill(0);
   const seeded = teams.map(() => new Array<number>(places).fill(0));
   const w = new Array(teams.length), pf = new Array(teams.length);
   const ids = teams.map((t) => t.franchiseId);
   const kas = new Array(games.length).fill(0);
+  const rankFinish = seeding ? finishRanker(seeding, ids, games, perMatchup) : null;
   for (let s = 0; s < sims; s++) {
     for (let i = 0; i < teams.length; i++) { w[i] = teams[i].w + 0.5 * teams[i].t; pf[i] = teams[i].pointsFor; }
     games.forEach((g, gi) => {
+      const u = rand();
       let ka = 0;
-      for (let c = 0; c < perMatchup; c++) if (rand() < g.p) ka += 1;
+      while (ka < perMatchup && u < g.tails[ka]) ka += 1;
       kas[gi] = ka;
       w[g.a] += ka; pf[g.a] += ka; w[g.b] += perMatchup - ka; pf[g.b] += perMatchup - ka;
     });
     // Rank as the seeding does when it is known (SC12); else by wins, then points for, then a coin. Count who is inside the line.
-    const order = seeding
-      ? seededFinish(seeding, ids, games, kas, perMatchup).map((id) => idx.get(id)!)
+    const order = rankFinish
+      ? rankFinish(kas)
       : teams.map((_, i) => i).sort((x, y) => w[y] - w[x] || pf[y] - pf[x] || (rand() < 0.5 ? -1 : 1));
     const field = seed ? seed(order.map((i) => teams[i].franchiseId)).map((id) => idx.get(id)!) : order;
     for (let k = 0; k < places; k++) { made[field[k]] += 1; seeded[field[k]][k] += 1; }

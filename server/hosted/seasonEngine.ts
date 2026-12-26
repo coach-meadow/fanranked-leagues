@@ -13,7 +13,7 @@ import { hostedLeagues, hostedFranchises, hostedLeagueAudit, type HostedFranchis
 import { hostedLineups, hostedRosters, type HostedRosterRow } from "../../shared/models/hostedRosters";
 import { type HostedDb } from "./core/db";
 import { err } from "./core/errors";
-import { franchiseTotals, playerTotalsByDay, playerTotalsForRuns } from "./scoring/ledger";
+import { franchiseTotals, lastLedgerDay, playerTotalsByDay, playerTotalsForRuns } from "./scoring/ledger";
 import { ledgerRows } from "./scoring/foldedLedger";
 import { starterRuns } from "../../shared/hosted/teamDayTotals";
 import { playerDailyTotals } from "./fun/roundTotals";
@@ -524,13 +524,13 @@ export function seasonExclusion(league: { settings?: unknown; mode?: string | nu
  * exactly as week scoring and My Team read them. A benched player never counts, and a traded or dropped player counts
  * for the team only on the days he was seated there. The closed days' total is remembered like a week's finished days
  * (dayTotalsCache, keyed by the last closed day so a new day misses, and by `ex`, so a closed season's as-of read
- * never shares a live entry); today and later are read live.
+ * never shares a live entry); today and later are read live, up to the last day with a box score (`lastPlayed`).
  */
-async function countedSeasonTotals(db: HostedDb, league: ScoringLeague, fids: string[], from: string, to: string, ex: GameExclusion): Promise<Map<string, StatLine>> {
+async function countedSeasonTotals(db: HostedDb, league: ScoringLeague, fids: string[], from: string, to: string, ex: GameExclusion, lastPlayed: string): Promise<Map<string, StatLine>> {
   const today = etDate(clockNow());
   const days = daysBetween(from, to);
   const closed = days.filter((d) => d < today);
-  const live = days.filter((d) => d >= today);
+  const live = days.filter((d) => d >= today && d <= lastPlayed);
   const exKey = exclusionKey(ex);
   const teamLine = async (fid: string, list: string[]) => sumLines(Array.from((await teamCountedLines(db, league, fid, list, today, ex)).lines.values()));
   const out = new Map<string, StatLine>();
@@ -1372,20 +1372,6 @@ export async function nothingScoredYet(db: HostedDb, league: { kind?: string | n
 }
 
 /**
- * Whether a standings read between `from` and `to` has nothing to count: the league's standings come only from box
- * scores (standingsNeedBoxScores) and the scoring ledger holds none in those days. One indexed read, so a season with
- * nothing played yet skips adding up every team's every day to arrive at zero (33 s for a 9-team roto league in the
- * offseason, Nov 25 2026). It reads the days asked for, not the league's season year, so last season's range after a
- * rollover still counts last season's box scores.
- */
-async function noBoxScoresBetween(db: HostedDb, league: ScoringLeague, from: string, to: string): Promise<boolean> {
-  if (!standingsNeedBoxScores(league)) return false;
-  const rows: { day: string }[] = await db.select({ day: hostedScoringEvents.gameDate }).from(ledgerRows())
-    .where(and(gte(hostedScoringEvents.gameDate, from), lte(hostedScoringEvents.gameDate, to))).limit(1);
-  return rows.length === 0;
-}
-
-/**
  * Season standings for roto/points formats over a range. Who counts each day:
  *  - a daily-seat league (scoresByDay) counts each day's seated starters, as week scoring does (countedSeasonTotals;
  *    with caps on, slotCappedFranchiseTotals over the day snapshots; best ball, each day's best lineup);
@@ -1453,7 +1439,9 @@ export async function seasonStandings(db: HostedDb, leagueId: string, rangeFrom:
   // Illegal-roster enforcement: a "zero_lineup" day counts nobody for that team.
   const skip = new Map(fids.map((fid) => [fid, new Set(scored ? zeroDays(league.settings, fid, fromDate, toDate) : [])]));
   let totals: Map<string, StatLine>;
-  if (!scored || (await noBoxScoresBetween(db, league, fromDate, toDate).catch(() => false))) {
+  // A capped read counts the minor-league lines itself, so it runs even with no box score. A failed read counts every day.
+  const lastPlayed = scored ? await lastLedgerDay(db, fromDate, toDate).catch(() => toDate) : null;
+  if (!scored || (lastPlayed == null && !(capping && milbFirst.size > 0))) {
     // The range misses every scored day, or none of its days has a box score yet: nobody counts anything.
     totals = new Map();
   } else if (scoresByDay(league)) {
@@ -1464,7 +1452,7 @@ export async function seasonStandings(db: HostedDb, leagueId: string, rangeFrom:
       ? await slotCappedFranchiseTotals(db, league, fids, fromDate, toDate, rules, twoWay, { exclude: ex, skip, windows: capWindows, first: milbFirst })
       : bestBallOn(league)
         ? await bestBallFranchiseTotals(db, league, franchises, fromDate, toDate, ex, skip)
-        : await countedSeasonTotals(db, league, fids, fromDate, toDate, ex);
+        : await countedSeasonTotals(db, league, fids, fromDate, toDate, ex, lastPlayed ?? toDate);
   } else {
     // Roster history bounds (A3): per team, the players who count each day, or null when that is the active roster every day.
     const held = new Map<string, Map<string, string[]> | null>();

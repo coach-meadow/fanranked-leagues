@@ -13,7 +13,7 @@
  *  - the key parts (the ET date, the week), so a new day never reads yesterday.
  *
  * A league write drops the entry at once (the viewer who just moved a player
- * must see it). A ledger change or an expired TTL instead serves the last value
+ * must see it), except a read marked `survivesWrites`, which shows nothing a write changes. A ledger change or an expired TTL instead serves the last value
  * for a few seconds while one recompute runs (stale-while-revalidate). A sample
  * league runs on a frozen clock and never changes, so it keeps a value for hours.
  *
@@ -34,14 +34,14 @@ export function leagueVersion(leagueId: string): number { return epoch * 1_000_0
 export function bumpLeague(leagueId: string): void {
   if (!leagueId) return;
   leagueVersions.set(leagueId, (leagueVersions.get(leagueId) ?? 0) + 1);
-  for (const [key, e] of Array.from(entries.entries())) if (e.leagueId === leagueId) entries.delete(key);
+  for (const [key, e] of Array.from(entries.entries())) if (e.leagueId === leagueId && !e.survivesWrites) entries.delete(key);
   for (const l of Array.from(bumpListeners)) { try { l(leagueId); } catch (err) { console.error("[league-cache] listener failed:", err); } }
 }
 
 /** A write whose league is not in its URL: every league's cached reads are dropped. */
 export function bumpAllLeagues(): void {
   epoch++;
-  entries.clear();
+  for (const [key, e] of Array.from(entries.entries())) if (!e.survivesWrites) entries.delete(key);
   for (const l of Array.from(bumpListeners)) { try { l(null); } catch (err) { console.error("[league-cache] listener failed:", err); } }
 }
 
@@ -61,6 +61,7 @@ interface Entry {
   leagueV: number;
   ledgerV: number;
   ttlMs: number;
+  survivesWrites: boolean;
 }
 
 const MAX_ENTRIES = 2_000;
@@ -139,6 +140,12 @@ export interface CachedReadOptions {
    * bumps costs at most one recompute a minute per league, and a failing one is not retried on every read.
    */
   keepLastMs?: number;
+  /**
+   * For a read that depends on nothing a league write changes, once the key parts carry the league settings it reads
+   * (the Players board): a write keeps the entry, and only its key, the ledger and the TTL make it old. Never for a read
+   * that shows rosters, lineups, waivers or standings.
+   */
+  survivesWrites?: boolean;
   /** Told when the answer is a kept value while a recompute is running, so the caller can say it is refreshing. */
   onStale?: () => void;
   /**
@@ -160,7 +167,9 @@ export function resetLeagueReadCache(): void {
 export async function cachedLeagueRead<T>(name: string, leagueId: string, parts: (string | number | null | undefined)[], opts: CachedReadOptions, compute: () => Promise<T>): Promise<T> {
   const now = opts.now ?? Date.now;
   const key = `${name}|${leagueId}|${parts.map((p) => (p == null ? "" : String(p))).join("|")}`;
-  const leagueV = leagueVersion(leagueId);
+  const survivesWrites = opts.survivesWrites === true;
+  const versionNow = () => (survivesWrites ? 0 : leagueVersion(leagueId));
+  const leagueV = versionNow();
   const ledgerV = opts.ledger && !opts.sample ? ledgerVersion : 0;
   const ttlMs = opts.sample ? SAMPLE_TTL_MS : opts.ttlMs;
 
@@ -168,14 +177,14 @@ export async function cachedLeagueRead<T>(name: string, leagueId: string, parts:
     const running = inflight.get(key) as Promise<T> | undefined;
     if (running) return running;
     // Versions as they stood when the compute began: a bump during it leaves the result already stale.
-    const startLeagueV = leagueVersion(leagueId), startLedgerV = ledgerV;
+    const startLeagueV = versionNow(), startLedgerV = ledgerV;
     const p: Promise<T> = compute().then((value) => {
       if (inflight.get(key) !== p) return value; // detached by forgetLeagueRead: answer, store nothing
       // A kept value is stored even when a bump landed mid-compute: it is only ever served as stale.
       if (opts.keepLastMs != null) keepValue(name, leagueId, value, now(), opts.keepLastMs);
-      if (leagueVersion(leagueId) === startLeagueV) {
+      if (versionNow() === startLeagueV) {
         entries.delete(key);
-        entries.set(key, { leagueId, value, at: now(), leagueV: startLeagueV, ledgerV: startLedgerV, ttlMs });
+        entries.set(key, { leagueId, value, at: now(), leagueV: startLeagueV, ledgerV: startLedgerV, ttlMs, survivesWrites });
         while (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value as string);
         if (opts.maxForName != null) {
           const prefix = `${name}|`;

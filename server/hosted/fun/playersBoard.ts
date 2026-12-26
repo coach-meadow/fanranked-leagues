@@ -6,6 +6,7 @@
  *
  * The pure filter, sort and page rules are ./playersQuery.ts; the schedule and range extras ./playersData.ts.
  */
+import { createHash } from "crypto";
 import { db } from "../../db";
 import { getIlByMlbam, getMinorsMlbamSet } from "../../lib/ilStatus";
 import { getValueLines } from "../frankValues";
@@ -38,8 +39,9 @@ async function dynastyIlIds(league: any, ilMap: Map<number, unknown>): Promise<S
 
 /**
  * One slot's Players board, the whole of it, before anything that depends on rosters or on the reader
- *. Cached in the league read cache per league, slot, range and day: a
- * league write drops it, a stat sync serves it stale for a moment while one rebuild runs, and a sample
+ *. Cached in the league read cache per league, slot, range, day and the league
+ * settings it is built from: a settings change builds a new one at once, a roster move keeps it (nothing on it says who
+ * holds whom; percent rostered and the week's adds count every league and are at most the TTL old), a stat sync serves it stale for a moment while one rebuild runs, and a sample
  * league keeps it for hours. At most PLAYERS_BOARD_MAX boards stay in memory (a dynasty hitter board is a
  * few thousand rows).
  */
@@ -72,8 +74,17 @@ export function boardRange(range: unknown): string {
   return range === PROJ_RANGE ? PROJ_RANGE : parseRange(range);
 }
 
+/**
+ * What a board is built from on the league's side, as one short key: the whole league row it reads, less the watch
+ * lists, which are laid over per request and written every time a member stars a player.
+ */
+export function boardLeagueKey(league: any): string {
+  const { watchlists: _watchlists, ...settings } = league.settings ?? {};
+  return createHash("sha1").update(JSON.stringify([league.seasonYear, league.kind, league.mode, league.teamCount, league.leagueType, settings])).digest("base64");
+}
+
 export function dynastyPlayersBoard(league: any, game: any, slot: "H" | "P", range: string, today: string): Promise<PlayersBoard> {
-  return cachedLeagueRead("players-board", league.id, [slot, range, today], { ttlMs: PLAYERS_BOARD_TTL_MS, ledger: true, sample: isSample(league), maxForName: PLAYERS_BOARD_MAX }, async () => {
+  return cachedLeagueRead("players-board", league.id, [slot, range, today, boardLeagueKey(league)], { ttlMs: PLAYERS_BOARD_TTL_MS, ledger: true, sample: isSample(league), survivesWrites: !isSample(league), maxForName: PLAYERS_BOARD_MAX }, async () => {
     const [ilMap, minorsSet] = await Promise.all([getIlByMlbam().catch(() => new Map<number, unknown>()), getMinorsMlbamSet().catch(() => new Set<number>())]);
     const ilIds = await dynastyIlIds(league, ilMap);
     // Every level and every owner at once, each row tagged with its pools (lv) and whether his club is in the league's pool.

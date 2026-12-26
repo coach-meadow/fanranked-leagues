@@ -10,14 +10,15 @@
  * Fallbacks hold the space the panel will take so nothing jumps: "page" for
  * a whole league format, "tab" for a tab body, "panel" for a card, "none" for
  * sheets and cards that often render nothing (a skeleton that then vanished
- * would be the jump). useIdlePrefetch warms the chunks after the first paint
- * and on the first tap, so switching tabs stays instant.
+ * would be the jump). useIdlePrefetch warms the chunks one by one after the
+ * first paint, so switching tabs stays instant.
  */
 import { useEffect } from "react";
 import { loadContestCard } from "@/lib/siteContest";
 import { loadFantraxLiveDraftCard, loadImportReview } from "@/lib/siteImportParts";
 import { preloadPlayerProfile } from "./PlayerCard";
 import { lazyPart, type Preloadable } from "./lazyPart";
+import { warmInOrder } from "./warmInOrder";
 
 export { PartSkeleton } from "./lazyPart";
 
@@ -234,28 +235,22 @@ export const DYNASTY_TAB_PARTS: Preloadable[][] = [
 /** A contract league's shell warms the Front Office last; no other league downloads it. */
 export const CONTRACT_TAB_PARTS: Preloadable[][] = [...DYNASTY_TAB_PARTS, [ContractDesk, FrontOffice]];
 
-const idle = (fn: () => void): (() => void) => {
-  const w = window as any;
-  if (typeof w.requestIdleCallback === "function") { const h = w.requestIdleCallback(fn, { timeout: 4000 }); return () => w.cancelIdleCallback?.(h); }
-  const h = window.setTimeout(fn, 1200);
-  return () => window.clearTimeout(h);
+/** Safari has no requestIdleCallback: a timer stands in, long enough to clear the first paint, then short between parts. */
+const idleAfterPaint = () => {
+  let waitMs = 1200;
+  return (fn: () => void): (() => void) => {
+    const w = window as any;
+    if (typeof w.requestIdleCallback === "function") { const h = w.requestIdleCallback(fn, { timeout: 4000 }); return () => w.cancelIdleCallback?.(h); }
+    const h = window.setTimeout(() => { waitMs = 50; fn(); }, waitMs);
+    return () => window.clearTimeout(h);
+  };
 };
 
-const warm = (group: Preloadable[]) => { for (const p of group) p.preload().catch(() => { /* retried on render */ }); };
-
-/**
- * After the first paint, fetch the other tabs' chunks one group per idle
- * slot; the first tap anywhere on the page fetches the rest at once, so the
- * chunk for the tab being opened is already on its way.
- */
+/** After the first paint, fetch the other tabs' chunks one by one, most likely first, standing aside for each tap. */
 export function useIdlePrefetch(groups: Preloadable[][]) {
   useEffect(() => {
-    let i = 0;
-    let cancel = () => {};
-    const next = () => { if (i >= groups.length) return; warm(groups[i++]); cancel = idle(next); };
-    cancel = idle(next);
-    const onTap = () => { while (i < groups.length) warm(groups[i++]); };
-    window.addEventListener("pointerdown", onTap, { capture: true, once: true });
-    return () => { cancel(); window.removeEventListener("pointerdown", onTap, { capture: true }); };
+    const warming = warmInOrder(groups.flat(), idleAfterPaint());
+    window.addEventListener("pointerdown", warming.hold, { capture: true, passive: true });
+    return () => { warming.stop(); window.removeEventListener("pointerdown", warming.hold, { capture: true }); };
   }, [groups]);
 }

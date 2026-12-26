@@ -47,3 +47,14 @@ test("a league rolled over to 2027: the prospects' minors line is the 2026 stats
   assert.deepEqual(made.milb, { level: "AA", line: ".271/.340/.420, 14 HR, 20 SB, 558 PA", stats: { HR: 14, AVG: 0.271 } });
   assert.equal(board.rows.find((r: any) => r.id === "vet").milb, null, "only prospects carry a minors line");
 });
+
+test("a roster move or a starred player keeps the board; a settings change builds a new one", async () => {
+  const { bumpLeague } = await import("../leagueReadCache");
+  const league = (settings: Record<string, unknown>) => ({ id: "lg-keep", seasonYear: 2027, settings });
+  const board = (settings: Record<string, unknown>) => dynastyPlayersBoard(league(settings), { categories: ["HR"], weights: {} }, "H", "season", "2026-12-01");
+  const first = await board({ scoring: { format: "h2h" } });
+  bumpLeague("lg-keep");
+  assert.equal(await board({ scoring: { format: "h2h" } }), first);
+  assert.equal(await board({ scoring: { format: "h2h" }, watchlists: { "team:1": ["vet"] } }), first);
+  assert.notEqual(await board({ scoring: { format: "roto" } }), first);
+});

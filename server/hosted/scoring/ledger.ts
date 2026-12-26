@@ -5,7 +5,7 @@
  * games folded into a row per player per game (foldedLedger.ts): a read selects
  * from ledgerRows(), which is the plain table on FanRanked.
  */
-import { and, eq, gte, lte, inArray, notInArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lte, inArray, notInArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { hostedScoringEvents } from "../../../shared/models/hostedScoring";
 import type { HostedDb } from "../core/db";
 import { GAME_FLOOR_KEY, sumStatLines, type StatLine } from "../../../shared/hosted/scoringFormats";
@@ -15,7 +15,7 @@ import { perGameAdd } from "../../../shared/hosted/rules";
 import { bumpLedger } from "../leagueReadCache";
 import { asOfStatsThrough } from "../../lib/clock";
 import { chunk } from "../../lib/chunk";
-import { foldedKeys, foldedLedgerOn, ledgerRows, lockLedgerForWrite } from "./foldedLedger";
+import { foldedKeys, foldedLastDay, foldedLedgerOn, ledgerRows, lockLedgerForWrite } from "./foldedLedger";
 
 /**
  * Where clauses that leave out a league's excluded dates and games, and with `asOf` every row written
@@ -342,6 +342,20 @@ export async function playerTotalsForRuns(
     if (exclude?.perGame) for (const g of await perGameAdds(db, where, exclude.perGame)) addToLine(out.get(g.playerId), g.add);
   }
   return out;
+}
+
+/**
+ * The last day between `from` and `to` that the ledger holds a box score for, or null when it holds none. One indexed
+ * read, so a season read skips adding up every team's every day where nobody has played: all of them in the offseason
+ * (33 s for a 9-team roto league, Nov 25 2026), and every day still to come once the season is on. It reads the days
+ * asked for, not a league's season year, so last season's range after a rollover still counts last season's box scores.
+ */
+export async function lastLedgerDay(db: HostedDb, from: string, to: string): Promise<string | null> {
+  const [row]: { day: string }[] = await db.select({ day: hostedScoringEvents.gameDate }).from(hostedScoringEvents)
+    .where(and(gte(hostedScoringEvents.gameDate, from), lte(hostedScoringEvents.gameDate, to)))
+    .orderBy(desc(hostedScoringEvents.gameDate)).limit(1);
+  const days = [row?.day, await foldedLastDay(db, from, to)].filter((d): d is string => !!d).map((d) => String(d).slice(0, 10));
+  return days.length ? days.sort()[days.length - 1] : null;
 }
 
 /** Games each player has in the ledger over a date range (distinct games; an imported line without a game id counts as one per day). */

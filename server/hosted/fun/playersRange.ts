@@ -92,7 +92,7 @@ export async function leagueRangeTotals(db: HostedDb, league: { id: string; sett
   if (meta.range === "season" || !meta.from || !meta.to) return new Map();
   const ex = leagueScoringRead(league);
   return cachedLeagueRead("players-range", league.id, [meta.range, meta.from, meta.to, exclusionKey(ex)],
-    { ttlMs: 5 * 60_000, ledger: true, sample: league.visibility === "sample" },
+    { ttlMs: 5 * 60_000, ledger: true, sample: league.visibility === "sample", survivesWrites: league.visibility !== "sample" },
     () => ledgerRangeTotals(db, meta.from!, meta.to!, ex));
 }
 
@@ -107,7 +107,7 @@ export async function leagueSeasonFloors(db: HostedDb, league: { id: string; set
   if (!read) return new Map();
   const last = today < `${season}-12-31` ? today : `${season}-12-31`;
   return cachedLeagueRead("players-floors", league.id, [season, today, exclusionKey(read)],
-    { ttlMs: 30 * 60_000, sample: league.visibility === "sample" },
+    { ttlMs: 30 * 60_000, sample: league.visibility === "sample", survivesWrites: league.visibility !== "sample" },
     () => gameFloorTotals(db, `${season}-01-01`, last, read, { spanDays: 14 }));
 }
 

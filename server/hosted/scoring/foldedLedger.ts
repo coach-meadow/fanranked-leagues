@@ -58,6 +58,13 @@ export async function foldedDay(db: HostedDb, date: string, where: SQL[]): Promi
   return new Map(rows.map((r) => [r.key, Number(r.value)]));
 }
 
+/** The last day between `from` and `to` with a folded game (ledger.ts lastLedgerDay). Null with none, or with the folded form off. */
+export async function foldedLastDay(db: HostedDb, from: string, to: string): Promise<string | null> {
+  if (!on) return null;
+  const r = await db.execute(sql`select max(game_date)::text as day from ${sql.raw(FOLDED_TABLE)} where game_date between ${from} and ${to}`);
+  return ((r as { rows?: { day: string | null }[] }).rows?.[0]?.day) ?? null;
+}
+
 /** Which of these games' keys are already folded. */
 export async function foldedKeys(db: HostedDb, gamePks: number[]): Promise<Set<string>> {
   if (!on || gamePks.length === 0) return new Set();

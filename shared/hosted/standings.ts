@@ -274,17 +274,65 @@ export const winPct = (w: number, l: number, t: number): number => (w + l + t > 
 const sameValue = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9;
 
 /**
- * Rank standings by winning percentage, then the league's tie-breakers in order (no "more wins" step: teams level on
- * win pct go straight to the tie-breakers). Each level group is ranked as a group, never pair by pair inside a sort
- * (which is not transitive with three or more level teams): the first tie-breaker splits the group into levels, best
- * first, and each level still holding two or more teams goes on to the next tie-breaker. Head-to-head is each team's
- * record against the rest of the group it is level with (a mini-league). Teams no tie-breaker separates keep the order
- * they came in. The one ranking for H2H standings, playoff seeding, the draft order and the season archive.
+ * What the ranking reads about a team, whatever holds it: a standings row, or a team's place in the simulation's arrays
+ * (playoffOdds.ts, which ranks thousands of finishes and cannot build rows for each).
  */
+export interface RankingFacts<T> {
+  pct(team: T): number;
+  pointsFor(team: T): number;
+  catWins(team: T): number;
+  /** Winning percentage inside the division. */
+  divPct(team: T): number;
+  /** Place in the draft order. */
+  draftPosition(team: T): number;
+  /** Winning percentage against the rest of `group`, the team itself left out. */
+  h2hPct(team: T, group: readonly T[]): number;
+}
+
 /** What a tie-breaker reads for one team level with `group`, higher ranking first. */
-function tiebreakerValue(tb: Tiebreaker, r: StandingRow, group: readonly StandingRow[], h2h: ReadonlyMap<string, { w: number; l: number; t: number }>, draftPos: ReadonlyMap<string, number>): number {
+function tiebreakerValue<T>(tb: Tiebreaker, team: T, group: readonly T[], facts: RankingFacts<T>): number {
   switch (tb) {
-    case "h2h": {
+    case "h2h": return facts.h2hPct(team, group);
+    case "points_for": return facts.pointsFor(team);
+    case "division": return facts.divPct(team);
+    case "category_wins": return facts.catWins(team);
+    case "draft_position": return facts.draftPosition(team); // later pick ranks higher
+  }
+  return 0;
+}
+
+/** rankStandings' rule over any holder of a team's facts. */
+export function rankTeams<T>(teams: readonly T[], tiebreakers: readonly Tiebreaker[], facts: RankingFacts<T>): T[] {
+  const resolve = (group: T[], i: number): T[] => {
+    if (group.length <= 1 || i >= tiebreakers.length) return group;
+    const vals = group.map((r) => tiebreakerValue(tiebreakers[i], r, group, facts));
+    const levels: number[] = [];
+    for (const v of vals) if (!levels.some((x) => sameValue(x, v))) levels.push(v);
+    if (levels.length === 1) return resolve(group, i + 1);
+    levels.sort((a, b) => b - a);
+    return levels.flatMap((lv) => resolve(group.filter((_, k) => sameValue(vals[k], lv)), i + 1));
+  };
+  const byPct = [...teams].sort((a, b) => facts.pct(b) - facts.pct(a));
+  const out: T[] = [];
+  for (let i = 0; i < byPct.length;) {
+    let j = i + 1;
+    while (j < byPct.length && sameValue(facts.pct(byPct[j]), facts.pct(byPct[i]))) j++;
+    if (j === i + 1) out.push(byPct[i]); else out.push(...resolve(byPct.slice(i, j), 0));
+    i = j;
+  }
+  return out;
+}
+
+/** The facts as standings rows, each pair's record and the draft order hold them. */
+function rowFacts(h2h: ReadonlyMap<string, { w: number; l: number; t: number }>, draftOrder: readonly string[]): RankingFacts<StandingRow> {
+  const draftPos = new Map(draftOrder.map((id, i) => [id, i]));
+  return {
+    pct: (r) => r.pct,
+    pointsFor: (r) => r.pointsFor,
+    catWins: (r) => r.catWins,
+    divPct: (r) => winPct(r.divW, r.divL, r.divT),
+    draftPosition: (r) => draftPos.get(r.franchiseId) ?? 0,
+    h2hPct: (r, group) => {
       let w = 0, l = 0, t = 0;
       for (const o of group) {
         if (o === r) continue;
@@ -292,34 +340,20 @@ function tiebreakerValue(tb: Tiebreaker, r: StandingRow, group: readonly Standin
         if (x) { w += x.w; l += x.l; t += x.t; }
       }
       return winPct(w, l, t);
-    }
-    case "points_for": return r.pointsFor;
-    case "division": return winPct(r.divW, r.divL, r.divT);
-    case "category_wins": return r.catWins;
-    case "draft_position": return draftPos.get(r.franchiseId) ?? 0; // later pick ranks higher
-  }
-  return 0;
+    },
+  };
 }
 
+/**
+ * Rank standings by winning percentage, then the league's tie-breakers in order (no "more wins" step: teams level on
+ * win pct go straight to the tie-breakers). Each level group is ranked as a group, never pair by pair inside a sort
+ * (which is not transitive with three or more level teams): the first tie-breaker splits the group into levels, best
+ * first, and each level still holding two or more teams goes on to the next tie-breaker. Head-to-head is each team's
+ * record against the rest of the group it is level with (a mini-league). Teams no tie-breaker separates keep the order
+ * they came in. The one ranking for H2H standings, playoff seeding, the draft order and the season archive.
+ */
 export function rankStandings(rows: StandingRow[], tiebreakers: Tiebreaker[], h2h: Map<string, { w: number; l: number; t: number }>, draftOrder: string[]): StandingRow[] {
-  const draftPos = new Map(draftOrder.map((id, i) => [id, i]));
-  const resolve = (group: StandingRow[], i: number): StandingRow[] => {
-    if (group.length <= 1 || i >= tiebreakers.length) return group;
-    const vals = new Map(group.map((r) => [r, tiebreakerValue(tiebreakers[i], r, group, h2h, draftPos)]));
-    const levels: number[] = [];
-    for (const v of vals.values()) if (!levels.some((x) => sameValue(x, v))) levels.push(v);
-    levels.sort((a, b) => b - a);
-    return levels.flatMap((lv) => resolve(group.filter((r) => sameValue(vals.get(r)!, lv)), i + 1));
-  };
-  const byPct = [...rows].sort((a, b) => b.pct - a.pct);
-  const out: StandingRow[] = [];
-  for (let i = 0; i < byPct.length;) {
-    let j = i + 1;
-    while (j < byPct.length && sameValue(byPct[j].pct, byPct[i].pct)) j++;
-    out.push(...resolve(byPct.slice(i, j), 0));
-    i = j;
-  }
-  return out;
+  return rankTeams(rows, tiebreakers, rowFacts(h2h, draftOrder));
 }
 
 /** Points behind first place, to the tenth (Season Points and Rotisserie). */
@@ -393,7 +427,7 @@ export interface MatchupTieFacts {
 /** The first rule in the list that separates the two teams, and the side it picks; null when none does. */
 export function breakMatchupTie(list: readonly MatchupTiebreaker[], a: string, b: string, facts: MatchupTieFacts): { winner: "a" | "b"; rule: MatchupTiebreaker } | null {
   const ra = facts.rows.find((r) => r.franchiseId === a), rb = facts.rows.find((r) => r.franchiseId === b);
-  const draftPos = new Map(facts.draftOrder.map((id, i) => [id, i]));
+  const read = rowFacts(facts.h2h, facts.draftOrder);
   for (const rule of list) {
     let va: number, vb: number;
     if (rule === "highest_seed") {
@@ -402,8 +436,8 @@ export function breakMatchupTie(list: readonly MatchupTiebreaker[], a: string, b
       va = -sa; vb = -sb;
     } else {
       if (!ra || !rb) continue;
-      va = tiebreakerValue(rule, ra, [ra, rb], facts.h2h, draftPos);
-      vb = tiebreakerValue(rule, rb, [ra, rb], facts.h2h, draftPos);
+      va = tiebreakerValue(rule, ra, [ra, rb], read);
+      vb = tiebreakerValue(rule, rb, [ra, rb], read);
     }
     if (!sameValue(va, vb)) return { winner: va > vb ? "a" : "b", rule };
   }
