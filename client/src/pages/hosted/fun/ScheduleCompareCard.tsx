@@ -46,7 +46,8 @@ function HeatGrid({ d, cells, rows, nameOf, logoOf }: ViewProps) {
   const full = 0.75 * Math.max(0, ...rows.flatMap((r) => r.ps.map((p) => Math.abs(p - r.mean))));
   const th = `border-b py-2 text-[12px] font-bold ${FRAME_TH[frame]}`;
   return (
-    <div className="overflow-x-auto" data-testid="schedule-heat">
+    // `relative` keeps the headers' screen-reader names inside the scroller: without it 16 teams widened the whole page.
+    <div className="relative overflow-x-auto" data-testid="schedule-heat">
       <table className="w-full border-separate border-spacing-0 text-[13px] tabular-nums">
         <thead>
           <tr>

@@ -9,6 +9,7 @@
  * wide head (MatchupHeadDesk): badge, name and record in a row on each side, the score in a fixed center column.
  */
 import type { ReactNode } from "react";
+import { teamInitials } from "./teamInitials";
 import { Avatar } from "./AppShell";
 import { TeamLine, useTeamMarks } from "@/components/leagues/look/kit";
 
@@ -23,7 +24,7 @@ export interface PhoneMatchupTeam {
 
 export type MatchupOutcome = "win" | "loss" | "tie";
 
-export const initials = (name: string) => name.replace(/[^\p{L}\p{N} ]/gu, "").split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "FR";
+export { teamInitials as initials };
 /** Two lines of 17px hold about 16 characters a line at 14.5px; longer names step down rather than wrap a third time. */
 const nameSize = (n: string) => (n.length > 32 ? "11px" : n.length > 24 ? "12px" : n.length > 16 ? "13px" : "14.5px");
 /** The score is sized by its total characters so "14 - 14" and points scores ("112.5") stay inside the score column. */
@@ -74,7 +75,7 @@ function TeamBlock({ team, tone, screen, nameH, outcome, onTeam, tapBlock = fals
   if (!screen) {
     return (
       <div className="grid min-w-0 justify-items-center gap-y-[5px] text-center" style={{ gridTemplateRows: "36px 34px 16px" }}>
-        <Avatar teamId={team.id} text={initials(team.name)} src={team.logo ?? null} size={36} title={team.name} />
+        <Avatar teamId={team.id} text={teamInitials(team.name)} src={team.logo ?? null} size={36} title={team.name} />
         <div className="flex h-[34px] w-full items-center justify-center">
           <TeamName name={team.name} tone={tone} onClick={onTeam} className="font-bold leading-[17px] [overflow-wrap:anywhere]" style={{ fontSize: nameSize(team.name) }} />
         </div>
@@ -84,7 +85,7 @@ function TeamBlock({ team, tone, screen, nameH, outcome, onTeam, tapBlock = fals
   }
   const block = tapBlock && !!onTeam;
   const body = (<>
-    <Avatar teamId={team.id} text={initials(team.name)} src={team.logo ?? null} size={36} title={team.name} />
+    <Avatar teamId={team.id} text={teamInitials(team.name)} src={team.logo ?? null} size={36} title={team.name} />
     <div className="flex w-full items-center justify-center" style={{ height: nameH }}>
       {block
         ? <span className={`font-bold leading-[17px] [overflow-wrap:anywhere] group-hover:underline ${toneText(tone)}`} style={{ fontSize: nameSize(team.name) }}>{team.name}</span>
@@ -176,7 +177,7 @@ export function MatchupHeadDesk({ left, right, leftScore, rightScore, status, ti
     const nameCls = `block text-[17px] font-extrabold leading-tight [overflow-wrap:anywhere] ${tone === "right" ? "ml-auto text-right" : "text-left"}`;
     const nameEl = block ? <span className={`${nameCls} ${toneText(tone)}`}>{team.name}</span> : <TeamName name={team.name} tone={tone} onClick={open} className={nameCls} />;
     const body = (<>
-      {circles && <Avatar teamId={team.id} text={initials(team.name)} src={team.logo ?? null} size={46} title={team.name} />}
+      {circles && <Avatar teamId={team.id} text={teamInitials(team.name)} src={team.logo ?? null} size={46} title={team.name} />}
       <div className="min-w-0">
         {/* The synced league look (slice A1, Nov 22 2026): no circle, the manager under the name. */}
         {circles ? nameEl : <TeamLine name={nameEl} manager={team.id ? managerOf(team.id) : null} />}

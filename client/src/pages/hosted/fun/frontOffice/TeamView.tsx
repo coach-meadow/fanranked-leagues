@@ -281,7 +281,7 @@ function TeamBooks({ fo, base }: { fo: FoProps; base: FoTeam }) {
                 const under = contractSub(c, f);
                 const isCut = c.tried === "cut";
                 const cells: Record<string, ReactNode> = {
-                  who: <><Pn id={c.playerId} name={c.name} struck={isCut} /><span className={cn("mt-0.5 flex items-center gap-1.5 text-[12px]", under.tone === "up" ? UP : under.tone === "down" ? DOWN : "text-muted-foreground")}>{c.mlbTeam && !under.tone && <TeamBadge team={c.mlbTeam} />}{under.text}</span></>,
+                  who: <><Pn id={c.playerId} name={c.name} struck={isCut} /><span className={cn("mt-0.5 flex items-baseline gap-1.5 whitespace-normal text-[12px]", under.tone === "up" ? UP : under.tone === "down" ? DOWN : "text-muted-foreground")}>{c.mlbTeam && !under.tone && <TeamBadge team={c.mlbTeam} />}{under.text}</span></>,
                   net: c.netOverDeal == null || isHeld(c) ? "" : <span className={c.netOverDeal < 0 ? DOWN : UP}>{`${c.netOverDeal < 0 ? "-" : "+"}${f.fv(Math.abs(c.netOverDeal))}`}</span>,
                   // Nothing to cut where he counts nothing this season (a rookie in the Minors) or his deal already ran out.
                   try: c.tried === "target" ? <TryButton onClick={() => sign(c.playerId, targetFor(c.playerId) ?? c.years)}>Remove</TryButton>

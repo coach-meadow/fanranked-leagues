@@ -10,6 +10,10 @@
  * follow it in the fallback order.
  */
 
+import { teamInitials } from "./teamInitials";
+
+export { teamInitials };
+
 export interface MemberFranchise { id: string; name: string; userId: string | null; manager?: string | null; joinedAt?: string | null; logoUrl?: string | null; /** Co-managers by name. */ coManagers?: string[] | null }
 
 export type MemberRole = "Commissioner" | "Co-Commissioner" | null;
@@ -31,11 +35,6 @@ export interface MemberRow {
   pick: string | null;
   initials: string;
   logoUrl: string | null;
-}
-
-/** Two letters from the team name, e.g. "Big Poppi Only Pulls" -> "BP", "Mrnak" -> "M". Empty for an open seat. */
-export function teamInitials(name: string): string {
-  return name.split(/\s+/).map((w) => Array.from(w.replace(/[^\p{L}\p{N}]/gu, ""))[0] ?? "").filter(Boolean).slice(0, 2).join("").toUpperCase();
 }
 
 export type SortFallback = "seat" | "join";

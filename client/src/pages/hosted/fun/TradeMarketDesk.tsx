@@ -75,7 +75,7 @@ function OnTheTable({ ctx, s, onTeam }: { ctx: PanelCtx; s: TradesPanelState; on
       {error && <LoadError pad="px-5" error={error} retry={() => refetch()} />}
       {!isLoading && !error && trades.length === 0 && <div className="px-5 py-4 text-[13px] text-muted-foreground">{EMPTY[scope]}</div>}
       {trades.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[860px] table-fixed border-collapse text-[13px]" data-testid="trade-market">
             <thead><tr className="h-[33px] border-b border-border bg-muted/60 text-[12px] text-muted-foreground"><th scope="col" className={`${TH} w-[17%]`}>Status</th><th scope="col" className={`${TH} w-[17%]`}>With</th><th scope="col" className={`${TH} w-[20%]`}>You Get</th><th scope="col" className={`${TH} w-[20%]`}>You Send</th><th scope="col" className={TH}>When</th><th scope="col" className={`${TH} w-[112px]`}><span className="sr-only">Open</span></th></tr></thead>
             <tbody>{trades.map((t) => <Row key={t.id} ctx={ctx} s={s} t={t} nowMs={nowMs} onTeam={onTeam} />)}</tbody>

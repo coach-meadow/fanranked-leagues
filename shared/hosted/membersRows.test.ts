@@ -16,6 +16,7 @@ test("teamInitials: two letters from the team name, punctuation skipped", () => 
   assert.equal(teamInitials(""), "");
   assert.equal(teamInitials("Ángeles Unidos"), "ÁU");
   assert.equal(teamInitials("東京 Giants"), "東G");
+  assert.deepEqual(["Team 1", "Team 10", "Team 12", "Team 2026"].map(teamInitials), ["T1", "T10", "T12", "T2"]);
 });
 
 test("buildMemberRows: no draft in a draft league keeps seat order (draft_position), open seats in place", () => {

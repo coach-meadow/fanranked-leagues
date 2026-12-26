@@ -246,7 +246,7 @@ export function DayTable({ title, rows, cats, totals, format, compact, canEdit, 
         {/* The day's game count sits beside the play count on the hitters line. */}
         <span className={`${compact ? "text-[11px]" : "text-[11.5px]"} text-muted-foreground`}>{headLine ?? <>{headNote ? `${headNote} · ` : ""}{totals?.playing ?? 0} of {nPlayers} {playsWhen}</>}</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className={`w-full table-fixed border-collapse ${compact ? "text-[12.5px]" : "text-[13px]"}`} style={{ minWidth: grid.minWidth }}>
           {/* One column per header cell (the old group had one spare that left a blank stripe on the right), the game column fixed so the stats share the rest evenly. */}
           <colgroup>{grid.fixed.map((w, i) => <col key={`x${i}`} style={{ width: w }} />)}{grid.statW.map((w, i) => <col key={i} style={{ ...(w ? { width: w } : {}), ...(grid.ranks && i === 0 ? { borderLeft: "1px solid hsl(var(--border))" } : {}) }} />)}{columns.map((c) => <col key={c.id} style={{ width: ROSTER_COL_W }} />)}</colgroup>

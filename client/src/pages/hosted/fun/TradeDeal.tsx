@@ -3,14 +3,14 @@
  * tradeDollars, GET .../trades/:id/value), a team's initials for its avatar, and the wide-screen check.
  */
 import { useEffect, useState } from "react";
+import { teamInitials as initials } from "@shared/hosted/teamInitials";
 import { useQuery } from "@tanstack/react-query";
 import type { TradeDollars } from "@shared/hosted/trades";
 
 /** Team initials for the avatar: "In a Basement with Barry Bonds" is IB (lower-case words are skipped). */
 export function teamInitials(name: string): string {
-  const words = name.split(/\s+/).map((w) => w.replace(/[^A-Za-z0-9]/g, "")).filter(Boolean);
-  const big = words.filter((w) => /^[A-Z0-9]/.test(w));
-  return (big.length ? big : words).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("") || "?";
+  const big = name.split(/\s+/).filter((w) => /^[^A-Za-z0-9]*[A-Z0-9]/.test(w));
+  return initials(big.length ? big.join(" ") : name) || "?";
 }
 
 /** Whether the window matches a media query, kept current as it resizes (the trade table at 1100px, the trade page at 900px). */

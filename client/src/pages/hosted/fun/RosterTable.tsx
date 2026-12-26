@@ -165,7 +165,7 @@ export function RosterTable({ title, rows, cats, totals, format, canEdit, moving
   return (
     <div className="last:pb-2" data-testid="roster-table">
       <TunedSection title={title} note={note !== undefined ? note : headLine ?? <>{headNote ? `${headNote} · ` : ""}{totals?.playing ?? 0} of {nPlayers} {playsWhen}</>} />
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className={TUNED_TABLE} style={{ minWidth: grid.minWidth }}>
           <GridCols grid={grid} />
           <thead>

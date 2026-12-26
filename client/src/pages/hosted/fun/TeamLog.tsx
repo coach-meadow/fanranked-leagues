@@ -192,7 +192,7 @@ export function TeamLogTable({ title, rows, totals, cats, lead, points, stats, n
         <span className="font-display text-[22px] leading-none">{title}</span>
         <span className="text-[11.5px] text-muted-foreground">{rows.length} {title.toLowerCase()} {sideCount(out)}</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full table-fixed border-collapse text-[13px]" style={{ minWidth }}>
           <colgroup>
             <col style={{ width: nameColW }} />

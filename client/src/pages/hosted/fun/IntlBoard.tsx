@@ -68,7 +68,7 @@ function IntlTable({ rows, fname, onEdit, onRemove }: { rows: any[]; fname: (id:
   const th = "whitespace-nowrap border-b border-border bg-muted/60 px-2.5 py-2 text-[11.5px] font-semibold text-muted-foreground";
   const act = "text-[12px] font-semibold hover:underline";
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-[13px]">
         <thead><tr className="text-left">
           <th className={`${th} !pl-5`}>Player</th><th className={th}>League</th><th className={th}>Club</th><th className={th}>Positions</th><th className={`${th} text-right`}>Age</th><th className={`${th} text-right`}>Expected Posting</th>

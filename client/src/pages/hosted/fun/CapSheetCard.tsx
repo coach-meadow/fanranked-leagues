@@ -68,7 +68,7 @@ export function CapSheetCard({ ctx, phone = false }: { ctx: PanelCtx; /** The ph
   );
 
   const table = (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full border-collapse text-[13px]">
         <thead><tr>{["Team", ...cols.map((c) => c.label)].map((l, i) => <th key={l} scope="col" style={phone && i ? { width: 60 } : undefined} className={`whitespace-nowrap border-b py-2 text-[12px] font-bold ${FRAME_TH[frame]} ${edge(i, i === cols.length)} ${i ? "text-right" : "text-left"}`}>{l}</th>)}</tr></thead>
         <tbody>

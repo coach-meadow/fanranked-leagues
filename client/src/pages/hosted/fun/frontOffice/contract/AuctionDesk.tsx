@@ -187,7 +187,7 @@ function UpForBid({ s, a }: { s: Ctx; a: Auction }) {
       <div data-testid="blind-open">
         {page.open.length === 0 ? <Empty className="py-4 md:px-5">{page.help.openEmpty}</Empty> : <>
           {me?.bidWhy && <p className="m-0 border-b border-border px-5 py-2.5 text-[12.5px] text-muted-foreground">{me.bidWhy}</p>}
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-[13px]">
               <thead><tr>{head("name", "Player", true)}{head("by", "Nominated By")}{head("time", "Time Left")}{head("bid", "My Bid")}<th scope="col" className={th({ last: true })}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>

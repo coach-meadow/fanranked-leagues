@@ -131,7 +131,7 @@ export const isPreDraft = (state: string, d: DraftTabMeta | null | undefined) =>
   state !== "in_season" && !["active", "paused", "complete"].includes(String(d?.draftStatus ?? ""));
 
 /** Two letters for a team avatar. */
-export const seatInitials = (name: string) => name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "FR";
+export { teamInitials as seatInitials } from "./teamInitials";
 
 /** The draft order as rows: pick number, team, and whether the seat is still unclaimed. */
 export function orderRows(order: string[] | undefined, franchises: { id: string; name: string; userId: string | null }[]): { n: number; id: string; name: string; open: boolean }[] {

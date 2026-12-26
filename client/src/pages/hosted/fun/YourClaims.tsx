@@ -68,7 +68,7 @@ function Claims({ ctx }: { ctx: PanelCtx }) {
             <SmallButton variant="ghost" onClick={() => w.setPicked([])}>Clear</SmallButton>
           </div>
         )}
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-[13px]">
             <thead>
               <tr className="text-left">

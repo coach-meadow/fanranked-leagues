@@ -9,6 +9,7 @@ import { siteName } from "../../../../../league-site/identity";
  * lines, seeds), the matchups, and pages of moves.
  */
 import { useMemo, useState, type ReactNode } from "react";
+import { teamInitials } from "./teamInitials";
 import { CHAMPION_RING_COLOR } from "./reigningChampion";
 import { bestCategoryValue } from "@shared/hosted/scoringFormats";
 import { ChevronRight } from "lucide-react";
@@ -48,7 +49,6 @@ import { OnLattice } from "@/components/DiamondLattice";
 
 // A team with no rank shows nothing beside its record, never "0th".
 const rankText = (n: number) => (n ? ordinal(n) : "");
-const initialsOf = (name: string) => name.split(" ").map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
 // ── Which season the tab shows ──────────────────────────────────────────────
 
@@ -186,11 +186,11 @@ export function PastMatchups({ leagueId, season, myFranchiseId, flogo, categorie
           <div key={i}>
           <div className={`grid items-center gap-2.5 ${open ? "" : "border-b border-border/70"} ${pad} py-2.5 ${mine ? "bg-primary/[0.08]" : ""}`} style={{ gridTemplateColumns: grid }}>
             {side(L, true)}
-            <Avatar text={initialsOf(L.name)} src={logo(L)} size={36} title={L.name} />
+            <Avatar text={teamInitials(L.name)} src={logo(L)} size={36} title={L.name} />
             <span className="text-right">{num(g, ls, true)}</span>
             {useBoxes && R ? <span className="flex justify-center"><CatBoxes result={g.result} categories={cats} flip={flip} /></span> : <span className="text-center text-[11px] text-muted-foreground">{R ? "vs" : ""}</span>}
             <span className="text-left">{R ? num(g, rs, false) : null}</span>
-            {R ? <Avatar text={initialsOf(R.name)} src={logo(R)} size={36} title={R.name} /> : <span />}
+            {R ? <Avatar text={teamInitials(R.name)} src={logo(R)} size={36} title={R.name} /> : <span />}
             {R ? side(R, false) : <span className="text-[13px] text-muted-foreground">Bye</span>}
             {useBoxes && (canLines ? <LinesCaret open={open} onClick={() => lines.toggle(rowId, mine)} /> : <span />)}
           </div>
@@ -253,7 +253,7 @@ export function PodiumView({ q, season, myFranchiseId, flogo, picker, desktop = 
       <div className={PLACE_COLUMN} style={{ gridTemplateRows: placeRows(desktop, place) }}>
         <span className={`font-display leading-none ${PLACE_LOOK[place].num}`} style={{ fontSize: z.num }}>{place}</span>
         <span className="relative" style={{ width: z.av, height: z.av }}>
-          <span className={`absolute inset-0 rounded-full ${PLACE_LOOK[place].ring}`}><Avatar text={initialsOf(r.name)} src={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={z.av} title={r.name} /></span>
+          <span className={`absolute inset-0 rounded-full ${PLACE_LOOK[place].ring}`}><Avatar text={teamInitials(r.name)} src={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={z.av} title={r.name} /></span>
           {place === 1 && <Medal />}
         </span>
         <span className="flex items-center justify-center px-0.5" style={{ height: podiumNameBox(desktop) }}><span className={`font-bold [overflow-wrap:anywhere] ${me ? "text-primary" : "text-foreground"}`} style={{ fontSize: podiumNameSize(r.name, z.name), lineHeight: `${line}px` }}>{r.name}</span></span>
@@ -266,7 +266,7 @@ export function PodiumView({ q, season, myFranchiseId, flogo, picker, desktop = 
   // same lattice. The lattice runs edge to edge under the head; the places sit above it.
   const unknown = q.data?.standings?.winnerUnknown;
   const decisions = <CommishNotes notes={q.data?.notes} className={`${desktop ? "px-6" : "px-4"} py-2`} />;
-  const framedTeam = (r: HistoryStandingRow | null): PodiumTeam | null => r && { name: r.name, initials: initialsOf(r.name), logo: r.franchiseId ? flogo(r.franchiseId) ?? null : null, me: !!r.franchiseId && r.franchiseId === myFranchiseId, manager: r.manager ?? null, record: standingValueText(r, pointsTable, (v) => `${fmtCatValue(v)} pts`) };
+  const framedTeam = (r: HistoryStandingRow | null): PodiumTeam | null => r && { name: r.name, initials: teamInitials(r.name), logo: r.franchiseId ? flogo(r.franchiseId) ?? null : null, me: !!r.franchiseId && r.franchiseId === myFranchiseId, manager: r.manager ?? null, record: standingValueText(r, pointsTable, (v) => `${fmtCatValue(v)} pts`) };
   const podium = framed && q.isLoading ? <FramedPodiumSkeleton />
     : framed && pod.first ? <SeasonBody busy={q.isPlaceholderData}><FramedPodium teams={[pod.first, pod.second, pod.third].map(framedTeam)} medal={<Medal />} /></SeasonBody>
     : q.isLoading ? <PodiumSkeleton desktop={desktop} /> : unknown && !pod.first ? <div className={`${desktop ? "px-6" : "px-4"} py-4 text-[13px] text-muted-foreground`}>{winnerUnknownLine(season, unknown.finalists)}</div> : pod.first && (
@@ -349,7 +349,7 @@ export function PastStandingsView({ q, season, myFranchiseId, flogo, categories,
   const title = `${season} Standings`;
   const teamCell = (r: HistoryStandingRow, size = 40) => {
     if (framed) {
-      const face = <span className="flex items-center gap-2.5"><Avatar text={initialsOf(r.name)} src={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={size} {...(page ? { textSize: 11, muted: !r.franchiseId } : {})} title={r.name} teamId={r.franchiseId ?? undefined} /><span className="leading-tight"><span className={`font-semibold ${r.franchiseId ? "text-primary" : ""}`}>{r.name}</span>{r.manager && <span className="block pt-0.5 text-[12px] font-normal text-muted-foreground">{r.manager}</span>}</span></span>;
+      const face = <span className="flex items-center gap-2.5"><Avatar text={teamInitials(r.name)} src={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={size} {...(page ? { textSize: 11, muted: !r.franchiseId } : {})} title={r.name} teamId={r.franchiseId ?? undefined} /><span className="leading-tight"><span className={`font-semibold ${r.franchiseId ? "text-primary" : ""}`}>{r.name}</span>{r.manager && <span className="block pt-0.5 text-[12px] font-normal text-muted-foreground">{r.manager}</span>}</span></span>;
       return r.franchiseId && onTeam ? <button type="button" onClick={() => onTeam(r.franchiseId!)} className="text-left">{face}</button> : face;
     }
     const inner = <span className="flex items-center gap-2"><StandingsLogo name={r.name} logo={r.franchiseId ? flogo(r.franchiseId) ?? null : null} size={24} /><span className="block min-w-0"><span className={`block text-[13px] leading-[1.15] ${mine(r) ? "font-bold text-primary" : "font-semibold"}`}>{r.name}{mine(r) && <span className="ml-1.5 text-[11px] font-bold text-primary">You</span>}</span>{r.manager && <span className="block text-[11px] text-muted-foreground">{r.manager}</span>}</span></span>;

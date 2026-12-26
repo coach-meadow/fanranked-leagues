@@ -568,7 +568,9 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   if (columns.length) { const l = columns[columns.length - 1]; columns[columns.length - 1] = { ...l, w: l.w + 12, last: true }; }
   const gutterW = source ? W.gutterPlus : canAdd ? (framed ? 84 : W.gutterAdd) : framed ? 52 : W.gutterStar;
   const fixedW = gutterW + columns.reduce((s, c) => s + c.w, 0);
-  const minW = fixedW + nameW + 12;
+  // nameW already holds 16px of air, so a framed board that is a few pixels short of its card does not scroll for more.
+  const nameColW = nameW + (framed ? 0 : 12);
+  const minW = fixedW + nameColW;
 
   // Group header spans, in column order.
   const groups: { key: string; span: number }[] = [];
@@ -617,7 +619,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   // a fade on the right says there is more to see. Sticky cells and collapsed borders paint unreliably together, so
   // the table separates its borders and each cell draws its own row rule. Scroll padding keeps a keyboard-focused
   // header button clear of the frozen columns and the fade; while the board overflows it sits at minW, so the name
-  // column is nameW + 12 wide.
+  // column is nameColW wide.
   const [scrollRef, edges] = useScrollEdges<HTMLDivElement>();
   const frozen = "sticky z-[1] bg-background";
   const nameEdge = edges.left ? "after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border" : "";
@@ -625,7 +627,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   const table = (
     <div ref={topRef} aria-busy={av.isPlaceholderData || undefined} className={stale}>
       <div className="relative">
-        <div ref={scrollRef} className="overflow-x-auto" style={{ scrollPaddingLeft: gutterW + nameW + 12, scrollPaddingRight: 32 }}>
+        <div ref={scrollRef} className="overflow-x-auto" style={{ scrollPaddingLeft: gutterW + nameColW, scrollPaddingRight: 32 }}>
           <table className={`w-full table-fixed ${BOARD_TABLE}`} style={{ minWidth: minW }}>
             <colgroup>
               <col style={{ width: gutterW }} />
@@ -738,9 +740,9 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
     const framedTable = (
       <div ref={topRef} aria-busy={av.isPlaceholderData || undefined} className={stale}>
         <div className="relative">
-          <div ref={scrollRef} className="overflow-x-auto" style={{ scrollPaddingLeft: gutterW + nameW + 12, scrollPaddingRight: 32 }}>
+          <div ref={scrollRef} className="overflow-x-auto" style={{ scrollPaddingLeft: gutterW + nameColW, scrollPaddingRight: 32 }}>
             <table className="w-full table-fixed border-separate border-spacing-0 text-[12.5px]" style={{ minWidth: minW }}>
-              <colgroup><col style={{ width: gutterW }} /><col style={columns.length > 4 ? { width: nameW + 12 } : undefined} />{columns.map((c) => <col key={c.key} style={{ width: c.w }} />)}</colgroup>
+              <colgroup><col style={{ width: gutterW }} /><col style={columns.length > 4 ? { width: nameColW } : undefined} />{columns.map((c) => <col key={c.key} style={{ width: c.w }} />)}</colgroup>
               <thead>
                 {showGroups && (
                   <tr>

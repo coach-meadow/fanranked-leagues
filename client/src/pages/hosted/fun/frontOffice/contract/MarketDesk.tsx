@@ -89,7 +89,7 @@ function FreeAgentTable({ fo, rows, cols, first, start, top, rank, mineRow, end 
   const place = new Map(fo.page.market.freeAgents.map((p, i) => [p.playerId, i + 1]));
   const col = cols.find((c) => c.k === sort.key);
   const list = sort.key === "name" ? sortRows(rows, (p) => p.name, sort.dir) : col ? sortRows(rows, col.get, sort.dir) : rows;
-  const width = figureWidth(cols.map((c) => c.label), rows.map((p) => cols.map((c) => c.text(p))));
+  const width = figureWidth(cols.map((c) => c.label), rows.map((p) => cols.map((c) => c.text(p))), true);
   // With a cell of its own at the end, the figures share the row evenly in place of bunching beside it.
   const wide = end ? `${Math.floor(48 / Math.max(1, cols.length))}%` : width;
   const btn = (k: string, label: string) => <SortBtn k={k} label={label} sort={sort} onSort={(x) => setSort(nextSort(sort, x))} />;
@@ -98,10 +98,10 @@ function FreeAgentTable({ fo, rows, cols, first, start, top, rank, mineRow, end 
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-[13px]">
           <thead><tr>
-            {rank && <th scope="col" className={cn(th({ first: true }), "w-12")}>#</th>}
-            <th scope="col" aria-sort={ariaSort(sort, "name")} className={th({ first: !rank })}>{btn("name", first)}</th>
-            {cols.map((c, i) => <th key={c.k} scope="col" aria-sort={ariaSort(sort, c.k)} style={{ width: wide, minWidth: width }} className={th({ right: true, last: !end && i === cols.length - 1 })}>{btn(c.k, c.label)}</th>)}
-            {end && <th scope="col" className={th({ right: true, last: true })}>{end.label}</th>}
+            {rank && <th scope="col" className={cn(th({ first: true, wrap: true }), "w-12")}>#</th>}
+            <th scope="col" aria-sort={ariaSort(sort, "name")} className={th({ first: !rank, wrap: true })}>{btn("name", first)}</th>
+            {cols.map((c, i) => <th key={c.k} scope="col" aria-sort={ariaSort(sort, c.k)} style={{ width: wide, minWidth: width }} className={th({ right: true, wrap: true, last: !end && i === cols.length - 1 })}>{btn(c.k, c.label)}</th>)}
+            {end && <th scope="col" className={th({ right: true, last: true, wrap: true })}>{end.label}</th>}
           </tr></thead>
           <tbody>
             {(all ? list : list.slice(0, top)).map((p, i) => (
