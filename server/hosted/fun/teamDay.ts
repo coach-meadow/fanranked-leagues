@@ -22,6 +22,7 @@ import { importedTeamSeason, importedLogSeasons } from "./importedLog";
 import { mlbLineups } from "../../../shared/models/projectionsV3";
 import { withSingles } from "./roundTotals";
 import { rosterLimit, movesOpen, leaguePhase } from "./freeAgency";
+import { landingsAhead } from "./dynastyMoves";
 import { protectedPlayerIds, teamLockOf, teamLockBanner } from "@shared/hosted/leagueGuards";
 import { rosterStatusFor } from "../rosterStatus";
 import { mustCut, autoStartRuns } from "@shared/hosted/rules";
@@ -32,7 +33,7 @@ import { hostedWaiverClaims } from "../../../shared/models/hostedTransactions";
 import { hostedCapConfig as dynastyCapConfig, capRoomLine, capTotalsOf } from "@shared/hosted/contracts";
 import { playerCostsFor } from "../keeperLedger";
 import { rosteredOn } from "../rosterHistory";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { bestBallLeagueOn, bestBallLineupLine } from "@shared/hosted/bestBallLeague";
 import { hostedRosters, players } from "@shared/schema";
 import { etDate } from "../scoring/statSync";
@@ -165,7 +166,11 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
     const todayIso = etDate(clockNow());
     // Only the columns the tags read.
     const pendingMoves = await db.select({ note: hostedWaiverClaims.note, processAfter: hostedWaiverClaims.processAfter, playerId: hostedWaiverClaims.playerId, dropPlayerId: hostedWaiverClaims.dropPlayerId }).from(hostedWaiverClaims)
-      .where(and(eq(hostedWaiverClaims.leagueId, league.id), eq(hostedWaiverClaims.franchiseId, fid), eq(hostedWaiverClaims.status, "pending")));
+      .where(and(eq(hostedWaiverClaims.leagueId, league.id), eq(hostedWaiverClaims.franchiseId, fid), eq(hostedWaiverClaims.status, "pending")))
+      .orderBy(asc(hostedWaiverClaims.processAfter), asc(hostedWaiverClaims.createdAt));
+    // A dynasty pickup shows where it will land: the open Minors spot he fits, not always the bench.
+    const ahead = dyn && date > todayIso ? pendingMoves.filter((c) => date >= etDate(new Date(c.processAfter).getTime())) : [];
+    const landing = await landingsAhead(db as any, league, held, ahead.map((c) => ({ add: c.note === DROP_NOTE ? null : c.playerId, drop: c.note === DROP_NOTE ? c.playerId : c.dropPlayerId, atMs: new Date(c.processAfter).getTime() })));
     for (const c of pendingMoves) {
       const queued = isQueuedNote(c.note);
       const at = new Date(c.processAfter).getTime();
@@ -176,7 +181,7 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
       if (date > todayIso && date >= runsOn) {
         // A day ahead: the roster as it will stand once the move runs.
         if (dropId) { if (queued) rows = rows.filter((r) => r.playerId !== dropId); else pendingTag.set(dropId, { kind: "claim", note: `Leaves if the claim wins ${when}` }); }
-        if (addId && !rows.some((r) => r.playerId === addId)) { rows.push({ playerId: addId, slot: "auto" }); pendingTag.set(addId, queued ? { kind: "queued", note: `Arrives ${when}` } : { kind: "claim", note: `Claim runs ${when}` }); }
+        if (addId && !rows.some((r) => r.playerId === addId)) { const lands = landing.get(addId); rows.push({ playerId: addId, slot: lands ? toFunSlot(lands) : "auto" }); pendingTag.set(addId, queued ? { kind: "queued", note: `Arrives ${when}` } : { kind: "claim", note: `Claim runs ${when}` }); }
       } else if (dropId) {
         // Before it runs: the player still plays for the team, and the row says when he goes.
         pendingTag.set(dropId, queued ? { kind: "queued", note: `Drops ${when}` } : { kind: "claim", note: `Drops ${when} if the claim wins` });

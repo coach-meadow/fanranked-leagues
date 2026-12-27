@@ -16,6 +16,7 @@ import { hostedDaySchedule } from "../../shared/models/hostedFun";
 import { hostedWaiverClaims } from "../../shared/models/hostedTransactions";
 import { dynastyRosterMove } from "./fun/rosterMove";
 import { addLandingRead, rosterCeiling } from "./fun/dynastyMoves";
+import { teamDayAnswer } from "./fun/teamDay";
 import { runDueWaivers } from "./waiverEngine";
 import { runWithClock } from "../lib/clock";
 import { DEFAULT_RESERVE_ROSTER, addLandingSlot } from "../../shared/hosted/rosterSlots";
@@ -140,5 +141,37 @@ test("a run in a locked week counts the prospects already won against the Minors
   assert.equal((await s.claimOf("p2")).note, "roster full", "one Minors spot, already promised to the first");
   await runWithClock(MON, () => runDueWaivers(s.d, MON));
   assert.deepEqual([await s.slotOf("p1"), await s.slotOf("p2")], ["minors", null]);
+  await s.done();
+});
+
+/** Team A's day view as its manager reads it: each player's spot and the tag of a move still waiting. */
+async function dayRows(s: Awaited<ReturnType<typeof seed>>, date: string): Promise<Record<string, unknown[]>> {
+  const m: any = { league: s.league, franchises: [s.A, s.B], owned: [s.A], mine: s.A, isCommissioner: false };
+  const day: any = await teamDayAnswer(s.d, m, { date, franchiseId: s.A.id });
+  return Object.fromEntries(day.hitters.map((p: any) => [p.playerId, [p.slot, p.pending]]));
+}
+
+test("a claim waiting on the run shows in the open Minors spot, on the roster its drop leaves", async () => {
+  const s = await seed({ parked: 2 });
+  await runWithClock(NOW, async () => {
+    await s.move("p1", { bid: 9, drop: "m1" });
+    await s.move("p2", { bid: 8, drop: "a3" });
+    const next = await dayRows(s, "2026-06-11");
+    assert.deepEqual([next[s.id("p1")], next[s.id("p2")]], [["MiLB", "claim"], ["BN", "claim"]]);
+  });
+  await s.done();
+});
+
+test("the next day's roster shows an add still waiting where it will land, and the run puts him there", async () => {
+  const s = await seed({ active: 1, parked: 1, waivers: { freeAgents: "instant", addEffective: "next_day" } });
+  const seats = (date: string) => dayRows(s, date);
+  await runWithClock(NOW, async () => {
+    for (const p of ["p1", "p2", "v1"]) { const out: any = await s.move(p); assert.equal(out.queued, true); }
+    const today = await seats("2026-06-10"), next = await seats("2026-06-11");
+    assert.equal(today[s.id("p1")], undefined, "not on the roster until the move runs");
+    assert.deepEqual([next[s.id("p1")], next[s.id("p2")], next[s.id("v1")]], [["MiLB", "queued"], ["BN", "queued"], ["BN", "queued"]], "one open Minors spot, then the bench");
+  });
+  await runWithClock(RUN, () => runDueWaivers(s.d, RUN));
+  assert.deepEqual([await s.slotOf("p1"), await s.slotOf("p2"), await s.slotOf("v1")], ["minors", "bench", "bench"]);
   await s.done();
 });

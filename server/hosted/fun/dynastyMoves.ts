@@ -12,7 +12,7 @@ import { replacementSpotsFor, rookieMoveCountProblem, rookieRuleOn, dayLockModeA
 import { addLockedLine, dropLockedLine } from "@shared/hosted/lineupLock";
 import { hostedRosters } from "../../../shared/models/hostedRosters";
 import type { HostedDb } from "../core/db";
-import { addLandingSlot, hasSlots, isReserveSlot, type AddLanding, reserveRosterOf, rowsHeldAgainstLimit, reserveSpotsLeftActive, type ReserveRoster } from "../../../shared/hosted/rosterSlots";
+import { addLandingSlot, hasSlots, openMinorsSpots, isReserveSlot, type AddLanding, reserveRosterOf, rowsHeldAgainstLimit, reserveSpotsLeftActive, type ReserveRoster } from "../../../shared/hosted/rosterSlots";
 import { hostedLeagues } from "../../../shared/models/hostedLeagues";
 import { leagueRules } from "../eligibility";
 import { gameFor } from "./dynastyShell";
@@ -24,7 +24,7 @@ import { postSystemMessage } from "./onboarding";
 import { nextDayAddAt, INSTANT_NOTE, DROP_NOTE, queuedMoveWords, pendingMovesInChat, resolveWaiverSettings } from "@shared/hosted/waivers";
 import { etDate } from "@shared/hosted/etTime";
 import { checkPool } from "../poolGate";
-import { fitsOpenMinorsSpot, warmMinorsFit } from "../rosterStatus";
+import { fitsOpenMinorsSpot, minorsEligibleIds, warmMinorsFit } from "../rosterStatus";
 
 export interface MoveGuardDeps {
   /** Test seam: which of these players have a game under way. */
@@ -108,12 +108,12 @@ export function ceilingForRows(league: any, rows: { slot: string | null }[], now
  * Where an add lands by the roster limit, on the team's rows as they will stand without the move's drop: an open
  * Minors spot he fits, else the bench with an active spot open, else an open Reserve spot (addLandingSlot). Null: no room.
  */
-export async function landingAtLimit(db: HostedDb, league: any, rows: { slot: string | null }[], playerId: string, nowMs = clockNow()): Promise<AddLanding | null> {
+export async function landingAtLimit(db: HostedDb, league: any, rows: { slot: string | null }[], playerId: string, nowMs = clockNow(), minorsEligible?: ReadonlySet<string>): Promise<AddLanding | null> {
   const slots = gameFor(league).rosterSlots;
   const reserve = reserveRosterOf(league?.settings);
   const limitFull = activeCountOf(rows, reserve) >= ceilingForRows(league, rows, nowMs);
   if (!hasSlots(slots)) return limitFull ? null : "bench";
-  const minorsOk = await fitsOpenMinorsSpot(db, league, playerId, rows, !limitFull);
+  const minorsOk = await fitsOpenMinorsSpot(db, league, playerId, rows, !limitFull, minorsEligible);
   const slot = addLandingSlot({ slots, rows, reserve, limitFull, activeFits: true, minorsOk });
   return slot === "bench" && limitFull ? null : slot;
 }
@@ -126,6 +126,28 @@ export async function addLandingRead(db: HostedDb, league: any, franchiseId: str
     .where(and(eq(hostedRosters.leagueId, league.id), eq(hostedRosters.franchiseId, franchiseId)));
   const slot = await landingAtLimit(db, league, rows, playerId);
   return { slot: slot ?? (resolveLegalityEnforcement(league.settings).allowIllegal ? "bench" : null) };
+}
+
+/**
+ * Where each add still waiting to run will land, by player: the moves in the order they run, each on the roster the ones
+ * before it leave, so two prospects never share one open Minors spot. A player with no room is left out.
+ */
+export async function landingsAhead(db: HostedDb, league: any, held: readonly { playerId: string; slot: string | null }[], moves: readonly { add: string | null; drop: string | null; atMs: number }[]): Promise<Map<string, AddLanding>> {
+  const out = new Map<string, AddLanding>();
+  const adds = moves.map((m) => m.add).filter((id): id is string => !!id);
+  if (!adds.length) return out;
+  const spots = openMinorsSpots(gameFor(league).rosterSlots, [], reserveRosterOf(league?.settings));
+  const eligible = new Set(spots > 0 ? await minorsEligibleIds(db, league, adds) : []);
+  let rows = [...held];
+  for (const m of moves) {
+    if (m.drop) rows = rows.filter((r) => r.playerId !== m.drop);
+    if (!m.add || rows.some((r) => r.playerId === m.add)) continue;
+    const slot = await landingAtLimit(db, league, rows, m.add, m.atMs, eligible);
+    if (!slot) continue;
+    rows.push({ playerId: m.add, slot });
+    out.set(m.add, slot);
+  }
+  return out;
 }
 
 export async function checkDynastyMove(

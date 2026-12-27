@@ -327,10 +327,12 @@ export async function warmMinorsFit(db: HostedDb, league: { settings?: unknown }
  * Players in Minors Slots on he could not come back up, so there he goes only when the active roster cannot take him
  * (`activeOpen` false). His status is read only with a spot open, and from memory (warmMinorsFit), since the callers hold
  * a transaction and the team's roster lock; a status that cannot be read keeps him out of the spot, never out of the add.
+ * `eligible`: who fits the rule, where the caller has read it already for several players at once (minorsEligibleIds).
  */
-export async function fitsOpenMinorsSpot(db: HostedDb, league: { id: string; settings?: unknown; name?: string }, playerId: string, rows: readonly { slot: string | null }[], activeOpen: boolean): Promise<boolean> {
+export async function fitsOpenMinorsSpot(db: HostedDb, league: { id: string; settings?: unknown; name?: string }, playerId: string, rows: readonly { slot: string | null }[], activeOpen: boolean, eligible?: ReadonlySet<string>): Promise<boolean> {
   if (openMinorsSpots(leagueRosterSlotsOf(league.settings), rows, reserveRosterOf(league.settings)) <= 0) return false;
   if (activeOpen && resolveRules(savedRulesOf(league.settings)).roster.minors.locked) return false;
+  if (eligible) return eligible.has(playerId);
   try { return !!(await rosterStatusFor(db, league, [{ playerId, slot: null }], { write: false, storedOnly: true })).get(playerId)?.minorsOk; }
   catch (e) { console.warn("[rosterStatus] minors fit unavailable:", e); return false; }
 }
