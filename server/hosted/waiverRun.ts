@@ -16,13 +16,13 @@ import { resolveLegalityEnforcement, LEGALITY_LOCK_BY } from "@shared/hosted/leg
 import { rookieRuleOn } from "@shared/hosted/rules";
 import { resolveCopies, holdState } from "@shared/hosted/playerPool";
 import { resolveEnforcement, addAllowed, sheetAfterRelease, roomUnderCaps } from "@shared/hosted/capEnforcement";
-import { type RosterSlots, hasSlots, addLandingSlot, countsAsReserve, openReserveSpots, reserveRosterOf } from "@shared/hosted/rosterSlots";
+import { type AddLanding, type RosterSlots, hasSlots, addLandingSlot, countsAsReserve, reserveRosterOf } from "@shared/hosted/rosterSlots";
 import { groupsOf, groupOfClaim, altDropsOf, nextHonoringGroupOrder, type ClaimGroup } from "@shared/hosted/claimGroups";
 import { fieldAt } from "@shared/hosted/jsonRead";
 import { clearCutPenaltyOnPickup } from "./deadCapPickup";
 import { recordPickupLedger } from "./keeperLedger";
 import { leagueById } from "./rows";
-import { activeCountOf, ceilingForRows } from "./fun/dynastyMoves";
+import { activeCountOf, landingAtLimit } from "./fun/dynastyMoves";
 import { DraftEngineError, err } from "./core/errors";
 import { capBooksWithWins, settledPrice } from "./wonClaims";
 import type { HostedDb } from "./core/db";
@@ -34,6 +34,7 @@ import { recordContractEvents } from "./contractHistory";
 import { assertLegalForMove, reserveBlockProblem, pickupProblem, dropAloneProblem, addKindProblem, moveBudget } from "./legality";
 import { seasonModeFor } from "./seasonMode";
 import { checkPool } from "./poolGate";
+import { fitsOpenMinorsSpot, warmMinorsFit } from "./rosterStatus";
 import { ownersOf, lockPlayerForAdd, draftHoldProblem } from "./playerCopies";
 import { milbHoldProblem } from "./draftHolds";
 import { rosterLimit as funRosterLimit, lockedPlayerIds, leaguePhase, rookieMoveProblem, mlbTeamMoveProblem } from "./fun/freeAgency";
@@ -142,14 +143,15 @@ const offeredOf = (claim: ClaimRow): { offered?: number } => (claim.offeredBid !
  * A team's roster as it will stand at `atMs`: its rows now, less the drops and plus the adds of every move already
  * waiting for then (queued adds and drops, won claims); null reads it as it is now. `leaving`: the players those moves drop.
  */
-async function rosterAt(tx: HostedDb, claim: ClaimRow, atMs: number | null): Promise<{ rows: { playerId: string; slot: string | null }[]; leaving: Set<string> }> {
+async function rosterAt(tx: HostedDb, lg: HostedLeague, claim: ClaimRow, atMs: number | null): Promise<{ rows: { playerId: string; slot: string | null }[]; leaving: Set<string> }> {
   const now: { playerId: string; slot: string | null }[] = await tx.select({ playerId: hostedRosters.playerId, slot: hostedRosters.slot }).from(hostedRosters).where(and(eq(hostedRosters.leagueId, claim.leagueId), eq(hostedRosters.franchiseId, claim.franchiseId)));
   if (atMs == null) return { rows: now, leaving: new Set() };
   const waiting: ClaimRow[] = ((await tx.select().from(hostedWaiverClaims).where(and(eq(hostedWaiverClaims.leagueId, claim.leagueId), eq(hostedWaiverClaims.franchiseId, claim.franchiseId), eq(hostedWaiverClaims.status, "pending"), lte(hostedWaiverClaims.processAfter, new Date(atMs))))) as ClaimRow[])
     .filter((c) => c.id !== claim.id && isQueuedNote(c.note));
   const leaving = new Set<string>(waiting.map((c) => (c.note === DROP_NOTE ? c.dropPlayerId ?? c.playerId : c.dropPlayerId)).filter((x): x is string => !!x));
   const rows = now.filter((r) => !leaving.has(r.playerId));
-  for (const c of waiting) if (c.note !== DROP_NOTE && !rows.some((r) => r.playerId === c.playerId)) rows.push({ playerId: c.playerId, slot: "bench" });
+  // Each lands where its own award will put him, so a prospect bound for the Minors takes no active spot from the next claim.
+  for (const c of waiting) if (c.note !== DROP_NOTE && !rows.some((r) => r.playerId === c.playerId)) rows.push({ playerId: c.playerId, slot: (isDynasty(lg) ? await landingAtLimit(tx, lg, rows, c.playerId, atMs) : null) ?? "bench" });
   return { rows, leaving };
 }
 
@@ -163,13 +165,13 @@ async function rosterAt(tx: HostedDb, claim: ClaimRow, atMs: number | null): Pro
  */
 async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, claimIn: ClaimRow, remaining: number, ceiling: number | null, nowMs: number, result: WaiverProcessResult, joinsAt: number | null = null): Promise<boolean> {
   const settled = claimIn.note === WON_NOTE;
-  const waiting = joinsAt != null ? await rosterAt(tx, claimIn, joinsAt) : null;
+  const waiting = joinsAt != null ? await rosterAt(tx, lg, claimIn, joinsAt) : null;
   let withDrop = await withEffectiveDrop(tx, lg, leagueId, claimIn, nowMs, waiting?.leaving ?? new Set());
   if (settled) {
     const price = await settledPrice(tx, claimIn);
     if (price !== Number(claimIn.bid)) withDrop = { ...withDrop, bid: String(price), offeredBid: Number(claimIn.bid) };
     // His drop left another way since the run (a trade): the player still joins, if there is room for him.
-    if (withDrop.dropPlayerId && !(await rosterAt(tx, claimIn, null)).rows.some((r) => r.playerId === withDrop.dropPlayerId)) withDrop = { ...withDrop, dropPlayerId: null };
+    if (withDrop.dropPlayerId && !(await rosterAt(tx, lg, claimIn, null)).rows.some((r) => r.playerId === withDrop.dropPlayerId)) withDrop = { ...withDrop, dropPlayerId: null };
   }
   const instant = withDrop.note === INSTANT_NOTE;
   // WA6: the bid counts only where FAAB decides the claim now; a league switched to another system since charges none.
@@ -229,7 +231,7 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
     }
     const allowIllegal = resolveLegalityEnforcement(lg?.settings).allowIllegal;
     // The roster every check below reads: as it stands, or as it will when the new week opens.
-    const mine = (waiting ?? await rosterAt(tx, claim, null)).rows;
+    const mine = (waiting ?? await rosterAt(tx, lg, claim, null)).rows;
     if (ceiling != null && !claim.dropPlayerId && !allowIllegal) {
       if (mine.length >= ceiling) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.rosterFull, nowMs); result.invalid++; return false; }
     }
@@ -237,26 +239,18 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
     // without a drop cannot both land on a team one spot under the limit.
     // RO2: a drop opens an active spot only when he is active; a reserve player's drop (IL, minors, taxi) opens none and
     // may take an IL replacement spot with him, so the ceiling is asked on the roster as it stands after the drop.
-    // The Reserve spot: a full roster still takes the award into an open Reserve spot (addLandingSlot).
+    // Where he lands (landingAtLimit): an open Minors spot he fits first, then the bench, then an open
+    // Reserve spot, so a full active roster still takes the award into the Minors or Reserve.
     const reserve = reserveRosterOf(lg?.settings);
     const landingSlots = lg ? gameFor(lg).rosterSlots : null;
-    let landingRows: { playerId: string; slot: string | null }[] = [];
-    let limitFull = false;
-    if (lg && openReserveSpots(landingSlots, [], reserve) > 0) {
-      landingRows = mine.filter((r) => r.playerId !== claim.dropPlayerId);
+    const landingRows = mine.filter((r) => r.playerId !== claim.dropPlayerId);
+    let landing: AddLanding = "bench";
+    if (ceiling == null && lg && isDynasty(lg) && hasSlots(landingSlots)) {
+      const dropRowNow = claim.dropPlayerId ? mine.find((r) => r.playerId === claim.dropPlayerId) : null;
+      const at = await landingAtLimit(tx, lg, landingRows, playerId, nowMs);
+      if (!at && !allowIllegal && (!claim.dropPlayerId || (dropRowNow && activeCountOf([dropRowNow], reserve) === 0))) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.rosterFull, nowMs); result.invalid++; return false; }
+      landing = at ?? "bench";
     }
-    if (ceiling == null && !allowIllegal && lg && isDynasty(lg) && hasSlots(gameFor(lg).rosterSlots)) {
-      const rows = mine;
-      const dropRowNow = claim.dropPlayerId ? rows.find((r) => r.playerId === claim.dropPlayerId) : null;
-      if (!claim.dropPlayerId || (dropRowNow && activeCountOf([dropRowNow], reserve) === 0)) {
-        const after = rows.filter((r) => r !== dropRowNow);
-        if (activeCountOf(after, reserve) >= ceilingForRows(lg, after, nowMs)) {
-          if (!openReserveSpots(landingSlots, after, reserve)) { await resolve(tx, claim, "invalid", CLAIM_REFUSAL.rosterFull, nowMs); result.invalid++; return false; }
-          limitFull = true;
-        }
-      }
-    }
-    let landing = addLandingSlot({ slots: landingSlots, rows: landingRows, reserve, limitFull, activeFits: true });
     // Rookie roster rule: an award that breaks the rookie min or max is invalid at processing time.
     if (lg && !allowIllegal && rookieRuleOn(leagueRules(lg))) {
       const problem = await rookieMoveProblem(tx, lg, mine.map((r) => r.playerId), playerId, claim.dropPlayerId ?? null, leagueRules(lg));
@@ -295,9 +289,12 @@ async function awardClaim(tx: HostedDb, lg: HostedLeague, leagueId: string, clai
       const { contracts: contractsNow, ledger: ledgerNow } = await capBooksWithWins(tx, lg, claim.franchiseId, claim.id);
       const release = dropRow ? { playerId: String(claim.dropPlayerId), deadMoney: (await releaseCapEffect(tx, lg, dropRow, Number(lg.seasonYear))).schedule } : null;
       const sheet = sheetAfterRelease(claim.franchiseId, contractsNow, ledgerNow, capCfg, lg.seasonYear, release);
-      // Reserve spot: a salary the Active Roster Cap cannot take lands in an open Reserve spot instead.
+      // A salary the Active Roster Cap cannot take lands in an open Minors spot he fits, or an open Reserve spot, instead.
       const e = resolveEnforcement(lg.settings);
-      if (landing === "bench" && e.mode === "hard" && sheet.active && sheet.active.room < cost.salary) landing = addLandingSlot({ slots: landingSlots, rows: landingRows, reserve, limitFull, activeFits: false });
+      if (landing === "bench" && e.mode === "hard" && sheet.active && sheet.active.room < cost.salary) {
+        const minorsOk = isDynasty(lg) && await fitsOpenMinorsSpot(tx, lg, playerId, landingRows, false);
+        landing = addLandingSlot({ slots: landingSlots, rows: landingRows, reserve, limitFull: false, activeFits: false, minorsOk });
+      }
       const landsActive = !countsAsReserve(landing, reserve);
       // A contract league's bid is limited by cap room whatever the league does over the cap (a hard cap also refuses the salary).
       const bidOver = byCapRoom && offered > Math.max(0, landsActive ? roomUnderCaps(e, sheet, reserve) : sheet.room);
@@ -401,7 +398,15 @@ async function runQueuedDrop(tx: HostedDb, lg: HostedLeague, claim: ClaimRow, no
   return true;
 }
 
+/** Before a run opens its transaction: the MLB facts that say which of its players fit a Minors spot, so no award waits on the feed. */
+async function warmDueClaims(db: HostedDb, leagueId: string, nowMs: number): Promise<void> {
+  const due: { playerId: string }[] = await db.select({ playerId: hostedWaiverClaims.playerId }).from(hostedWaiverClaims)
+    .where(and(eq(hostedWaiverClaims.leagueId, leagueId), eq(hostedWaiverClaims.status, "pending"), lte(hostedWaiverClaims.processAfter, new Date(nowMs))));
+  if (due.length) await warmMinorsFit(db, await leagueById(db, leagueId), due.map((c) => c.playerId), 20_000);
+}
+
 export async function processInstantAdds(db: HostedDb, leagueId: string, nowMs: number): Promise<{ processed: number; awarded: number; invalid: number }> {
+  await warmDueClaims(db, leagueId, nowMs);
   return await db.transaction(async (tx: HostedDb) => {
     const dueRows: ClaimRow[] = (await tx.select().from(hostedWaiverClaims)
       .where(and(eq(hostedWaiverClaims.leagueId, leagueId), eq(hostedWaiverClaims.status, "pending"), inArray(hostedWaiverClaims.note, [INSTANT_NOTE, DROP_NOTE, WON_NOTE]), lte(hostedWaiverClaims.processAfter, new Date(nowMs))))
@@ -481,6 +486,7 @@ export async function processWaivers(
   if (waiverRuns.has(leagueId)) throw err("busy", "Waivers are already being processed for this league");
   waiverRuns.add(leagueId);
   try {
+  await warmDueClaims(db, leagueId, nowMs);
   return await db.transaction(async (tx: HostedDb) => {
     const dueRows = ((await tx
       .select()

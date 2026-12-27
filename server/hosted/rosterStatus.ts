@@ -25,7 +25,7 @@ import { milbPlayersThisSeason } from "./milbScoring";
 import { intlLinkedIds } from "./intl";
 import { rookieStatus } from "@shared/hosted/milbScoring";
 import { activeInjuryTag, injuryTypesOf, type ActiveInjuryTag } from "@shared/hosted/injuryTags";
-import { isIlSlot, isIl60Slot, isNaSlot, isTaxiSlot } from "@shared/hosted/rosterSlots";
+import { isIlSlot, isIl60Slot, isNaSlot, isTaxiSlot, leagueRosterSlotsOf, openMinorsSpots, reserveRosterOf } from "@shared/hosted/rosterSlots";
 import { fieldAt } from "@shared/hosted/jsonRead";
 import { contractAuctionLeavesOutProspects } from "@shared/hosted/draftMath";
 import { isMinorsStatusCode } from "@shared/hosted/mlbRosterStatus";
@@ -314,6 +314,25 @@ export const MINORS_CHECK_CHUNK = 2500;
 export async function auctionProspectIds(db: HostedDb, league: { id: string; kind?: string | null; settings: unknown; name?: string }, ids: string[]): Promise<Set<string>> {
   if (!ids.length || !contractAuctionLeavesOutProspects({ kind: league.kind, settings: league.settings, type: "startup", format: "auction" })) return new Set();
   return new Set(await minorsEligibleIds(db, league, ids));
+}
+
+/** Before an add or a waiver run opens its transaction: load what fitsOpenMinorsSpot reads. Nothing in a league with no Minors spots; never throws. */
+export async function warmMinorsFit(db: HostedDb, league: { settings?: unknown } | null | undefined, playerIds: string[], timeoutMs = 3_000): Promise<void> {
+  if (!playerIds.length || openMinorsSpots(leagueRosterSlotsOf(league?.settings), [], reserveRosterOf(league?.settings)) <= 0) return;
+  try { await warmStatusFacts(db, playerIds, timeoutMs); } catch (e) { console.warn("[rosterStatus] minors facts not warmed:", e); }
+}
+
+/**
+ * Whether an add goes straight to a Minors spot: the team has one open and he fits the league's Minors rule. With Lock
+ * Players in Minors Slots on he could not come back up, so there he goes only when the active roster cannot take him
+ * (`activeOpen` false). His status is read only with a spot open, and from memory (warmMinorsFit), since the callers hold
+ * a transaction and the team's roster lock; a status that cannot be read keeps him out of the spot, never out of the add.
+ */
+export async function fitsOpenMinorsSpot(db: HostedDb, league: { id: string; settings?: unknown; name?: string }, playerId: string, rows: readonly { slot: string | null }[], activeOpen: boolean): Promise<boolean> {
+  if (openMinorsSpots(leagueRosterSlotsOf(league.settings), rows, reserveRosterOf(league.settings)) <= 0) return false;
+  if (activeOpen && resolveRules(savedRulesOf(league.settings)).roster.minors.locked) return false;
+  try { return !!(await rosterStatusFor(db, league, [{ playerId, slot: null }], { write: false, storedOnly: true })).get(playerId)?.minorsOk; }
+  catch (e) { console.warn("[rosterStatus] minors fit unavailable:", e); return false; }
 }
 
 /**

@@ -12,7 +12,7 @@ import { replacementSpotsFor, rookieMoveCountProblem, rookieRuleOn, dayLockModeA
 import { addLockedLine, dropLockedLine } from "@shared/hosted/lineupLock";
 import { hostedRosters } from "../../../shared/models/hostedRosters";
 import type { HostedDb } from "../core/db";
-import { isReserveSlot, openReserveSpots, reserveRosterOf, rowsHeldAgainstLimit, reserveSpotsLeftActive, type ReserveRoster } from "../../../shared/hosted/rosterSlots";
+import { addLandingSlot, hasSlots, isReserveSlot, type AddLanding, reserveRosterOf, rowsHeldAgainstLimit, reserveSpotsLeftActive, type ReserveRoster } from "../../../shared/hosted/rosterSlots";
 import { hostedLeagues } from "../../../shared/models/hostedLeagues";
 import { leagueRules } from "../eligibility";
 import { gameFor } from "./dynastyShell";
@@ -24,6 +24,7 @@ import { postSystemMessage } from "./onboarding";
 import { nextDayAddAt, INSTANT_NOTE, DROP_NOTE, queuedMoveWords, pendingMovesInChat, resolveWaiverSettings } from "@shared/hosted/waivers";
 import { etDate } from "@shared/hosted/etTime";
 import { checkPool } from "../poolGate";
+import { fitsOpenMinorsSpot, warmMinorsFit } from "../rosterStatus";
 
 export interface MoveGuardDeps {
   /** Test seam: which of these players have a game under way. */
@@ -103,6 +104,28 @@ export function ceilingForRows(league: any, rows: { slot: string | null }[], now
   return rosterCeiling(league, nowMs) + replacementSpotsFor(leagueRules(league), rows) + reserveSpotsLeftActive(gameFor(league).rosterSlots, reserveRosterOf(league?.settings));
 }
 
+/**
+ * Where an add lands by the roster limit, on the team's rows as they will stand without the move's drop: an open
+ * Minors spot he fits, else the bench with an active spot open, else an open Reserve spot (addLandingSlot). Null: no room.
+ */
+export async function landingAtLimit(db: HostedDb, league: any, rows: { slot: string | null }[], playerId: string, nowMs = clockNow()): Promise<AddLanding | null> {
+  const slots = gameFor(league).rosterSlots;
+  const reserve = reserveRosterOf(league?.settings);
+  const limitFull = activeCountOf(rows, reserve) >= ceilingForRows(league, rows, nowMs);
+  if (!hasSlots(slots)) return limitFull ? null : "bench";
+  const minorsOk = await fitsOpenMinorsSpot(db, league, playerId, rows, !limitFull);
+  const slot = addLandingSlot({ slots, rows, reserve, limitFull, activeFits: true, minorsOk });
+  return slot === "bench" && limitFull ? null : slot;
+}
+
+/** Where this player would land on the team right now with no drop, for the add and claim screens; null when a drop is needed. */
+export async function addLandingRead(db: HostedDb, league: any, franchiseId: string, playerId: string): Promise<{ slot: AddLanding | null }> {
+  await warmMinorsFit(db, league, [playerId]);
+  const rows: { slot: string | null }[] = await db.select({ slot: hostedRosters.slot }).from(hostedRosters)
+    .where(and(eq(hostedRosters.leagueId, league.id), eq(hostedRosters.franchiseId, franchiseId)));
+  return { slot: await landingAtLimit(db, league, rows, playerId) };
+}
+
 export async function checkDynastyMove(
   db: HostedDb,
   league: any,
@@ -134,10 +157,10 @@ export async function checkDynastyMove(
   if (add && locked.has(add)) return { problem: addLockedLine(lockKind, nameOf(add), lockWords), active, max };
   // A dropped reserve player does not open an active spot; the ceiling counts active rows only.
   const dropActive = !!drop && activeCountOf(rows.filter((r) => r.playerId === drop), reserve) > 0;
-  // The Reserve spot: with the roster limit reached, an add still fits when a Reserve spot is open, and
-  // lands there (addLandingSlot).
+  // With the roster limit reached, an add still fits when a Minors spot he qualifies for or a Reserve
+  // spot is open once the drop has left, and lands there (addLandingSlot).
   const check = moveProblem(active, max, !!add, dropActive);
-  if (check.problem && add && openReserveSpots(gameFor(league).rosterSlots, rows, reserve) > 0) check.problem = null;
+  if (check.problem && add && await landingAtLimit(db, league, rows.filter((r) => r.playerId !== drop), add, nowMs)) check.problem = null;
   // Illegal-roster enforcement: a league that allows illegal rosters lets the move through and enforces later.
   const allowIllegal = resolveLegalityEnforcement(league.settings).allowIllegal;
   if (check.problem && !allowIllegal) return { problem: check.problem, active, max };
@@ -168,6 +191,7 @@ export async function queueDynastyMove(
   const add = move.add || null;
   const drop = move.drop || null;
   if (!add && !drop) return { problem: "Nothing to do" };
+  if (add) await warmMinorsFit(db, league, [add]);
   const guard = await checkDynastyMove(db, league, franchise.id, { add, drop, nowMs }, { ...deps, locked: async () => new Set<string>() });
   if (guard.problem) return { problem: guard.problem };
   const at = deps.processAfterMs ?? nextDayAddAt(nowMs);

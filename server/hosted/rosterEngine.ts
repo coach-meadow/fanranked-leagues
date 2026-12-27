@@ -41,11 +41,11 @@ import { costForDraftPick, costForPickup, type Cost } from "@shared/hosted/salar
 import { resolveEnforcement, addAllowed, shedAllowed, draftCapFlags } from "@shared/hosted/capEnforcement";
 import { twoWayRule, canonicalPlayerId } from "./twoWay";
 import { notifyWatchers } from "./fun/watchlists";
-import { rosterStatusFor, warmStatusFacts, type RosterStatus } from "./rosterStatus";
+import { fitsOpenMinorsSpot, rosterStatusFor, warmStatusFacts, type RosterStatus } from "./rosterStatus";
 import { saveDraftOptions } from "./draftOptions";
 import { draftOptionsOf, filledAtPick, isOfflineDraft } from "@shared/hosted/draftMath";
 import { bestBallLeagueOn } from "@shared/hosted/bestBallLeague";
-import { isIlSlot, isMinorsSlot, isNaSlot, isTaxiSlot, addLandingSlot, countsAsReserve, leagueRosterSlotsOf, openReserveSpots, reserveRosterOf, rowsHeldAgainstLimit } from "@shared/hosted/rosterSlots";
+import { isIlSlot, isMinorsSlot, isNaSlot, isTaxiSlot, addLandingSlot, countsAsReserve, leagueRosterSlotsOf, openMinorsSpots, openReserveSpots, reserveRosterOf, rowsHeldAgainstLimit, type AddLanding } from "@shared/hosted/rosterSlots";
 import { resolveCopies, holdState } from "@shared/hosted/playerPool";
 import { assertCanHold, lockPlayerForAdd } from "./playerCopies";
 import { milbHoldProblem } from "./draftHolds";
@@ -561,17 +561,18 @@ export async function notePickupSigned(
 }
 
 /**
- * Where a pickup's row lands, by rosterSlots.addLandingSlot: the bench, or an open Reserve spot when the
- * roster limit is reached or his salary does not fit under a hard Active Roster Cap. Nothing is read in a league with no
- * open Reserve spot, so every other add lands on the bench as before. `salary` is the pickup's price where it was read
+ * Where a pickup's row lands, by rosterSlots.addLandingSlot: an open Minors spot he fits, else the
+ * bench, else an open Reserve spot when the roster limit is reached or his salary does not fit under a hard Active Roster Cap. Nothing is read in a league with no
+ * open Minors or Reserve spot, so every other add lands on the bench as before. `salary` is the pickup's price where it was read
  * here, so the signing charges the same.
  */
-async function pickupLanding(tx: HostedDb, league: LeagueLike, franchiseId: string, playerId: string, cap: HostedCapSettings | null, opts: { salary?: number; bid?: number | null; season: number }): Promise<{ slot: "bench" | "RES"; salary?: number }> {
+async function pickupLanding(tx: HostedDb, league: LeagueLike, franchiseId: string, playerId: string, cap: HostedCapSettings | null, opts: { salary?: number; bid?: number | null; season: number; via?: string }): Promise<{ slot: AddLanding; salary?: number }> {
   const reserve = reserveRosterOf(league.settings);
   const slots = leagueRosterSlotsOf(league.settings);
-  if (!slots || !openReserveSpots(slots, [], reserve)) return { slot: "bench" };
+  const spotOpen = (held: { slot: string | null }[]) => openMinorsSpots(slots, held, reserve) + openReserveSpots(slots, held, reserve) > 0;
+  if (!slots || !spotOpen([])) return { slot: "bench" };
   const rows: { slot: string | null }[] = await tx.select({ slot: hostedRosters.slot }).from(hostedRosters).where(and(eq(hostedRosters.leagueId, league.id), eq(hostedRosters.franchiseId, franchiseId)));
-  if (!openReserveSpots(slots, rows, reserve)) return { slot: "bench" };
+  if (!spotOpen(rows)) return { slot: "bench" };
   // The roster limit as the legality sweep holds it (legality.rosterLimitOf, with the IL replacement spots).
   const limit = rosterLimitOf(league as Parameters<typeof rosterLimitOf>[0]); // seasonYear may be null on this row type; passed through unchanged.
   const limitFull = limit > 0 && rowsHeldAgainstLimit(rows, reserve).length >= limit + replacementSpotsFor(resolveRules(fieldAt(league.settings, "rules") as SavedRules | null | undefined), rows);
@@ -581,7 +582,9 @@ async function pickupLanding(tx: HostedDb, league: LeagueLike, franchiseId: stri
     const { active } = await sheetFor(tx, league.id, franchiseId, opts.season, cap);
     activeFits = !active || active.room >= salary;
   }
-  return { slot: addLandingSlot({ slots, rows, reserve, limitFull, activeFits }), ...(salary != null ? { salary } : {}) };
+  // A blind auction award (via "draft") keeps its own landing: the bench, or Reserve.
+  const minorsOk = opts.via !== "draft" && await fitsOpenMinorsSpot(tx, league, playerId, rows, !limitFull && activeFits);
+  return { slot: addLandingSlot({ slots, rows, reserve, limitFull, activeFits, minorsOk }), ...(salary != null ? { salary } : {}) };
 }
 
 /**
@@ -617,7 +620,7 @@ export async function addPlayer(
     // Player pool: drafts checked the frozen pool already; every other add asks the league's pool now.
     if (opts.via !== "draft") await assertInPool(tx, { id: leagueId, settings: league.settings }, playerId, { byCommissioner: opts.byCommissioner, override: opts.poolOverride, actorUserId: opts.actorUserId });
     if (opts.via !== "waiver" && opts.via !== "draft") await assertMoveAllowed(tx, league, franchiseId, { isCommissioner: opts.byCommissioner, actorUserId: opts.actorUserId, overrideReason: opts.overrideReason ?? null, pickup: { playerId, drop: opts.drop ?? null, kind: "free_agent" } });
-    // Every add lands on the bench, or an open Reserve spot when the bench cannot take him;
+    // An open Minors spot he fits, else the bench, else an open Reserve spot when the bench cannot take him (pickupLanding);
     // the slot rides back so the move's receipt can say where he went.
     const landing = await pickupLanding(tx, league, franchiseId, playerId, cap, opts);
     const signed = cap ? await signPickupContract(tx, league, franchiseId, playerId, { season: opts.season, salary: landing.salary ?? opts.salary, bid: opts.bid, years: opts.years, landing: landing.slot }) : null;

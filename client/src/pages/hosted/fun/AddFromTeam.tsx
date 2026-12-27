@@ -9,6 +9,7 @@
  * `AddViaTeam` is the hand-off the board builds; `DropForControl` is what the
  * roster tables render per row; `MoveTray` owns the confirm and the POST.
  */
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { useToast } from "@/hooks/use-toast";
@@ -71,7 +72,7 @@ export function showRosterRow(playerId: string) {
 }
 
 /** Where the added player landed, from the move's answer (rosterMove's addedSlot). */
-const landing = (slot: string | null | undefined): string => (slot === "bench" ? "joins your bench." : slot ? `joins your lineup at ${slot}.` : "joins your roster.");
+const landing = (slot: string | null | undefined): string => (slot === "bench" ? "joins your bench." : slot === "minors" ? "joins your Minors." : slot === "RES" ? "joins your Reserve." : slot ? `joins your lineup at ${slot}.` : "joins your roster.");
 
 function ReceiptRow({ kind, p, text }: { kind: "in" | "out"; p: MovePlayer; text: string }) {
   return (
@@ -136,8 +137,14 @@ export function useAddMove({ leagueId, adding, roster, picked, alts = [], onDone
   const claim = adding.claim;
   const faab = claim?.mode === "faab";
   // An open spot counts as room unless the league forces a drop; a team with nobody on its roster has no one to name.
-  const room = roster.count < roster.max && !(adding.dropRequired && roster.count > 0);
-  const after = rosterCountAfter(roster.count, 1, picked ? 1 : 0);
+  // The server says where he would land: an open Minors spot he fits, the bench, or a Reserve spot with the bench full.
+  const mustDrop = !!adding.dropRequired && roster.count > 0;
+  const landingRead = useQuery<{ slot: "bench" | "minors" | "RES" | null }>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/roster/landing?add=${encodeURIComponent(adding.add.id)}`] });
+  const spot = landingRead.data?.slot ?? null;
+  const parks = spot === "minors" || (spot === "RES" && !picked);
+  const room = !mustDrop && (roster.count < roster.max || !!spot);
+  const roomLine = spot === "minors" ? "Open Minors spot. No drop needed." : spot === "RES" ? "Open Reserve spot. No drop needed." : "Open spot. No drop needed.";
+  const after = rosterCountAfter(roster.count, parks ? 0 : 1, picked ? 1 : 0);
   // The bid's problem, in the claim engine's own words (bidProblem); the engine checks again on the POST.
   const problem = faab ? bidProblem(bid, claim.minBid, claim.faabRemaining ?? null, claim.bidLimit) : null;
   const canGo = (!!picked || room) && !problem;
@@ -179,7 +186,7 @@ export function useAddMove({ leagueId, adding, roster, picked, alts = [], onDone
       {adding.contract && adding.add.next ? ` ${pickupSurplusLine(adding.contract, adding.add.next, faab ? bid : null)}` : ""}
     </>
   ) : null;
-  return { bid, setBid, claim, faab, room, after, problem, canGo, verb, tomorrow, busy, confirm, label, notes };
+  return { bid, setBid, claim, faab, room, roomLine, parks, after, problem, canGo, verb, tomorrow, busy, confirm, label, notes };
 }
 
 /**
@@ -194,7 +201,7 @@ export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone
   /** The roster day on screen, so a drop that lands now leaves it on the tap (speed pass, Sep 26 2026). */
   dayKey?: string;
 }) {
-  const { bid, setBid, claim, faab, room, after, problem, canGo, verb, tomorrow, busy, confirm, label, notes } = useAddMove({ leagueId, adding, roster, picked, onDone, dayKey });
+  const { bid, setBid, claim, faab, room, roomLine, parks, after, problem, canGo, verb, tomorrow, busy, confirm, label, notes } = useAddMove({ leagueId, adding, roster, picked, onDone, dayKey });
   const tray = useHeight<HTMLDivElement>();
   // The tray stands above the footer ad on desktop too, so the ad's height is measured while it is open.
   useFooterInsetWanted();
@@ -205,10 +212,10 @@ export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone
   const change = <button type="button" data-no-touch-target="" onClick={onClearPick} className={`${HIT} text-[12px] font-semibold text-primary hover:underline`}>Change</button>;
   const dropCard = picked
     ? <PlayerMoveCard player={fromRosterRow(picked)} role="drop" size="sm" aside={change} />
-    : room ? <MoveGhost text="Open spot. No drop needed." /> : <MoveGhost role="drop" size="sm" text="Pick who goes. Tap Drop on any row." />;
+    : room ? <MoveGhost text={roomLine} /> : <MoveGhost role="drop" size="sm" text="Pick who goes. Tap Drop on any row." />;
   // A full roster with no drop picked has no "then" yet: the move cannot land until someone goes.
   const fits = !!picked || room;
-  const meter = <RosterMeter count={roster.count} max={roster.max} after={fits ? after : roster.count} adding={fits} dropping={!!picked} note={!picked && room ? `${compact ? "Tap Drop" : "Click the red dash"} on a player to make room, or add him to the open spot.` : undefined} />;
+  const meter = <RosterMeter count={roster.count} max={roster.max} after={fits ? after : roster.count} adding={fits && !parks} dropping={!!picked} note={!picked && room && !parks ? `${compact ? "Tap Drop" : "Click the red dash"} on a player to make room, or add him to the open spot.` : undefined} />;
   const bidBox = claim && faab ? <BidControl bid={bid} onBid={setBid} remaining={claim.faabRemaining} limit={claim.bidLimit} problem={problem} /> : null;
   const cancel = compact ? <BigButton variant="outline" onClick={onCancel}>Cancel</BigButton> : <SmallButton variant="outline" className="h-9 px-4 text-[13px]" onClick={onCancel}>Cancel</SmallButton>;
   const go = compact ? <BigButton onClick={confirm} disabled={!canGo || busy}>{label}</BigButton> : <SmallButton className="h-9 px-4 text-[13px]" onClick={confirm} disabled={!canGo || busy}>{label}</SmallButton>;
@@ -234,7 +241,7 @@ export function MoveTray({ leagueId, adding, roster, picked, onClearPick, onDone
           <div className="mx-auto max-w-[1180px] px-8 pb-3">
             <div className="overflow-hidden rounded-[10px] border border-secondary bg-background shadow-[0_8px_24px_rgba(15,30,60,0.14)]">
               <MoveSides add={adding.add} claim={!!claim} addAside={chip} outAside={picked ? change : null}
-                out={picked ? fromRosterRow(picked) : room ? "Open spot. No drop needed." : "Pick who goes. Click the red dash on any row."} />
+                out={picked ? fromRosterRow(picked) : room ? roomLine : "Pick who goes. Click the red dash on any row."} />
               <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2.5 px-5 py-3">
                 {/* The bid and the meter both show on a claim, as they do on the phone. */}
                 <div className="grid min-w-[260px] flex-1 gap-2.5">{bidBox}{meter}</div>

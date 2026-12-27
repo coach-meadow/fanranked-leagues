@@ -8,6 +8,7 @@ import { cantDropProblem as sharedCantDropProblem } from "../hosted/dropRules";
 import { teamDayAnswer } from "../hosted/fun/teamDay";
 import { rosterSlotMove } from "../hosted/fun/slotMove";
 import { managerRosterMove } from "../hosted/fun/freeAgency";
+import { addLandingRead } from "../hosted/fun/dynastyMoves";
 import { isDynasty } from "../hosted/fun/dynastyShell";
 import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
@@ -75,6 +76,18 @@ router.post("/api/hosted/leagues/:id/fun/roster/move", isAuthenticated, writeLim
     if (err instanceof DraftEngineError) return res.status(err.code === "not_found" ? 404 : 409).json({ error: err.message, code: err.code });
     replyFailed(res, err, "[hosted-fun] roster move error:", "Failed to make the move");
   }
+});
+
+/** Where an add or a won claim would land on my team with no drop, for a full roster's add screens; `slot` null: he needs a drop. */
+router.get("/api/hosted/leagues/:id/fun/roster/landing", isAuthenticated, async (req: any, res) => {
+  try {
+    const m = await memberOrReply(req, res);
+    if (!m) return;
+    const add = String(req.query.add ?? "");
+    if (!add) return res.status(400).json({ error: "Name the player" });
+    if (!m.mine || !isDynasty(m.league)) return res.json({ slot: null });
+    res.json(await addLandingRead(db as any, m.league, m.mine.id, add));
+  } catch (err) { replyFailed(res, err, "[hosted-fun] add landing error:", "Failed to check the roster"); }
 });
 
 /** The can't-drop refusal for a player today, or null. Shared with the Discord /claim flow. */

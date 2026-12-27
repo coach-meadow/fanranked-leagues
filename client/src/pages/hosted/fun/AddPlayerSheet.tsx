@@ -22,7 +22,7 @@ export function AddPlayerSheet({ leagueId, adding, roster, players, loading = fa
   const picked = players.find((p) => p.playerId === dropId) ?? null;
   const alts = picked ? altIds.filter((id) => id && id !== dropId) : [];
   const m = useAddMove({ leagueId, adding, roster, picked, alts, onDone: onClose, onShow: false });
-  const { claim, room } = m;
+  const { claim, room, roomLine, parks } = m;
   const fits = !!picked || room;
   const title = claim ? "Claim a Player" : "Add a Player";
   const when = claim ? (claim.nextRunAt ? `Waivers Run ${fmtWhenEt(claim.nextRunAt)}` : null) : m.tomorrow ? `Effective ${adding.effectiveOn ?? "Tomorrow"}` : null;
@@ -38,7 +38,7 @@ export function AddPlayerSheet({ leagueId, adding, roster, players, loading = fa
       </div>
     }>
       <div className="-mx-5 -mt-5">
-        <MoveSides add={adding.add} claim={!!claim} out={picked ? fromRosterRow(picked) : room ? "Open spot. No drop needed." : "Pick who goes."} />
+        <MoveSides add={adding.add} claim={!!claim} out={picked ? fromRosterRow(picked) : room ? roomLine : "Pick who goes."} />
       </div>
       <div className="grid gap-4 pt-4">
         <div className="grid grid-cols-3 gap-3">
@@ -59,7 +59,7 @@ export function AddPlayerSheet({ leagueId, adding, roster, players, loading = fa
         </div>
         {picked && adding.contract && <CutPenaltyNote leagueId={leagueId} playerId={picked.playerId} />}
         {m.faab && claim && <BidControl bid={m.bid} onBid={m.setBid} remaining={claim.faabRemaining} limit={claim.bidLimit} problem={m.problem} />}
-        <RosterMeter split count={roster.count} max={roster.max} after={fits ? m.after : roster.count} adding={fits} dropping={!!picked} />
+        <RosterMeter split count={roster.count} max={roster.max} after={fits ? m.after : roster.count} adding={fits && !parks} dropping={!!picked} />
         {m.notes && <div className="text-[12px] text-muted-foreground">{m.notes}</div>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {onPickOnTeam && <button type="button" onClick={onPickOnTeam} className={`mr-auto text-[12px] font-semibold text-primary hover:underline ${FOCUS}`}>Pick on My Team</button>}

@@ -13,6 +13,7 @@ import { pendingClaimPools, pickupClock, playersOnWaivers } from "../waiverEngin
 import { closeOffersNaming, submitWaiverClaim } from "../transactionEngine";
 import { checkDynastyMove, queueDynastyMove } from "./dynastyMoves";
 import { weekLock } from "../weeklyRoster";
+import { warmMinorsFit } from "../rosterStatus";
 import { addPlayer as addDynastyPlayer, dropPlayer as dropDynastyPlayer, lockTeamRoster } from "../rosterEngine";
 import { assertReserveSpotsClear, assertTeamLockAllows } from "../legality";
 import { assertDropAllowed } from "../dropRules";
@@ -82,6 +83,7 @@ export async function dynastyRosterMove(db: HostedDb, league: any, fr: { id: str
   }
   let dropped: any = null;
   let added: any = null;
+  if (add) await warmMinorsFit(db, league, [add]);
   await (db as any).transaction(async (tx: any) => {
     // One move per team at a time: the move guard (the roster limit among it) reads the
     // roster under the team's lock, so two moves sent together cannot both pass it on the same roster.

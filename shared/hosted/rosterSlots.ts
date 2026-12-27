@@ -712,14 +712,23 @@ export function openReserveSpots(slots: RosterSlots | null | undefined, rows: re
   return Math.max(0, slotCount(slots, "RES") - rows.filter((r) => isResSlot(r.slot)).length);
 }
 
+/** Open Minors spots on a team (MiLB spots less the rows in them), or 0 where the league counts the Minors as active. */
+export function openMinorsSpots(slots: RosterSlots | null | undefined, rows: readonly { slot: string | null }[], reserve: ReserveRoster = DEFAULT_RESERVE_ROSTER): number {
+  if (!countsAsReserve("MiLB", reserve)) return 0;
+  return Math.max(0, slotCount(slots, "MiLB") - rows.filter((r) => isMinorsSlot(r.slot)).length);
+}
+
+/** Where an add's row can land. */
+export type AddLanding = "bench" | "minors" | "RES";
+
 /**
- * Where an added player lands, as a dynasty row stores it: the bench, as every add always has, or an
- * open Reserve spot when the bench cannot take him: the roster limit is reached (`limitFull`), or his salary does not fit
- * under the Active Roster Cap (`activeFits` false) while it fits the team cap. In a Reserve spot he needs only room on
- * the roster and under the team cap; his manager can move him up later where the active roster has room. A league with
- * no Reserve spots lands every add on the bench, as before, and the add's own checks answer.
+ * Where an added player lands, as a dynasty row stores it: an open Minors spot when he fits the league's Minors rule
+ *, else the bench, else an open Reserve spot when the bench cannot take
+ * him: the roster limit is reached (`limitFull`), or his salary does not fit under the Active Roster Cap (`activeFits`
+ * false) while it fits the team cap. With no spot open the answer is the bench, and the add's own checks refuse it.
  */
-export function addLandingSlot(o: { slots: RosterSlots | null | undefined; rows: readonly { slot: string | null }[]; reserve?: ReserveRoster; limitFull: boolean; activeFits: boolean }): "bench" | "RES" {
+export function addLandingSlot(o: { slots: RosterSlots | null | undefined; rows: readonly { slot: string | null }[]; reserve?: ReserveRoster; limitFull: boolean; activeFits: boolean; minorsOk?: boolean }): AddLanding {
+  if (o.minorsOk && openMinorsSpots(o.slots, o.rows, o.reserve) > 0) return "minors";
   if (!o.limitFull && o.activeFits) return "bench";
   return openReserveSpots(o.slots, o.rows, o.reserve) > 0 ? "RES" : "bench";
 }
