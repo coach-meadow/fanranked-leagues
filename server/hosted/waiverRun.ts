@@ -543,12 +543,15 @@ export async function processWaivers(
      *  Claim Groups Decide By: My Order: a claim in a group waits until the claims its manager ranked
      *  above it there are decided, and a smaller bid on the same player waits with it (nextHonoringGroupOrder).
      *
-     * Every other mode (rolling, reverse standings, first come): priority rounds.
+     * First come, first served: every claim in the order it was made, across the league, so a newer
+     * claim never beats an older one on the same player. A team's own claim order does not count here.
+     *
+     * Rolling and reverse standings: priority rounds.
      *  1. Each manager's pending claims form a queue: their claimOrder first, then any unranked claims oldest first.
      *  2. A round gives every manager one turn, so a manager wins at most one player per round.
-     *  3. The turns are walked by waiver priority alone, then age. In a priority order (rolling, reverse standings) a turn runs down the manager's queue until
+     *  3. The turns are walked by waiver priority alone, then age. A turn runs down the manager's queue until
      *     a claim wins: a claim that fails validation, waits on a live game or names a player just taken passes the turn
-     *     to the next one. First come takes one claim a turn.
+     *     to the next one.
      *  4. Repeat until no claim is pending.
      *
      * The order moves during the run. In a rolling pool each win drops the team to the bottom at once,
@@ -556,7 +559,7 @@ export async function processWaivers(
      * breaks its ties (rollsInRun). Reverse standings and first come keep one order for the whole run. The order each
      * pool ends on is result.priorityAfter, which runLeagueWaivers saves as the rolling list.
      *
-     * Both rules: on a win every other pending claim on that player is resolved "lost"; and if the claim's group
+     * All three: on a win every other pending claim on that player is resolved "lost"; and if the claim's group
      * has now won its maxAdds, the manager's other pending claims in that group are resolved "skipped" with a note.
      * A claim from a team out of adds is "skipped" with a note when it comes up (awardClaim).
      */
@@ -633,6 +636,14 @@ export async function processWaivers(
           // WA4: a win moved the tie-break order, so the claims still to come are put back in order (the sort is stable).
           if (await awardClaim(tx, lg, leagueId, priced, leftNow, ceiling, nowMs, result, joinsAt.get(priced.id) ?? null)) { await won(priced); if (rolls) ordered.sort(byBid); }
         }
+      } else if (system === "continual") {
+        // First come, first served: the claim made first is decided first, whoever made it.
+        for (const claim of [...claims].sort((a, b) => ageOf(a) - ageOf(b) || rank(a) - rank(b))) {
+          if (done.has(claim.id)) continue;
+          done.add(claim.id);
+          const left = await bidLeftTx(tx, lg, leagueId, claim.franchiseId);
+          if (await awardClaim(tx, lg, leagueId, claim, left, ceiling, nowMs, result, joinsAt.get(claim.id) ?? null)) await won(claim);
+        }
       } else {
         const queues = new Map<string, ClaimRow[]>();
         for (const c of [...claims].sort((a, b) => rank(a) - rank(b) || ageOf(a) - ageOf(b))) {
@@ -647,17 +658,15 @@ export async function processWaivers(
             if (h) heads.push(h);
           }
           if (!heads.length) break;
-          // WA3: first come, first served goes by each claim's own time, not by the team's oldest claim on anyone.
           // WA4: each round reads the order as earlier wins left it. A win inside the round moves only the winner, whose
           // turn this round is spent, so the rest of the round keeps its order.
-          heads.sort((a, b) => (system === "continual" ? 0 : prioOf(a) - prioOf(b)) || ageOf(a) - ageOf(b));
+          heads.sort((a, b) => prioOf(a) - prioOf(b) || ageOf(a) - ageOf(b));
           // Dec 26 2026: in a priority order (rolling, reverse standings) a team's turn is spent only by a win. A claim that
           // fails its checks, waits on a live game or names a player just taken passes the turn to the team's next claim,
-          // as Yahoo and Fantrax do. First come, first served keeps one claim a turn, in each claim's own time.
-          const tryNext = system !== "continual";
+          // as Yahoo and Fantrax do.
           for (const head of heads) {
             const queue = queues.get(head.franchiseId) ?? [];
-            for (let claim: ClaimRow | undefined = head; claim; claim = tryNext ? queue.find((c) => !done.has(c.id)) : undefined) {
+            for (let claim: ClaimRow | undefined = head; claim; claim = queue.find((c) => !done.has(c.id))) {
               if (done.has(claim.id)) continue;
               done.add(claim.id);
               const left = await bidLeftTx(tx, lg, leagueId, claim.franchiseId);
