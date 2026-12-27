@@ -20,7 +20,7 @@ import { TeamFarmCard } from "./ProspectsPanel";
 import { TeamBlockCard } from "./TradeBlockPanel";
 import { TrophyRailCard } from "./TrophyCase";
 import { TeamTargetsCard } from "./TeamTargetsCard";
-import { BestKeepsCard, DraftHub, SalaryCommittedCard, TeamDraftHeadRight } from "./lazyParts";
+import { BestKeepsCard, DraftHub, RosterSpotsCard, SalaryCommittedCard, TeamDraftHeadRight } from "./lazyParts";
 import { KeepersRailCard } from "./KeepersPanel";
 import { TeamLiveGames } from "./TeamLiveGames";
 import { DiscordLinkCard } from "./DiscordLinkCard";
@@ -130,6 +130,7 @@ export function TeamRail({ meta, franchiseId, myFranchiseId, isCommissioner, thi
       case "keepers": return <KeepersRailCard ctx={ctx} />;
       case "bestKeeps": return <BestKeepsCard leagueId={league.id} franchiseId={franchiseId} onDesk={onDynasty} />;
       case "salaryCommitted": return <SalaryCommittedCard leagueId={league.id} franchiseId={franchiseId} />;
+      case "rosterSpots": return <RosterSpotsCard leagueId={league.id} franchiseId={franchiseId} settings={league.settings} own={viewingOwn} onPlayers={onPlayers} />;
       case "lineupCheck": return <LineupCheckCard leagueId={league.id} franchiseId={franchiseId} onPlayers={onPlayers} />;
       case "probables": return <ProbablesCard leagueId={league.id} franchiseId={franchiseId} to={matchup?.matchup.endsOn ?? null} />;
       case "waivers": return <WaiversRailCard leagueId={league.id} franchiseId={franchiseId} />;

@@ -3,17 +3,12 @@
  * Probable Starts, Waivers, Rivalry, the games-left line under This Week and the Viewing bar. Each reads one server answer and only displays
  * it; a card with nothing to show draws nothing. The cards built from existing panels live beside those panels.
  */
-import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@/hooks/use-toast";
-import { errMsg } from "@/lib/errMsg";
-import { apiRequest } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { Card, CardHead } from "./DesktopShell";
 import { FOCUS, fmtMoney, fmtWhenEt, ordinal } from "./AppShell";
 import { FrameBand, KeyMark } from "./leagueFrame";
-import { invalidateLeague } from "./leagueKeys";
-import { RAIL_LINE, RAIL_LINK, RailFact, RailPlayer, useTeamToday } from "./railRows";
+import { RAIL_LINE, RAIL_LINK, RailFact, RailPlayer, useSeatMove, useTeamToday } from "./railRows";
 import { openLeagueView } from "./tabParam";
 import { MINE, THEIRS, TIED } from "./ThisWeekCard";
 import { fmtValue } from "./numbers";
@@ -53,31 +48,21 @@ export function RosterValueCard({ leagueId, franchiseId }: { leagueId: string; f
 
 /** Lineup Check: today's problems before lock, each with the press that fixes it, or one line when the lineup is clean. Your own team only. */
 export function LineupCheckCard({ leagueId, franchiseId, onPlayers }: { leagueId: string; franchiseId: string; /** Where an open spot nobody on the bench can fill sends you: the Players tab. */ onPlayers?: () => void }) {
-  const qc = useQueryClient();
-  const { toast } = useToast();
-  const [busy, setBusy] = useState(false);
+  const { busy, move } = useSeatMove(leagueId, franchiseId);
   const { data } = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/fun/lineup-check`], staleTime: 60_000 });
   const roster = useTeamToday(leagueId, franchiseId);
   if (!data || data.starters === 0) return null;
   const rows = ((data.issues ?? []) as LineupIssue[]).map((i) => ({ kind: i.kind, ...lineupIssueRow(i) }));
   const lock = data.lockMs ? (data.lockMs > Date.now() ? `First Lock ${fmtWhenEt(data.lockMs, { hour: "numeric", minute: "2-digit" })}` : "Locked") : null;
   const facts = [lock, data.il?.slots > 0 ? `IL ${data.il.used} of ${data.il.slots}` : null].filter(Boolean).join(", ");
-  const run = async (f: LineupFix) => {
-    setBusy(true);
-    try {
-      await apiRequest("PUT", `/api/hosted/leagues/${leagueId}/fun/roster/slot`, { playerId: f.playerId, slot: f.slot, displace: f.displace, date: data.date, franchiseId });
-      toast({ title: "Lineup saved" });
-      void invalidateLeague(qc, leagueId);
-    } catch (e) { toast({ title: "Not moved", description: errMsg(e), variant: "destructive" }); }
-    finally { setBusy(false); }
-  };
+  const run = (f: LineupFix) => void move({ playerId: f.playerId, slot: f.slot, displace: f.displace, date: data.date });
   return (
     <Card>
       <CardHead title="Lineup Check" right={facts ? <span className="text-[12px] text-muted-foreground">{facts}</span> : undefined} />
       {rows.length === 0 && <div className="py-3 text-[13px] font-semibold text-primary">Your lineup is set. Nothing to fix.</div>}
       {rows.map((r, n) => {
         const p = r.player ? roster.find((x) => x.playerId === r.player!.id) : null;
-        const act = r.fix ? { label: r.fix.label, go: () => void run(r.fix!) } : r.kind === "empty_slot" && onPlayers ? { label: "Fill", go: onPlayers } : null;
+        const act = r.fix ? { label: r.fix.label, go: () => run(r.fix!) } : r.kind === "empty_slot" && onPlayers ? { label: "Fill", go: onPlayers } : null;
         return (
           <div key={n} className={`flex items-center justify-between gap-3 py-[9px] ${RAIL_LINE}`}>
             <span className="min-w-0">

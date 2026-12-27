@@ -17,6 +17,7 @@ export type TeamRailCard =
   | "keepers"
   | "bestKeeps"
   | "salaryCommitted"
+  | "rosterSpots"
   | "lineupCheck"
   | "probables"
   | "waivers"
@@ -81,6 +82,8 @@ export function teamRailCards(i: TeamRailInput): TeamRailCard[] {
   add("rivalry", rival && i.hasTeam);
 
   if (inSeason) {
+    // Roster Spots: what is filled and open, on any team; best ball drafts and holds, so nothing opens.
+    add("rosterSpots", !i.bestBall);
     // Best ball seats the lineup and has no waivers, so there is nothing to fix or claim.
     add("lineupCheck", i.viewingOwn && !i.bestBall);
     add("categoryTargets", i.categories);
@@ -98,6 +101,7 @@ export function teamRailCards(i: TeamRailInput): TeamRailCard[] {
     add("trophies");
   } else {
     // Off-season: what the roster is worth, picks and MLB moves are what changes, and trades are open.
+    add("rosterSpots", !i.bestBall);
     add("rosterValue");
     add("picks", i.keepsPlayers);
     add("news");
@@ -112,7 +116,7 @@ export function teamRailCards(i: TeamRailInput): TeamRailCard[] {
 }
 
 /** The cards about the players on the team. */
-const NEEDS_PLAYERS: ReadonlySet<TeamRailCard> = new Set<TeamRailCard>(["keepers", "bestKeeps", "salaryCommitted", "lineupCheck", "probables", "waivers", "rosterValue", "tradeBlock", "categoryTargets", "news", "farm"]);
+const NEEDS_PLAYERS: ReadonlySet<TeamRailCard> = new Set<TeamRailCard>(["keepers", "bestKeeps", "salaryCommitted", "rosterSpots", "lineupCheck", "probables", "waivers", "rosterValue", "tradeBlock", "categoryTargets", "news", "farm"]);
 
 /** How far back My Players in the News reaches: a week in season, a month in the off-season when MLB moves are sparse. */
 export function teamNewsDays(seasonMode: TeamRailInput["seasonMode"]): number {
@@ -120,10 +124,10 @@ export function teamNewsDays(seasonMode: TeamRailInput["seasonMode"]): number {
 }
 
 /** Every rail card in its default listing order, for the Customize editor. */
-export const TEAM_RAIL_CARDS: readonly TeamRailCard[] = ["thisWeek", "nextUp", "draftPrep", "keepers", "bestKeeps", "salaryCommitted", "lineupCheck", "tradeBlock", "rivalry", "categoryTargets", "probables", "rosterValue", "picks", "news", "farm", "liveGames", "waivers", "trophies", "discord"];
+export const TEAM_RAIL_CARDS: readonly TeamRailCard[] = ["thisWeek", "nextUp", "draftPrep", "keepers", "bestKeeps", "salaryCommitted", "rosterSpots", "lineupCheck", "tradeBlock", "rivalry", "categoryTargets", "probables", "rosterValue", "picks", "news", "farm", "liveGames", "waivers", "trophies", "discord"];
 
 export const TEAM_RAIL_LABELS: Record<TeamRailCard, string> = {
-  thisWeek: "This Week", nextUp: "Next Up", draftPrep: "Draft", keepers: "Keepers", bestKeeps: "Best Keeps", salaryCommitted: "Salary Committed by Season", lineupCheck: "Lineup Check", tradeBlock: "Trade Block",
+  thisWeek: "This Week", nextUp: "Next Up", draftPrep: "Draft", keepers: "Keepers", bestKeeps: "Best Keeps", salaryCommitted: "Salary Committed by Season", rosterSpots: "Roster Spots", lineupCheck: "Lineup Check", tradeBlock: "Trade Block",
   rivalry: "Rivalry", categoryTargets: "Category Targets", probables: "Probable Starts", rosterValue: "Roster Value", picks: "Draft Picks",
   news: "Players in the News", farm: "Farm System", liveGames: "Live Games", waivers: "Waivers", trophies: "Trophy Case", discord: "League Discord",
 };

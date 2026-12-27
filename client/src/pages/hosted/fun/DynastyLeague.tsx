@@ -82,7 +82,7 @@ import {
   TradeBlockPanel, ChatTab, ChatDesk, CapSheet, CapSheetCard, CapDesk, ContractDesk, KeptDesk, DynastySettings, DiscordSetup, DraftHub, DraftSetupPage, SetupChecklist, RoomHouseVote, WhatsNewCard, ImportReview, FantraxLiveDraftCard, WelcomeSheet,
   NewsFeed, YourClaims, IntlBoard, MatchupSheet, BracketPanel, WindowCard, TargetsPanel, CategoryTargetsCard, LineupGradeCard, LineupGradesTable, WinLinesCard, GrandPrizeLeagueCard, RulesTab, InboxSheet, InboxBell, SeasonSchedule, MySeason, DynastyTab, CategoryStandings, ProspectsCard, SeasonLineCard, PowerCard, HotCard,
   TradeReport, LeagueHistoryHub, LeagueHistoryCard, TeamRail, KeeperMarketCard, DynastyPowerCard, DYNASTY_TAB_PARTS, CONTRACT_TAB_PARTS, useIdlePrefetch,
-  BuildScheduleButton, ScheduleCompareCard, ChoppingBlock, PlayoffOddsCard, TeamWindowCard, KeeperValueSection } from "./lazyParts";
+  BuildScheduleButton, ScheduleCompareCard, ChoppingBlock, PlayoffOddsCard, TeamWindowCard, KeeperValueSection, RosterSpotsSection } from "./lazyParts";
 import { PhoneThisWeek, PhoneStandings, PhoneMoreList, PhonePower, PhoneGrades, PhoneDraftPicks, PhoneDraft } from "./lazyParts";
 import { PhoneSheet } from "./phoneLeague/PhoneSheet";
 import { PickMyKeepersCard } from "./lazyParts";
@@ -832,6 +832,7 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
           <KeptContractsPanel ctx={d.ctx} franchiseId={d.viewFid ?? null} />
           </>)}
           {review && <TradeTable ctx={d.ctx} init={review} picks={picksQ.data?.picks ?? []} onClose={() => setReview(null)} />}
+          {!pre.on && d.viewFid && <RosterSpotsSection leagueId={league.id} franchiseId={d.viewFid} settings={league.settings} own={d.viewFid === myFranchiseId} onPlayers={() => setTab("players")} />}
           {/* Keeper and Dynasty Values: closed under the roster, like the Outlook. */}
           {!pre.on && d.viewFid && keeperOutlookKind(league) != null && <KeeperValueSection leagueId={league.id} franchiseId={d.viewFid} />}
           {!pre.on && (

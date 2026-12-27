@@ -205,6 +205,10 @@ export const KeeperValueView = lazyPart(keeperValue, "KeeperValueView", "panel")
 export const KeeperValueSection = lazyPart(keeperValue, "KeeperValueSection", "none");
 export const SalaryCommittedCard = lazyPart(keeperValue, "SalaryCommittedCard", "none");
 export const BestKeepsCard = lazyPart(keeperValue, "BestKeepsCard", "none");
+/** Roster Spots: the rail's card, and the phone's closed section under the roster. */
+const rosterSpotsPart = () => import("./RosterSpots");
+export const RosterSpotsCard = lazyPart(rosterSpotsPart, "RosterSpotsCard", "none");
+export const RosterSpotsSection = lazyPart(rosterSpotsPart, "RosterSpotsSection", "none");
 export const PickMyKeepersCard = lazyPart(() => import("./PickMyKeepersCard"), "PickMyKeepersCard", "none");
 
 // ── Settings ─────────────────────────────────────────────────────────────────
