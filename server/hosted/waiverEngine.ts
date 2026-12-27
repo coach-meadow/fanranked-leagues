@@ -12,7 +12,7 @@ import { hostedLeagues, hostedFranchises, hostedLeagueAudit, hostedDrafts } from
 import { hostedWaiverClaims, hostedTransactions } from "../../shared/models/hostedTransactions";
 import {
   churnedDrop, droppedPlayer, pickedUpPlayer, resolveWaiverSettings, runDue, nextRunAt, reverseStandingsPriority, normalizePriority, waiversClearAt, usesClaims, claimRunsAt, claimDecidesAt, isQueuedNote, claimWeekFloor, waiverJoinsLine,
-  acquisitionOf, claimPoolOf, claimSystemOf, openPickupsStart, openPickupsStatusLine, openPickupsWindow, priorityDecides, splitSystems, usesRolling, usesFaab, bidTieOrderFor, waiverSystemsLine, type ClaimPool, type PickupClock, type WaiverMode, type WaiverSettings,
+  acquisitionOf, claimPoolOf, claimSystemOf, openPickupsStart, openPickupsStatusLine, openPickupsWindow, priorityDecides, splitSystems, switchesToFirstCome, type SettlingClaims, usesRolling, usesFaab, bidTieOrderFor, waiverSystemsLine, type ClaimPool, type PickupClock, type WaiverMode, type WaiverSettings,
 } from "@shared/hosted/waivers";
 import { applyWaiverOverrides, liveWaiverOverrides, waiverSetIds } from "@shared/hosted/commishOverrides";
 import { processWaivers, processInstantAdds, processAllTradeWindows, type WaiverProcessResult } from "./transactionEngine";
@@ -231,6 +231,36 @@ async function runsClaims(db: HostedDb, league: { id: string; state: string }): 
   if (MOVING_STATES.includes(league.state)) return true;
   if (league.state !== "setup") return false;
   return (await db.select({ id: hostedLeagues.id }).from(hostedLeagues).where(and(eq(hostedLeagues.id, league.id), setupWithRosters)).limit(1)).length > 0;
+}
+
+/**
+ * What a switch to first come, first served would do with the claims already in (switchesToFirstCome): how many settle
+ * with the save, and how many still wait on a dropped player's hold. None for any other change, and none in a locked
+ * week, whose claims wait for the next one. `next`: the settings as they would be saved.
+ */
+export async function settlingClaims(db: HostedDb, league: WaiverLeague & { state: string }, next: unknown, nowMs = clockNow()): Promise<SettlingClaims> {
+  const none = { settle: 0, wait: 0 };
+  const after = { ...league, settings: next };
+  if (!switchesToFirstCome(waiverSettingsOf(league), waiverSettingsOf(after)) || !(await runsClaims(db, league))) return none;
+  const rows: { playerId: string; note: string | null }[] = await db.select({ playerId: hostedWaiverClaims.playerId, note: hostedWaiverClaims.note }).from(hostedWaiverClaims)
+    .where(and(eq(hostedWaiverClaims.leagueId, league.id), eq(hostedWaiverClaims.status, "pending")));
+  const claims = rows.filter((r) => !isQueuedNote(r.note));
+  if (!claims.length || (await weekLock(db, after, nowMs)).locked) return none;
+  const held = await playersOnWaivers(db, after, nowMs);
+  const wait = claims.filter((c) => held.has(c.playerId)).length;
+  return { settle: claims.length - wait, wait };
+}
+
+/**
+ * Settle the claims already in once a switch to first come, first served is saved, so no add after it waits behind them. The save has re-dated them (redatePendingClaims). A run
+ * that fails leaves them to the next tick, and never fails the save.
+ */
+export async function settleAfterSwitch(db: HostedDb, leagueId: string, before: unknown, nowMs = clockNow()): Promise<void> {
+  try {
+    const league = await leagueById(db, leagueId);
+    if (!league || !switchesToFirstCome(waiverSettingsOf({ ...league, settings: before }), waiverSettingsOf(league)) || !(await runsClaims(db, league))) return;
+    await runLeagueWaivers(db, league, nowMs);
+  } catch (err) { if (runFailedNotice(err) != null) console.error(`[waivers] league ${leagueId}: claims not settled at the switch to first come:`, err); }
 }
 
 /**

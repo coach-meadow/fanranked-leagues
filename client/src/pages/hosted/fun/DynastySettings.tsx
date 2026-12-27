@@ -700,7 +700,7 @@ function DynastySettingsForm({ ctx, compact = false, legality, commish, focusSet
         {faabMode && !budgetMode && <Field as="div" label="Waiver Bids"><div className="text-[13px] leading-[1.45] text-muted-foreground">{CAP_ROOM_BIDS_TEXT}</div></Field>}
         {budgetMode && <Field label="FAAB Budget" help="faabBudget" changed={Number(faab) !== FAAB_BUDGET_DEFAULT} hint="Each team's free-agent budget for the season."><Num value={faab} onChange={setFaab} min={0} max={FAAB_BUDGET_MAX} /></Field>}
         {budgetMode && <FaabByFinishEditor value={byFinish} budget={Number(faab) || 0} teamCount={ctx.franchises.length} onChange={setByFinish} />}
-        <WaiversEditor value={waivers} kind="dynasty" budget={Number(faab)} capRoom={faabMode && !budgetMode} onChange={setWaivers} />
+        <WaiversEditor value={waivers} kind="dynasty" budget={Number(faab)} capRoom={faabMode && !budgetMode} saved={{ leagueId: ctx.leagueId, waivers: s.waivers }} onChange={setWaivers} />
       </>)),
     // Season
       // The Season Calendar sits open at the top of the step, as in the wizard; while the plan can still change, its row

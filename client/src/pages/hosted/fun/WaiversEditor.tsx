@@ -7,11 +7,13 @@
  * Sep 29 2026).
  */
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Field, Num, Toggle, ToggleChip, inputCls } from "./Sheet";
 import { SettingBlock, useSettingRows } from "./settingsRows";
 import { RUN_DAY_PRESETS, presetFor, daysFor } from "./waiverPresets";
 import { resolveWaiverSettings, runScheduleLine, ADD_EFFECTIVE, ADD_EFFECTIVE_LABELS, FREE_AGENT_MODES, FREE_AGENT_MODE_LABELS, WAIVER_MODES, WAIVER_MODE_LABELS, PENDING_CLAIM_VIEWERS, PENDING_CLAIM_VIEWER_LABELS, INJURED_CLAIM_BLOCKS, INJURED_CLAIM_BLOCK_LABELS, MINORS_CLAIM_BLOCKS, MINORS_CLAIM_BLOCK_LABELS, DEFAULT_RUN_TIME, FAAB_BUDGET_MAX, POST_DROP_DAYS_MAX, WAIVER_WINNER_PAYS, WAIVER_WINNER_PAYS_LABELS, winnerPaysText, BID_TIE_BREAKS, BID_TIE_BREAK_LABELS, bidTieText, GROUP_ORDERS, GROUP_ORDER_LABELS, groupOrderText, type WaiverSettings } from "@shared/hosted/waivers";
 import { freeAgentSystemHint, openPickupsHint, openPickupsOn, openPickupsRunDays, openPickupsUntilHint, usesFaab, DEFAULT_OPEN_UNTIL_TIME, FREE_AGENT_SYSTEMS, FREE_AGENT_SYSTEM_LABELS, OPEN_PICKUPS_AFTER_HINT, OPEN_UNTIL, OPEN_UNTIL_LABELS } from "@shared/hosted/waivers";
+import { settlingClaimsNote, switchesToFirstCome, type SettlingClaims } from "@shared/hosted/waivers";
 import { DAY_SHORT } from "@shared/hosted/etTime";
 import { SETTINGS_HELP } from "@shared/hosted/settingsHelp";
 
@@ -27,8 +29,17 @@ export type WaiversField = "runTime" | "postDropDays" | "mode" | "addEffective";
  * `budget`: the league's FAAB budget, the most Minimum Bid may be; the FAAB budget limit when not given.
  * `omit`: fields the host step shows itself; League Settings and the fun settings pass none.
  */
+/** What a switch to first come, first served does with the claims already in, before the commissioner saves it. */
+function SettlingClaimsWarning({ leagueId }: { leagueId: string }) {
+  const rows = useSettingRows();
+  const { data } = useQuery<SettlingClaims>({ queryKey: [`/api/hosted/leagues/${leagueId}/waivers/settling`], staleTime: 0 });
+  const note = settlingClaimsNote(data);
+  return note ? <div role="status" className={`${rows ? "mx-3 my-2.5 " : ""}rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-snug`}>{note}</div> : null;
+}
+
+/** `saved`: the league and its waivers as last saved, so an unsaved switch to first come warns about waiting claims; the setup wizard has none. */
 /** `capRoom`: bids come out of cap room (a contract league), so the winning price is his salary. */
-export function WaiversEditor({ value, kind, budget, capRoom = false, omit = [], onChange }: { value: Partial<WaiverSettings> | null | undefined; kind: string | null | undefined; budget?: number; capRoom?: boolean; omit?: readonly WaiversField[]; onChange: (v: WaiverSettings) => void }) {
+export function WaiversEditor({ value, kind, budget, capRoom = false, omit = [], saved, onChange }: { value: Partial<WaiverSettings> | null | undefined; kind: string | null | undefined; budget?: number; capRoom?: boolean; omit?: readonly WaiversField[]; saved?: { leagueId: string; waivers: Partial<WaiverSettings> | null | undefined }; onChange: (v: WaiverSettings) => void }) {
   const w = resolveWaiverSettings({ waivers: value ?? {} }, kind);
   const d = resolveWaiverSettings({ waivers: {} }, kind);
   const rows = useSettingRows();
@@ -74,6 +85,7 @@ export function WaiversEditor({ value, kind, budget, capRoom = false, omit = [],
           <select value={w.mode} onChange={(e) => set({ mode: e.target.value as any })} className={inputCls}>{WAIVER_MODES.map((m) => <option key={m} value={m}>{WAIVER_MODE_LABELS[m]}</option>)}</select>
         </Field>
       )}
+      {saved && switchesToFirstCome(resolveWaiverSettings({ waivers: saved.waivers ?? {} }, kind), w) && <SettlingClaimsWarning leagueId={saved.leagueId} />}
       {claims && (
         <Field label={SETTINGS_HELP.playersNotOnWaivers.label} help="playersNotOnWaivers" changed={w.freeAgents !== d.freeAgents} hint={w.freeAgents === "instant" ? "A player nobody dropped joins the first team to add him. Only a player inside the post-drop hold is a claim." : "Every add is a claim decided at the run, even for a player nobody dropped."}>
           <select value={w.freeAgents} onChange={(e) => set({ freeAgents: e.target.value as any })} className={inputCls}>

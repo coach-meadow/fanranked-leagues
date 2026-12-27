@@ -52,7 +52,7 @@ import { etDate, fmtIsoDay } from "@shared/hosted/etTime";
 import { startupDraftLateProblem } from "@shared/hosted/draftMath";
 import { isPublicRoom } from "@shared/hosted/publicRooms";
 import { rebuildOnStoredDatesTx, weeksWithoutKeptRules } from "./seasonEngine";
-import { redatePendingClaims } from "./waiverEngine";
+import { redatePendingClaims, settleAfterSwitch } from "./waiverEngine";
 import { contractsFromImportedTerms } from "./rosterImport";
 import { hostedCapConfig } from "@shared/hosted/contracts";
 import { settingsSaveChanges } from "@shared/hosted/settingsChangeNotice";
@@ -443,6 +443,8 @@ export async function updateLeagueSettings(
     const synced = await syncPlannedSchedule(db, leagueId, { before });
     if (synced.rebuilt) out.scheduleRebuilt = synced.weeks;
   }
+  // A switch to first come, first served settles the claims already in, so no add after it waits behind them.
+  if (sections.includes("waivers") && before) await settleAfterSwitch(db, leagueId, before);
   // Looking for Managers on or off changes the Host page list: clear its cache (review of #2349).
   if (sections.includes("marketplace")) bustOpenLeaguesCache();
   // Excluded games and the league median game change finished weeks: re-score the ones they touch.

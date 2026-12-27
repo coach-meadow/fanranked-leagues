@@ -5,6 +5,7 @@
 import { Router } from "express";
 import { and, eq } from "drizzle-orm";
 import { resolveWaiverSettings, claimRunsAt, claimPoolFor } from "@shared/hosted/waivers";
+import { fieldAt, spreadOf } from "@shared/hosted/jsonRead";
 import { MAX_ALT_DROPS } from "@shared/hosted/claimGroups";
 import { hostedWaiverClaims } from "../../shared/models/hostedTransactions";
 import { clockNow } from "../lib/clock";
@@ -12,7 +13,7 @@ import { dynastyRosterMove } from "../hosted/fun/rosterMove";
 import { contestActor, outsideContest } from "../hosted/outsideContest";
 import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
-import { runLeagueWaivers, playersOnWaivers, setWaiverOrder, claimsWaiting } from "../hosted/waiverEngine";
+import { runLeagueWaivers, playersOnWaivers, setWaiverOrder, claimsWaiting, settlingClaims } from "../hosted/waiverEngine";
 import { waiversRead } from "../hosted/waiversRead";
 import { waiverContests } from "../hosted/waiverContests";
 import { isDynasty } from "../hosted/fun/dynastyShell";
@@ -110,6 +111,10 @@ router.get("/api/hosted/leagues/:id/waivers", isAuthenticated, leagueAction("mem
   const [read, contests] = await Promise.all([waiversRead(db as any, m), waiverContests(db as any, m).catch((e) => { console.warn("[hosted-waivers] contests:", e); return undefined; })]);
   return { ...read, contests };
 }));
+
+/** The claims a switch to first come, first served would settle, for League Settings' warning before the save. */
+router.get("/api/hosted/leagues/:id/waivers/settling", isAuthenticated, leagueAction("commissioner", (m) =>
+  settlingClaims(db as any, m.league, { ...spreadOf(m.league.settings), waivers: { ...spreadOf(fieldAt(m.league.settings, "waivers")), mode: "continual" } })));
 
 router.post("/api/hosted/leagues/:id/waivers/process", isAuthenticated, leagueAction("commissioner", async (m, req) => {
   const nowMs = clockNow();

@@ -27,7 +27,9 @@ import { assistantMayWrite, unwritableReason } from "@shared/hosted/settingsDraf
 import { updateLeagueSettings, validateSettingsSections } from "./leagueSettings";
 import { contextBlock, leagueSettingsSummary, parseAnswer, validateQuestion, SYSTEM_PROMPT, HISTORY_MAX, type AssistantContext, type AssistantTurn, type AssistantAnswer } from "@shared/hosted/assistant";
 import { CAP_UNDER_KEEPERS } from "@shared/hosted/keeperSalaryCap";
-import { leagueSettingsOf, teamNamesOf } from "./rows";
+import { leagueById, leagueSettingsOf, teamNamesOf } from "./rows";
+import { settlingClaims } from "./waiverEngine";
+import { settlingClaimsNote } from "@shared/hosted/waivers";
 
 export const ASSISTANT_MODEL = process.env.ASSISTANT_MODEL || "claude-sonnet-5-5";
 
@@ -103,14 +105,17 @@ function planFor(settings: any, draft: any) {
 
 /** What a settings draft would change, for the commissioner to confirm. Nothing is written. */
 export async function previewAssistantSettings(db: HostedDb, leagueId: string, draft: any): Promise<AssistantSettingsPreview> {
-  const league: any = await leagueSettingsOf(db, leagueId);
+  const league: any = await leagueById(db, leagueId);
   if (!league) throw err("not_found", "league not found");
   const plan = planFor(league.settings, draft);
   let problem: string | null = null;
   if (plan.capWizard) problem = CAP_WIZARD_MESSAGE;
   else if (plan.changes.length === 0) problem = "The league already has these settings.";
   else { try { validateSettingsSections(plan.patch); } catch (e: any) { problem = e instanceof DraftEngineError ? e.message : "That draft is not a valid setting."; } }
-  return { changes: plan.changes, capWizard: plan.capWizard, problem };
+  // A switch to first come, first served says how many waiting claims it settles, on the line the commissioner confirms.
+  const settling = settlingClaimsNote(problem ? null : await settlingClaims(db, league, { ...league.settings, ...plan.after }));
+  const changes = settling ? plan.changes.map((c) => (c.path === "waivers.mode" ? { ...c, after: `${c.after}. ${settling}` } : c)) : plan.changes;
+  return { changes, capWizard: plan.capWizard, problem };
 }
 
 /** Apply a settings draft: merged onto today's settings, then the normal validated write. */

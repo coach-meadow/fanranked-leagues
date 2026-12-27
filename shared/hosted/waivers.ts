@@ -511,6 +511,23 @@ export function processClaimsToast(r: { processed?: number; awarded?: readonly u
   return { title: "Waivers processed", description: `${r.awarded?.length ?? 0} awarded, ${r.invalid ?? 0} invalid` };
 }
 
+/**
+ * A save that moves the league from claims to first come, first served: there is no run to wait for any
+ * more, so the claims already in are settled with the save and every add after it is instant.
+ */
+export const switchesToFirstCome = (before: WaiverSettings, after: WaiverSettings): boolean => usesClaims(before) && !usesClaims(after);
+
+/** The claims that switch settles, and those it leaves waiting on a dropped player's hold. */
+export interface SettlingClaims { settle: number; wait: number }
+
+/** The commissioner's warning before that switch is saved; null with no claim to settle. */
+export function settlingClaimsNote(c: SettlingClaims | null | undefined): string | null {
+  if (!c?.settle) return null;
+  const one = c.settle === 1;
+  const now = `${c.settle} waiver claim${one ? " is" : "s are"} waiting to settle. ${one ? "It" : "They"} will ${one ? "" : "all "}go through automatically when you save.`;
+  return c.wait ? `${now} ${c.wait} more on dropped players will wait until those players clear waivers.` : now;
+}
+
 /** A player nobody dropped adds at once: every continual league, and a claim league that opted in. */
 export function instantAdds(ws: WaiverSettings): boolean {
   return !usesClaims(ws) || ws.freeAgents === "instant";
