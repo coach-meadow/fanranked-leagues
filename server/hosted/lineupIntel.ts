@@ -33,6 +33,7 @@ import { pointsScore, DEFAULT_POINTS_WEIGHTS, derivedStat, DEFAULT_ROTO_CATS, is
 import { STANDARD_SLOTS, isMinorsSlot, isReserveSlot, normalizeCustomSlots } from "@shared/hosted/rosterSlots";
 import { resolveRules } from "@shared/hosted/rules";
 import { rosteredSlotsOf, teamManagersOf, teamSlotsOf } from "./rows";
+import { eligiblePositionsFor } from "./eligibility";
 import { ordinal } from "@shared/hosted/ordinal";
 
 export interface IntelDeps { statuses?: Map<number, PlayerStatus>; games?: ScheduleGame[]; facts?: Map<string, { name: string; team: string; positions: string[]; mlbamId: number | null }> }
@@ -55,11 +56,15 @@ async function factsFor(db: HostedDb, ids: string[], deps: IntelDeps) {
   return out;
 }
 
-/** A team's players with today's facts, ready for the checker. */
+/**
+ * A team's players with today's facts, ready for the checker. Their positions are the league's own (eligiblePositionsFor),
+ * as the team page seats them: the sitewide list left a starter who earned his spot here out of it, and an LF, CF or RF spot open whoever held it.
+ */
 export async function lineupPlayers(db: HostedDb, league: any, franchiseId: string, date: string, deps: IntelDeps = {}): Promise<LineupPlayer[]> {
   const rows = await teamSlotsOf(db, league.id, franchiseId);
   if (rows.length === 0) return [];
   const facts = await factsFor(db, rows.map((r) => r.playerId), deps);
+  const eligible = deps.facts ? null : await eligiblePositionsFor(db, league, [...facts.keys()]);
   const games = deps.games ?? (await gamesOn(db, date).catch(() => [] as ScheduleGame[]));
   const playing = new Set<number>();
   for (const g of games) if (!isFinalStatus(g.status)) { playing.add(g.homeTeamId); playing.add(g.awayTeamId); }
@@ -69,7 +74,7 @@ export async function lineupPlayers(db: HostedDb, league: any, franchiseId: stri
     const tid = f?.team ? teamIdFor(f.team) : null;
     const st = f?.mlbamId != null ? statuses.get(f.mlbamId) : undefined;
     const parked = isMinorsSlot(r.slot);
-    return { playerId: r.playerId, name: f?.name ?? r.playerId, positions: positionOverrideOf(league.settings, r.playerId) ?? f?.positions ?? [], slot: r.slot, onIl: !!st?.il, hasGame: tid != null && playing.has(tid), promoted: parked && !!st && !st.il };
+    return { playerId: r.playerId, name: f?.name ?? r.playerId, positions: positionOverrideOf(league.settings, r.playerId) ?? eligible?.get(r.playerId) ?? f?.positions ?? [], slot: r.slot, onIl: !!st?.il, hasGame: tid != null && playing.has(tid), promoted: parked && !!st && !st.il };
   });
 }
 
