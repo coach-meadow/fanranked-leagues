@@ -118,12 +118,14 @@ export async function landingAtLimit(db: HostedDb, league: any, rows: { slot: st
   return slot === "bench" && limitFull ? null : slot;
 }
 
-/** Where this player would land on the team right now with no drop, for the add and claim screens; null when a drop is needed. */
+/** Where this player would land on the team right now with no drop, for the add and claim screens; null when a drop is
+ * needed. A league that allows illegal rosters lets the bench go over its limit (checkDynastyMove), so it never needs one. */
 export async function addLandingRead(db: HostedDb, league: any, franchiseId: string, playerId: string): Promise<{ slot: AddLanding | null }> {
   await warmMinorsFit(db, league, [playerId]);
   const rows: { slot: string | null }[] = await db.select({ slot: hostedRosters.slot }).from(hostedRosters)
     .where(and(eq(hostedRosters.leagueId, league.id), eq(hostedRosters.franchiseId, franchiseId)));
-  return { slot: await landingAtLimit(db, league, rows, playerId) };
+  const slot = await landingAtLimit(db, league, rows, playerId);
+  return { slot: slot ?? (resolveLegalityEnforcement(league.settings).allowIllegal ? "bench" : null) };
 }
 
 export async function checkDynastyMove(
