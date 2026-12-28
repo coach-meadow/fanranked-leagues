@@ -11,7 +11,7 @@
  * universe to whatever stat lines and values exist and leaves blanks where
  * they do not, so the tests can prove nobody falls out.
  */
-import { clubLabel, isOutsideLevel } from "@shared/baseball/playerLevels";
+import { clubLabel, isMinorsLevel, isOutsideLevel } from "@shared/baseball/playerLevels";
 import { hiddenTwoWayIds, partnerOf, type TwoWayRule } from "../twoWay";
 import { slotEligibility } from "./kinds";
 import { playerInLeaguePool, type PoolMoves, type PoolSettings } from "@shared/hosted/playerPool";
@@ -240,6 +240,9 @@ export function buildDynastyBoard(input: BoardInputs): DynastyBoardRow[] {
   const rows: DynastyBoardRow[] = [];
   const leaguePool = input.leaguePool ?? null;
   const tag = !!input.tagPools;
+  // A site with no prospect list flags nobody, and its level says who is in the minors. With a list, a minor leaguer
+  // it leaves out stays under the MLB chip.
+  const byLevel = !universe.some((p) => p.isProspect);
   for (const p of universe) {
     if (!tag && scope === "fa" && rostered.has(p.id)) continue;
     if (!tag && (leaguePool || input.poolMoves) && !rostered.has(p.id) && !playerInLeaguePool(p, leaguePool, input.poolMoves)) continue;
@@ -249,7 +252,7 @@ export function buildDynastyBoard(input: BoardInputs): DynastyBoardRow[] {
     const elig = slotEligibility(p.positions);
     if (!(slot === "H" ? elig.H : elig.P) && !line) continue;
     // College, high school and overseas players sit with the prospects: the Minors chip, never the MLB one.
-    const farm = p.isProspect || isOutsideLevel(p.level);
+    const farm = p.isProspect || isOutsideLevel(p.level) || (byLevel && isMinorsLevel(p.level));
     if (!tag && pool === "mlb" && farm && !hasLine) continue;
     if (!tag && pool === "minors" && !farm) continue;
     if (!tag && pool === "il" && !onIl.has(p.id)) continue;

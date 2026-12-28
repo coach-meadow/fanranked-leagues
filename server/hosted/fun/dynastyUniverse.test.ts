@@ -148,6 +148,14 @@ test("a college, high school or overseas player sits under the Minors chip, neve
   assert.ok(ids("mlb").includes("rookie-ball-h") && !ids("minors").includes("rookie-ball-h"));
 });
 
+test("with no prospect list, a minor leaguer sits under the Minors chip by his level", () => {
+  const u = [U("mlb-h", ["OF"], { level: "MLB" }), U("aa-h", ["2B"], { level: "AA" }), U("up-h", ["SS"], { level: "AAA" })];
+  const lines = { hitters: [line("up-h", { games: 5, ab: 12, hits: 3 })], pitchers: [] };
+  const ids = (pool: "mlb" | "minors") => buildDynastyBoard({ ...base, universe: u, lines, values: new Map(), slot: "H", pool }).map((r) => r.id).sort();
+  assert.deepEqual(ids("minors"), ["aa-h", "up-h"]);
+  assert.deepEqual(ids("mlb"), ["mlb-h", "up-h"], "one with an MLB line this season is under both");
+});
+
 // Dave Thomas Memorial League (Fantrax keeper import, Dec 9 2026): K%, R+RBI, NSVH, BB/9 and BAA read "-" on the
 // Players tab because only the keys a value line names were read. Every other category now comes from the scoring owner.
 test("a league's derived and custom categories read off the season line as the league scores them", () => {
