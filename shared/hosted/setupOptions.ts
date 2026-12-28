@@ -40,7 +40,7 @@ export const SETUP_OPTIONS = {
     free("reset-link", "Invite Link and Password", "You make a reset link when someone forgets"),
     paid("reset-email", "Password Resets by Email", "Members reset their own. Turns on with Email, under Choose Member Notices", "Free with a domain", null),
   ],
-  players: [free("mlb", "MLB's Public Feed", "Major and minor league players and stats, updated every day")],
+  players: [free("mlb", "MLB's Public Feed", "Major and minor league players and stats, updated every day, plus college and high school players")],
   values: [
     free("fanranked", VALUES_OFFER.title, VALUES_OFFER.detail),
     free("sheet", "Your Spreadsheet", "Upload your own values"),

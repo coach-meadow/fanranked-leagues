@@ -1,10 +1,10 @@
 /**
  * Fills a league site's players from MLB's public stats feed and keeps them current: every major and minor leaguer with
  * his club, positions, age, level, MLB id, handedness and injured list status, then last season's and this season's
- * stats. A new site can run a draft on this alone. FanRanked does not call it: its own jobs do these reads with an
+ * stats, and the college and high school players clubs follow. A new site can run a draft on this alone. FanRanked does not call it: its own jobs do these reads with an
  * admin's approval of club changes, and share the parts underneath (affiliateRosters, mlbSeasonStats, the position jobs).
  *
- * The feed is free and public, so the load is gentle with it: about 140 requests the first time and 50 to 90 a day after
+ * The feed is free and public, so the load is gentle with it: about 190 requests the first time and 50 to 90 a day after
  * that, spaced out, a finished season read once and never again. Every step writes by MLB id and is safe to run
  * twice, and a load the server stopped in the middle of goes on from the step it was at.
  */
@@ -22,6 +22,7 @@ import { clearValueOrder } from "../hosted/valueOrder";
 import { loadHandedness, saveHandedness, type HandednessMap } from "../jobs/ingestHandedness";
 import { buildOrgAbbrevMap } from "../jobs/mlbTeamResolve";
 import { clearValueLinesCache } from "./actualLines";
+import { syncAmateurPlayers } from "./amateurPlayers";
 import {
   ageOn, defaultFetch, forListedSeason, FULL_SEASON_MIN, readAffiliateRosters, sleep, syncMinorLeagueRosters, ThinSeasonError,
   type RosteredPlayer,
@@ -200,14 +201,21 @@ export interface LoadStep {
 
 /** MLB corrects a season's stats for a few days after its last game. */
 const CORRECTION_DAYS = 7;
-/** A season's first-year class changes slowly and takes 35 requests, so only Monday's load reads it once it is there. */
-const CLASS_DAY = 1;
+/** The first-year class and the amateurs change slowly and take 35 and 50 requests, so once they are there only Monday's load reads them. */
+const WEEKLY = ["classes", "amateurs"];
+const WEEKLY_DAY = 1;
+
+async function loadAmateurs(): Promise<void> {
+  const { byLevel } = await syncAmateurPlayers({ apply: true, log });
+  // The sync takes a list that failed for an empty one, and this step is not tried again until Monday.
+  if (!byLevel.NCAA) throw new Error("MLB's list of college players did not come back.");
+}
 
 /** Pure: the steps of a load on `today` (ISO, Eastern), leaving out finished seasons already read. */
 export function loadSteps(today: string, settled: readonly string[]): LoadStep[] {
   const year = Number(today.slice(0, 4));
   const over = (season: number) => season <= lastCompletedMlbSeason(today) && today > shiftIsoDay(seasonFrame(season).lastGame, CORRECTION_DAYS);
-  const monday = new Date(`${today}T12:00:00Z`).getUTCDay() === CLASS_DAY;
+  const monday = new Date(`${today}T12:00:00Z`).getUTCDay() === WEEKLY_DAY;
   const steps: LoadStep[] = [
     { key: "rosters", label: "Players and rosters", settles: false, run: loadRosters },
     ...[year - 1, year].flatMap((season) => [
@@ -215,10 +223,11 @@ export function loadSteps(today: string, settled: readonly string[]): LoadStep[]
       { key: `positions-${season}`, label: `${season} games by position`, settles: over(season), run: () => loadPositions(season) },
     ]),
     { key: "eligibility", label: "Position eligibility", settles: false, run: settlePositions },
-    // Settled in name only: Monday reads it again.
+    // Settled in name only: Monday reads both again.
     { key: "classes", label: "First-year players", settles: true, run: () => syncRookieClasses({ apply: true, log }) },
+    { key: "amateurs", label: "College and high school players", settles: true, run: loadAmateurs },
   ];
-  return steps.filter((s) => !settled.includes(s.key) || (s.key === "classes" && monday));
+  return steps.filter((s) => !settled.includes(s.key) || (monday && WEEKLY.includes(s.key)));
 }
 
 let running: Promise<PlayerLoadProgress> | null = null;

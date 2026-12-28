@@ -25,12 +25,14 @@ test("roster history: the entry he is active on gives his organization, an affil
 
 const keys = (today: string, settled: string[] = []) => loadSteps(today, settled).map((s) => s.key);
 
-test("a season that is over is read once; the first-year class again on Mondays", () => {
-  const all = ["rosters", "stats-2026", "positions-2026", "stats-2027", "positions-2027", "eligibility", "classes"];
+test("a season that is over is read once; the first-year class and the amateurs again on Mondays", () => {
+  const all = ["rosters", "stats-2026", "positions-2026", "stats-2027", "positions-2027", "eligibility", "classes", "amateurs"];
   assert.deepEqual(keys("2027-05-11"), all);
-  const settled = ["stats-2026", "positions-2026", "classes"];
+  const settled = ["stats-2026", "positions-2026", "classes", "amateurs"];
   assert.deepEqual(keys("2027-05-11", settled), ["rosters", "stats-2027", "positions-2027", "eligibility"]);
-  assert.ok(keys("2027-05-10", settled).includes("classes"));
+  assert.deepEqual(keys("2027-05-10", settled).slice(-2), ["classes", "amateurs"]);
+  // A site that was up before amateurs were loaded gets them with its next load, whatever the day.
+  assert.equal(keys("2027-05-11", settled.slice(0, 3)).at(-1), "amateurs");
   assert.deepEqual(loadSteps("2027-05-11", []).filter((s) => s.settles).map((s) => s.key), settled);
 });
 

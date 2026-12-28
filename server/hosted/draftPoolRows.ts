@@ -33,8 +33,11 @@ export function draftPoolRows(
   const pickedAges: Record<string, number> = {};
   const pickedAdp: Record<string, number> = {};
   const adpOf = (id: string) => { const adp = opts.adp?.get(id); return adp != null && Number.isFinite(adp) ? Math.round(adp * 10) / 10 : null; };
-  const ageOf = (p: PoolPlayerInfo | undefined) =>
-    opts.withAge && p?.age != null && Number.isFinite(Number(p.age)) ? Math.round(Number(p.age) * 10) / 10 : null;
+  // A player on file with no birth date has age 0.
+  const ageOf = (p: PoolPlayerInfo | undefined) => {
+    const age = Number(p?.age);
+    return opts.withAge && age > 0 && Number.isFinite(age) ? Math.round(age * 10) / 10 : null;
+  };
   board.forEach((id, i) => {
     const rank = i + 1;
     const p = info.get(id);

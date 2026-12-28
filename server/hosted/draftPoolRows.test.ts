@@ -66,3 +66,9 @@ test("club (Nov 20 2026): a college or overseas player's row says where he plays
   assert.ok(!("club" in rows[4]) && !("club" in rows[5]));
   assert.equal(rows[1].team, "FA", "the team field is unchanged");
 });
+
+test("a player with no birth date on file has no age, not 0", () => {
+  const ages = new Map([["a", { name: "No Birth Date", age: 0 }], ["b", { name: "Twenty", age: 20.04 }]]);
+  const { rows } = draftPoolRows(["a", "b"], new Set(), ages, new Map(), new Map(), { withAge: true });
+  assert.deepEqual(rows.map((r) => r.age), [undefined, 20]);
+});

@@ -13,7 +13,7 @@ Free, with no ads and nothing locked.
 - **Scoring:** head-to-head points, categories, roto and season points, with your own weights
 - **Drafts:** snake and auction, live or over several days, with auto-draft, trades during the draft and a TV board
 - **Season:** daily or weekly lineups, bidding or priority waivers, trade review, playoffs, and box scores as games are played
-- **Players:** every major and minor leaguer, updated daily from MLB's public feed
+- **Players:** every major and minor leaguer, updated daily from MLB's public feed, plus the college and high school players MLB clubs follow
 - **Members:** an invite link and a password. Alerts by browser, Discord or email
 - **Many leagues:** as many as you like on one site, each with its own commissioner
 - **Yours:** your name, color, logo and domain, and a backup you can download at any time
