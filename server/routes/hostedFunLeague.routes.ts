@@ -140,6 +140,7 @@ router.get("/api/hosted/leagues/:id/fun", isAuthenticated, async (req: any, res)
         settings: isDynasty(league) ? redactSettings(league.settings, settingsViewerOf(m)) : undefined,
         // League Settings sends this back with a save, so a save made from an old copy is refused.
         updatedAt: league.updatedAt ?? null,
+        createdAt: league.createdAt ?? null,
         phase: phaseOn(resolveCalendar((league.settings as any)?.calendar, league.seasonYear, (league.mode as any) === "postseason" ? "postseason" : "season"), etDate(clockNow())),
         // Off-Season Mode and Season Mode: null for the October and fun formats.
         seasonMode: await seasonModeFor(db as any, league as any, clockNow()).catch(() => null),

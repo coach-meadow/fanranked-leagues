@@ -541,6 +541,7 @@ function viewOf(x: KfoInput, shape: KfoShape, works: readonly TeamWork[], w: Tea
   const saveNote = canSave ? null
     : x.locked ? `Keepers are locked for ${x.seasons[0]}: the keeper cut has run.`
     : !mine && !x.viewer.commissioner ? `Only ${t.name}'s manager or the commissioner saves these keepers. Ticking a player here is a what-if.`
+    : !x.deadline.iso ? "Keepers open for next season after the rollover. Only the commissioner can change keepers now."
     : `The keeper deadline has passed${x.deadline.day ? ` (${x.deadline.day})` : ""}. Only the commissioner can change keepers now.`;
   // Nothing saved yet: the set ticked first is a suggestion and every word says so. A team whose list is
   // hidden from the reader shows its suggestion too, but whether it saved is not the reader's to know.

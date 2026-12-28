@@ -46,7 +46,7 @@ export function openPickMyKeepers(ctx: Pick<PanelCtx, "leagueType" | "settings">
 }
 
 /** The Keepers line shows: once this season's keepers are locked (KE6, Dec 4 2026) it says so, and it goes away after the draft. */
-const keepersLineOn = (data: any): boolean => !!data?.mode && (data.mode !== "release" || !!data.open) && (!data.locked || !!keepersLockedWords(data));
+const keepersLineOn = (data: any): boolean => !!data?.mode && !data.drafted && (data.mode !== "release" || !!data.open) && (!data.locked || !!keepersLockedWords(data));
 
 /** Whether my Keepers line shows at all, for a bar that holds other lines too. */
 export function useKeepersLineOn(ctx: PanelCtx): boolean {

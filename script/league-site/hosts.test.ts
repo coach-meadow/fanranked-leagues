@@ -102,7 +102,7 @@ test("the owner's list has every league, its commissioner and how full it is", a
   const row = (name: string) => body.find((l: { name: string }) => l.name === name);
   assert.equal(body.length, 2);
   assert.deepEqual(row("Pats League").commissioner, { name: "pat", email: PEOPLE.pat, you: false });
-  assert.deepEqual([row("House League").commissioner.you, row("House League").teams.total, row("House League").type], [true, 12, "dynasty"]);
+  assert.deepEqual([row("House League").commissioner.you, row("House League").teams.total, row("House League").type], [true, 12, "Dynasty"]);
   assert.match(row("House League").key, /^\d{7}$|^[0-9a-f-]{36}$/);
 });
 

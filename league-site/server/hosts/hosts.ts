@@ -6,6 +6,7 @@ import { randomBytes } from "crypto";
 import { sql } from "drizzle-orm";
 import { MAY_NOT_START, type SiteHosting, type SiteLeague, type WhoStarts } from "../../../shared/hosted/siteLeagues";
 import type { HostedDb } from "../../../server/hosted/core/db";
+import { hostedFormatLabelOf } from "../../../shared/hosted/leagueType";
 import { leagueNumberOf } from "../../../server/hosted/fun/leagueNumber";
 import { AccountError } from "../accounts/accounts";
 import { saveSiteSettings, siteSettings } from "../settings";
@@ -61,7 +62,7 @@ export async function siteLeagues(db: HostedDb, askedBy: string): Promise<SiteLe
     from hosted_leagues l left join users u on u.id = l.commissioner_user_id left join hosted_franchises f on f.league_id = l.id
     where l.visibility <> 'sample' group by l.id, u.id order by l.created_at desc`);
   return rows.map((r) => ({
-    id: r.id, key: String(leagueNumberOf({ settings: r.settings }) ?? r.id), name: r.name, type: r.kind === "dynasty" ? r.league_type : r.kind, season: Number(r.season_year), state: r.state,
+    id: r.id, key: String(leagueNumberOf({ settings: r.settings }) ?? r.id), name: r.name, type: hostedFormatLabelOf({ kind: r.kind, leagueType: r.league_type, settings: r.settings }), season: Number(r.season_year), state: r.state,
     commissioner: { name: r.person ?? "No name", email: r.email ?? "", you: r.commissioner_user_id === askedBy },
     teams: { filled: Number(r.filled), total: Number(r.total) }, createdAt: new Date(r.created_at).toISOString(),
   }));

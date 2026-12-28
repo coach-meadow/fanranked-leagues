@@ -1506,6 +1506,9 @@ export function keeperCutLockedLine(kind: KeeperCutKind | null, r: { already: bo
   return r.already ? `${what} were already locked this season` : `${what} locked: ${r.kept} kept, ${r.released} released`;
 }
 
+/** Why keepers cannot be locked or declared in a league that drafted before its deadline (draftedBeforeKeepers). */
+export const KEEPER_CUT_DRAFTED = "The season is open, so every rostered player stays. Keepers open for next season after the rollover.";
+
 /** The confirm before Undo Keeper Cut. */
 export const KEEPER_CUT_UNDO_CONFIRM = "Rosters, keeper flags, salaries and keeper costs go back to how they were before the cut. Sure?";
 

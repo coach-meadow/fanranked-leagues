@@ -6,7 +6,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { leagueStateLabel, leagueTypeLabel, type SiteHosting, type SiteLeague, type WhoStarts } from "@shared/hosted/siteLeagues";
+import { leagueStateLabel, type SiteHosting, type SiteLeague, type WhoStarts } from "@shared/hosted/siteLeagues";
 import { ask } from "../ask";
 import { siteChanged } from "../siteFacts";
 import { linkClass, Problem } from "../setup/parts";
@@ -30,7 +30,7 @@ function List({ leagues }: { leagues: SiteLeague[] }) {
           <tr key={l.id} className="border-b border-border align-top">
             <td className="py-3 pr-4">{name(l)}</td>
             <td className="py-3 pr-4">{l.commissioner.name}<div className="break-all text-muted-foreground">{l.commissioner.email}</div></td>
-            <td className="py-3 pr-4">{leagueTypeLabel(l.type)}</td>
+            <td className="py-3 pr-4">{l.type}</td>
             <td className="py-3 pr-4 tabular-nums">{l.season}</td>
             <td className="whitespace-nowrap py-3 pr-4">{leagueStateLabel(l.state)}</td>
             <td className="py-3 text-right tabular-nums">{teamsOf(l)}</td>
@@ -40,7 +40,7 @@ function List({ leagues }: { leagues: SiteLeague[] }) {
       <ul className="divide-y divide-border border-y border-border text-sm md:hidden">{leagues.map((l) => (
         <li key={l.id} className="py-3">
           <div className="flex justify-between gap-3"><span>{name(l)}</span><span className="shrink-0">{leagueStateLabel(l.state)}</span></div>
-          <div className="mt-1 flex justify-between gap-3 text-muted-foreground"><span className="min-w-0 break-words">{l.commissioner.name}</span><span className="shrink-0">{leagueTypeLabel(l.type)}, {l.season}</span></div>
+          <div className="mt-1 flex justify-between gap-3 text-muted-foreground"><span className="min-w-0 break-words">{l.commissioner.name}</span><span className="shrink-0">{l.type}, {l.season}</span></div>
           <div className="text-muted-foreground">{teamsOf(l)} teams filled</div>
         </li>
       ))}</ul>

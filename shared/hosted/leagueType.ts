@@ -159,6 +159,7 @@ export function keyDateUses(league: KeyDateLeague): KeyDateUses {
   return {
     draft: Boolean(league.settings?.calendar?.draftDate),
     keepers: usesKeepers(league),
+    ...(league.state === "in_season" ? { inSeason: true } : {}),
     playoffs: bracketPlayed(league.settings?.scoring?.format, league.settings?.playoffs?.teams),
     trades: !bestBallLeagueOn(league.settings),
     reopen: tradesEverClosed(league),
@@ -181,7 +182,7 @@ export function keyDateUses(league: KeyDateLeague): KeyDateUses {
  */
 export function editorKeyDateUses(league: KeyDateLeague): KeyDateUses {
   // Cut-Down Day always shows here too: the phase still reads it (calendar.ts phaseOn), and the editor is where it is set.
-  const { draft: _draft, cutDown: _cutDown, ...uses } = keyDateUses(league);
+  const { draft: _draft, cutDown: _cutDown, inSeason: _inSeason, ...uses } = keyDateUses(league);
   return uses;
 }
 

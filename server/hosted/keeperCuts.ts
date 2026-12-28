@@ -28,9 +28,9 @@ import { hostedCapConfig, keeperCapRoom } from "../../shared/hosted/contracts";
 import { loadContracts, loadLedger } from "./contracts";
 import { resolveEnforcement } from "../../shared/hosted/capEnforcement";
 import { keptSalaryTotal, resolveSalaryCap, overCapMessage } from "../../shared/hosted/keeperSalaryCap";
-import { resolveCalendar, type LeagueCalendar } from "../../shared/hosted/calendar";
+import { draftedBeforeKeepers, resolveCalendar, type LeagueCalendar } from "../../shared/hosted/calendar";
 import { fieldAt, spreadOf } from "../../shared/hosted/jsonRead";
-import { resolveKeeperSettings, keeperCostFor, projectKeeperPrices, hasKeeperRaise, hasEscalator, lateKeepers, keeperSetProblem, isPitcherOnly, keeperCutKind, keepersSaved, teamsLockingEmpty, draftHeldForKeepersMessage, keeperDeadlineText, type KeeperLockTeam, type KeeperCutKind, type LateCandidate, type KeeperSettings, type KeeperCost, type KeeperFacts } from "../../shared/hosted/keeperCost";
+import { resolveKeeperSettings, keeperCostFor, projectKeeperPrices, hasKeeperRaise, hasEscalator, lateKeepers, keeperSetProblem, isPitcherOnly, keeperCutKind, keepersSaved, teamsLockingEmpty, draftHeldForKeepersMessage, keeperDeadlineText, KEEPER_CUT_DRAFTED, type KeeperLockTeam, type KeeperCutKind, type LateCandidate, type KeeperSettings, type KeeperCost, type KeeperFacts } from "../../shared/hosted/keeperCost";
 import { isTestLeague } from "../../shared/hosted/testDraft";
 import { isMinorsSlot } from "../../shared/hosted/rosterSlots";
 import { type HostedDb } from "./core/db";
@@ -94,6 +94,12 @@ export function keeperCutState(league: CutStateLeague, rosters: { keeper: boolea
     rostered: rosters.length, kept: rosters.filter((r) => r.keeper).length,
   };
 }
+
+/** The league drafted before its keeper deadline (keeperCost.draftedBeforeKeepers), so this season has no keepers to lock. */
+export const keeperCutDrafted = (league: CutStateLeague & { state?: string | null }, nowMs = clockNow()): boolean => {
+  const st = keeperCutState(league, []);
+  return st.kind === "keepers" && draftedBeforeKeepers(league, { keeperDeadline: st.deadline, openingDay: st.openingDay }, etDate(nowMs));
+};
 
 /**
  * A dynasty salary league's release cut decides only for the players a team carried into the release
@@ -247,6 +253,8 @@ export async function applyKeeperCuts(db: HostedDb, league: CutLeague, actorUser
     if (!st.applies) throw err("no_keepers", "This league does not keep players");
     const season = Number(fresh.seasonYear);
     if (st.cutSeason === season) return { released: 0, kept: st.kept, keptRaised: 0, already: true, season, lateFilled: [], teams: [] };
+    // The season has been drafted and has not begun: a lock now would release the draft, and no undo runs in season.
+    if (keeperCutDrafted(fresh, nowMs)) throw err("already_drafted", KEEPER_CUT_DRAFTED);
     if (rosters.length === 0) return { released: 0, kept: 0, keptRaised: 0, already: false, season, lateFilled: [], teams: [] };
 
     const rules = resolveKeeperSettings(fresh.settings);

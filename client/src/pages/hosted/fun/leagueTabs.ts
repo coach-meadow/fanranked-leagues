@@ -112,10 +112,10 @@ export function phoneMoreRows(layout: PhoneTabLayout, o: { frontOffice: FrontOff
 }
 
 /** The phone bottom bar's items in the layout's order, with their Title Case labels: today's BottomBar and the hosted
- *  phone shell's dock both draw these. The More item carries the unread chat dot. */
+ *  phone shell's dock both draw these. The More item carries the dot for unread chat or notices. */
 export interface PhoneDockItem { key: string; label: string; badge?: boolean }
 
-export function phoneDockItems(layout: PhoneTabLayout, o: { rosterTab: "Dynasty" | "Keeper" | null; unreadChat: boolean }): PhoneDockItem[] {
+export function phoneDockItems(layout: PhoneTabLayout, o: { rosterTab: "Dynasty" | "Keeper" | null; unreadChat: boolean; unreadInbox?: boolean }): PhoneDockItem[] {
   const label: Record<string, string> = { team: "Team", players: "Players", dynasty: o.rosterTab ?? "Dynasty", [FRONT_OFFICE_TAB]: "Front Office", matchups: "Matchups", league: "League", more: "More" };
-  return layout.bottom.map((key) => ({ key, label: label[key] ?? key, ...(key === "more" ? { badge: o.unreadChat } : {}) }));
+  return layout.bottom.map((key) => ({ key, label: label[key] ?? key, ...(key === "more" ? { badge: o.unreadChat || !!o.unreadInbox } : {}) }));
 }

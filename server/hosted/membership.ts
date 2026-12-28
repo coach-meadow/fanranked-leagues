@@ -20,6 +20,7 @@
  *    gate, jobs, tests) the rows are read fresh, so a manager removed a
  *    second ago cannot act on a remembered seat.
  */
+import { isUuid } from "@shared/uuid";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { asc, eq } from "drizzle-orm";
 import { hostedLeagues, hostedFranchises } from "../../shared/models/hostedLeagues";
@@ -164,6 +165,8 @@ export function membershipOf(rows: LeagueRows, userId: string | null, opts: Memb
 /** Load a league (UUID, league number or sample slug) and the caller's role in it; null when there is no such league. */
 export async function loadMembership(db: HostedDb, idOrNumber: string, userId: string | null, opts: MembershipOptions = {}): Promise<Membership | null> {
   const leagueId = await resolveLeagueId(db, idOrNumber);
+  // Not a league's id, and no league has that number or slug: a mistyped link, which the id column would refuse.
+  if (!isUuid(leagueId)) return null;
   const rows = await leagueRows(db, leagueId);
   return rows ? membershipOf(rows, userId, opts) : null;
 }

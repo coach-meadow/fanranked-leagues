@@ -609,7 +609,9 @@ function OfflineTargetLine({ r, compact }: { r: ReturnType<typeof useDraftRoom>;
  */
 function useAuctionKeepers(r: ReturnType<typeof useDraftRoom>, id: string): AuctionRoomKeepers | null {
   const on = r.isAuction && r.d?.type === "startup" && keeperOutlookKind(r.data?.league ?? {}) != null;
-  return useDraftKeepers(id, on, `${r.d?.status ?? ""}:${r.auction?.selections.length ?? 0}`).auction;
+  const auction = useDraftKeepers(id, on, `${r.d?.status ?? ""}:${r.auction?.selections.length ?? 0}`).auction;
+  // Nobody is priced on a site with no projected dollars: the board leaves its two price columns out.
+  return auction && Object.keys(auction.prices).length > 0 ? auction : null;
 }
 
 /** Board as a per-round list: no horizontal scroll on the phone. */

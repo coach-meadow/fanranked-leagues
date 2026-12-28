@@ -16,7 +16,7 @@ import { PARTNER_URL_MAX, TREASURY_PARTNER_NAME, type DuesCollection } from "@sh
 import { settingsHref } from "@shared/hosted/whatsNew";
 import { goWithin } from "./SetupChecklist";
 import { openLeagueView } from "./tabParam";
-import { keeperCutKind, keeperCutWords, keeperCutLockedLine, KEEPER_CUT_UNDO_CONFIRM } from "@shared/hosted/keeperCost";
+import { keeperCutKind, KEEPER_CUT_DRAFTED, keeperCutWords, keeperCutLockedLine, KEEPER_CUT_UNDO_CONFIRM } from "@shared/hosted/keeperCost";
 import { ROLLOVER_UNDO_CONFIRM, ROLLOVER_SHEET_COPY, ROLLOVER_WARNINGS_COPY, rolloverAwardsLine, rolloverButton, rolloverConfirmPrompt, rolloverDoneLines, rolloverDuesField, rolloverEarlyLine, rolloverLeavingLine, rolloverPicksLine, rolloverSummary } from "@shared/hosted/rolloverCopy";
 
 /**
@@ -38,6 +38,8 @@ export function KeeperCutTool({ ctx, compact = false }: { ctx: PanelCtx; compact
   const done = data.cutSeason === ctx.seasonYear;
   const releases = data.kind === "releases";
   const words = keeperCutWords(data, ctx.seasonYear);
+  // A league that drafted before its deadline has nothing to lock this season: the row says so, with no button.
+  if (data.drafted) return <div className={`${pad} py-3 text-[13px]`}><SubHead>{words.title}</SubHead><div className="text-muted-foreground">{KEEPER_CUT_DRAFTED}</div></div>;
   const run = async () => {
     setBusy(true);
     try {

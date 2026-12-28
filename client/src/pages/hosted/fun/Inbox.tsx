@@ -1,6 +1,5 @@
 /** In-app notification inbox (hardening plan 4.2): the same events push and email carry, newest first. */
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Bell } from "lucide-react";
 import { Sheet } from "./Sheet";
@@ -9,11 +8,10 @@ import { DeskButton } from "./DesktopShell";
 import { FrameSheet, SHEET_ROW } from "./FrameSheet";
 import { FrameTabs } from "./leagueFrame";
 import { etDate } from "@shared/hosted/etTime";
+import { useInbox, useInboxUnread, type InboxItem } from "./useInbox";
 import { INBOX_KIND_LABEL, inboxKind, inboxTabs, type InboxKind } from "@shared/hosted/inboxKinds";
 
-export type InboxItem = { id: string; title: string; body: string; url: string; at: string; status: string; /** Which tab it sits under (shared/hosted/inboxKinds.ts). */ kind?: string };
-const inboxKey = (leagueId: string) => `/api/hosted/leagues/${leagueId}/fun/inbox`;
-export const useInbox = (leagueId: string) => useQuery<{ items: InboxItem[] }>({ queryKey: [inboxKey(leagueId)], staleTime: 30_000 });
+export { useInbox, type InboxItem };
 
 /** The empty inbox's line for a league with trades, claims and lineups; a format without them passes its own. */
 export const INBOX_EMPTY_LINE = "Trade offers, claims, IL news, lock warnings and recaps land here as they happen.";
@@ -89,29 +87,13 @@ export function InboxDeskSheet({ leagueId, emptyLine = INBOX_EMPTY_LINE, seen, o
   );
 }
 
-/** When this browser last opened the league's inbox: a per-viewer marker, like the chat's (no read state on the server). */
-const SEEN_KEY = (leagueId: string) => `fr-inbox-seen:${leagueId}`;
-function readSeen(leagueId: string): number {
-  try { return Number(localStorage.getItem(SEEN_KEY(leagueId)) ?? 0) || 0; } catch { return 0; }
-}
-function writeSeen(leagueId: string, at: number) {
-  try { localStorage.setItem(SEEN_KEY(leagueId), String(at)); } catch { /* storage blocked */ }
-}
-
 /**
  * The desktop league header's bell (claims management, Oct 10 2026): the phone reaches the inbox from More; the
  * desktop had it only at the foot of Settings. The count is what arrived since this browser last opened it.
  */
 export function InboxBell({ leagueId }: { leagueId: string }) {
-  const q = useInbox(leagueId);
   const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(() => readSeen(leagueId));
-  const items = q.data?.items ?? [];
-  const unread = items.filter((n) => new Date(n.at).getTime() > seen).length;
-  const markRead = () => {
-    const newest = items.reduce((t, n) => Math.max(t, new Date(n.at).getTime() || 0), seen);
-    writeSeen(leagueId, newest); setSeen(newest);
-  };
+  const { seen, unread, markRead } = useInboxUnread(leagueId);
   return (
     <>
       <DeskButton variant="ghost" h={32} icon={<Bell className="h-3.5 w-3.5" />} onClick={() => setOpen(true)}>

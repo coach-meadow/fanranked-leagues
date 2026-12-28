@@ -30,11 +30,11 @@ function writeDismissed(leagueId: string, date: string) {
   try { window.localStorage.setItem(keyOf(leagueId), date); } catch { /* storage blocked; the card hides for this visit only */ }
 }
 
-export function WhatsNewCard({ league, isCommissioner, compact = false }: { league: { id: string; leagueType?: string | null }; isCommissioner: boolean; compact?: boolean }) {
+export function WhatsNewCard({ league, isCommissioner, compact = false }: { league: { id: string; leagueType?: string | null; createdAt?: string | null }; isCommissioner: boolean; compact?: boolean }) {
   const [dismissed, setDismissed] = useState<string | null>(() => readDismissed(league.id));
   const [expanded, setExpanded] = useState(false);
   const pad = useFramePad();
-  const candidates = isCommissioner ? whatsNewFor({ leagueType: league.leagueType, dismissedAt: dismissed, backupsOn: true }) : [];
+  const candidates = isCommissioner ? whatsNewFor({ leagueType: league.leagueType, dismissedAt: dismissed, createdAt: league.createdAt, backupsOn: true }) : [];
   const wantsBackups = candidates.some((i) => i.id === "backups");
   const backups = useQuery<boolean>({
     queryKey: [`/api/hosted/leagues/${league.id}/backups`, "whats-new-probe"],
@@ -46,7 +46,7 @@ export function WhatsNewCard({ league, isCommissioner, compact = false }: { leag
     },
   });
   if (!isCommissioner) return null;
-  const items = whatsNewFor({ leagueType: league.leagueType, dismissedAt: dismissed, backupsOn: backups.data === true });
+  const items = whatsNewFor({ leagueType: league.leagueType, dismissedAt: dismissed, createdAt: league.createdAt, backupsOn: backups.data === true });
   if (items.length === 0) return null;
 
   const dismiss = () => {

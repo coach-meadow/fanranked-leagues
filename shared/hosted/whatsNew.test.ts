@@ -41,6 +41,7 @@ test("whatsNew: hides items dated on or before the last dismissal", () => {
   assert.deepEqual(ids(whatsNewFor({ leagueType: "dynasty", items, dismissedAt: "2026-09-20" })), ["b"]);
   assert.deepEqual(ids(whatsNewFor({ leagueType: "dynasty", items, dismissedAt: latestWhatsNewDate(items) })), []);
   assert.equal(whatsNewFor({ leagueType: "dynasty", dismissedAt: latestWhatsNewDate() }).length, 0);
+  assert.deepEqual(ids(whatsNewFor({ leagueType: "dynasty", items, createdAt: "2026-09-20T18:00:00.000Z" })), ["b"], "nothing older than the league itself");
 });
 
 test("whatsNew: backups only once the server has them on", () => {

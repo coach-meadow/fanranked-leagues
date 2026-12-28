@@ -25,7 +25,7 @@ export interface MoreGroup { name: string; rows: MoreGroupRow[] }
 /** `hide` drops rows a format does not want: the site pool has no chat. `rulesSub`, `settingsSub` and `inboxSub` reword the Rules, Settings and Notifications rows. */
 /** `groups` (the synced league look, slice A4, Nov 22 2026) draws only these rows, under their group heads, in place of
  *  the hosted rows; `title` names the sheet in place of the league. Without them the sheet is today's. */
-export function MoreSheet({ leagueName, unreadChat, onPick, onInvite, onInbox, onClose, extra = [], hide = [], rulesSub, settingsSub, inboxSub, groups, title }: { leagueName: string; unreadChat: boolean; onPick: (tab: string) => void; onInvite: () => void; onInbox?: () => void; onClose: () => void; extra?: MoreRow[]; hide?: string[]; rulesSub?: string; settingsSub?: string; inboxSub?: string; groups?: MoreGroup[]; title?: string }) {
+export function MoreSheet({ leagueName, unreadChat, unreadInbox = 0, onPick, onInvite, onInbox, onClose, extra = [], hide = [], rulesSub, settingsSub, inboxSub, groups, title }: { leagueName: string; unreadChat: boolean; /** Notices that arrived since the inbox was last opened. */ unreadInbox?: number; onPick: (tab: string) => void; onInvite: () => void; onInbox?: () => void; onClose: () => void; extra?: MoreRow[]; hide?: string[]; rulesSub?: string; settingsSub?: string; inboxSub?: string; groups?: MoreGroup[]; title?: string }) {
   const viewMode = useLeagueViewModeContext();
   const rows: Row[] = ([
     ...extra,
@@ -33,7 +33,7 @@ export function MoreSheet({ leagueName, unreadChat, onPick, onInvite, onInbox, o
     { key: "rules", label: "Rules", sub: rulesSub ?? "Key dates, constitution, settings summary", icon: BookOpen },
     { key: "settings", label: "Settings", sub: settingsSub ?? "Your team and league settings", icon: Settings },
     { key: "invite", label: "Invite Friends", sub: "Link and QR code for open teams", icon: UserPlus },
-    ...(onInbox ? [{ key: "inbox", label: "Notifications", sub: inboxSub ?? "Trade offers, claims, IL news, recaps", icon: Bell }] : []),
+    ...(onInbox ? [{ key: "inbox", label: "Notifications", sub: unreadInbox > 0 ? `${unreadInbox} new` : inboxSub ?? "Trade offers, claims, IL news, recaps", icon: Bell, unread: unreadInbox > 0 }] : []),
     ...(canInstall() ? [{ key: "install", label: "Install the App", sub: `Add ${siteName()} to your home screen`, icon: Download }] : []),
     ...(viewMode?.canToggle && viewMode.mode !== "desktop" ? [{ key: "desktop", label: "Switch to Desktop", sub: "The full desktop layout. Pinch to zoom.", icon: Monitor }] : []),
   ] as Row[]).filter((r) => !hide.includes(r.key));

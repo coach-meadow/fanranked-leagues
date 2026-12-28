@@ -110,12 +110,13 @@ export function latestWhatsNewDate(items: WhatsNewItem[] = WHATS_NEW): string | 
 }
 
 /**
- * Items to show: those for this league type, dated after the last dismissal,
+ * Items to show: those for this league type, dated after the last dismissal and
+ * after the league was made (nothing is new to a league made since),
  * with backups hidden until the server says they are on.
  */
-export function whatsNewFor(opts: { leagueType: string | null | undefined; dismissedAt?: string | null; backupsOn?: boolean; items?: WhatsNewItem[] }): WhatsNewItem[] {
+export function whatsNewFor(opts: { leagueType: string | null | undefined; dismissedAt?: string | null; /** The day the league was made. */ createdAt?: string | null; backupsOn?: boolean; items?: WhatsNewItem[] }): WhatsNewItem[] {
   const kind = whatsNewKindOf(opts.leagueType);
-  const since = opts.dismissedAt ?? null;
+  const since = [opts.dismissedAt, opts.createdAt?.slice(0, 10)].filter((d): d is string => !!d).sort().at(-1) ?? null;
   return (opts.items ?? WHATS_NEW).filter((i) =>
     i.kinds.includes(kind)
     && (since === null || i.date > since)

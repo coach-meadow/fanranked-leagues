@@ -137,7 +137,8 @@ export async function scoreboardFor(db: any, leagueId: string, today: string): P
       endsOn: r.matchup.endsOn,
       status: r.matchup.status,
       live: r.live,
-      result: r.result,
+      // Before its first day a week has no score yet: an all-zero tally read as "In Progress" with a Team of the Week.
+      result: String(r.matchup.startsOn) > today ? null : r.result,
     })),
   };
 }

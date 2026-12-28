@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Request, Response } from "express";
-import { rateLimit, defaultKey } from "./rateLimit";
+import { apiLimits, rateLimit, defaultKey } from "./rateLimit";
 import { setCloudflareRangesForTest } from "../lib/verifiedBots";
 
 // Minimal express Request/Response stubs — we don't need the full surface,
@@ -163,4 +163,20 @@ test("cost: one request spends as many units as cost says, and at least one", ()
   assert.deepEqual(run(0), { called: true, remaining: "5" }, "a zero or bad cost still spends one");
   assert.deepEqual(run(Number.NaN), { called: true, remaining: "4" });
   assert.equal(run(5).called, false, "4 + 1 + 1 + 5 is past the budget of 10");
+});
+
+test("people signed in at one address each get the whole API budget", () => {
+  const as = (sub?: string) => {
+    const req = mockReq("9.9.9.1");
+    if (sub) req.headers.authorization = `Bearer x.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.y`;
+    let through = 0;
+    for (const limit of apiLimits) limit(req, mockRes().res, () => { through++; });
+    return through === apiLimits.length;
+  };
+  for (let i = 0; i < 600; i++) assert.ok(as("ann"));
+  assert.equal(as("ann"), false, "one person stops at 600");
+  assert.ok(as("bob"), "someone else on the same wifi does not");
+  assert.ok(as(), "nor does a visitor who is not signed in");
+  for (let i = 0; i < 1_500; i++) as(`made up ${i}`);
+  assert.equal(as("another"), false, "made-up accounts stop at the address's own cap");
 });

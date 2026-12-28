@@ -236,7 +236,7 @@ export function HostedDock({ items, active, onChange, inline = false }: { items:
 
 /** The More sheet: today's rows in today's order (MoreSheet.tsx), drawn as the spec's glass sheet; Switch to Desktop View
  *  and the legal links in its one-line footer. `installable` / `drawn`: the harness's stand-ins for the browser. */
-export function HostedMore({ unreadChat, extra, onPick, onInvite, onInbox, onClose, installable, drawn }: HostedMoreProps & { installable?: boolean; drawn?: boolean }) {
+export function HostedMore({ unreadChat, unreadInbox = 0, extra, onPick, onInvite, onInbox, onClose, installable, drawn }: HostedMoreProps & { installable?: boolean; drawn?: boolean }) {
   const viewMode = useLeagueViewModeContext();
   const rows: { key: string; label: string; sub: string; intent?: any }[] = [
     ...extra.map((r) => ({ key: r.key, label: r.label, sub: r.sub ?? "", intent: r.intent })),
@@ -244,7 +244,7 @@ export function HostedMore({ unreadChat, extra, onPick, onInvite, onInbox, onClo
     { key: "rules", label: "Rules", sub: "Key dates, constitution, settings summary" },
     { key: "settings", label: "Settings", sub: "Your team and league settings" },
     { key: "invite", label: "Invite Friends", sub: "Link and QR code for open teams" },
-    ...(onInbox ? [{ key: "inbox", label: "Notifications", sub: "Trade offers, claims, IL news, recaps" }] : []),
+    ...(onInbox ? [{ key: "inbox", label: "Notifications", sub: unreadInbox > 0 ? `${unreadInbox} new` : "Trade offers, claims, IL news, recaps" }] : []),
     ...((installable ?? canInstall()) ? [{ key: "install", label: "Install the App", sub: `Add ${siteName()} to your home screen` }] : []),
   ];
   const pickRow = (key: string) => {

@@ -530,11 +530,12 @@ export function BestAvailable({ leagueId, onAdd, onMore, compact = false }: { le
     <>
       {head("Best Available", (
         <span className="flex items-center gap-3">
-          <select value={show} onChange={(e) => setShow(e.target.value as "rank" | "value")} aria-label="Show rank or value" data-no-touch-target
+          {/* No dollars on this site: rank is the only number to show. */}
+          {!h.data?.noDollars && <select value={show} onChange={(e) => setShow(e.target.value as "rank" | "value")} aria-label="Show rank or value" data-no-touch-target
             className="h-7 rounded-md border border-border bg-background pl-2 pr-6 text-[12px] font-semibold text-foreground">
             <option value="rank">Rank</option>
             <option value="value">$ Value</option>
-          </select>
+          </select>}
           {compact ? link("All Players", onMore) : <button type="button" onClick={onMore} className="text-[12px] font-semibold text-primary hover:underline">All Players <span aria-hidden>›</span></button>}
         </span>
       ), compact && !phone)}

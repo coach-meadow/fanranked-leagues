@@ -13,13 +13,13 @@ import { usePress, PRESS_CLS } from "./usePress";
 import { CHAMPION_RING_COLOR, useReigningChampion } from "./reigningChampion";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { KIND_NAME } from "@shared/hosted/funRules";
 
 import { PlayerName } from "./PlayerCard";
 import { Link } from "wouter";
 import { FOCUS, type StepIntent } from "./AppShell";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Share2, Lock, Star } from "lucide-react";
 import { TeamBadge } from "@/components/ui/team-badge";
+import { hostedFormatLabelOf } from "@shared/hosted/leagueType";
 import { useAdFree } from "@/hooks/use-subscription";
 import { PageFrame } from "./PageFrame";
 import { teamColorStyle } from "./teamColorStyle";
@@ -93,7 +93,7 @@ function LeaguesMenu({ currentId }: { currentId?: string }) {
   const canHost = useCanHost();
   const q = useQuery<any>({ queryKey: ["/api/hosted/leagues"], enabled: open });
   const leagues: any[] = [...(q.data?.leagues ?? [])].sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  const line = (l: any) => `${l.kind && (KIND_NAME as any)[l.kind] ? (KIND_NAME as any)[l.kind] : "Dynasty"}${l.mode === "postseason" ? " · October" : ""}${l.seasonYear ? ` ${l.seasonYear}` : ""}${l.id === currentId ? " · you are here" : ""}`;
+  const line = (l: any) => `${hostedFormatLabelOf(l)}${l.mode === "postseason" ? " · October" : ""}${l.seasonYear ? ` ${l.seasonYear}` : ""}${l.id === currentId ? " · you are here" : ""}`;
   return (
     <LeaguesMenuView
       onOpenChange={setOpen}

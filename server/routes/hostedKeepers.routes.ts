@@ -9,7 +9,7 @@ import { clockNow } from "../lib/clock";
 import { settingsViewerOf } from "../hosted/leagueApi";
 import { db } from "../db";
 import { isAuthenticated } from "../auth/middleware";
-import { applyKeeperCuts, keeperCutState, keeperCutUndoState, undoKeeperCut, teamsLockingEmptyFor } from "../hosted/keeperCuts";
+import { applyKeeperCuts, keeperCutState, keeperCutDrafted, keeperCutUndoState, undoKeeperCut, teamsLockingEmptyFor } from "../hosted/keeperCuts";
 import { fixKeeperRecord, keeperRecords } from "../hosted/keeperRecords";
 import { startupDraftOf } from "../hosted/draftSetup";
 import { DraftEngineError } from "../hosted/core/errors";
@@ -33,6 +33,7 @@ router.get("/api/hosted/leagues/:id/keepers", isAuthenticated, leagueAction("mem
 /** Keeper cut (onboarding gap 3): lock the declarations and release the rest, once per season. */
 router.get("/api/hosted/leagues/:id/keepers/cut", isAuthenticated, leagueAction("commissioner", async (m) => ({
   ...keeperCutState(m.league, await db.select({ keeper: hostedRosters.keeper }).from(hostedRosters).where(eq(hostedRosters.leagueId, m.league.id))),
+  drafted: keeperCutDrafted(m.league),
   // Undo Keeper Cut: whether this season's cut can be undone, and why not.
   undo: await keeperCutUndoState(db as any, m.league),
   // KE1: the teams this lock would empty though nobody saved keepers for them; the confirm names them.

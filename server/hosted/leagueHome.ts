@@ -24,7 +24,7 @@ import { isSample } from "./leagueViewer";
 import { demoClockMs, demoSettingsOf } from "./demoLeagues";
 import { closedSeasons } from "../../shared/hosted/seasonHistory";
 import { periodRecord } from "../../shared/hosted/matchupOrder";
-import { POSTSEASON_START } from "../../shared/hosted/calendar";
+import { POSTSEASON_START, resolveCalendar } from "../../shared/hosted/calendar";
 import type { HostedDb } from "./core/db";
 import { h2hStandings, currentWeek } from "./seasonEngine";
 import { cachedWeekPreview } from "./seasonReadCache";
@@ -114,6 +114,8 @@ export interface LeagueHomeCard {
   next: HomeNext | null;
   action: { label: string; href: string };
   chat: { lastAt: string | null; recent: number };
+  /** Opening Day (ISO) for a season league that has drafted and not begun; the key is absent on every other league. */
+  opensOn?: string;
   /** A demo league's day (server/hosted/demo, settings.demo.today); the key is absent on every other league. */
   demoDate?: string;
 }
@@ -346,6 +348,9 @@ export async function leagueHomeCards(db: HostedDb, userId: string, deps: League
       // Standing and this week: head-to-head leagues in season.
       let standing: LeagueHomeCard["standing"] = null;
       let thisWeek: LeagueHomeCard["thisWeek"] = null;
+      // Drafted in December, first game in March: the league is open, but no week is under way and nothing is live.
+      const openingDay = l.state === "in_season" && l.kind === "dynasty" ? resolveCalendar(l.settings?.calendar, Number(l.seasonYear), l.mode === "postseason" ? "postseason" : "season").openingDay : null;
+      const opensOn = openingDay && leagueToday < openingDay ? openingDay : null;
       const seasonRanked = !!deps.seasonRows && l.kind === "dynasty" && !h2hStandingsApply(l.settings?.scoring?.format);
       if (l.state === "in_season" && l.kind === "dynasty" && mine && !seasonRanked) {
         try {
@@ -353,7 +358,7 @@ export async function leagueHomeCards(db: HostedDb, userId: string, deps: League
           const idx = rows.findIndex((r) => r.franchiseId === mine.id);
           if (idx >= 0) standing = { rank: idx + 1, w: rows[idx].w, l: rows[idx].l, t: rows[idx].t };
           const standingOf = (fid: string) => { const i = rows.findIndex((r) => r.franchiseId === fid); return i >= 0 ? { rank: i + 1, w: rows[i].w, l: rows[i].l, t: rows[i].t } : null; };
-          const week = await currentWeek(db, l.id, leagueToday);
+          const week = opensOn ? null : await currentWeek(db, l.id, leagueToday);
           if (week != null) {
             const gameRows: any[] = await db
               .select({ id: hostedMatchups.id, week: hostedMatchups.week, franchiseA: hostedMatchups.franchiseA, franchiseB: hostedMatchups.franchiseB, status: hostedMatchups.status, result: hostedMatchups.result })
@@ -510,6 +515,7 @@ export async function leagueHomeCards(db: HostedDb, userId: string, deps: League
         seats: { claimed: st.claimed, members: st.members },
         standing,
         thisWeek,
+        ...(opensOn ? { opensOn } : {}),
         place,
         picksToday: picksTodayMine,
         title,

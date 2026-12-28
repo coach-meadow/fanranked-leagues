@@ -104,6 +104,8 @@ export interface HostedBarProps {
 export interface HostedMoreProps {
   leagueName: string;
   unreadChat: boolean;
+  /** Notices that arrived since the inbox was last opened. */
+  unreadInbox?: number;
   extra: { key: string; label: string; sub?: string; intent?: any }[];
   onPick: (tab: string) => void;
   onInvite: () => void;

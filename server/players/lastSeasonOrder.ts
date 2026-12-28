@@ -5,6 +5,7 @@
  */
 import { eq } from "drizzle-orm";
 import { players } from "@shared/schema";
+import { isUuid } from "@shared/uuid";
 import { TWO_WAY_PLAYERS } from "@shared/baseball/twoWayPlayers";
 import { rankByLastSeason, type LastSeasonPlayer } from "@shared/hosted/lastSeasonRank";
 import { valueLedgerLine } from "@shared/hosted/ledgerLines";
@@ -56,7 +57,8 @@ async function rankOn(league: RankedLeague, lines: SeasonLines): Promise<(LastSe
 }
 
 async function load({ season, leagueId }: { season: number; leagueId: string | null }): Promise<ValueRow[]> {
-  const [saved] = leagueId ? await db.select().from(hostedLeagues).where(eq(hostedLeagues.id, leagueId)) : [];
+  // The pricing also asks for a standard league, whose id is a name and has no row (playerValues.standardValueLeague).
+  const [saved] = leagueId && isUuid(leagueId) ? await db.select().from(hostedLeagues).where(eq(hostedLeagues.id, leagueId)) : [];
   const order = await rankOn(saved ?? ({ ...STANDARD_LEAGUE, seasonYear: season } as RankedLeague), await lastSeasonLines(season));
   const armRecords = new Set(TWO_WAY_PLAYERS.map((t) => t.pitcherId));
   const ranked = order.map((p, i) => ({ id: p.id, row: { mlbamId: p.mlbamId, rank: i + 1, dollars: null } }));

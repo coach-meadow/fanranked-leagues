@@ -4,6 +4,7 @@
  * (server/hosted/leagueHome.ts). Pulled out of LeaguesHome so
  * the home page's Your Leagues card shows the very same rows.
  */
+import { fmtIsoMonthDay } from "@shared/hosted/etTime";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Clock, MessageSquare, Trophy } from "lucide-react";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { readSeenAt } from "@/pages/hosted/fun/chatUnread";
 import { setActingTeam } from "@/lib/actingTeam";
 import { clockTime } from "@/lib/marketLeague";
-import { ownLeagueName } from "@/lib/leagueFormats";
+import { formatCard, ownLeagueName } from "@/lib/leagueFormats";
 
 type HomeGroup = "in_season" | "october" | "setting_up" | "done";
 interface HomeNext { kind: "lineup" | "draft" | "pick" | "entries"; at: string; label: string; detail?: string }
@@ -30,6 +31,8 @@ export interface LeagueHomeCard {
   /** Multiple teams per manager: one card per team; key is unique per card. */
   franchiseId?: string | null; myTeamCount?: number; key?: string;
   standing: { rank: number; w: number; l: number; t: number } | null;
+  /** Opening Day (ISO) for a season league that has drafted and not begun (server leagueHome.ts). */
+  opensOn?: string;
   thisWeek: { week: number; opponent: string; mine: number; theirs: number; ties: number; scoring: "categories" | "points"; live: boolean; oppStanding?: { rank: number; w: number; l: number; t: number } | null; oppLogo?: string | null } | null;
   place?: { rank: number; of: number; total: number | null; leader: number | null; unit: "pts" | "ft" } | null;
   picksToday?: { slot: "H" | "P"; name: string }[] | null;
@@ -65,10 +68,10 @@ export function leaguesPageFor(o: { authLoading: boolean; signedIn: boolean; lea
 export const FORMAT_LABEL: Record<string, string> = { dynasty: "Dynasty", long_ball: "Long Ball", one_and_done: "One and Done", october_box: "October Box Pool", playoff_draft: "Playoff Draft" };
 /**
  * The name on a league's row chip. A league on contracts is named Contract,
- * from the name the server sends; every other row keeps the name of its kind, as before.
+ * from the name the server sends; every other row is named by its format (Keeper, Redraft), as its league page is.
  */
 export const rowFormatName = (c: Pick<LeagueHomeCard, "kind" | "format" | "formatName">): string =>
-  ownLeagueName(c.format, c.formatName) ?? FORMAT_LABEL[c.kind] ?? "League";
+  ownLeagueName(c.format, c.formatName) ?? formatCard(c.format)?.name ?? FORMAT_LABEL[c.kind] ?? "League";
 /** Avatar colors per format; the site's format colors. */
 const FORMAT_AVATAR: Record<string, string> = {
   dynasty: "bg-secondary", playoff_draft: "bg-[#b45309]", october_box: "bg-[#7c3aed]", one_and_done: "bg-[#0f766e]", long_ball: "bg-primary",
@@ -140,6 +143,7 @@ function TeamFace({ name, logo, tone, size = 40 }: { name: string; logo?: string
 function chipText(c: LeagueHomeCard): string {
   if (c.thisWeek) return `Week ${c.thisWeek.week}${c.thisWeek.live ? " · Live" : ""}`;
   if (c.group === "setting_up") return "Setup";
+  if (c.opensOn) return `Starts ${fmtIsoMonthDay(c.opensOn)}`;
   if (c.group === "done") return c.kind === "dynasty" ? "Offseason" : "Final";
   return c.state === "in_season" ? "Live" : c.group === "october" ? "October" : "Season";
 }

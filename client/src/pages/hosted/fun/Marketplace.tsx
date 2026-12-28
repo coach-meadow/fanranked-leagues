@@ -13,7 +13,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Header, Footer, LeaguesMenu } from "@/lib/siteFrame";
 import { SEO } from "@/lib/siteSeo";
-import { SITE_NAME } from "@/lib/siteName";
+import { RUNS_LEAGUES, SITE_NAME } from "@/lib/siteName";
 import { PageH1Text } from "@/lib/siteHeading";
 import { MarketCard } from "@/components/leagues/MarketCards";
 import { hostedFormatLabel } from "@shared/hosted/leagueType";
@@ -103,7 +103,7 @@ export default function Marketplace() {
         </div>
 
         {/* Who runs it: the main split. */}
-        <div role="group" aria-label="Show leagues by who runs them" className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4" data-testid="market-groups">
+        {RUNS_LEAGUES && <div role="group" aria-label="Show leagues by who runs them" className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4" data-testid="market-groups">
           {[{ key: null, label: "All Open Leagues", line: "Every league you can join" }, ...LEAGUE_GROUPS].map((g) => {
             const on = group === g.key;
             const n = all.filter((r) => hasOpening(r, now.getTime()) && (!g.key || leagueGroupOf(r) === g.key)).length;
@@ -116,7 +116,7 @@ export default function Marketplace() {
               </button>
             );
           })}
-        </div>
+        </div>}
 
         <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:gap-x-6" data-testid="market-chips">
           {formats.length > 1 && <ChipRow label="Format" value={fmt} onChange={setFmt} options={formatOpts} />}

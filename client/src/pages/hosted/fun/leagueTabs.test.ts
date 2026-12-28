@@ -163,4 +163,7 @@ test("phoneDockItems: the layout's order in Title Case, the roster tab's own wor
   assert.ok(items.filter((i) => i.key !== "more").every((i) => i.badge === undefined));
   const off = phoneDockItems(phoneTabLayout(true, true), { rosterTab: "Keeper", unreadChat: false });
   assert.equal(off.find((i) => i.key === "dynasty")?.label, "Keeper");
+  assert.equal(off.find((i) => i.key === "more")?.badge, false);
+  const notice = phoneDockItems(phoneTabLayout(true, false), { rosterTab: null, unreadChat: false, unreadInbox: true });
+  assert.equal(notice.find((i) => i.key === "more")?.badge, true, "a new notice, such as a trade offer, dots More too");
 });

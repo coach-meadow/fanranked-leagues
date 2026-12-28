@@ -41,6 +41,7 @@ import {
   Shell, TitleBar, BottomBar, TeamBlock, Section, Stepper, Controls, EmptyState, Segmented, fmtPts, fmtDay,
 } from "./AppShell";
 import { MoreSheet } from "./MoreSheet";
+import { useInboxUnread } from "./useInbox";
 import { bottomKeyFor } from "./chatUnread";
 import { DeskPage, Container, FantasyNav, Card, CardHead, ViewTabs } from "./DesktopShell";
 import { franchiseColor } from "./teamColorStyle";
@@ -685,6 +686,7 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
   const picksQ = useQuery<any>({ queryKey: [`/api/hosted/leagues/${league.id}/picks/values`], staleTime: 5 * 60_000, enabled: !!review });
   // Usability plan piece 1: four jobs within thumb reach plus More (chat, rules, settings, invite).
   const unreadChat = useChatUnread(league.id, (meta as any).userId ?? null, tab === "chat");
+  const notices = useInboxUnread(league.id);
   // Off-Season Mode: no games to follow, so Dynasty Management takes the Matchups spot and the
   // schedule moves into More.
   const offseason = (league as any).seasonMode?.mode === "offseason";
@@ -692,7 +694,7 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
   const layout = phoneTabLayout(h2hLeague, offseason, !!rosterTab, frontOffice, frontOfficeHome);
   const moreTabs = layout.moreTabs;
   const bottomIcon: Record<string, any> = { team: JerseyIcon, players: CardIcon, dynasty: BannersIcon, [FRONT_OFFICE_TAB]: BannersIcon, matchups: LineScoreIcon, league: PennantIcon, more: InfieldIcon };
-  const bottom = phoneDockItems(layout, { rosterTab, unreadChat }).map((b) => ({ ...b, icon: bottomIcon[b.key] }));
+  const bottom = phoneDockItems(layout, { rosterTab, unreadChat, unreadInbox: notices.unread > 0 }).map((b) => ({ ...b, icon: bottomIcon[b.key] }));
   const inMore = (DYNASTY_MORE as readonly string[]).includes(tab);
   // The League tab is a short home and every other module opens as its
   // own screen from the "More About the League" list, the way the matchup screen works: one history entry so the
@@ -990,9 +992,9 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
       {sheet && <InviteSheet leagueName={league.name} code={league.inviteCode} teams={franchises.map((f: any) => ({ id: f.id, name: f.name, open: !!f.open, claimToken: f.claimToken ?? null, previousManager: f.previousManager ?? null }))} onClose={() => setSheet(false)} />}
       {welcome && <WelcomeSheet meta={meta} onClose={closeWelcome} onTeam={myFranchiseId ? () => openTeam(myFranchiseId) : undefined} />}
       {more && (look
-        ? <look.More leagueName={league.name} unreadChat={unreadChat} extra={moreExtra} onPick={(k) => setTab(k as Tab)} onInvite={() => setSheet(true)} onInbox={() => setInbox(true)} onClose={() => setMore(false)} />
-        : <MoreSheet leagueName={league.name} unreadChat={unreadChat} extra={moreExtra} onPick={(k) => setTab(k as Tab)} onInvite={() => setSheet(true)} onInbox={() => setInbox(true)} onClose={() => setMore(false)} />)}
-      {inbox && <InboxSheet leagueId={league.id} onClose={() => setInbox(false)} />}
+        ? <look.More leagueName={league.name} unreadChat={unreadChat} unreadInbox={notices.unread} extra={moreExtra} onPick={(k) => setTab(k as Tab)} onInvite={() => setSheet(true)} onInbox={() => setInbox(true)} onClose={() => setMore(false)} />
+        : <MoreSheet leagueName={league.name} unreadChat={unreadChat} unreadInbox={notices.unread} extra={moreExtra} onPick={(k) => setTab(k as Tab)} onInvite={() => setSheet(true)} onInbox={() => setInbox(true)} onClose={() => setMore(false)} />)}
+      {inbox && <InboxSheet leagueId={league.id} onClose={() => { notices.markRead(); setInbox(false); }} />}
       {look && hostedCtx ? <look.Body ctx={hostedCtx} today={today} /> : today}
       {/* The More sheet holds League History: opening the sheet starts the hub's code loading (code only, no data). */}
       {look

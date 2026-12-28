@@ -25,7 +25,7 @@ import { hostedCapConfig, capTotalFor } from "@shared/hosted/contracts";
 import { outlookSeasons } from "@shared/hosted/keeperOutlook";
 import { joinedOf, joinedLabel, leagueDraftKind, leagueAuctionBudget } from "@shared/hosted/keeperPreview";
 import { resolveAuctionSettings } from "@shared/hosted/auction";
-import { resolveCalendar } from "@shared/hosted/calendar";
+import { draftedBeforeKeepers, resolveCalendar } from "@shared/hosted/calendar";
 import { keyDateUses } from "@shared/hosted/leagueType";
 import { etDate, etEndOfDayMs, fmtIsoDay, daysBetween } from "@shared/hosted/etTime";
 import { isMinorsSlot } from "@shared/hosted/rosterSlots";
@@ -138,7 +138,7 @@ async function loadKeeperInput(db: HostedDb, league: any, viewer: KeeperFoViewer
 
   const cal = resolveCalendar(settings.calendar, league.seasonYear, league.mode === "postseason" ? "postseason" : "season");
   const today = etDate(nowMs);
-  const iso = rules.count > 0 ? cal.keeperDeadline ?? null : null;
+  const iso = rules.count > 0 && !draftedBeforeKeepers(league, cal, today) ? cal.keeperDeadline ?? null : null;
   return {
     viewer: { franchiseId: viewer.franchiseId, commissioner: viewer.commissioner },
     baseSeason, seasons, desk: setup.rules, rules, locked: read.ctx.priceSet, draft, auction, valueBasis: read.ctx.valueBasis,

@@ -105,6 +105,22 @@ export function rateLimit(options: RateLimitOptions): RateLimitHandler {
   } as RateLimitHandler;
 }
 
+/** The account a request says it is from, read off its token without checking it; null with no token. */
+function claimedAccount(req: Request): string | null {
+  const token = /^Bearer [^.]+\.([^.]+)\./.exec(req.headers.authorization ?? "")?.[1];
+  if (!token) return null;
+  try { return String(JSON.parse(Buffer.from(token, "base64url").toString()).sub ?? "") || null; } catch { return null; }
+}
+
+/**
+ * A league site's cap on all API calls, ahead of sign-in (FanRanked keeps its own, server/index.ts): 600 a minute for each person, so a league drafting on one wifi does not
+ * share it. A token is not checked yet here and could be made up, so an address has a cap of its own whoever it says it is.
+ */
+export const apiLimits = [
+  rateLimit({ name: "api-address", windowMs: 60_000, max: 1_500 }),
+  rateLimit({ name: "api-global", windowMs: 60_000, max: 600, keyFn: (req) => `${defaultKey(req)}|${claimedAccount(req) ?? ""}` }),
+];
+
 /**
  * Shared per-user limiters for the routes that do expensive or sensitive work
  * on demand. One bucket per name across every router that imports it, so a

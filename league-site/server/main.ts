@@ -11,7 +11,7 @@ import { db, endPool, pingDb, shrinkPoolForShutdown } from "../../server/db";
 import { reportError } from "../../server/lib/logger";
 import { endAllSseStreams } from "../../server/lib/sseRegistry";
 import { apiNotFound, errorHandler } from "../../server/middleware/errorHandler";
-import { rateLimit, startRateLimitGc } from "../../server/middleware/rateLimit";
+import { apiLimits, startRateLimitGc } from "../../server/middleware/rateLimit";
 import { readFoldedLedger } from "../../server/hosted/scoring/foldedLedger";
 import { runJobNow, shutdownJobs } from "../../server/jobs/registry";
 import { AccountError } from "./accounts/accounts";
@@ -54,7 +54,8 @@ httpServer.headersTimeout = 66_000;
 countTraffic(httpServer);
 
 // A site with https:// has its host's own web server in front, which says who is visiting. At a plain address nothing
-// is, and a visitor could make one up to get more tries at a password.
+// is, and a visitor could make one up to get more tries at a password. (GET /api/admin/visitor-address shows the owner
+// every address a host passes on, for counting its proxies.)
 app.set("trust proxy", process.env.PUBLIC_SITE_URL?.startsWith("https:") ? 1 : false);
 app.use(compression({
   // Live draft and score streams must not wait in gzip's buffer.
@@ -71,7 +72,7 @@ if (process.env.AUTH_URL) app.use("/auth/v1", passSignIn(process.env.AUTH_URL));
 // The dues webhook checks its signature against the bytes as they came.
 app.use(express.json({ limit: "5mb", verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: false }));
-app.use("/api", rateLimit({ name: "api-global", windowMs: 60_000, max: 600 }));
+app.use("/api", ...apiLimits);
 startRateLimitGc();
 
 app.get("/healthz", async (_req, res) => {

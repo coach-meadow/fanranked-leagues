@@ -22,7 +22,7 @@ export const SETTINGS_GROUPS = {
   season: { label: "Season", sub: "Schedule, period scoring, playoffs, divisions, tie-breakers, calendar, weekly recap" },
   offseason: { label: "Offseason", sub: "Season status, keepers, draft picks, rollover, renew or clone" },
   history: { label: "History Tools", sub: "Import past seasons, the Team Log, pick fixes" },
-  money: { label: "Money", sub: "Dues, payouts and Pro for the Whole League" },
+  money: { label: "Money", sub: "Dues and payouts" },
   members: { label: "Members", sub: "League visibility, open join, invites, team locks, open teams" },
   messages: { label: "Messages", sub: "Pinned note, league message, Discord" },
   tools: { label: "Tools", sub: "Import rosters, commissioner assistant, exports and API, sandbox, backups" },

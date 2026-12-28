@@ -69,7 +69,7 @@ import { notifySeasonRolledOver } from "./notifyEvents";
 import { hostedCapConfig, buildCapSheet, capTotalFor } from "@shared/hosted/contracts";
 import { resolveEnforcement, luxuryTaxBookedLine } from "@shared/hosted/capEnforcement";
 import { bumpLeague } from "./leagueReadCache";
-import { resolveCalendar, keyDates, seasonFrame, DECISION_WINDOW_DAYS, type LeagueCalendar } from "@shared/hosted/calendar";
+import { draftedBeforeKeepers, resolveCalendar, keyDates, seasonFrame, DECISION_WINDOW_DAYS, type LeagueCalendar } from "@shared/hosted/calendar";
 import { guillotineProblem, guillotineFacts, guillotineForNewSeason } from "@shared/hosted/guillotine";
 import { etDate, etEndOfDayMs, shiftIsoDay } from "@shared/hosted/etTime";
 import { applySeasonPlan, planForSeason } from "@shared/hosted/seasonPlan";
@@ -953,6 +953,8 @@ export async function keepersState(db: HostedDb, league: SeasonLeague, franchise
   // KE6: once this season's cut ran, every flag is reset and the roster is the kept players, so the page
   // reads "locked", not "0 declared". `lockedKept` is the team's count until a draft or the season adds to its roster.
   const locked = count > 0 && Number(fieldAt(s, "keepers", "cutSeason")) === Number(league.seasonYear);
+  // Drafted before the deadline: every player drafted stays, so there is nothing to declare until next season.
+  const drafted = count > 0 && !locked && draftedBeforeKeepers(league, cal, etDate(nowMs));
   const daysLeft = keyDates(cal, etDate(nowMs)).find((k) => k.key === "keeperDeadline")?.daysAway ?? null;
   // A dynasty salary league releases instead of declaring: every player stays unless his team unchecks him,
   // open from the rollover (keepers.releaseSeason) to the deadline, once a season.
@@ -992,7 +994,7 @@ export async function keepersState(db: HostedDb, league: SeasonLeague, franchise
   const beforeDraft = locked && !!franchiseId && (state === "setup" || state === "predraft" || (state === "offseason"
     && !(await db.select({ id: hostedDrafts.id }).from(hostedDrafts).where(and(eq(hostedDrafts.leagueId, league.id), gt(hostedDrafts.startedAt, new Date((fieldAt(s, "keepers", "cutAt") ?? 0) as string | number)))).limit(1)).length));
   return {
-    count, mode, deadline: cal.keeperDeadline, open: !locked && (count > 0 || releaseOpen) && nowMs <= deadlineMs, deadlineMs, daysLeft, teams, players, values,
+    count, mode, deadline: cal.keeperDeadline, drafted, open: !locked && !drafted && (count > 0 || releaseOpen) && nowMs <= deadlineMs, deadlineMs, daysLeft, teams, players, values,
     locked, lockedSeason: locked ? Number(league.seasonYear) : null, lockedKept: beforeDraft ? rows.length : null,
     // KE10: this team's list was saved for the season (an empty list saved on purpose reads as declared).
     saved: !!franchiseId && keepersSaved(s, franchiseId, Number(league.seasonYear)),

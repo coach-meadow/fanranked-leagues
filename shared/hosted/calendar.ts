@@ -528,7 +528,7 @@ export const daysLeftText = (daysAway: number): string => (daysAway === 0 ? "Tod
  * The parts of the season a league uses (X01). A part set false leaves its date out; unset means used. `contracts` is the
  * other way round: only a league that sets it true (a contract league) shows the contract offseason's dates.
  */
-export interface KeyDateUses { draft?: boolean; keepers?: boolean; playoffs?: boolean; trades?: boolean; /** Cut-Down Day: false for a league whose rosters do not expand in the offseason, where the date changes no roster limit. */ cutDown?: boolean; /** Trades Reopen: false for a league that has not played a season, where trades were never closed. */ reopen?: boolean; contracts?: boolean; /** A contract league whose Free-Agent Auction is Blind Daily: its date defaults to Dec 1. */ blindAuction?: boolean; /** A contract league running arbitration (step 2b): its two dates show. */ arbitration?: boolean; /** A key date's sentence where this league's own replaces the stock one (leagueType.keyDateUses): the Free-Agent Auction's, by how the league runs it. */ help?: Partial<Record<EditorCalendarKey, string>> }
+export interface KeyDateUses { /** The season is open: a deadline before Opening Day asks nothing of a league that already drafted. */ inSeason?: boolean; draft?: boolean; keepers?: boolean; playoffs?: boolean; trades?: boolean; /** Cut-Down Day: false for a league whose rosters do not expand in the offseason, where the date changes no roster limit. */ cutDown?: boolean; /** Trades Reopen: false for a league that has not played a season, where trades were never closed. */ reopen?: boolean; contracts?: boolean; /** A contract league whose Free-Agent Auction is Blind Daily: its date defaults to Dec 1. */ blindAuction?: boolean; /** A contract league running arbitration (step 2b): its two dates show. */ arbitration?: boolean; /** A key date's sentence where this league's own replaces the stock one (leagueType.keyDateUses): the Free-Agent Auction's, by how the league runs it. */ help?: Partial<Record<EditorCalendarKey, string>> }
 const USED_BY: Partial<Record<CalendarKey, keyof KeyDateUses>> = { draftDate: "draft", keeperDeadline: "keepers", playoffsStart: "playoffs", tradeDeadline: "trades", offseasonOpen: "reopen", cutDown: "cutDown" };
 /** True when the league uses the part of the season this key date belongs to. */
 export const keyDateUsed = (k: CalendarKey, uses: KeyDateUses = {}): boolean => (isArbitrationKey(k) ? uses.arbitration === true : isContractKey(k) ? uses.contracts === true : !(USED_BY[k] && uses[USED_BY[k]!] === false));
@@ -555,6 +555,14 @@ export const calendarRulesLine = (uses: KeyDateUses, seasonYear: number): string
   `Every rule that says "after" or "until" reads these dates: ${ruleDateNames(uses).join(", ")}. Blank means the default for ${seasonYear}.`;
 
 /**
+ * The league drafted for a season whose keeper deadline has not come yet (a new league that drafts in December for a
+ * Mar 1 deadline): the draft filled every roster and nobody has a season to keep players from, so nothing is declared or
+ * locked until next season. Reads as true only before Opening Day; a deadline set after it is next season's.
+ */
+export const draftedBeforeKeepers = (league: { state?: string | null }, cal: { keeperDeadline?: string | null; openingDay?: string | null }, today: string): boolean =>
+  String(league.state) === "in_season" && !!cal.keeperDeadline && !!cal.openingDay && cal.keeperDeadline < cal.openingDay && today < cal.openingDay;
+
+/**
  * Every key date the league uses, with its distance from today, soonest first. Offseason Opens drops out while the
  * league is already in the offseason: a league rolled over to next season before its Nov 1 default would otherwise
  * show the offseason "opening" weeks after it began. A date for a part of the season the league
@@ -562,7 +570,8 @@ export const calendarRulesLine = (uses: KeyDateUses, seasonYear: number): string
  */
 export function keyDates(cal: Required<LeagueCalendar>, today: string, uses: KeyDateUses = {}): KeyDate[] {
   const inOffseason = phaseOn(cal, today) === "offseason";
-  const keys = editorCalendarKeys(uses).filter((k) => !(k === "offseasonOpen" && inOffseason && cal.offseasonOpen > today));
+  const keys = editorCalendarKeys(uses).filter((k) => !(k === "offseasonOpen" && inOffseason && cal.offseasonOpen > today)
+    && !(k === "keeperDeadline" && uses.inSeason && draftedBeforeKeepers({ state: "in_season" }, cal, today)));
   const out: KeyDate[] = keys.map((key) => {
     const daysAway = daysBetween(today, cal[key]);
     return { key, label: keyDateLabel(key), help: keyDateHelp(key, uses), date: cal[key], daysAway, past: daysAway < 0 };

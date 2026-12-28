@@ -8,7 +8,7 @@ export interface SiteLeague {
   /** What its address carries: its number, or its id. */
   key: string;
   name: string;
-  /** dynasty, keeper or redraft; a side game's own kind. */
+  /** Its type by name, as every league page says it (leagueType.ts hostedFormatLabelOf): "Best Ball", "Contract". */
   type: string;
   season: number;
   state: string;
@@ -31,4 +31,3 @@ export const MAY_NOT_START = "Only people this site's owner has invited can star
 const STATES: Record<string, string> = { setup: "Setting Up", predraft: "Before the Draft", drafting: "Drafting", in_season: "In Season", offseason: "Offseason" };
 const words = (key: string) => key.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 export const leagueStateLabel = (state: string): string => STATES[state] ?? words(state);
-export const leagueTypeLabel = (type: string): string => words(type);
