@@ -230,6 +230,9 @@ export function loadSteps(today: string, settled: readonly string[]): LoadStep[]
   return steps.filter((s) => !settled.includes(s.key) || (monday && WEEKLY.includes(s.key)));
 }
 
+/** Pure: whether something a load reads once has never been read, as when the site's update added a step. */
+export const owesStep = (today: string, settled: readonly string[]): boolean => loadSteps(today, settled).some((s) => s.settles && !settled.includes(s.key));
+
 let running: Promise<PlayerLoadProgress> | null = null;
 
 /** Starts the load, or joins the one already going. Resolves with how it ended; it never rejects. */
@@ -238,10 +241,11 @@ export function loadPlayers(): Promise<PlayerLoadProgress> {
   return running;
 }
 
-/** The daily refresh: skipped when a load finished within `hours`, so a server that restarts does not read the feed again. */
+/** The daily refresh: skipped when a load finished within `hours`, so a server that restarts does not read the feed again, unless an update gave it more to read. */
 export async function refreshPlayers(hours = 20): Promise<PlayerLoadProgress> {
   const last = await readPlayerLoad();
-  const fresh = last.status === "done" && last.finishedAt != null && Date.now() - Date.parse(last.finishedAt) < hours * 3_600_000;
+  const fresh = last.status === "done" && last.finishedAt != null && Date.now() - Date.parse(last.finishedAt) < hours * 3_600_000
+    && !owesStep(etDate(Date.now()), last.settled);
   return fresh ? last : loadPlayers();
 }
 

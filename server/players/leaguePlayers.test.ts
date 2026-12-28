@@ -2,7 +2,7 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 
 mock.module("../db.ts", { namedExports: { db: {} } });
-const { loadSteps, orgNow, playersToday } = await import("./leaguePlayers");
+const { loadSteps, orgNow, owesStep, playersToday } = await import("./leaguePlayers");
 const { isLoading, NEVER_LOADED, resumableSteps } = await import("./loadProgress");
 
 const listed = (mlbamId: number, org: string | null, level: string) => ({ mlbamId, name: `P${mlbamId}`, birthDate: null, position: "OF", level, org, affiliate: "" }) as any;
@@ -34,6 +34,13 @@ test("a season that is over is read once; the first-year class and the amateurs 
   // A site that was up before amateurs were loaded gets them with its next load, whatever the day.
   assert.equal(keys("2027-05-11", settled.slice(0, 3)).at(-1), "amateurs");
   assert.deepEqual(loadSteps("2027-05-11", []).filter((s) => s.settles).map((s) => s.key), settled);
+});
+
+test("a site whose update added a step reads it at its next start; one with nothing new waits for the day's load", () => {
+  const settled = ["stats-2026", "positions-2026", "classes"];
+  assert.equal(owesStep("2027-05-11", settled), true);
+  assert.equal(owesStep("2027-05-11", [...settled, "amateurs"]), false);
+  assert.equal(owesStep("2027-05-10", [...settled, "amateurs"]), false, "a Monday reads the weekly steps in the day's load");
 });
 
 test("a stopped load goes on from its step; a finished or old one starts over", () => {
