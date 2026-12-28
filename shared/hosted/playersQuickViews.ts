@@ -123,8 +123,9 @@ const READ_LABEL: Record<"gross" | "rate" | "net", { label: string; head: string
  * The value column's head over the rows: Pts in a points league, the season the dollars were earned in once it is
  * over ("2026 $"), else $ for Gross or the read's name (Rate, Net).
  */
-export function quickValueHead(o: { points: boolean; offseason: boolean; statsSeason: number; read: "gross" | "rate" | "net" }): string {
+export function quickValueHead(o: { points: boolean; offseason: boolean; statsSeason: number; read: "gross" | "rate" | "net"; noDollars?: boolean }): string {
   if (o.points) return "Pts";
+  if (o.noDollars) return "Overall";
   if (o.offseason) return `${o.statsSeason} $`;
   return o.read === "gross" ? "$" : READ_LABEL[o.read].label;
 }
@@ -133,7 +134,8 @@ export function quickValueHead(o: { points: boolean; offseason: boolean; statsSe
  * The (i) beside the count: what the value and # mean, the read in view when it is not Gross, and Pickup Surplus where
  * the rows show it. `readNote` is the read's own words (VALUE_VIEW_COPY), `pickupTip` the surplus's (PICKUP_SURPLUS_TIP).
  */
-export function quickValueInfo(o: { points: boolean; statsSeason: number; read: "gross" | "rate" | "net"; readNote?: string | null; pickupTip?: string | null }): { title: string; text: string } {
+export function quickValueInfo(o: { points: boolean; statsSeason: number; read: "gross" | "rate" | "net"; readNote?: string | null; pickupTip?: string | null; noDollars?: boolean }): { title: string; text: string } {
+  if (o.noDollars) return { title: o.points ? "Pts and #" : "# and Overall", text: `# ranks his ${o.statsSeason} stats under this league's scoring among hitters or pitchers${o.points ? "" : ", and Overall ranks everyone together"}, so gaps are rostered players.` };
   if (o.points) return { title: "Pts and #", text: "Fantasy points under this league's scoring. # ranks his dollar value across all of MLB, so gaps are rostered players." };
   const parts = [
     `$ is what his ${o.statsSeason} line is worth under this league's scoring, and # ranks that across all of MLB, so gaps are rostered players. A player with no # has no price yet (under 30 PA or 10 IP); he sits after the priced players.`,

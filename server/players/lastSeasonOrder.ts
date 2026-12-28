@@ -1,12 +1,14 @@
 /**
  * Last season's stats as a source of player values: every player ranked by what he did last season in the league's own
- * scoring (shared/hosted/lastSeasonRank.ts), with no dollars. What a league site drafts on until it is given values.
+ * scoring (shared/hosted/lastSeasonRank.ts), with no dollars. What a league site drafts on until it is given values, and
+ * how its Players board ranks the season on screen (`statRanks`).
  */
 import { eq } from "drizzle-orm";
 import { players } from "@shared/schema";
 import { TWO_WAY_PLAYERS } from "@shared/baseball/twoWayPlayers";
 import { rankByLastSeason, type LastSeasonPlayer } from "@shared/hosted/lastSeasonRank";
 import { valueLedgerLine } from "@shared/hosted/ledgerLines";
+import { placesOf, type StatRanks } from "@shared/hosted/statRanks";
 import type { ValueRow, ValueSource } from "@shared/hosted/valueSource";
 import { hostedLeagues } from "../../shared/models/hostedLeagues";
 import { db } from "../db";
@@ -26,14 +28,13 @@ async function lastSeasonLines(season: number) {
   return { hitters: [], pitchers: [] };
 }
 
-async function load({ season, leagueId }: { season: number; leagueId: string | null }): Promise<ValueRow[]> {
-  const [saved] = leagueId ? await db.select().from(hostedLeagues).where(eq(hostedLeagues.id, leagueId)) : [];
-  const league = saved ?? { ...STANDARD_LEAGUE, seasonYear: season };
-  const [lines, rows] = await Promise.all([
-    lastSeasonLines(season),
-    db.select({ id: players.id, name: players.name, mlbamId: players.mlbamId, level: players.level, age: players.age, positions: players.positions })
-      .from(players).where(eq(players.sport, "baseball")),
-  ]);
+type SeasonLines = Awaited<ReturnType<typeof getActualLines>>;
+type RankedLeague = Pick<typeof hostedLeagues.$inferSelect, "settings" | "teamCount" | "seasonYear">;
+
+/** Every player, best first, by what `lines` say he did in the league's scoring. */
+async function rankOn(league: RankedLeague, lines: SeasonLines): Promise<(LastSeasonPlayer & { mlbamId: number })[]> {
+  const rows = await db.select({ id: players.id, name: players.name, mlbamId: players.mlbamId, level: players.level, age: players.age, positions: players.positions })
+    .from(players).where(eq(players.sport, "baseball"));
   const bats = new Map(lines.hitters.map((l) => [l.playerId, l.stats]));
   const arms = new Map(lines.pitchers.map((l) => [l.playerId, l.stats]));
   const played = rows.filter((r) => bats.has(r.id) || arms.has(r.id)).map((r) => r.id);
@@ -43,18 +44,29 @@ async function load({ season, leagueId }: { season: number; leagueId: string | n
   const armOf = new Map(TWO_WAY_PLAYERS.map((t) => [t.hitterId, t.pitcherId]));
   const armRecords = new Set(armOf.values());
 
-  const pool = rows.filter((r) => r.mlbamId && !(asOne && armRecords.has(r.id))).map((r): LastSeasonPlayer => {
+  const pool = new Map(rows.filter((r) => r.mlbamId && !(asOne && armRecords.has(r.id))).map((r) => {
     const bat = bats.get(r.id);
     const arm = arms.get(r.id) ?? (asOne && armOf.has(r.id) ? arms.get(armOf.get(r.id)!) : undefined);
-    return {
-      id: r.id, name: r.name, level: r.level, age: r.age, positions: eligible.get(r.id) ?? r.positions ?? [],
+    return [r.id, {
+      id: r.id, name: r.name, mlbamId: Number(r.mlbamId), level: r.level, age: r.age, positions: eligible.get(r.id) ?? r.positions ?? [],
       bat: bat ? valueLedgerLine(bat, "H") : null, arm: arm ? valueLedgerLine(arm, "P") : null,
-    };
-  });
-  const mlbamOf = new Map(rows.map((r) => [r.id, Number(r.mlbamId)]));
-  const ranked = rankByLastSeason(pool, { settings: league.settings, teams: league.teamCount }).map((id, i) => ({ id, row: { mlbamId: mlbamOf.get(id)!, rank: i + 1, dollars: null } }));
+    }] as const;
+  }));
+  return rankByLastSeason(Array.from(pool.values()), { settings: league.settings, teams: league.teamCount }).map((id) => pool.get(id)!);
+}
+
+async function load({ season, leagueId }: { season: number; leagueId: string | null }): Promise<ValueRow[]> {
+  const [saved] = leagueId ? await db.select().from(hostedLeagues).where(eq(hostedLeagues.id, leagueId)) : [];
+  const order = await rankOn(saved ?? ({ ...STANDARD_LEAGUE, seasonYear: season } as RankedLeague), await lastSeasonLines(season));
+  const armRecords = new Set(TWO_WAY_PLAYERS.map((t) => t.pitcherId));
+  const ranked = order.map((p, i) => ({ id: p.id, row: { mlbamId: p.mlbamId, rank: i + 1, dollars: null } }));
   // A two-way player's arm is listed after his bat, however they rank (server/hosted/valueOrder.ts placesFrom).
   return [...ranked.filter((r) => !armRecords.has(r.id)), ...ranked.filter((r) => armRecords.has(r.id))].map((r) => r.row);
+}
+
+/** Where each player with a line places among his side and among everyone, by the season's stats in the league's scoring. */
+export async function statRanks(league: RankedLeague, lines: SeasonLines): Promise<StatRanks> {
+  return placesOf(await rankOn(league, lines));
 }
 
 export const LAST_SEASON_SOURCE: ValueSource = { name: "Last season's stats", load };

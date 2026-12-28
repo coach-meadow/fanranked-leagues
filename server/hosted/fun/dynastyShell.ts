@@ -9,7 +9,7 @@
 import { poolMovesOf, withOverridePositions } from "@shared/hosted/commishOverrides";
 import { SLOT_KEYS, isReserveSlot, normalizeCustomSlots, type CustomSlot, type RosterSlots, type SlotKey } from "@shared/hosted/rosterSlots";
 import { DEFAULT_ROTO_CATS, DEFAULT_POINTS_WEIGHTS, isPointsFormat, scoringContext } from "@shared/hosted/scoringFormats";
-import { seasonWithValueLines, getValueLines } from "../frankValues";
+import { ranksWithoutDollars, seasonWithValueLines, getValueLines } from "../frankValues";
 import { leaguePlayerValues } from "../playerValues";
 import { twoWayRule } from "../twoWay";
 import { dynastyUniverse, buildDynastyBoard, type BoardPool, type DynastyBoardRow } from "./dynastyUniverse";
@@ -120,9 +120,10 @@ export async function dynastyAvailableRows(
     getValueLines(season, "display", "season").catch(() => ({ hitters: [], pitchers: [] })),
     leaguePlayerValues(league),
   ]);
+  const statRanks = values.size ? null : await ranksWithoutDollars(league, lines);
   return buildDynastyBoard({
     // The universe is shared by every league: a commissioner's override goes on a copy of the rows.
-    universe: withOverridePositions(universe, league.settings, (p) => p.id), lines, values, slot, scope, pool: opts.pool ?? "mlb", rostered: new Set(rosteredIds), onIl: opts.onIl,
+    universe: withOverridePositions(universe, league.settings, (p) => p.id), lines, values, statRanks, slot, scope, pool: opts.pool ?? "mlb", rostered: new Set(rosteredIds), onIl: opts.onIl,
     leaguePool: resolvePool(league.settings), poolMoves: poolMovesOf(league.settings),
     cats: (game.categories ?? []).map((c: string) => String(c).toUpperCase()), weights: game.weights ?? {},
     twoWay: twoWayRule(league.settings), ctx: scoringContext(league.settings), tagPools: opts.tagPools,

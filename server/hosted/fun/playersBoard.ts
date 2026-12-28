@@ -53,6 +53,8 @@ export interface PlayersBoard {
   capabilities: string[];
   rangeMeta: any;
   window7: any;
+  /** Players are ranked by their stats and none has a dollar value, so the board shows no $ (dynastyUniverse.ts statRanks). */
+  noDollars?: true;
   probablesThrough?: string | null;
   teamSched7: Record<string, any>;
   fieldTeams: string[];
@@ -154,6 +156,7 @@ export function dynastyPlayersBoard(league: any, game: any, slot: "H" | "P", ran
       field: true, rows: out, slotCats, categories,
       capabilities: [...proj.capabilities, ...extras.meta.capabilities], rangeMeta: proj.rangeMeta ?? extras.meta.rangeMeta, window7: extras.meta.window7,
       ...(extras.meta.probablesThrough !== undefined ? { probablesThrough: extras.meta.probablesThrough } : {}),
+      ...(rows.some((r) => r.rank != null) && rows.every((r) => r.dollars == null) ? { noDollars: true as const } : {}),
       teamSched7: extras.teamSched7(), fieldTeams: Array.from(new Set(out.map((r: any) => r.team).filter(Boolean))).sort() as string[],
       statsSeason,
     };
@@ -203,7 +206,7 @@ export function boardAnswerBase(kind: string, board: PlayersBoard, bq: BoardQuer
   return {
     kind, fieldPending: false, slot: bq.slot, slotCats: board.slotCats, scope: bq.show === "all" || bq.show === "team" || bq.show === "watch" ? "all" : "fa", show: bq.show, pool: bq.level,
     total: result.total, matched: result.total, page: result.page, pages: result.pages, pageSize: bq.pageSize, poolCounts: result.poolCounts,
-    capabilities: board.capabilities, rangeMeta: board.rangeMeta, window7: board.window7, ...(board.probablesThrough !== undefined ? { probablesThrough: board.probablesThrough } : {}),
+    capabilities: board.capabilities, rangeMeta: board.rangeMeta, window7: board.window7, ...(board.noDollars ? { noDollars: true } : {}), ...(board.probablesThrough !== undefined ? { probablesThrough: board.probablesThrough } : {}),
   };
 }
 

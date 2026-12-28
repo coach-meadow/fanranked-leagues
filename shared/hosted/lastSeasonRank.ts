@@ -23,7 +23,7 @@ export interface LastSeasonPlayer {
   arm: StatLine | null;
 }
 
-const isPitcherPosition = (p: string) => p === "SP" || p === "RP" || p === "P";
+export const isPitcherPosition = (p: string) => p === "SP" || p === "RP" || p === "P";
 
 /** What last season was worth in the league's scoring, before position is weighed. */
 export function lastSeasonWorth(players: readonly LastSeasonPlayer[], settings: any, teams: number): Map<string, number> {

@@ -39,6 +39,12 @@ test("every hitter in the universe gets a row, priced first, then consensus orde
   assert.equal(cup.unpriced, true); assert.equal(cup.hasLine, true); assert.equal(cup.ytd.HR, 1); assert.equal(cup.ytd.AB, 11);
 });
 
+test("a site that prices nobody ranks each side by its stats, with no dollars", () => {
+  const statRanks = new Map([["cup-h", { rank: 1, overallRank: 2, kind: "H" as const }], ["ace-p", { rank: 1, overallRank: 1, kind: "P" as const }]]);
+  const rows = buildDynastyBoard({ ...base, values: new Map(), statRanks, slot: "H" });
+  assert.deepEqual(rows.map((r) => [r.id, r.rank, r.overallRank, r.dollars]), [["cup-h", 1, 2, null], ["star-h", null, null, null], ["il-h", null, null, null], ["prospect-h", null, null, null]]);
+});
+
 test("pitchers: a prospect with an MLB line shows the line; a player with no rank sorts last by name", () => {
   const rows = buildDynastyBoard({ ...base, slot: "P" });
   assert.deepEqual(rows.map((r) => r.id), ["ace-p", "callup-p", "noname-p"]);

@@ -16,6 +16,7 @@ import { hiddenTwoWayIds, partnerOf, type TwoWayRule } from "../twoWay";
 import { slotEligibility } from "./kinds";
 import { playerInLeaguePool, type PoolMoves, type PoolSettings } from "@shared/hosted/playerPool";
 import type { StatLine } from "../frankPricing";
+import type { StatRanks } from "@shared/hosted/statRanks";
 import { pointsScore, sumStatLines, type ScoringContext, type StatLine as LedgerLine } from "@shared/hosted/scoringFormats";
 import { valueLedgerLine, valueLineCategory, type LineRole } from "@shared/hosted/ledgerLines";
 import { roundStat } from "@shared/hosted/numberFormats";
@@ -177,6 +178,8 @@ export interface BoardInputs {
   lines: { hitters: StatLine[]; pitchers: StatLine[] };
   /** Player Values under the league's scoring, keyed by player id. */
   values: Map<string, { rank: number; dollars: number; rate?: number | null; net?: number | null; rateRank?: number | null; netRank?: number | null; overallRank?: number | null; overallRateRank?: number | null; overallNetRank?: number | null; kind?: "H" | "P" }>;
+  /** Ranks for a site that prices nobody: a player with one shows it, with no dollars. */
+  statRanks?: StatRanks | null;
   slot: "H" | "P";
   scope: "fa" | "all";
   pool: BoardPool;
@@ -253,6 +256,8 @@ export function buildDynastyBoard(input: BoardInputs): DynastyBoardRow[] {
 
     const v = values.get(p.id);
     const priced = !!v && (!v.kind || v.kind === slot);
+    const place = input.statRanks?.get(p.id);
+    const placed = place?.kind === slot ? place : null;
     const stats: Record<string, any> = line?.stats ?? {};
     const cat: Record<string, number | null> = {};
     for (const c of cats) cat[c] = line ? boardCatValue(stats, c, slot, input.ctx) : null;
@@ -261,9 +266,9 @@ export function buildDynastyBoard(input: BoardInputs): DynastyBoardRow[] {
     const lead: Record<string, number | null> = slot === "H" ? { H: line ? num(stats.hits) : null, AB: line ? num(stats.ab) : null } : { IP: line ? num(stats.ip) : null };
     rows.push({
       id: p.id, name: p.name, team: p.team, club: clubLabel(p), positions: p.positions,
-      rank: priced ? v!.rank : null, dollars: priced ? v!.dollars : null, rate: priced ? v!.rate ?? null : null, net: priced ? v!.net ?? null : null,
+      rank: priced ? v!.rank : placed?.rank ?? null, dollars: priced ? v!.dollars : null, rate: priced ? v!.rate ?? null : null, net: priced ? v!.net ?? null : null,
       rateRank: priced ? v!.rateRank ?? null : null, netRank: priced ? v!.netRank ?? null : null,
-      overallRank: priced ? v!.overallRank ?? null : null, overallRateRank: priced ? v!.overallRateRank ?? null : null, overallNetRank: priced ? v!.overallNetRank ?? null : null, unpriced: !priced,
+      overallRank: priced ? v!.overallRank ?? null : placed?.overallRank ?? null, overallRateRank: priced ? v!.overallRateRank ?? null : null, overallNetRank: priced ? v!.overallNetRank ?? null : null, unpriced: !priced,
       consensusRank: p.consensusRank, prospect: p.isProspect, age: p.age, eta: p.eta, mlbamId: p.mlbamId, hasLine,
       cats: cat, seasonCats: cat, ytd: { ...lead, ...cat, G: g }, points,
       ...(tag ? { lv: { mlb: !(farm && !hasLine), minors: !!farm, il: onIl.has(p.id) }, inLeaguePool: playerInLeaguePool(p, leaguePool, input.poolMoves) } : {}),

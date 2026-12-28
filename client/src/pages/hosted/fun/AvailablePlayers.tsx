@@ -374,7 +374,7 @@ export function usePlayersBoard({ leagueId, initialPool, onAddViaTeam, source, r
   const urlFor = (n: number) => base + boardParams(filters, { page: n, pageSize: PAGE_SIZE, q: qd });
   const url = urlFor(pageNo);
   const av = useQuery<any>({ queryKey: [url], placeholderData: keepPreviousData, enabled: scope !== "streams" });
-  const read: ValueView = boardValueRead(readAsked, { points: av.data?.format === "points", playoffDraft: av.data?.kind === "playoff_draft" });
+  const read: ValueView = boardValueRead(readAsked, { points: av.data?.format === "points", playoffDraft: av.data?.kind === "playoff_draft", noDollars: !!av.data?.noDollars });
   const qc = useQueryClient();
   const total: number = Number(av.data?.total ?? 0);
   useEffect(() => {
@@ -569,7 +569,7 @@ function PlayersPhone({ leagueId, compact = true, initialPool, onAddViaTeam, sou
       <div className="sticky top-0 z-10 overflow-hidden border-y border-border/70 bg-muted" ref={swipeHead}>
         <div className="grid h-[28px] w-max min-w-full items-center text-[10.5px] font-bold text-muted-foreground tabular-nums" style={{ gridTemplateColumns: swipeCols }}>
           <span className={`${frozen} !bg-muted`}>{pitcher ? "Pitcher" : "Hitter"}</span>
-          {ptsValue ? headBtn("points", "Pts", "pr-2 text-right") : headBtn("rank", "$", "pr-2 text-right")}
+          {ptsValue ? headBtn("points", "Pts", "pr-2 text-right") : av.data?.noDollars ? headBtn("overall", "Ovr", "pr-2 text-right") : headBtn("rank", "$", "pr-2 text-right")}
           <span className="text-center">#</span>
           <span className="text-center">{minorsView ? "Lvl" : pitcher ? "IP" : "H/AB"}</span>
           {statKeys.map((c) => headBtn(c, c === "PTS" ? "Pts" : catLabel(c, sctx)))}
@@ -590,7 +590,7 @@ function PlayersPhone({ leagueId, compact = true, initialPool, onAddViaTeam, sou
                 <span className="whitespace-nowrap text-[12.5px] font-semibold"><PlayerName id={p.id} name={p.name} className={`${HIT} text-primary !max-w-none !overflow-visible`} noTouchTarget /></span>
                 {p.team && <TeamBadge team={p.team} club={p.club} />}
               </span>
-              <span className="pr-2 text-right font-bold">{ptsValue ? (p.points != null ? fmtPts(p.points) : "-") : p.dollars != null ? fmtMoney(Math.round(p.dollars)) : "-"}</span>
+              <span className="pr-2 text-right font-bold">{ptsValue ? (p.points != null ? fmtPts(p.points) : "-") : av.data?.noDollars ? p.overallRank ?? "-" : p.dollars != null ? fmtMoney(Math.round(p.dollars)) : "-"}</span>
               <span className="text-center text-muted-foreground">{p.rank ?? "-"}</span>
               <span className="text-center">{other ? "" : leadOf(p)}</span>
               {statKeys.map((c) => <span key={c} className="text-center">{other ? "" : statCell(p, c)}</span>)}

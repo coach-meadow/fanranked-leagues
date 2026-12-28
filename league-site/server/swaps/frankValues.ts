@@ -18,6 +18,7 @@ interface ValueLines { hitters: StatLine[]; pitchers: StatLine[] }
 const noLines = (): ValueLines => ({ hitters: [], pitchers: [] });
 
 export { getRangeValueLines, rangeSampleGate, seasonWithValueLines, VALUE_GATE } from "../../../server/players/actualLines";
+export { statRanks as ranksWithoutDollars } from "../../../server/players/lastSeasonOrder";
 export { getLastSeasonsLedger, LAST_SEASONS_COUNT } from "../../../server/players/lastSeasons";
 
 /** What players have really done, by season or rolling window, or what the host's projections say of next season. */

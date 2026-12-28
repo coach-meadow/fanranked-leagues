@@ -208,7 +208,9 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   // season view keeps $; the board's points there are playoff points).
   const valuePoints = format === "points" && (!playoffLeague || showPost);
   // A points value is Pts, and a Playoff Draft board carries Gross only, so the read is Gross there.
-  const read: ValueView = boardValueRead(pickRead, { points: valuePoints, playoffDraft: playoffLeague });
+  // A site that prices nobody ranks by the season's stats, and the board has no $ to show.
+  const noDollars = !!data?.noDollars;
+  const read: ValueView = boardValueRead(pickRead, { points: valuePoints, playoffDraft: playoffLeague, noDollars });
   const level: Level = searching ? "all" : filters.level;
   const minorsView = dynasty && level === "minors";
   // The lead (H/AB, IP or Lvl) and the league's categories, each key once; playoff points sit in the Value group, so
@@ -465,8 +467,12 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   const readSorts = VALUE_READ_SORTS[read];
   const rankCol: Col = { key: "rank", group: "value", label: "Rank", w: W.rank, sortKey: readSorts.rank, ...(read !== "gross" ? { tip: `Rank by ${VALUE_VIEW_COPY[read].label}` } : {}), cell: (p) => numText(seasonValueRead(p, read).rank) };
   // Overall: his rank among hitters and pitchers together on the same read.
-  const overallCol: Col = { key: "overall", group: "value", label: "Overall", w: W.overall, sortKey: readSorts.overall, tip: `Rank among hitters and pitchers together by ${VALUE_VIEW_COPY[read].label} dollars`, cell: (p) => numText(seasonValueRead(p, read).overall) };
+  const overallCol: Col = { key: "overall", group: "value", label: "Overall", w: W.overall, sortKey: readSorts.overall, tip: noDollars ? "Rank among hitters and pitchers together by season stats" : `Rank among hitters and pitchers together by ${VALUE_VIEW_COPY[read].label} dollars`, cell: (p) => numText(seasonValueRead(p, read).overall) };
   const dollarsCol: Col = { key: "dollars", group: "value", label: "$", w: W.dollars, sortKey: readSorts.dollars, bold: true, tip: `${VALUE_VIEW_COPY[read].label}. ${VALUE_VIEW_COPY[read].note}`, cell: (p) => { const d = seasonValueRead(p, read).dollars; return d != null ? fmtMoney(Math.round(d)) : "-"; } };
+  /** The value beside Rank: points in a points league, $ where players are priced. */
+  const valueCols: Col[] = valuePoints ? [pointsCol] : noDollars ? [] : [dollarsCol];
+  /** The Columns menu leaves out what a board with no $ cannot show. */
+  const unpriced = noDollars ? (["dollars", "rate", "net"] as const) : [];
   const lvlCol: Col = { key: "lvl", group: "opp", label: "Lvl", w: 48, sortKey: null, left: true, cell: (p) => p.milb?.level ? <span title={`${p.milb.level}: ${p.milb.line}`}>{p.milb.level}</span> : p.hasLine ? "MLB" : "-" };
   // Framed, a starter's announced starts sit in one column: how many, then each with its day and opponent.
   const startsList = (p: any) => {
@@ -491,9 +497,9 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
     if (cols.rank) columns.push({ ...rankCol, ...(playoffLeague && showPost ? { tip: "Rank by playoff points" } : {}) });
     if (cols.overall && !valuePoints && !playoffLeague && !(framed && minorsView)) columns.push(overallCol);
     if (valuePoints && (cols.points || playoffLeague)) columns.push(pointsCol);
-    if (playoffLeague ? !valuePoints : cols.dollars) columns.push(dollarsCol);
-    if (cols.rate && read !== "rate") columns.push({ key: "rate", group: "value", label: VALUE_VIEW_COPY.rate.head, w: W.rate, sortKey: "rate", tip: VALUE_VIEW_COPY.rate.note, cell: (p) => (p.rate != null ? fmtMoney(Math.round(p.rate)) : "-") });
-    if (cols.net && read !== "net") columns.push({ key: "net", group: "value", label: VALUE_VIEW_COPY.net.head, w: W.net, sortKey: "net", tip: VALUE_VIEW_COPY.net.note, cell: (p) => (p.net != null ? fmtMoney(Math.round(p.net)) : "-") });
+    if (!noDollars && (playoffLeague ? !valuePoints : cols.dollars)) columns.push(dollarsCol);
+    if (cols.rate && !noDollars && read !== "rate") columns.push({ key: "rate", group: "value", label: VALUE_VIEW_COPY.rate.head, w: W.rate, sortKey: "rate", tip: VALUE_VIEW_COPY.rate.note, cell: (p) => (p.rate != null ? fmtMoney(Math.round(p.rate)) : "-") });
+    if (cols.net && !noDollars && read !== "net") columns.push({ key: "net", group: "value", label: VALUE_VIEW_COPY.net.head, w: W.net, sortKey: "net", tip: VALUE_VIEW_COPY.net.note, cell: (p) => (p.net != null ? fmtMoney(Math.round(p.net)) : "-") });
     // Keeper and Dynasty Values, Phase 2: a free agent's Proj $ against what his pickup signs for, in a salary league.
     if (data?.pickupHead) columns.push({ key: "pickup", group: "value", label: data.pickupHead, w: Math.max(84, Math.ceil(measure(String(data.pickupHead), "600", 12)) + 16), sortKey: null, tip: PICKUP_SURPLUS_TIP, cell: pickupCell });
     if (cols.rost) columns.push({ key: "own", group: "owned", label: "Rost", w: W.rost, sortKey: "own", cell: (p) => (p.rosteredPct != null ? `${p.rosteredPct}%` : "-") });
@@ -513,7 +519,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
     columns = [
       rankCol,
       ...(framed && !valuePoints && !playoffLeague ? [overallCol] : []),
-      ...(valuePoints ? [pointsCol] : [dollarsCol]),
+      ...valueCols,
       { key: "own", group: "owned", label: "Rostered", w: 76, sortKey: "own", cell: (p) => (p.rosteredPct != null ? `${p.rosteredPct}%` : "-") },
       { key: "addsWeek", group: "owned", label: "Adds This Week", w: 110, sortKey: "addsWeek", cell: (p) => numText(p.addsWeek ?? 0) },
       { key: "dropsWeek", group: "owned", label: "Drops This Week", w: 116, sortKey: "dropsWeek", cell: (p) => numText(p.dropsWeek ?? 0) },
@@ -525,7 +531,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
     const days = from ? Array.from({ length: 7 }, (_, i) => shiftDay(from, i)) : [];
     columns = [
       rankCol,
-      ...(valuePoints ? [pointsCol] : [dollarsCol]),
+      ...valueCols,
       // A source's Stats lens gives up Next Game, so it lives here.
       ...(source?.arrange ? [{ key: "next", group: "opp" as const, label: "Next Game", w: W.next, sortKey: "next", left: true, cell: nextCell }] : []),
       ...days.map((d, i) => ({
@@ -559,7 +565,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   if (viewOn) {
     columns = [
       rankCol,
-      valuePoints ? pointsCol : dollarsCol,
+      ...valueCols,
       ...(showStatus ? [{ key: "status", group: "owned" as const, label: "Status", w: statusW, sortKey: "status", left: true, cell: statusCell }] : []),
       ...(projOff ? [] : viewCols),
     ];
@@ -576,7 +582,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
   const groups: { key: string; span: number }[] = [];
   for (const c of columns) { const last = groups[groups.length - 1]; if (last && last.key === c.group) last.span++; else groups.push({ key: c.group, span: 1 }); }
   // The picker shows where Value holds a dollar Rank or $ (never Pts).
-  const showPicker = !valuePoints && !playoffLeague && columns.some((c) => c.key === "rank" || c.key === "overall" || c.key === "dollars");
+  const showPicker = !valuePoints && !noDollars && !playoffLeague && columns.some((c) => c.key === "rank" || c.key === "overall" || c.key === "dollars");
   const groupLabel = (g: string): ReactNode => {
     const own = source?.groupLabel?.(g, boardCtx);
     if (own != null) return own;
@@ -806,7 +812,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
           {!viewOn && (
             <div className="ml-auto flex items-center gap-3">
               <Segmented<BoardMode> label="Board View" items={modes} active={mode} onChange={setMode} />
-              <ColumnsMenu prefs={cols} onChange={setCols} pointsLeague={pointsLeague} catLabels={statKeys.map((c) => (c === "PTS" ? "Pts" : catLabel(c, sctx)))} caps={caps} per600={per600} hide={minorsView ? ["g7", "overall"] : active === "streamers" || active === "probables" ? ["age"] : undefined} />
+              <ColumnsMenu prefs={cols} onChange={setCols} pointsLeague={pointsLeague} catLabels={statKeys.map((c) => (c === "PTS" ? "Pts" : catLabel(c, sctx)))} caps={caps} per600={per600} hide={[...(minorsView ? ["g7", "overall"] as const : active === "streamers" || active === "probables" ? ["age"] as const : []), ...unpriced]} />
             </div>
           )}
         </div>
@@ -879,7 +885,7 @@ export function PlayersDesktop({ leagueId, initialPool, onAddViaTeam, source, vi
           <div className="ml-auto flex items-center gap-2">
             <ButtonGroup small label="Board View" value={mode} onChange={setMode}
               items={[{ key: "stats", label: "Stats" }, { key: "schedule", label: "Schedule", disabled: !caps.has("schedule"), note: "Coming soon" }, { key: "trends", label: "Trends" }]} />
-            <ColumnsMenu prefs={cols} onChange={setCols} pointsLeague={pointsLeague} catLabels={statKeys.map((c) => (c === "PTS" ? "Pts" : catLabel(c, sctx)))} caps={caps} per600={per600} over={colDefaults} hide={source?.hiddenColumns} />
+            <ColumnsMenu prefs={cols} onChange={setCols} pointsLeague={pointsLeague} catLabels={statKeys.map((c) => (c === "PTS" ? "Pts" : catLabel(c, sctx)))} caps={caps} per600={per600} over={colDefaults} hide={[...(source?.hiddenColumns ?? []), ...unpriced]} />
           </div>
         )}
       </div>

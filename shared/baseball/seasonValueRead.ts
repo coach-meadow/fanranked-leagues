@@ -26,6 +26,6 @@ export function seasonValueRead(v: SeasonValueReads | null | undefined, view: Va
 
 /**
  * The read a Players board's Rank and $ follow: the one picked, or Gross where the board has no other (a points league
- * ranks by its points; a Playoff Draft board carries Gross only). The desktop Players tab and the phone board both ask.
+ * ranks by its points; a Playoff Draft board carries Gross only; a site that prices nobody ranks by stats). The desktop Players tab and the phone board both ask.
  */
-export const boardValueRead = (picked: ValueView, o: { points: boolean; playoffDraft: boolean }): ValueView => (o.points || o.playoffDraft ? "gross" : picked);
+export const boardValueRead = (picked: ValueView, o: { points: boolean; playoffDraft: boolean; noDollars?: boolean }): ValueView => (o.points || o.playoffDraft || o.noDollars ? "gross" : picked);

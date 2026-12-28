@@ -129,8 +129,10 @@ export function PlayersScreen({ ctx }: HostedScreenProps) {
   });
   const lead: RowHead = { key: b.leadKey, label: b.bandCols[0] };
   const rankKey = VALUE_READ_SORTS[read].rank;
-  const valueKey = ptsValue ? "points" : VALUE_READ_SORTS[read].dollars;
-  const valueHead = quickValueHead({ points: ptsValue, offseason, statsSeason, read });
+  // A site that prices nobody shows where he ranks overall in the value's place.
+  const noDollars = !!data?.noDollars;
+  const valueKey = ptsValue ? "points" : noDollars ? "overall" : VALUE_READ_SORTS[read].dollars;
+  const valueHead = quickValueHead({ points: ptsValue, offseason, statsSeason, read, noDollars });
   const rank: RowHead = { key: rankKey, label: "#" };
   const value: RowHead = { key: valueKey, label: valueHead };
   const onSort = (key: string) => b.setSort(nextSort(b.sort, key));
@@ -145,6 +147,7 @@ export function PlayersScreen({ ctx }: HostedScreenProps) {
   const valueOf = (p: any): RowValue => {
     if (ptsValue) return { rank: p.rank ?? null, text: p.points != null ? fmtPts(p.points) : "-" };
     const v = seasonValueRead(p, read);
+    if (noDollars) return { rank: v.rank, text: v.overall != null ? String(v.overall) : "-" };
     return { rank: v.rank, text: v.dollars != null ? fmtMoney(Math.round(v.dollars)) : "-", pickup: !p.owner && p.pickup ? p.pickup : null };
   };
 
@@ -190,7 +193,7 @@ export function PlayersScreen({ ctx }: HostedScreenProps) {
   };
 
   // The count line: how many, with the value's (i); the adds used, or Adds Closed with its words.
-  const valueInfo = quickValueInfo({ points: ptsValue, statsSeason, read, readNote: VALUE_VIEW_COPY[read].note, pickupTip: data?.pickupHead ? PICKUP_SURPLUS_TIP : null });
+  const valueInfo = quickValueInfo({ points: ptsValue, statsSeason, read, readNote: VALUE_VIEW_COPY[read].note, pickupTip: data?.pickupHead ? PICKUP_SURPLUS_TIP : null, noDollars });
   const roster = b.roster;
   const addsWords = addsUsedLabel(roster?.budget);
   const limit: ReactNode = roster?.addsClosed
@@ -202,7 +205,7 @@ export function PlayersScreen({ ctx }: HostedScreenProps) {
 
   // The settings line, while a setting is not its default.
   const ranges = quickRangeChoices(data?.capabilities, offseason, statsSeason);
-  const sorts: SortChoice[] = [{ key: valueKey, label: ptsValue ? "Pts" : read === "gross" ? "$" : VALUE_VIEW_COPY[read].head }, { key: lead.key, label: lead.label }, ...cats.map((c) => ({ key: c.key, label: c.label }))];
+  const sorts: SortChoice[] = [{ key: valueKey, label: ptsValue ? "Pts" : noDollars ? "Overall" : read === "gross" ? "$" : VALUE_VIEW_COPY[read].head }, { key: lead.key, label: lead.label }, ...cats.map((c) => ({ key: c.key, label: c.label }))];
   const sortName = !b.sort ? null : b.sort.key === rankKey ? "Rank" : sorts.find((s) => s.key === b.sort!.key)?.label ?? null;
   const set = [
     range !== "season" ? ranges.find((r) => r.key === range)?.label : null,
@@ -284,7 +287,7 @@ export function PlayersScreen({ ctx }: HostedScreenProps) {
           <PlayersSettings
             sheet={sheet} setSheet={setSheet}
             ranges={ranges} range={range} onRange={setRange}
-            read={ptsValue ? null : read} onRead={setRead}
+            read={ptsValue || noDollars ? null : read} onRead={setRead}
             teams={(b.fieldTeams as string[]).filter((t) => t !== "(N/A)" && t !== "FA")} team={b.team} onTeam={b.setTeam}
             pool={b.dynasty ? (b.pool as QuickPool) : null} onPool={pickPool}
             sorts={sorts} sortKey={b.sort && b.sort.key !== rankKey ? b.sort.key : null} onSort={(k) => b.setSort(k ? nextSort(null, k) : null)}

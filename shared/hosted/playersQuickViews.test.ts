@@ -90,6 +90,12 @@ test("the value head: Pts, the earned season in the offseason, $ or the read's n
   assert.equal(quickValueHead({ points: false, offseason: false, statsSeason: 2026, read: "net" }), "Net");
 });
 
+test("a board with no dollars heads the value Overall and never mentions $", () => {
+  const o = { points: false, offseason: true, statsSeason: 2026, read: "gross" as const, noDollars: true };
+  assert.equal(quickValueHead(o), "Overall");
+  assert.ok(!Object.values(quickValueInfo(o)).join(" ").includes("$"));
+});
+
 test("the value (i) adds the read and Pickup Surplus only when they show", () => {
   const g = quickValueInfo({ points: false, statsSeason: 2026, read: "gross", readNote: "ignored", pickupTip: null });
   assert.equal(g.title, "$ and #");
