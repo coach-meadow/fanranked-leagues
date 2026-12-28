@@ -21,6 +21,7 @@ import { buildDatabase, readyDatabase } from "./database";
 import { mountAgent } from "./agent/route";
 import { countTraffic } from "./health/traffic";
 import { servePages } from "./pages";
+import { proxiesInFront } from "./proxies";
 import { registerLeagueRoutes } from "./routes";
 import { loadSiteSettings } from "./settings";
 import { printSetupCode } from "./setup/access";
@@ -53,10 +54,7 @@ httpServer.keepAliveTimeout = 65_000;
 httpServer.headersTimeout = 66_000;
 countTraffic(httpServer);
 
-// A site with https:// has its host's own web server in front, which says who is visiting. At a plain address nothing
-// is, and a visitor could make one up to get more tries at a password. (GET /api/admin/visitor-address shows the owner
-// every address a host passes on, for counting its proxies.)
-app.set("trust proxy", process.env.PUBLIC_SITE_URL?.startsWith("https:") ? 1 : false);
+app.set("trust proxy", proxiesInFront(process.env));
 app.use(compression({
   // Live draft and score streams must not wait in gzip's buffer.
   filter: (req, res) => !String(res.getHeader("Content-Type") ?? "").startsWith("text/event-stream") && compression.filter(req, res),
