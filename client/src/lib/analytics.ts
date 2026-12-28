@@ -2,7 +2,7 @@ import type { Sport } from "@shared/constants/sports";
 import { generatePlayerSlug } from "./player-utils";
 import { inAppView } from "./appView";
 import { rememberGoProPlacement } from "./goProHandoff";
-import { trackAdConversion, trackFirstLeague } from "./sitePixels";
+import { trackAdConversion, trackAdStep, trackFirstLeague } from "./sitePixels";
 
 declare global {
   interface Window {
@@ -69,6 +69,10 @@ export const MINILYTICS_GOALS: ReadonlySet<string> = new Set([
   "league_created",
   "pool_join",
   "seat_claimed",
+  "sync_page_cta",
+  "connect_start",
+  "host_page_cta",
+  "league_setup_start",
   "go_pro_click",
   "begin_checkout",
   "trial_start",
@@ -100,6 +104,7 @@ export function trackEvent(eventName: string, params?: Record<string, string | n
   // The iPhone app's in-app browser sends no analytics (lib/appView.ts).
   if (typeof window === "undefined" || inAppView()) return;
   if (MINILYTICS_GOALS.has(eventName)) minilytics()("goal", eventName, params);
+  trackAdStep(eventName);
   if (!window.gtag) return;
   // Default routing reaches the main property (and any other default-group
   // tag). The football property gets the SAME event, explicitly, whenever it
@@ -300,6 +305,8 @@ export function trackHostCta(cta: string) { trackEvent("host_page_cta", { cta, a
 export function trackSampleOpen(slug: string) { trackEvent("sample_open", { slug, arrival: arrivalClass() }); }
 export function trackSampleNudge(url: string) { trackEvent("sample_nudge", { path: url.slice(0, 80) }); }
 export function trackLeagueDoorOpen(door: string) { trackEvent("league_door_open", { door }); }
+/** A way to start a league was opened on /leagues/new, from a door there or a link straight to it. Once per visit to the page. */
+export function trackLeagueSetupStart(door: string) { trackEvent("league_setup_start", { door }); }
 export function trackLeagueWizardStep(step: string, index: number) { trackEvent("league_wizard_step", { step, index }); }
 export function trackLeagueCreated(opts: { leagueId: string; source: string; leagueType?: string; scoring?: string; teamCount?: number }) {
   trackEvent("league_created", { league_id: opts.leagueId, source: opts.source, league_type: opts.leagueType ?? "", scoring: opts.scoring ?? "", team_count: opts.teamCount ?? 0 });

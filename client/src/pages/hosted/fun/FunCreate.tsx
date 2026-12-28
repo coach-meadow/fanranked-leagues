@@ -12,7 +12,7 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
-import { trackLeagueDoorOpen } from "@/lib/analytics";
+import { trackLeagueDoorOpen, trackLeagueSetupStart } from "@/lib/analytics";
 import { trackSetupFantraxStep } from "@/lib/setupFantraxTracking";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TitleBar, BottomBar } from "./AppShell";
@@ -63,6 +63,12 @@ export default function FunCreate() {
   const kept = useRef<WizardState | null>(null);
   /** A door was opened on this page. Until then the visitor is on the door the address named: an ad, a link, a bookmark. */
   const picked = useRef(false);
+  const setupCounted = useRef(false);
+  useEffect(() => {
+    if (!door || setupCounted.current) return;
+    setupCounted.current = true;
+    trackLeagueSetupStart(door);
+  }, [door]);
   /** Opens a door; `leagueType` is a type picked on the Start a New League card (W066), applied by the wizard. */
   const pick = (d: Door | null, leagueType: LeagueTypeChoice | null = null) => {
     picked.current = true;

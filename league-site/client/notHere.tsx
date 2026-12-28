@@ -76,6 +76,7 @@ export const MoreToolsCard = Nothing;
 export const adPixelsAllowed = () => false;
 export const setAdMember = (..._given: Given[]) => {};
 export const trackAdConversion = (..._given: Given[]) => {};
+export const trackAdStep = (..._given: Given[]) => {};
 export const trackFirstLeague = (..._given: Given[]) => {};
 export const checkoutSessionIdFromUrl = (..._given: Given[]): string | null => null;
 export const rememberCheckoutSession = (..._given: Given[]) => {};
