@@ -80,7 +80,7 @@ Render's API does not make free services, so the person presses one button. Open
 [README](README.md) for them. Render asks for one value, `SITE_KEY`, and makes the last two
 settings itself. `SITE_KEY` is the first three settings above in one line with a space between them. Write that line to a
 file for the person, so they can paste it without the chat seeing it. If you can use their browser, fill the
-form in and let them press **Apply**.
+form in and let them press **Deploy Blueprint**.
 
 When it is up, ask them to copy `SETUP_CODE` from the service's **Environment** page into your file. With a Render API
 key you can read it yourself: `GET https://api.render.com/v1/services/{id}/env-vars`.

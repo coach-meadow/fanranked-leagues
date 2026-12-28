@@ -75,10 +75,10 @@ never open a terminal.
 #### 2. Put the Site Online (Render)
 
 1. Sign up at [render.com](https://render.com).
-2. Press the **Deploy to Render** button above. Render reads `render.yaml` and asks for one value, `SITE_KEY`. Paste all
-   three into its box, one after another with a space between them: the Session pooler string with your password in it,
-   the secret key and the publishable key.
-3. Press **Apply** and wait for the build to finish. Your site's address is at the top of the page and ends in
+2. Press the **Deploy to Render** button above and type any Blueprint Name. Render reads `render.yaml` and asks for one
+   value, `SITE_KEY`. Paste all three into its box, one after another with a space between them: the Session pooler string
+   with your password in it, the secret key and the publishable key.
+3. Press **Deploy Blueprint** and wait for the build to finish. Your site's address is at the top of the page and ends in
    `.onrender.com`.
 
 If a value is missing or wrong, the site's own page says which one and where to find it. Fix it in Render under
