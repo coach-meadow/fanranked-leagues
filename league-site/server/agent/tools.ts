@@ -1,5 +1,5 @@
 /** The setup's tools for an AI agent, over the same functions the setup page calls. A refusal comes back in words to act on. */
-import { VALUES_OFFER } from "../../../shared/hosted/valuesApi";
+import { VALUES_KEY_URL, VALUES_OFFER } from "../../../shared/hosted/valuesApi";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -27,7 +27,7 @@ const NEXT: Partial<Record<SetupStepId, string>> = {
   database: "Call build_database. It takes up to a minute.",
   signIn: "Ask the person for their name and email, then call create_owner and give them the link it answers, to choose their password.",
   players: "Call load_players, then player_progress about once a minute until it is done. Go on with the other steps meanwhile.",
-  values: "Call choose_values. Last season's stats (none) needs nothing. Ask whether they have a FanRanked key or a spreadsheet of their own.",
+  values: `Call choose_values. Last season's stats (none) needs nothing. Ask whether they want a FanRanked key, free at ${VALUES_KEY_URL}, or have a spreadsheet of their own.`,
   name: "Ask what to call the site, then call name_site.",
   notices: "Browser alerts are already on. Ask whether they also want Discord (free) or email (needs their own domain). If not, call keep_suggested_notices.",
   league: "Once the players are loaded, ask how their league works and call start_league, with preview first. They can also start it themselves on the site.",

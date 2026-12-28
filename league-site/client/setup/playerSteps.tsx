@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Progress } from "@/components/ui/progress";
 import { SETUP_OPTIONS } from "@shared/hosted/setupOptions";
+import { VALUES_KEY_URL } from "@shared/hosted/valuesApi";
 import type { ValueSheetProblem } from "@shared/hosted/valueSheet";
 import { AskError } from "../ask";
 import { Field } from "../accounts/fields";
@@ -96,7 +97,7 @@ function ValuesForm({ now, step, next, playersIn }: ValuesProps & { now: ValuesV
       <div role="radiogroup" aria-label="Player values">
         <Group options={SETUP_OPTIONS.values}>{(o) => <Choice key={o.id} o={o} name="values" checked={source === o.id} onPick={() => pick(o.id as ValuesView["source"])} />}</Group>
       </div>
-      {source === "fanranked" && <Fields><Field label="FanRanked Key" autoComplete="off" spellCheck={false} required={!now.hasKey} placeholder={now.hasKey ? "Saved. Paste a new one to change it" : "frv_"} value={key} onValue={setKey} /></Fields>}
+      {source === "fanranked" && <Fields><Field label="FanRanked Key" autoComplete="off" spellCheck={false} required={!now.hasKey} placeholder={now.hasKey ? "Saved. Paste a new one to change it" : "frv_"} value={key} onValue={setKey} /><p className="text-sm"><a href={VALUES_KEY_URL} target="_blank" rel="noopener" className={linkClass}>Make a key</a></p></Fields>}
       {source === "sheet" && (
         <Fields>
           <FileField label="Spreadsheet (CSV)" accept=".csv,text/csv" onFile={(f) => { setFile(f); setRows(null); setBad([]); }} />

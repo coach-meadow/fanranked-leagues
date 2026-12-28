@@ -23,7 +23,15 @@ export const VALUES_CREDIT = { text: "Player values by FanRanked", url: "https:/
  */
 export const VALUES_KEY_SCHEME = "Key";
 export const valuesAuthHeader = (key: string): string => `${VALUES_KEY_SCHEME} ${key}`;
+/** The member's page for keys on FanRanked, and its address from another site. */
+export const VALUES_KEY_PATH = "/host-your-own/key";
+export const VALUES_KEY_URL = `${VALUES_CREDIT.url}${VALUES_KEY_PATH}`;
 export const VALUES_KEY_RE = /^frv_[A-Za-z0-9_-]{43}$/;
+
+/** A key as its member sees it: never the key itself. */
+export interface ValuesKey { id: string; keyEnd: string; label: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null }
+/** A new key, in full for the only time. */
+export interface NewValuesKey { id: string; key: string }
 
 /** The league settings values are priced in: its size, budget, roster and whether it plays for categories or points. */
 export interface LeagueShape {
