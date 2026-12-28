@@ -191,19 +191,23 @@ test("wp10 10.7: finishLeagueCreate numbers the league and queues the commission
   }
 });
 
-// An import's League Import Welcome draft is ready the moment the import finishes, so finishing an
-// imported league runs the league-welcome job at once; a league made here does not.
-test("finishLeagueCreate runs the league-welcome job right after an import, and only after an import", async () => {
+// A New League Welcome draft is ready the moment a league is made or imported, so finishing
+// either runs the league-welcome job at once; a public room does not.
+test("finishLeagueCreate runs the league-welcome job right after a new league or an import, never for a public room", async () => {
   const { db } = await createTestDb();
   let runs = 0;
   registerJob({ name: "league-welcome", cron: "0 0 1 1 *", run: () => { runs++; } });
   try {
     const { league: made } = await seed(db, "dynasty");
     await finishLeagueCreate(db as any, made);
-    const { league: imported } = await seed(db, "dynasty", { settings: { importedFrom: { provider: "fantrax" } } });
-    await finishLeagueCreate(db as any, imported, { provider: "fantrax" });
     for (let i = 0; i < 20 && runs < 1; i++) await new Promise((r) => setTimeout(r, 5));
     assert.equal(runs, 1);
+    const { league: room } = await seed(db, "dynasty", { settings: { room: { template: "bb40" } } });
+    await finishLeagueCreate(db as any, room);
+    const { league: imported } = await seed(db, "dynasty", { settings: { importedFrom: { provider: "fantrax" } } });
+    await finishLeagueCreate(db as any, imported, { provider: "fantrax" });
+    for (let i = 0; i < 20 && runs < 2; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(runs, 2);
   } finally {
     unregisterJob("league-welcome");
   }

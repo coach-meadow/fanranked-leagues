@@ -181,9 +181,10 @@ export async function finishLeagueCreate<L extends { id: string; name: string; i
   const fresh: L = (numbered as unknown as L | undefined) ?? league;
   // A public room (Best Ball 40 plan E3) fills from the public list and schedules its own draft, and the spawner opens
   // them all day: its admin reads them on the Rooms tab, not one invite-and-schedule notice each.
-  if (!isPublicRoom(fieldAt(fresh, "settings"))) await enqueueLeagueCreated(db, fresh, opts).catch((e: unknown) => console.warn("[hosted] league_created notice:", fieldAt(e, "message") ?? e));
+  const room = isPublicRoom(fieldAt(fresh, "settings"));
+  if (!room) await enqueueLeagueCreated(db, fresh, opts).catch((e: unknown) => console.warn("[hosted] league_created notice:", fieldAt(e, "message") ?? e));
   // runJobNow never throws, and does nothing where the job isn't registered (tests).
-  if (fieldAt(fresh, "settings", "importedFrom")) void runJobNow("league-welcome", "import");
+  if (!room) void runJobNow("league-welcome", "new league");
   return fresh;
 }
 
