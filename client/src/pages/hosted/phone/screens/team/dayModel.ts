@@ -8,6 +8,7 @@ import type { ComponentType, ReactNode } from "react";
 import type { PhoneBox, PhoneRow } from "../../../fun/PhoneRoster";
 import type { CustomSlot, RosterSlots, SlotKey } from "@shared/hosted/rosterSlots";
 import type { ShownColumn } from "../../../fun/RosterColumnCells";
+import type { OverrideControl } from "../../../fun/OverrideSteps";
 import type { DropForControl } from "../../../fun/AddFromTeam";
 import type { AutoStartControl } from "../../../fun/ViewSettings";
 import type { SeasonValuesChoice } from "@shared/hosted/teamDayRange";
@@ -70,6 +71,8 @@ export interface HostedDayModel {
     pitchers: HostedDaySide;
     slots: RosterSlots | null;
     canEdit: boolean;
+    /** Commissioner Mode is on: the move sheet offers the Minors and IL override. */
+    override: OverrideControl | null;
     moving: any | null;
     onPick: (p: any | null) => void;
     onMove: (playerId: string, slot: SlotKey | "auto", displace?: string | null) => void;

@@ -25,6 +25,7 @@ import { milbPlayersThisSeason } from "./milbScoring";
 import { intlLinkedIds } from "./intl";
 import { rookieStatus } from "@shared/hosted/milbScoring";
 import { activeInjuryTag, injuryTypesOf, type ActiveInjuryTag } from "@shared/hosted/injuryTags";
+import { slotOverrideFor, slotOverridesOf, type SlotOverride } from "@shared/hosted/slotOverrides";
 import { isIlSlot, isIl60Slot, isNaSlot, isTaxiSlot, leagueRosterSlotsOf, openMinorsSpots, reserveRosterOf } from "@shared/hosted/rosterSlots";
 import { fieldAt } from "@shared/hosted/jsonRead";
 import { contractAuctionLeavesOutProspects } from "@shared/hosted/draftMath";
@@ -80,6 +81,10 @@ export interface RosterStatus {
   graceLeft: number | null;
   /** A commissioner's custom injury status (Suspended, Paternity...), when one is in force today. */
   injuryTag: ActiveInjuryTag | null;
+  /** The commissioner put him in the spot he sits in past the league's rules, and that still holds; he reads as fitting it. */
+  slotOverride: SlotOverride | null;
+  /** That override has ended and he does not fit the spot by the rules: he goes back to the bench, no grace. */
+  overrideEnded: boolean;
   /**
    * A `storedOnly` read that lacked a fact the full read would have fetched for this player (he has an MLB id): the live
    * 40-man map was not in memory, or the career line the league's minors rule reads was not. Set only on those reads;
@@ -179,6 +184,7 @@ export async function rosterStatusFor(
     .catch((err) => { console.warn("[rosterStatus] season mode unavailable:", err); return null; }));
 
   const injuryTypes = injuryTypesOf(league.settings);
+  const overrides = slotOverridesOf(league.settings);
   for (const r of rows) {
     const f = byId.get(r.playerId);
     const mlbam = f?.mlbamId != null ? Number(f.mlbamId) : null;
@@ -202,13 +208,18 @@ export async function rosterStatusFor(
     const parkedIl = isIlSlot(r.slot);
     // A parked player's grace is judged against the spot he sits in.
     // A rehab assignment (RA) is still the IL stint he was parked for; the code alone does not say its length.
-    const parkedRaw = (parkedIl && liveStatus?.code === "RA") || (parked60 ? il60Raw : ilRaw);
+    // The commissioner override lets him in the spot he sits in while it lasts; once it ends he leaves without a grace period.
+    const over = slotOverrideFor(overrides, r.playerId, r.slot, today);
+    const parkedByRule = (parkedIl && liveStatus?.code === "RA") || (parked60 ? il60Raw : ilRaw);
+    const parkedRaw = parkedByRule || (parkedIl && !!over?.live);
     let parkedOk = parkedRaw;
     let clearedOn: string | null = null;
     let due = false;
     let graceLeft: number | null = null;
     if (parkedIl && !parkedRaw) {
-      if (!rules.roster.il.forceActivation) {
+      if (over) {
+        due = true; parkedOk = false;
+      } else if (!rules.roster.il.forceActivation) {
         parkedOk = true; // the manager decides when he comes back
       } else if (tracked) {
         const stored = cleared.get(r.playerId) ?? null;
@@ -256,10 +267,12 @@ export async function rosterStatusFor(
     const daysOnRoster = from ? daysBetween(from, today) : null;
     const caps = { careerGames: career?.games ?? null, careerHitGames: career?.hitGames ?? null, careerPitchGames: career?.pitchGames ?? null, age, daysOnRoster };
     const minorsLine = { prospect, careerAb: career?.ab ?? null, careerIp: career?.ip ?? null, ...caps, onAffiliate: inMinors || onMinorsRoster };
-    const minorsOk = minorsQualifies(minorsLine, rules)
+    const minorsByRule = minorsQualifies(minorsLine, rules)
       || (!!r.slot && MINORS_SLOTS.has(r.slot) && !rules.roster.minors.autoGraduate && prospect && minorsCapsOk(caps, rules))
       // A failed career lookup never graduates a player already in a minors spot: he stays as he is until the line loads.
       || (careerUnknown && !!r.slot && MINORS_SLOTS.has(r.slot) && minorsCapsOk(caps, rules));
+    const inMinorsSpot = !!r.slot && MINORS_SLOTS.has(r.slot);
+    const minorsOk = minorsByRule || (inMinorsSpot && !!over?.live);
     // NA and TAXI by the league's mode.
     const club = String(f?.team ?? "").trim().toUpperCase();
     const liveCode = liveStatus ? liveStatus.code : null;
@@ -269,6 +282,7 @@ export async function rosterStatusFor(
       onIl: status.il || !!tag?.ilEligible, onMlbIl: status.il, ilCode: status.il || !tag?.ilEligible ? status.code : tag.key, ilDesc: status.il || !tag?.ilEligible ? status.description : tag.label, prospect, rookie, milbThisSeason, careerAb: career?.ab ?? null, careerIp: career?.ip ?? null,
       careerGames: caps.careerGames, age, daysOnRoster,
       ilOk, il60Ok, minorsOk, minorsPast: minorsPastLimits(minorsLine, rules), notActive, taxiOk, clearedOn, activationDue: due, graceLeft, on40: !!liveStatus, inMinors, minorLeaguer, injuryTag: tag,
+      slotOverride: over?.live ? over.override : null, overrideEnded: !!over && !over.live && !(parkedIl ? parkedByRule : minorsByRule),
       ...(opts.storedOnly && mlbam != null && (live == null || (needCareers && careerUnknown)) ? { partial: true } : {}),
     });
   }

@@ -39,6 +39,10 @@ import { InjuryTagBadge } from "./InjuryTagBadge";
 import { seasonValueRead } from "@shared/baseball/seasonValueRead";
 import type { ValueView } from "@shared/baseball/valueViews";
 import { RowMenuRows } from "./PhonePlayerRow";
+import { useCommishMode } from "./CommishMode";
+import { REMOVE_OVERRIDE, type OverrideOffer } from "@shared/hosted/slotOverrides";
+import { OverrideConfirm, OverrideSection } from "./lazyParts";
+import type { OverrideControl } from "./OverrideSteps";
 
 export interface PhoneRow { key: string; slot: SlotKey; player: any | null }
 
@@ -141,8 +145,10 @@ function StartActiveButton({ onClick, label = "Start Active" }: { onClick: () =>
   );
 }
 
-export function PhoneDayTable({ title, rows, totals, canEdit, moving, onPick, onMove, onDrop, saved, slots, box, onStartActive, onOptimize, showPlayed = true, dropFor, nextDay = false, effectiveOn = null, custom = [], columns = [], leagueId = "", offseason = false, seasonValue = null, totalInfo = null, noTotal = false, noGames = false }: {
+export function PhoneDayTable({ title, rows, totals, canEdit, moving, onPick, onMove, onDrop, saved, slots, box, onStartActive, onOptimize, showPlayed = true, dropFor, nextDay = false, effectiveOn = null, custom = [], columns = [], leagueId = "", offseason = false, seasonValue = null, totalInfo = null, noTotal = false, noGames = false, override = null }: {
   title: string; rows: PhoneRow[]; cats: string[]; totals: any; format: string; canEdit: boolean;
+  /** Commissioner Mode is on: the move sheet offers the Minors and IL override. */
+  override?: OverrideControl | null;
   /** The synced league look: no Total row (it has no counted starters' line). Hosted pages leave it off. */
   noTotal?: boolean;
   /** The synced league look: no game feed, so no game beside the name and no fade for a game he has not got. */
@@ -178,6 +184,8 @@ export function PhoneDayTable({ title, rows, totals, canEdit, moving, onPick, on
   // under it while he can move, the lock note and the drop once his game has started. A closing sheet pops its
   // history entry, so the sheet changes its contents rather than closing one sheet and opening another.
   const [sheet, setSheet] = useState<PhoneRowSheetState | null>(null);
+  // A commissioner with Commissioner Mode off: another team's chips are plain, since none of them can be pressed.
+  const viewOnly = useCommishMode().commish && !canEdit;
   const okHere = (r: PhoneRow) => moveTargetOk(moving, r, custom);
   // A custom slot's chip shows its label, small, wrapping inside the chip (no truncation). The slot code reads in Bebas Neue, as on the desktop roster.
   const chipText = (slot: SlotKey) => (isCustomSlotKey(slot) ? <span className="block max-w-full break-words text-center text-[8px] leading-[1.05]">{slotLabel(slot, custom)}</span> : <span className="font-display text-[16px] font-normal leading-none">{slotCode(slot)}</span>);
@@ -198,7 +206,7 @@ export function PhoneDayTable({ title, rows, totals, canEdit, moving, onPick, on
   const pinned = SWIPE_PINNED;
   return (
     <div>
-      <div className="sticky top-0 z-10 bg-background">
+      <div className="sticky z-10 bg-background" style={{ top: "var(--fr-commish-bar-h, 0px)" }}>
         <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3">
           <span className="font-display text-[18px] leading-none">{title}</span>
           {(onStartActive || onOptimize) && (
@@ -232,7 +240,7 @@ export function PhoneDayTable({ title, rows, totals, canEdit, moving, onPick, on
           const chipTone = target && moving ? "border border-primary bg-primary text-primary-foreground"
             : isMoving ? "border border-primary/20 bg-primary/20 text-primary"
             : !p ? `border border-border bg-background ${r.slot === "BN" ? "text-muted-foreground" : "text-primary"}`
-            : chipState(p) === "go" ? "border border-[hsl(100_55%_26%)] bg-[hsl(100_55%_26%)] text-white"
+            : chipState(p) === "go" && !viewOnly ? "border border-[hsl(100_55%_26%)] bg-[hsl(100_55%_26%)] text-white"
             : "border border-border bg-background text-muted-foreground";
           const chipInner = target && moving ? (r.slot === "BN" && !p ? <span className="text-[10px]">Bench</span> : "Here") : <span className="flex flex-col items-center leading-none"><span>{chipText(r.slot)}</span></span>;
           const chipCls = `flex h-[30px] w-[38px] shrink-0 items-center justify-center rounded-md text-[11.5px] font-bold ${chipTone}`;
@@ -277,6 +285,7 @@ export function PhoneDayTable({ title, rows, totals, canEdit, moving, onPick, on
                             </span>
                           )}
                         </div>
+                        {p.override && <div className="mt-0.5 text-[12px] font-semibold leading-tight text-secondary dark:text-foreground">{p.override}</div>}
                         {savedNote && <div className={`mt-0.5 ${SAVED_NOTE}`}>{savedNote}</div>}
                       </div>
                       {dropFor && canEdit && <DropForButton p={p} control={dropFor} wide />}
@@ -306,7 +315,7 @@ export function PhoneDayTable({ title, rows, totals, canEdit, moving, onPick, on
           </div>
         )}
       </div>
-      {sheet && <PhoneRowSheet sheet={sheet} setSheet={setSheet} rows={rows} slots={slots} custom={custom} columns={columns} leagueId={leagueId} onMove={onMove} onDrop={onDrop} effectiveOn={effectiveOn} nextDay={nextDay} />}
+      {sheet && <PhoneRowSheet sheet={sheet} setSheet={setSheet} rows={rows} slots={slots} custom={custom} columns={columns} leagueId={leagueId} onMove={onMove} onDrop={onDrop} effectiveOn={effectiveOn} nextDay={nextDay} override={override} />}
     </div>
   );
 }
@@ -320,13 +329,23 @@ export type PhoneRowSheetState = { p: any; mode: "menu" | "swap" };
  * changes its contents rather than closing one sheet and opening another. Today's phone table and the hosted phone's
  * Team screen (pages/hosted/phone/screens/team) both open it.
  */
-export function PhoneRowSheet({ sheet, setSheet, rows, slots, custom = [], columns = [], leagueId = "", onMove, onDrop, effectiveOn = null, nextDay = false }: {
+export function PhoneRowSheet({ sheet, setSheet, rows, slots, custom = [], columns = [], leagueId = "", onMove, onDrop, effectiveOn = null, nextDay = false, override = null }: {
+  /** Commissioner Mode is on: the spots the rules refuse him (p.overrides) lead the sheet, and a pick opens its confirm step. */
+  override?: OverrideControl | null;
   sheet: PhoneRowSheetState; setSheet: (s: PhoneRowSheetState | null) => void; rows: PhoneRow[]; slots: RosterSlots | null; custom?: CustomSlot[]; columns?: ShownColumn[]; leagueId?: string;
   onMove: (playerId: string, slot: SlotKey | "auto", displace?: string | null) => void; onDrop?: (p: any) => void; effectiveOn?: string | null; nextDay?: boolean;
 }) {
+  const [offer, setOffer] = useState<OverrideOffer | null>(null);
+  if (offer && override) return (
+    <Sheet title={sheet.p.name} onClose={() => setSheet(null)}>
+      <OverrideConfirm player={sheet.p} offer={offer} control={override} onBack={() => setOffer(null)} onDone={() => setSheet(null)} />
+    </Sheet>
+  );
+  const offers = override && sheet.p.overrides?.length ? <OverrideSection offers={sheet.p.overrides} onPick={setOffer} /> : null;
   return (
     <Sheet title={sheet.p.name} onClose={() => setSheet(null)}>
-      {sheet.mode === "swap" && <SwapList p={sheet.p} rows={rows} slots={slots} custom={custom} onMove={(id, slot, displace) => { setSheet(null); onMove(id, slot, displace); }} />}
+      {sheet.mode === "menu" && offers}
+      {sheet.mode === "swap" && <SwapList p={sheet.p} rows={rows} slots={slots} custom={custom} overriding={!!override} top={offers} onMove={(id, slot, displace) => { setSheet(null); onMove(id, slot, displace); }} />}
       <RowMenu p={sheet.p} slots={slots} columns={columns} leagueId={leagueId} canDrop={!!onDrop && !sheet.p.cantDrop} dropTomorrow={!!effectiveOn || dropsTomorrow(sheet.p, nextDay)} effectiveOn={effectiveOn} extras={sheet.mode === "swap"}
         onAct={(k) => {
           const p = sheet.p;
@@ -408,7 +427,8 @@ const RESERVE_COPY: Record<string, { label: string; sub: string }> = {
   TAXI: { label: "Park in a Taxi Spot", sub: "Holds a player who fits the league's taxi rule. Does not score." },
 };
 
-function SwapList({ p, rows, slots, onMove, custom = [] }: {
+function SwapList({ p, rows, slots, onMove, custom = [], overriding = false, top = null }: {
+  /** Commissioner Mode is on, so an overridden player's way back is named for what it ends. */ overriding?: boolean; /** Under the player, over the list. */ top?: ReactNode;
   p: any; rows: PhoneRow[]; slots: RosterSlots | null; custom?: CustomSlot[];
   onMove: (playerId: string, slot: SlotKey | "auto", displace?: string | null) => void;
 }) {
@@ -432,7 +452,8 @@ function SwapList({ p, rows, slots, onMove, custom = [] }: {
     }
   }
   const reserve: SwapTarget[] = [];
-  if (parked) reserve.push({ key: "auto", slot: p.slot, player: null, label: "Activate", sub: "Back on the roster, in an open spot or on the bench.", go: () => onMove(p.playerId, "auto") });
+  if (parked && p.override && overriding) reserve.push({ key: "auto", slot: p.slot, player: null, ...REMOVE_OVERRIDE, go: () => onMove(p.playerId, "BN") });
+  else if (parked) reserve.push({ key: "auto", slot: p.slot, player: null, label: "Activate", sub: "Back on the roster, in an open spot or on the bench.", go: () => onMove(p.playerId, "auto") });
   for (const r of rows) {
     if (!isReserve(r.slot) || r.slot === p.slot || r.player?.playerId === p.playerId || r.player?.locked || !slotEligible(p, r.slot) || slotCount(slots, r.slot) === 0) continue;
     if (!r.player) { if (openSeen.has(r.slot)) continue; openSeen.add(r.slot); }
@@ -477,6 +498,8 @@ function SwapList({ p, rows, slots, onMove, custom = [] }: {
         {chip(p.slot, onBench || parked ? "text-muted-foreground" : "text-primary")}
         {cell(p)}
       </div>
+      {p.override && <div className="px-1 pt-1.5 text-[12px] font-semibold text-secondary dark:text-foreground">{p.override}</div>}
+      {top}
       <div className="mt-3 flex items-center justify-center gap-1.5 text-[12px] font-semibold text-muted-foreground"><ArrowUpDown className="h-3.5 w-3.5" />Choose the spot he goes to</div>
       {section("Lineup", lineup)}
       {section("Bench", bench)}

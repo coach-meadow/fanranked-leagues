@@ -54,6 +54,8 @@ const CASES: [string, unknown, string][] = [
   ["bracket_started", { size: 16, seeds: [] }, "Prospect bracket started with 16 players"],
   ["bracket_round_closed", { round: 2, winners: [] }, "Prospect bracket round 2 closed"],
   ["bracket_cleared", {}, "Prospect bracket cleared"],
+  ["slot_override_set", { name: "Aaron Judge", franchiseName: "Rally Boys", slot: "minors", ends: "opening_day", until: "2027-03-24" }, "The commissioner put Aaron Judge (Rally Boys) in a Minors spot until Opening Day"],
+  ["pick_owners_set", { lines: ["2027 1st (Rally Boys) from Rally Boys to The Soto Show"] }, "The commissioner set who owns 1 draft pick: 2027 1st (Rally Boys) from Rally Boys to The Soto Show"],
 ];
 
 test("every log-only action reads as a sentence naming its team, player and amount", () => {

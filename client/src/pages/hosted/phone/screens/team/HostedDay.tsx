@@ -156,6 +156,7 @@ function Side({ title, side, pitcher, t, setSheet, seasonValue, view }: SideProp
               ) : (
                 <HostedPlayerRow className={cls} slot={slot} bench name={<span className="hp-open">{r.open ? openLine(r.slot, r.open) : "Empty"}</span>} />
               )}
+              {p?.override && <div className="hp-cols"><b>{p.override}</b></div>}
               {p && t.columns.length > 0 && <div className="hp-cols"><ColumnLine columns={t.columns} values={p.cols} /></div>}
             </div>
           </Fragment>
@@ -245,7 +246,7 @@ export function HostedDay({ m }: { m: HostedDayModel }) {
           <Side title="Pitchers" side={t.pitchers} pitcher t={t} setSheet={setSheet} seasonValue={m.seasonValue} view={m.read.view} />
         </HostedRoot>
       )}
-      {sheet && t && <PhoneRowSheet sheet={sheet.s} setSheet={(s) => setSheet(s ? { s, rows: sheet.rows } : null)} rows={sheet.rows} slots={t.slots} custom={t.custom} columns={t.columns} leagueId={t.leagueId} onMove={t.onMove} onDrop={t.onDrop} effectiveOn={t.effectiveOn} nextDay={t.nextDay} />}
+      {sheet && t && <PhoneRowSheet sheet={sheet.s} setSheet={(s) => setSheet(s ? { s, rows: sheet.rows } : null)} rows={sheet.rows} slots={t.slots} custom={t.custom} columns={t.columns} leagueId={t.leagueId} onMove={t.onMove} onDrop={t.onDrop} effectiveOn={t.effectiveOn} nextDay={t.nextDay} override={t.override} />}
       {panel === "settings" && <HostedRoot className="hp-layer"><TeamSettingsSheet m={m} onClose={closePanel} /></HostedRoot>}
       {panel === "range" && <HostedRoot className="hp-layer"><StatRangeSheet m={m} onClose={closePanel} /></HostedRoot>}
       {m.overlays}

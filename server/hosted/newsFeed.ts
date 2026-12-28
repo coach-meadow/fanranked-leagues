@@ -19,6 +19,8 @@ import { patchLeagueSettings, claimLeagueSettingsKey } from "./leagueSettings";
 import { rosterStatusFor } from "./rosterStatus";
 import { decimalAge } from "../../shared/baseball/playerAge";
 import { isReserveSlot, isIlSlot, isIl60Slot, isMinorsSlot, reserveRosterOf } from "../../shared/hosted/rosterSlots";
+import { overrideHeldText, slotOverridesOf, staleOverrides } from "../../shared/hosted/slotOverrides";
+import { clearSlotOverrides } from "./slotOverrides";
 import { ilAutoParkTarget, lapseKey, reserveFamily, reserveGraceDays } from "../../shared/hosted/reserveSpots";
 import { hostedLeagueAudit, hostedLeagues, hostedNotifications } from "../../shared/models/hostedLeagues";
 import { hostedRosters } from "../../shared/models/hostedRosters";
@@ -164,6 +166,9 @@ export async function activateByRule(db: HostedDb, league: { id: string; name?: 
   const was: Record<string, string> = { ...(league.settings?.activationHeld ?? {}) };
   const held: Record<string, string> = {};
   const finish = async () => {
+    // An override covers a player only while he sits in its spot: one who left it takes it with him.
+    const stale = staleOverrides(slotOverridesOf(league.settings), roster);
+    if (stale.length) await clearSlotOverrides(db, league, stale, nowMs).catch((e) => console.warn("[hosted-news] slot overrides:", e));
     if (JSON.stringify(was) !== JSON.stringify(held)) await patchLeagueSettings(db, league.id, (s) => ({ ...s, activationHeld: held }), nowMs).catch((e) => console.warn("[hosted-news] activation hold:", e));
     return out;
   };
@@ -182,7 +187,7 @@ export async function activateByRule(db: HostedDb, league: { id: string; name?: 
   const weekHolds = weekHoldsFor(db, league, nowMs);
   for (const r of parked) {
     const s = st.get(r.playerId); if (!s) continue;
-    const graduate = isMinorsSlot(r.slot) && !s.minorsOk && rules.roster.minors.autoGraduate && minorsGraceOver(r.franchiseId, r.playerId);
+    const graduate = isMinorsSlot(r.slot) && !s.minorsOk && (s.overrideEnded || (rules.roster.minors.autoGraduate && minorsGraceOver(r.franchiseId, r.playerId)));
     const due = isIlSlot(r.slot) && s.activationDue;
     if (!graduate && !due) continue;
     // A locked week holds the reserve spots, as it holds the manager's own move; he comes up when it reopens.
@@ -198,14 +203,14 @@ export async function activateByRule(db: HostedDb, league: { id: string; name?: 
       if (!franchises) franchises = new Map<string, any>((await teamManagersOf(db, league.id)).map((f) => [f.id, f]));
       const f = franchises.get(r.franchiseId);
       const name = r.name ?? r.playerId;
-      const line = graduate
+      const line = s.overrideEnded ? overrideHeldText(name, f?.name ?? "the team") : graduate
         ? `${name} has graduated from the minors, but ${f?.name ?? "the team"}'s roster is full. Drop or move a player to make room, then move him up.`
         : `${name} is ${isIl60Slot(r.slot) ? "off the 60-day IL" : "healthy"} and his ${rules.roster.il.graceDays}-day IL grace period is over, but ${f?.name ?? "the team"}'s roster is full. Drop or move a player to make room, then activate him.`;
       await postSystemMessage(db, league.id, line).catch(() => {});
       if (f?.userId) {
         await db.insert(hostedNotifications).values({ userId: f.userId, leagueId: league.id, draftId: null, type: "legality_issue", payload: { leagueName: league.name ?? null, teamName: f.name, issues: [line], playerId: r.playerId, url: `/leagues/fun/${league.id}` }, scheduledAt: new Date(nowMs) }).catch(() => {});
       }
-      await db.insert(hostedLeagueAudit).values({ leagueId: league.id, actorUserId: "system", action: "roster_activation_held", payload: { franchiseId: r.franchiseId, playerId: r.playerId, from: r.slot, why: graduate ? "graduated" : "grace_over", reason: "roster_full" } });
+      await db.insert(hostedLeagueAudit).values({ leagueId: league.id, actorUserId: "system", action: "roster_activation_held", payload: { franchiseId: r.franchiseId, playerId: r.playerId, from: r.slot, why: s.overrideEnded ? "override_ended" : graduate ? "graduated" : "grace_over", reason: "roster_full" } });
       continue;
     }
     const from = r.slot;
@@ -213,7 +218,7 @@ export async function activateByRule(db: HostedDb, league: { id: string; name?: 
     r.slot = "bench"; // the next activation on this team counts him as active
     // A plan saved earlier for a day ahead leaves him where this move put him.
     await dropFromPlans(db, r.franchiseId, [r.playerId], shiftIsoDay(today, 1)).catch(() => 0);
-    await db.insert(hostedLeagueAudit).values({ leagueId: league.id, actorUserId: "system", action: "roster_activated_by_rule", payload: { franchiseId: r.franchiseId, playerId: r.playerId, from, why: graduate ? "graduated" : "grace_over" } });
+    await db.insert(hostedLeagueAudit).values({ leagueId: league.id, actorUserId: "system", action: "roster_activated_by_rule", payload: { franchiseId: r.franchiseId, playerId: r.playerId, from, why: s.overrideEnded ? "override_ended" : graduate ? "graduated" : "grace_over" } });
     out.moved++;
   }
   return finish();

@@ -53,6 +53,8 @@ import { autoStartOn } from "./startActive";
 import { capSheets } from "../contracts";
 import { seatBudgetsFor } from "../capMoves";
 import { milbSummaries } from "./milbLines";
+import { overrideEndOptions, overrideLine, overrideOffers } from "@shared/hosted/slotOverrides";
+import { overrideOpeningDay } from "../slotOverrides";
 import { type ActiveInjuryTag } from "@shared/hosted/injuryTags";
 import { valuesSinceAcquisition } from "./valueSnapshots";
 import { valuesFor, seasonValuesFor, type SeasonValueWhich } from "../playerValues";
@@ -298,7 +300,9 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
     }
     return {
       playerId: r.playerId, name: n?.name ?? r.playerId, team: n?.team ?? null, positions, slot, pitcher, lineup,
-      onIl: !!fl?.onIl, onIl60: !!fl?.onIl60, prospect: !!fl?.prospect, inMinors: !!fl?.inMinors, minorsOk: !!fl?.minorsOk, notActive: !!fl?.notActive, taxiOk: !!fl?.taxiOk, parked: !seatHidden.has(r.playerId) && isSeatKey(r.slot, custom) ? r.slot : null, locked: lockedNow.has(r.playerId),
+      // A commissioner override lets him sit there without the badge: he is not hurt, or not a prospect, for it.
+      ...(() => { const o = fl?.status?.slotOverride; return { onIl: o?.slot === "il" ? !!fl?.status?.onIl : !!fl?.onIl, onIl60: !!fl?.onIl60, prospect: o?.slot === "minors" ? !!fl?.status?.prospect : !!fl?.prospect, override: o ? overrideLine(o) : null }; })(),
+      inMinors: !!fl?.inMinors, minorsOk: !!fl?.minorsOk, notActive: !!fl?.notActive, taxiOk: !!fl?.taxiOk, parked: !seatHidden.has(r.playerId) && isSeatKey(r.slot, custom) ? r.slot : null, locked: lockedNow.has(r.playerId),
       ...(seatHidden.has(r.playerId) ? { seatHidden: true } : {}),
       // L10: when this row locks on the day in view (ISO), so an open page can refetch then; null when it is locked already or never locks that day.
       lockAt: (() => { if (lockedNow.has(r.playerId)) return null; const at = playerUpcomingLockAt(league, wl, date, nowMs, teamGames, { dayGames: games as any[], windowLockAt: tid != null ? lockRead.window?.get(Number(tid)) ?? null : null }); return at != null ? new Date(at).toISOString() : null; })(),
@@ -339,6 +343,13 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
   const protectedIds = protectedPlayerIds(league.settings, etDate(clockNow()));
   for (const p of players as any[]) p.cantDrop = protectedIds.has(p.playerId);
   const lock = teamLockOf(league.settings, fid);
+  // Commissioner Mode: the Minors and IL spots the rules refuse each player, for the commissioner's sheet.
+  // Today only: the override lands now, never on a day ahead.
+  const overriding = !!m.isCommissioner && dyn && hasSlots(slots) && !opts.readOnly && date === etDate(clockNow());
+  if (overriding) for (const p of players as any[]) {
+    const s = flags.get(p.playerId)?.status;
+    if (s) p.overrides = overrideOffers({ playerId: p.playerId, pitcher: !!p.pitcher, facts: s }, held, league.settings, rules);
+  }
   // Hardening plan 5.1: today's Player Values on every row, and the value when the player arrived once snapshots exist.
   // Offseason Mode: the Game column gives way to a Rank and a $ column that follow the period: a past
   // season reads what each player earned that season, Frank's projected views read his projection of the next one,
@@ -471,6 +482,7 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
     columns: columns.map((c) => ({ ...c, editable: canEditColumn(c, { isCommissioner: !!m.isCommissioner, ownsPlayer: ownsRoster && !lock }) })),
     // A locked team is read-only for its manager; the commissioner can still set it.
     canEdit: !!m.isCommissioner || (fid === m.mine?.id && !lock),
+    ...(overriding ? { overrideEnds: overrideEndOptions(overrideOpeningDay(league as any), date) } : {}),
     // WAIV-2: the banner names what locked the team (a guillotine cut, the legality sweep, the commissioner).
     lock: lock ? { ...lock, banner: teamLockBanner(lock, ownsRoster) } : null,
     // TEAM-11: a best ball league says, on the phone too, why there is no lineup to set.

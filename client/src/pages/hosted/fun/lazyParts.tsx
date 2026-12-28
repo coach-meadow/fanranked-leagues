@@ -68,6 +68,10 @@ export const YourClaims = lazyPart(() => import("./YourClaims"), "YourClaims", "
 export const TradeBlockPanel = lazyPart(() => import("./TradeBlockPanel"), "TradeBlockPanel", "panel");
 export const MyBlockDialog = lazyPart(() => import("./MyBlockDesk"), "MyBlockDialog", "none");
 // The desktop's My Team parts a team opens now and then: the Team Log, the days before a draft, the offseason notice.
+/** Commissioner Mode: the Minors and IL override and the draft pick owners, loaded once it is on. */
+export const OverrideSection = lazyPart(() => import("./OverrideSteps"), "OverrideSection", "none");
+export const OverrideConfirm = lazyPart(() => import("./OverrideSteps"), "OverrideConfirm", "none");
+export const PickOwnerEditor = lazyPart(() => import("./PickOwnerEditor"), "PickOwnerEditor", "none");
 export const TeamLogViews = lazyPart(() => import("./TeamLogViews"), "TeamLogViews", "panel");
 const preDraftDesktop = () => import("./PreDraftDesktop");
 export const PreDraftSteps = lazyPart(preDraftDesktop, "PreDraftSteps", "none");

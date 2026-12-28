@@ -19,6 +19,8 @@ import { decisionLogText } from "./contractOffseason";
 import { rfaLogText } from "./contractRfa";
 import { arbitrationLogText } from "./arbitration";
 import { blindAuctionLogText } from "./blindAuction";
+import { overrideSetText } from "./slotOverrides";
+import { pickOwnersText } from "./pickOwners";
 import { andList } from "../words";
 
 /** The names a log-only sentence can use, looked up from the ids a row carries; null where unknown. */
@@ -133,6 +135,9 @@ const LOG_TEXT: Record<string, (p: any, n: AuditNames) => string> = {
     if (p?.toFranchiseName) return `Roster edited: ${playerOf(p, p?.drop, NO_NAMES) ?? "a player"} moved from ${p?.franchiseName ?? "a team"} to ${p.toFranchiseName}${when}`;
     return `Roster edited for ${p?.franchiseName ?? "a team"}${when}`;
   },
+  // Commissioner Mode: the league hears each in its activity, so these are the log's only.
+  slot_override_set: (p) => overrideSetText(p?.name ?? "a player", p?.franchiseName ?? "a team", { slot: p?.slot, ends: p?.ends, until: p?.until ?? null }),
+  pick_owners_set: (p) => pickOwnersText(Array.isArray(p?.lines) ? p.lines : []),
   transaction_reversed: (p, n) => `Move reversed for ${n.team(p?.franchiseId) ?? "a team"}`,
   // Keepers (Fix Keeper Records, Nov 16 2026)
   keeper_cost_set: (p, n) => keeperFixLogText(p, p?.name ?? n.player(p?.playerId), p?.franchiseName ?? (p?.franchiseId ? n.team(p.franchiseId) : null)),

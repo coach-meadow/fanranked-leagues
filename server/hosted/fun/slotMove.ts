@@ -20,6 +20,7 @@ import { clockNow } from "../../lib/clock";
 import { outsideContest } from "../outsideContest";
 import { weekLock, dayLabel, lineupLockRead, lineupWriteFor, lockLines, wholeLineupLocked, NOT_WEEKLY } from "../weeklyRoster";
 import { nameMap as playerNameMap, playerFlags as rosterPlayerFlags } from "./teamDay";
+import { clearSlotOverrides } from "../slotOverrides";
 import { minorsLockProblem, minorsLockedIds } from "../minorsLock";
 import { eligiblePositionsFor } from "../eligibility";
 import { plannedSeat, savePlannedSeat, bestBallOn, refreshTeamDay, dropFromPlans } from "../dayLineups";
@@ -221,6 +222,8 @@ export async function rosterSlotMove(db: Db, m: Membership | null, body: any, ct
   }
   // Plans saved earlier for the days ahead leave a player who just moved into or out of a reserve spot where he is.
   if (reserveMoved.length) await dropFromPlans(db as any, row.franchiseId, reserveMoved, shiftIsoDay(etDate(nowMs), 1));
+  // A player who left the spot the commissioner put him in leaves the override behind.
+  if (reserveMoved.length) await clearSlotOverrides(db as any, m.league, reserveMoved, nowMs);
   // today's snapshot takes the move now, while the moved players are still unlocked.
   if (wrote) await refreshTeamDay(db as any, m.league, row.franchiseId, nowMs);
   contestMove();

@@ -85,7 +85,7 @@ export async function lineage(db: HostedDb, league: any, kind: "player" | "pick"
     const pick = (await loadPicks(db, league.id)).find((p: any) => p.id === id);
     if (pick) {
       steps.push({ at: new Date(pick.createdAt).toISOString(), text: `${pick.season} round ${pick.round} pick created for ${nm(pick.originalFranchiseId)}` });
-      for (const p of (pick.provenance as any[]) ?? []) steps.push({ at: p.at, text: p.reversal ? `Returned to ${nm(p.toFranchiseId)} when a trade was reversed` : `Traded from ${nm(p.fromFranchiseId)} to ${nm(p.toFranchiseId)}`, tradeId: p.tradeId ?? null });
+      for (const p of (pick.provenance as any[]) ?? []) steps.push({ at: p.at, text: p.commissioner ? `The commissioner moved it from ${nm(p.fromFranchiseId)} to ${nm(p.toFranchiseId)}` : p.reversal ? `Returned to ${nm(p.toFranchiseId)} when a trade was reversed` : `Traded from ${nm(p.fromFranchiseId)} to ${nm(p.toFranchiseId)}`, tradeId: p.tradeId ?? null });
       if (pick.usedByDraftId) steps.push({ at: new Date(clockNow()).toISOString(), text: `Used by ${nm(pick.currentFranchiseId)} in the draft` });
     }
   } else {

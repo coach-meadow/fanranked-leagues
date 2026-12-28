@@ -34,6 +34,7 @@ import { getPlayersWithRankings } from "../storage/players.storage";
 import { lineupLockMs } from "../hosted/seasonEngine";
 import { populateRostersFromDraft, capSummary } from "../hosted/rosterEngine";
 import { valuesFor } from "../hosted/playerValues";
+import { clearSlotOverrides, setSlotOverride } from "../hosted/slotOverrides";
 import { rosterStatusFor } from "../hosted/rosterStatus";
 import { searchFreeAgents } from "../hosted/freeAgentSearch";
 import { customSlotsFor, isDynasty } from "../hosted/fun/dynastyShell";
@@ -222,6 +223,7 @@ router.put("/api/hosted/leagues/:id/roster/park", isAuthenticated, leagueAction(
   // earlier for the days ahead leave him where the park put him.
   if (row.slot !== target) {
     await dropFromPlans(db as any, row.franchiseId, [playerId], shiftIsoDay(today, 1));
+    if (!reserveFamily(target).includes(String(row.slot))) await clearSlotOverrides(db as any, m.league, [playerId]);
     await refreshTeamDay(db as any, m.league, row.franchiseId);
   }
   await db.insert(hostedLeagueAudit).values({ leagueId: m.league.id, actorUserId: req.user.id, action: "roster_park", payload: { franchiseId: row.franchiseId, playerId, from: row.slot, to: target } });
@@ -231,6 +233,9 @@ router.put("/api/hosted/leagues/:id/roster/park", isAuthenticated, leagueAction(
   }
   return { ok: true, slot: target };
 }));
+
+/** Commissioner Override: a Minors or IL spot for a player the rules refuse. Taking it off is PUT /roster/park to the bench. */
+router.put("/api/hosted/leagues/:id/roster/override", isAuthenticated, leagueAction("commissioner", (m, req) => setSlotOverride(db as any, m.league as any, req.user.id, req.body ?? {})));
 
 /** Drop a player (D4). Managers drop from their own roster; the commissioner
  *  can drop for any franchise. Dead cap applies automatically in cap leagues. */

@@ -2,6 +2,7 @@
  * The commissioner bar: one navy bar at the
  * top of every page a Commissioner Tools row opens, with Back to Commissioner Tools and what the page is, and on Set a
  * Team's Lineup a Team picker up front. On a phone the words come first, then Back, then the picker across the width.
+ * With the picker it edits a team, so it wears Commissioner Mode's red.
  * The words and the picker's teams are shared/hosted/commishBar.ts; when it shows is commishReturn.ts.
  */
 import { useEffect, useRef, useState } from "react";
@@ -56,7 +57,7 @@ function TeamPicker({ picker, compact }: { picker: CommishBarPicker; compact: bo
 export function CommishBar({ title, onBack, picker = null, compact, sticky = false }: { title: BarTitle; onBack: () => void; picker?: CommishBarPicker | null; compact: boolean; /** Held under the site header (a League Settings section, opened low on a long step); settingsShell.css moves the frame's own sticky parts down by its height. */ sticky?: boolean }) {
   const words = <span className={compact ? "order-first basis-full text-[13.5px] leading-snug" : "min-w-0 flex-1 text-[14px]"}>{title.before}<b className="font-bold">{title.bold}</b>{title.after}</span>;
   return (
-    <div className={`bg-secondary text-white ${sticky ? "lg:sticky lg:top-[65px] lg:z-30" : ""}`} role="region" aria-label="Commissioner Tools" data-testid="commish-bar" data-commish-bar-sticky={sticky ? "" : undefined}>
+    <div className={`${picker ? "bg-destructive" : "bg-secondary"} text-white ${sticky ? "lg:sticky lg:top-[65px] lg:z-30" : ""}`} role="region" aria-label="Commissioner Tools" data-testid="commish-bar" data-commish-bar-sticky={sticky ? "" : undefined}>
       <div className={compact ? "flex flex-wrap items-center gap-2 px-4 py-2.5" : `mx-auto flex max-w-[1240px] items-center gap-4 px-8 ${sticky ? "h-[52px]" : "min-h-[52px]"}`}>
         <button type="button" onClick={onBack} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-white/10 text-[13px] font-bold text-white hover:bg-white/15 ${compact ? "h-9 pl-1 pr-2.5" : "py-1.5 pl-1 pr-2.5"}`}>
           <ChevronLeft className="h-4 w-4" aria-hidden />{COMMISH_BAR_BACK}

@@ -37,6 +37,8 @@ import { fromRosterRow } from "./PlayerMoveCard";
 import { ColumnValueInput, type ShownColumn } from "./RosterColumnCells";
 import { ValueReadSelect, useSeasonValueView } from "./SeasonValuePicker";
 import { RosterTable, TunedTotals } from "./RosterTable";
+import { useCommishMode } from "./CommishMode";
+import type { OverrideControl } from "./OverrideSteps";
 import { TeamLogViews } from "./lazyParts";
 import { RosterSkeleton } from "./Skeletons";
 import { LogSideToggle, TeamLogTable, logPeriodPhrase, logSide, LOG_OUT_PENDING, type LogSide } from "./TeamLog";
@@ -96,6 +98,8 @@ const RESERVE_ROWS: SlotKey[] = ["IR", "IR60", "NA", "TAXI", "MiLB", "RES"];
 /** A custom slot sits with the pitchers when every position it takes is a pitcher spot, else with the hitters. */
 const customPitching = (c: CustomSlot) => c.eligible.every((e) => e === "SP" || e === "RP" || e === "P");
 
+/** The framed name column while a row carries "Commissioner override until Opening Day": the line fits beside the grips. */
+const OVERRIDE_NAME_W = 308;
 export interface DayRow { key: string; slot: SlotKey; player: any | null; open?: number }
 
 /** Lay a group out as slot rows: every starting instance (filled or empty),
@@ -134,6 +138,8 @@ export interface TradeRowControl { has: (playerId: string) => boolean; toggle: (
 
 export interface DayTableProps {
   title: string; rows: DayRow[]; cats: string[]; totals: any; format: string; compact: boolean; canEdit: boolean; headNote?: string;
+  /** Commissioner Mode is on: the framed table's slot codes open the move sheet, with the Minors and IL override in it. */
+  override?: OverrideControl | null;
   /** The synced league look: no Total row (it has no counted starters' line). Hosted pages leave it off. */
   noTotal?: boolean;
   /** The synced league look: no game feed, so no row fades for a game it has not got. Hosted pages leave it off. */
@@ -430,7 +436,9 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   // A finished day is a record: no Start Active Players, no moves and no drops there, since a
   // write from it lands on today's lineup. The phone and desktop both take the server's canEdit (L9).
   const past = date < todayIso();
-  const canEdit = !!d?.canEdit && hasSlots(slots) && !past;
+  // Commissioner Mode: with it off, a commissioner sees another manager's team as its members do.
+  const mode = useCommishMode();
+  const canEdit = !!d?.canEdit && hasSlots(slots) && !past && (!mode.commish || mode.on || mode.mine(franchiseId));
   const all = [...(d?.hitters ?? []), ...(d?.pitchers ?? [])];
   const reserveOpen = Object.fromEntries(RESERVE_ROWS.map((k) => [k, Math.max(0, slotCount(slots, k) - all.filter((p) => p.slot === k).length)]));
   const custom: CustomSlot[] = d?.customSlots ?? [];
@@ -552,7 +560,8 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   const pointsFmt = (d?.format ?? "points") === "points";
   const hitBox = usePhoneBox({ players: compact ? d?.hitters ?? NO_ROWS : NO_ROWS, totals: noLines ? null : d?.totals?.hitters, cats: hitCats, pitcher: false, points: pointsFmt, projected: !!d?.projected });
   const pitBox = usePhoneBox({ players: compact ? d?.pitchers ?? NO_ROWS : NO_ROWS, totals: noLines ? null : d?.totals?.pitchers, cats: pitCats, pitcher: true, points: pointsFmt, projected: !!d?.projected });
-  const tableProps = { format: d?.format ?? "points", compact, canEdit, moving, onPick: setMoving, onMove, saved: savedMarks, onDrop: rosterMeta.movesOpen && canEdit && !dropFor ? setDropping : undefined, dragging, setDragging, nameColW: sharedNameColW, dropFor, nextDay, dense, effectiveOn, custom, columns, leagueId, playsWhen };
+  const override: OverrideControl | null = canEdit && mode.on && franchiseId && d?.overrideEnds ? { leagueId, franchiseId, slots, ends: d.overrideEnds, roster: { count: rosterMeta.count, max: rosterMeta.max }, minDate: shiftDay(date, 1) } : null;
+  const tableProps = { format: d?.format ?? "points", compact, canEdit, override, moving, onPick: setMoving, onMove, saved: savedMarks, onDrop: rosterMeta.movesOpen && canEdit && !dropFor ? setDropping : undefined, dragging, setDragging, nameColW: sharedNameColW, dropFor, nextDay, dense, effectiveOn, custom, columns, leagueId, playsWhen };
   // Desktop (Team Page Views, Oct 29 2026): one column grid for the totals strip and both tables (teamGrid.ts), so the
   // columns never stagger; the view says which columns lead (Projections add PA and Starts).
   const deskLead = { H: leadColumns(tv.view, "H", hitAll), P: leadColumns(tv.view, "P", pitAll) };
@@ -593,7 +602,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
   // Every stat column at least as wide as its widest strip label or total.
   const colMin = cellsOnly ? undefined : deskStripWidths({ totals: noLines ? null : d?.totals, hitCats, pitCats, lead: deskLead, projected: !!d?.projected, whole: look?.whole, place: stripPlace, points: ptsCol === 1 && !cellCols.H, sctx });
   const grid = deskGrid({
-    nameColW: framed ? Math.max(176, sharedNameColW - FRAME_NAME_TRIM) : sharedNameColW, drop: canEdit && (!!dropFor || !!tableProps.onDrop), trade: !dropFor && !!trade,
+    nameColW: framed ? Math.max(all.some((p) => p.override) ? OVERRIDE_NAME_W : 176, sharedNameColW - FRAME_NAME_TRIM) : sharedNameColW, drop: canEdit && (!!dropFor || !!tableProps.onDrop), trade: !dropFor && !!trade,
     hitterStats: sideStats("H", hitCats), pitcherStats: sideStats("P", pitCats), roster: columns.length, statMinW: look?.statMin ?? tv.view.cells?.minWidth, game: look ? look.game : tv.view.cells?.game, frame: framed,
     ranks: offseason, wide: [framed && cellsOnly ? -1 : habAt, habCell], colMin, ownW: cellOwnW(cellCols.H, cellCols.P),
   });
@@ -916,7 +925,7 @@ export function DayView({ leagueId, compact = false, date, onDate, franchiseId, 
         tables: d && !logView ? {
           hitters: { rows: hitRows, box: hitBox, totals: noLines ? null : d.totals?.hitters },
           pitchers: { rows: pitRows, box: pitBox, totals: noLines ? null : d.totals?.pitchers },
-          slots, canEdit, moving, onPick: setMoving, onMove, onDrop: tableProps.onDrop, dropFor, nextDay, effectiveOn, custom, columns, leagueId,
+          slots, canEdit, override, moving, onPick: setMoving, onMove, onDrop: tableProps.onDrop, dropFor, nextDay, effectiveOn, custom, columns, leagueId,
           showPlayed: span === "1", noTotal: offseason, offseason, seasonValue: d.seasonValue ?? null,
           onStartActive: canEdit && !weekLocked ? startActive : undefined, onOptimize: optimizeOffer ? () => setOptimizing(true) : undefined, totalInfo,
         } : null,

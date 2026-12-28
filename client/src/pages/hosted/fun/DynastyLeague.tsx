@@ -111,6 +111,7 @@ import { useTabState, viewFromUrl, tradeFromUrl, clearViewParam, useLeagueViewRe
 import { KeepShown, useShown } from "./KeepShown";
 import { CommishBar } from "./CommishBar";
 import { backToTools, onPlace, useCommishFrom, useLineupTeamLink } from "./commishReturn";
+import { CommishModeProvider, CommishModeStrip, useCommishModeState } from "./CommishMode";
 import { lineupBarTitle, lineupPickerTeams, toolBarTitle } from "@shared/hosted/commishBar";
 import { SETUP_PARAM, isSetupStep } from "@shared/hosted/discordSetup";
 import { PendingMoves } from "./PendingMoves";
@@ -746,6 +747,8 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
   const closeLeaguePage = () => { try { if (window.history.state?.leagueScreen) { window.history.back(); return; } } catch { /* no history */ } setLeaguePage(null); };
   // Commissioner Tools' bar over the page a row opened.
   const commishBar = useCommishBar(meta, d, { tab, view: leaguePage }, true);
+  const mode = useCommishModeState(meta, commishBar.lineupTeam != null);
+  const modeStrip = commishBar.lineupTeam ? null : <CommishModeStrip mode={mode} compact place={tab === "team" ? "team" : leaguePage === "picks" ? "picks" : "other"} team={d.viewFid ? { name: d.fname(d.viewFid), mine: mode.mine(d.viewFid) } : null} />;
   // The Team Log: its own screen on the Team tab, opened from the info beside a Total, with one
   // history entry so the phone's Back closes it, as the league screens do.
   const [teamLog, setTeamLog] = useState(false);
@@ -985,9 +988,11 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
     <LeagueScoringProvider scoring={league.settings?.scoring} settings={league.settings}>
     <PlayerCardProvider leagueId={league.id} myFranchiseId={myFranchiseId ?? null} actions={cardActions}>
     <TradeReportProvider open={report.open}>
+    <CommishModeProvider value={mode}>
     {frame(<>
       {commishBar.bar}
       {look ? <look.Bar {...hostedBar!} /> : report.id ? <TitleBar title="Trade Report" onBack={report.close} right={null} /> : matchupPage ? <TitleBar title={`Week ${matchupPage.week}`} onBack={closeMatchup} right={null} /> : leaguePage ? <TitleBar title={leaguePage === "draftSetup" ? LEAGUE_SCREENS[leaguePage] : league.name} onBack={closeLeaguePage} right={null} /> : teamLogOpen ? <TitleBar title="Team Log" onBack={closeTeamLog} right={null} /> : <TitleBar title={league.name} right={<ViewSettingsButton leagueId={league.id} date={day} autoStart={tab === "team" ? autoStart : null} />} />}
+      {modeStrip}
       {look && <look.Note meta={meta} hidden={!!report.id || !!matchupPage || !!leaguePage || teamLogOpen || (tab === "league" && !pastSeason) || tab === "settings"} />}
       {sheet && <InviteSheet leagueName={league.name} code={league.inviteCode} teams={franchises.map((f: any) => ({ id: f.id, name: f.name, open: !!f.open, claimToken: f.claimToken ?? null, previousManager: f.previousManager ?? null }))} onClose={() => setSheet(false)} />}
       {welcome && <WelcomeSheet meta={meta} onClose={closeWelcome} onTeam={myFranchiseId ? () => openTeam(myFranchiseId) : undefined} />}
@@ -1002,6 +1007,7 @@ export function DynastyPhone({ meta, look }: { meta: any; /** The hosted phone s
         ? <look.Dock items={bottom.map((b) => ({ key: b.key, label: b.label, badge: b.badge }))} active={more ? "more" : bottomKeyFor(tab, moreTabs)} onChange={onBottom} />
         : <BottomBar items={bottom} active={bottomKeyFor(tab, moreTabs)} onChange={onBottom} />}
     </>)}
+    </CommishModeProvider>
     </TradeReportProvider>
     </PlayerCardProvider>
     </LeagueScoringProvider>
@@ -1108,6 +1114,8 @@ export function DynastyDesktop({ meta }: { meta: any }) {
   const pre = usePreDraft(meta, d.viewFid);
   // Commissioner Tools' bar over the page a row opened.
   const commishBar = useCommishBar(meta, d, { tab, view: deskView }, false);
+  const mode = useCommishModeState(meta, commishBar.lineupTeam != null);
+  const modeStrip = commishBar.lineupTeam ? null : <CommishModeStrip mode={mode} compact={false} place={tab === "team" ? "team" : tab === "league" && (!deskView || deskView === "picks") ? "picks" : "other"} team={d.viewFid ? { name: d.fname(d.viewFid), mine: mode.mine(d.viewFid) } : null} />;
   // TEAM-18: a phone matchup link (`?matchup=<id>` off the Matchups tab) opened wide opens that matchup's sheet on arrival.
   const [arrivalSheet, setArrivalSheet] = useState(() => !!pickedMatchup && tab !== "matchups");
   useEffect(() => { if (tab === "matchups") setArrivalSheet(false); }, [tab]);
@@ -1336,10 +1344,12 @@ export function DynastyDesktop({ meta }: { meta: any }) {
     <LeagueScoringProvider scoring={league.settings?.scoring} settings={league.settings}>
     <PlayerCardProvider leagueId={league.id} myFranchiseId={myFranchiseId ?? null} desk actions={cardActions}>
     <TradeReportProvider open={report.open}>
+    <CommishModeProvider value={mode}>
     <DeskPage>
       {commishBar.bar}
       <FantasyNav leagueName={league.name} sub={`${leagueTypeLabelOf(league)} · ${franchises.length} teams · ${league.seasonYear}`} currentId={league.id} code={league.inviteCode} tabs={tabs as any} active={tab} onChange={((k: Tab) => { report.dismiss(); if (k === "league" && movesPage) closeMoves(); if (k === "league") setDeskView(null); setTab(k); }) as any} onShare={() => setSheet(true)}
         actions={myFranchiseId || isCommissioner ? <InboxBell leagueId={league.id} /> : undefined} />
+      {modeStrip}
       {report.id ? (
         <Container>
           <div>
@@ -1497,6 +1507,7 @@ export function DynastyDesktop({ meta }: { meta: any }) {
       </Container>
       )}
     </DeskPage>
+    </CommishModeProvider>
     </TradeReportProvider>
     </PlayerCardProvider>
     </LeagueScoringProvider>

@@ -16,6 +16,7 @@ import { valuesFor } from "../hosted/playerValues";
 import { dynastyPoolSeason } from "../hosted/fun/dynastyShell";
 import { tradePlayerRows, tradeRoster } from "../hosted/tradeRoster";
 import { generatePicks, listPicks, cashLedger, settleCash } from "../hosted/picks";
+import { setPickOwners } from "../hosted/pickOwners";
 import { acceptTrade, commissionerResolveTrade } from "../hosted/transactionEngine";
 import { pendingConditions, commissionerSettle } from "../hosted/pickConditions";
 import { rosteredOwnersOf } from "../hosted/rows";
@@ -35,6 +36,9 @@ router.post("/api/hosted/leagues/:id/picks/generate", isAuthenticated, leagueAct
   // With no rounds named, the rounds the rollover would add (futurePickRounds): the full draft's in a keeper league.
   return generatePicks(db as any, m.league.id, seasons, Number(req.body?.rounds ?? futurePickRounds(m.league)), req.user.id);
 }));
+
+/** Commissioner Mode's Draft Picks grid: who owns each pick, every change of one save together. */
+router.put("/api/hosted/leagues/:id/picks/owners", isAuthenticated, leagueAction("commissioner", (m, req) => setPickOwners(db as any, m.league.id, req.user.id, req.body ?? {})));
 
 router.get("/api/hosted/leagues/:id/cash", isAuthenticated, leagueAction("member", async (m) => ({ lines: await cashLedger(db as any, m.league.id) })));
 

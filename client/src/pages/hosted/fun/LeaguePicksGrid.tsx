@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { franchiseAbbr } from "@shared/hosted/franchiseColors";
+import { boardWithOwners, pickKeyOf, pickOwnerOpen } from "@shared/hosted/pickOwners";
 import { boardRounds, boardsWithPicks, noPicksNote, orderNote, PICKS_HELD_KEY, picksHeld, pickIsKept, type PickCell, type SeasonBoard } from "@shared/hosted/pickBoard";
 import { PENDING_CONDITIONS_TITLE, pendingConditionRest } from "@shared/hosted/pickConditions";
 import type { PicksKeeperPayload } from "@shared/hosted/keeperBoards";
@@ -14,7 +15,10 @@ import { ordinal } from "@shared/hosted/ordinal";
 import { KeeperTag } from "@/components/leagues/picks/PickChipGrid";
 import { CardHead } from "./DesktopShell";
 import { CardRowsSkeleton } from "./Skeletons";
-import { LoadError } from "./AppShell";
+import { FOCUS, LoadError } from "./AppShell";
+import { useCommishMode } from "./CommishMode";
+import { PickOwnerEditor } from "./lazyParts";
+import type { OpenPick } from "./PickOwnerEditor";
 import { FRAME_CELL, FRAME_TH, MY_ROW, useFramePad, useLeagueFrame } from "./leagueFrame";
 import { PickSettleButtons, usePickSettle } from "./PicksBoard";
 import { CardBand, TeamMark } from "./leagueTeamParts";
@@ -26,12 +30,16 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
   const kq = useQuery<PicksKeeperPayload>({ queryKey: [`/api/hosted/leagues/${leagueId}/keeper-outlook?view=picks`], enabled: roundValues, staleTime: 5 * 60_000 });
   const conds = useQuery<any>({ queryKey: [`/api/hosted/leagues/${leagueId}/picks/conditions`], staleTime: 60_000 });
   const settle = usePickSettle(leagueId);
+  const mode = useCommishMode();
+  const [open, setOpen] = useState<OpenPick | null>(null);
   const [season, setSeason] = useState<number | null>(null);
   const frame = useLeagueFrame() ?? "navy";
   const pad = useFramePad();
   if (!data) return <><CardHead title="Draft Picks" />{error ? <LoadError error={error} retry={() => void refetch()} pad={pad} /> : <CardRowsSkeleton pad={pad} label="Loading the draft picks" />}</>;
   const boards: SeasonBoard[] = boardsWithPicks(data.boards ?? []);
-  const board = boards.find((b) => b.season === season) ?? boards[0];
+  const saved = boards.find((b) => b.season === season) ?? boards[0];
+  // Commissioner Mode: the grid as it will stand once the changes are saved.
+  const board = saved && mode.on ? boardWithOwners(saved, mode.picks) : saved;
   if (!board) return <><CardHead title="Draft Picks" /><p className={`${pad} py-3 text-[13px] text-muted-foreground`}>{noPicksNote(data.futurePicks)}</p></>;
 
   const teams: Team[] = data.franchises?.length ? data.franchises : franchises;
@@ -40,7 +48,8 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
   const logo = (id: string) => franchises.find((f) => f.id === id)?.logoUrl ?? null;
   const keep = kq.data?.available ? kq.data : null;
   const marks = keep && keep.season === board.season ? keep.marks : [];
-  const rounds = boardRounds(board, marks.map((m) => m.round));
+  // Every round while picks are being given out: a late one may be the pick that changes hands.
+  const rounds = mode.on ? board.rounds : boardRounds(board, marks.map((m) => m.round));
   const rows = picksHeld(board, teams.map((f) => f.id), rounds);
   const pending: any[] = (conds.data?.items ?? []).filter((c: any) => !c.resolved);
   const tight = frame === "open";
@@ -53,13 +62,18 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
   const pick = (c: PickCell) => {
     const t = team(c.originalId);
     const kept = !c.used && pickIsKept(marks, c);
-    return (
-      <span key={`${c.round}.${c.slot}`} title={`${board.season} ${ordinal(c.round)} round, ${c.traded ? `from ${fname(c.originalId)}` : "own pick"}${c.used ? ", used" : ""}`} className={`flex items-center justify-end gap-1.5 leading-[19px] ${c.used ? "text-muted-foreground line-through" : ""}`}>
-        {kept && <span className="text-muted-foreground"><KeeperTag /></span>}
-        {c.traded && <span className="text-[12px] font-normal text-muted-foreground">{t ? franchiseAbbr(t.name, t.abbrev) : "Traded"}</span>}
-        <b className="font-semibold">{c.label}</b>
-      </span>
+    const title = `${board.season} ${ordinal(c.round)} round, ${c.traded ? `from ${fname(c.originalId)}` : "own pick"}${c.used ? ", used" : ""}`;
+    const inner = <>
+      {kept && <span className="text-muted-foreground"><KeeperTag /></span>}
+      {c.traded && <span className="text-[12px] font-normal text-muted-foreground">{t ? franchiseAbbr(t.name, t.abbrev) : "Traded"}</span>}
+      <b className="font-semibold">{c.label}</b>
+    </>;
+    const id = { season: board.season, round: c.round, original: c.originalId };
+    if (mode.on && pickOwnerOpen(c)) return (
+      <button key={`${c.round}.${c.slot}`} type="button" title={title} aria-label={`${title}, ${c.label}. Change its owner`} onClick={() => setOpen({ season: board.season, cell: c })}
+        className={`my-0.5 ml-auto flex min-h-9 items-center justify-end gap-1.5 rounded-md border px-2 text-secondary dark:text-foreground ${tight ? "min-w-[56px]" : "min-w-[84px]"} ${mode.picks.some((x) => pickKeyOf(x) === pickKeyOf(id)) ? "border-2 border-primary bg-primary/10" : "border-border bg-background hover:border-secondary"} ${FOCUS}`}>{inner}</button>
     );
+    return <span key={`${c.round}.${c.slot}`} title={title} className={`flex items-center justify-end gap-1.5 leading-[19px] ${c.used ? "text-muted-foreground line-through" : ""}`}>{inner}</span>;
   };
   const th = `whitespace-nowrap border-b py-2 text-[12px] font-bold ${FRAME_TH[frame]}`;
   return (
@@ -100,6 +114,7 @@ export function LeaguePicksGrid({ leagueId, franchises, myFranchiseId, isCommiss
         </table>
       </div>
       {rounds < board.rounds && <p className={`${pad} py-2.5 text-[12px] text-muted-foreground`}><b className="font-semibold text-foreground">Rounds {rounds + 1} to {board.rounds}</b>: every team holds its own pick.</p>}
+      {mode.on && <PickOwnerEditor leagueId={leagueId} teams={teams} boards={boards} open={open} onClose={() => setOpen(null)} compact={false} />}
       {pending.length > 0 && <>
         <CardBand label={PENDING_CONDITIONS_TITLE} />
         {pending.map((c, i) => (

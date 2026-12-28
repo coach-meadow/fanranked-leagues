@@ -4,15 +4,16 @@
  * bench is one even tint, open spots share a line, and zeros and dashes read light. Every view of the day view draws
  * here (Stats, the cell views, Projections, a points league, the offseason ranks). Without a frame DayTable draws.
  */
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { TeamBadge } from "@/components/ui/team-badge";
 import { seasonValueRead } from "@shared/baseball/seasonValueRead";
 import { isCustomSlotKey, isReserveSlot, slotCode, slotLabel } from "@shared/hosted/rosterSlots";
 import { percentileBand } from "@shared/playerStatsCard";
-import { fmtPts, fmtStat, fmtTime, posList } from "./AppShell";
+import { FOCUS, fmtPts, fmtStat, fmtTime, posList } from "./AppShell";
 import type { DayRow, DayTableProps } from "./DayView";
 import { deskBandCells, type DeskBandInput } from "./DayTotals";
 import { LineupMark } from "./LineupMark";
+import { PhoneRowSheet, type PhoneRowSheetState } from "./PhoneRoster";
 import { PlayerName } from "./PlayerCard";
 import { ColumnValueInput } from "./RosterColumnCells";
 import { seasonValueHeads } from "./seasonValueHeads";
@@ -120,8 +121,10 @@ function statcastTint(c: ViewColumn, value: unknown): string {
   return band ? `pct-band pct-${band}` : "";
 }
 
-export function RosterTable({ title, rows, cats, totals, format, canEdit, moving, onPick, onMove, onDrop, saved, dragging, setDragging, headNote, playsWhen = "play today", trade, dropFor, nextDay = false, effectiveOn = null, custom = [], columns = [], leagueId = "", grid, lead, projected = false, blank = false, cells = null, cellPct = false, cellTotal = null, cellTotalLabel = "Total", headLine = null, seasonValue = null, valueView = "gross", onValueView, totalInfo = null, noTotal = false, whole = false, note, greenTotal = false, onStartTrade }: DayTableProps & { /** A full projected season prints whole numbers. */ whole?: boolean; /** What the numbers are, in place of the day's play count; null for nothing. */ note?: string | null; /** The Total row stands in for the totals strip, so it reads green. */ greenTotal?: boolean; /** Another team's page: a green plus before each name starts a trade for him. */ onStartTrade?: (playerId: string) => void }) {
+export function RosterTable({ title, rows, cats, totals, format, canEdit, moving, onPick, onMove, onDrop, saved, dragging, setDragging, headNote, playsWhen = "play today", trade, dropFor, nextDay = false, effectiveOn = null, custom = [], columns = [], leagueId = "", grid, lead, projected = false, blank = false, cells = null, cellPct = false, cellTotal = null, cellTotalLabel = "Total", headLine = null, seasonValue = null, valueView = "gross", onValueView, totalInfo = null, noTotal = false, whole = false, note, greenTotal = false, onStartTrade, override = null }: DayTableProps & { /** A full projected season prints whole numbers. */ whole?: boolean; /** What the numbers are, in place of the day's play count; null for nothing. */ note?: string | null; /** The Total row stands in for the totals strip, so it reads green. */ greenTotal?: boolean; /** Another team's page: a green plus before each name starts a trade for him. */ onStartTrade?: (playerId: string) => void }) {
   const sctx = useLeagueScoring();
+  // Commissioner Mode: a slot code opens the sheet a phone's slot chip does.
+  const [sheet, setSheet] = useState<PhoneRowSheetState | null>(null);
   const { active, okHere, rowHandlers } = useRowMoves({ canEdit, moving, dragging, custom, onPick, setDragging, onMove });
   const shown = collapseOpenRows(rows);
   const nPlayers = rows.filter((r) => r.player).length;
@@ -156,9 +159,11 @@ export function RosterTable({ title, rows, cats, totals, format, canEdit, moving
     );
   };
 
+  const slotName = (r: DayRow) => (isCustomSlotKey(r.slot) ? <span className="block break-words font-sans text-[11px] font-semibold leading-tight" title={slotLabel(r.slot, custom)}>{slotLabel(r.slot, custom)}</span> : slotCode(r.slot));
   const slotCell = (r: DayRow, target: boolean) => (target && moving
     ? <button type="button" className="rounded bg-primary px-1.5 py-1 font-sans text-[11px] font-semibold text-primary-foreground">Here</button>
-    : isCustomSlotKey(r.slot) ? <span className="block break-words font-sans text-[11px] font-semibold leading-tight" title={slotLabel(r.slot, custom)}>{slotLabel(r.slot, custom)}</span> : slotCode(r.slot));
+    : override && r.player && !moving ? <button type="button" onClick={(e) => { e.stopPropagation(); setSheet({ p: r.player, mode: r.player.locked ? "menu" : "swap" }); }} aria-label={`Move ${r.player.name}`} className={`rounded-sm text-left underline decoration-1 underline-offset-[3px] ${FOCUS}`}>{slotName(r)}</button>
+    : slotName(r));
 
   const statCell = (key: string, text: string, i: number) => <td key={key} className={`${STAT_TD} ${isBlankStat(text) ? FAINT : ""}`}>{i === 0 ? <LeadText>{dashOnce(text)}</LeadText> : text}</td>;
 
@@ -216,6 +221,7 @@ export function RosterTable({ title, rows, cats, totals, format, canEdit, moving
                           <div className="min-w-0 flex-1 leading-tight">
                             <div className={`font-semibold ${p.alive === false ? "text-muted-foreground" : "text-primary"}`}>{p.playerId ? <PlayerName id={p.playerId} name={p.name} /> : p.name}{p.alive === false && <span className="ml-1.5 text-[11px] font-semibold text-muted-foreground">Out</span>}</div>
                             <div className="mt-0.5 flex items-center gap-[5px] text-[11.5px] text-muted-foreground">{p.team && <TeamBadge team={p.team} />}{posList(p.positions).join(", ")}{p.cost && <span className="-ml-0.5 whitespace-nowrap" title={p.cost.kind === "salary" ? `Salary ${p.cost.cell}` : undefined}>· {p.cost.kind === "salary" ? p.cost.cell : p.cost.label}</span>}<RowTags p={p} /></div>
+                            {p.override && <div className="mt-0.5 whitespace-normal text-[11.5px] font-semibold leading-tight text-secondary dark:text-foreground">{p.override}</div>}
                             {savedNote && <div className={SAVED_NOTE}>{savedNote}</div>}
                             <RowPending p={p} />
                           </div>
@@ -247,6 +253,7 @@ export function RosterTable({ title, rows, cats, totals, format, canEdit, moving
           </tbody>
         </table>
       </div>
+      {sheet && <PhoneRowSheet sheet={sheet} setSheet={setSheet} rows={rows} slots={override?.slots ?? null} custom={custom} columns={columns} leagueId={leagueId} onMove={onMove} onDrop={onDrop} effectiveOn={effectiveOn} nextDay={nextDay} override={override} />}
     </div>
   );
 }
