@@ -805,6 +805,26 @@ export const AppLogCalendarSchema = z.object({
   marks: z.array(z.object({ mark: z.string(), label: z.string().nullable(), text: z.string() })),
 });
 
+/** One spot the commissioner can put a player in past the league's rules (AppTeamRow.overrides). */
+export const AppOverrideOfferSchema = z.object({
+  /** il, il60 or minors: what the write takes. */
+  slot: z.string(),
+  /** The seat it is on the lineup screens: IR, IR60, MiLB. */
+  seat: z.string(),
+  /** "Put in a Minors Spot". */
+  title: z.string(),
+  /** Under the title in the list: why the rules refuse him, or "Full, 6 of 6." */
+  line: z.string(),
+  /** Why the rules refuse him, on the confirm step. */
+  reason: z.string(),
+  /** Every spot is taken: list it, take no tap. */
+  full: z.boolean(),
+  /** "Put in Minors Spot". */
+  button: z.string(),
+  /** What moves: "Active Roster" from 34 to 33 of 35. */
+  counts: z.array(z.object({ label: z.string(), from: z.number().int(), to: z.number().int(), of: z.number().int() })),
+});
+
 export const AppTeamRowSchema = z.object({
   /** With `linked` false, a player from a season played on Yahoo with no FanRanked match: show the name, open no card. */
   playerId: z.string(),
@@ -874,6 +894,17 @@ export const AppTeamRowSchema = z.object({
    * `rosterGroups.reserve.count`. Left out on Team Log rows. Added Dec 5 2026, so optional in the contract.
    */
   reserve: z.boolean().optional(),
+  /**
+   * "Commissioner override until Opening Day": the commissioner holds him in this Minors or IL spot. Everyone sees it.
+   * Left out on every other row. Added Dec 29 2026, so optional in the contract.
+   */
+  override: z.string().optional(),
+  /**
+   * Commissioner Mode (`commish=1`, a commissioner's read of today): the Minors and IL spots the league's rules refuse
+   * him, each ready to print. Empty when he has none; left out on every other read. PUT /commish/teams/:teamId/override
+   * takes the `slot`. Added Dec 29 2026, so optional in the contract.
+   */
+  overrides: z.array(AppOverrideOfferSchema).optional(),
 });
 
 /** One group of the roster page (AppTeamView.rosterGroups). */
@@ -952,6 +983,14 @@ export const AppTeamViewSchema = z.object({
    * The website's team day answers the same. Added Nov 16 2026, so optional; Keeper Value leaves it out.
    */
   optimize: z.boolean().optional(),
+  /**
+   * Commissioner Mode: GET /team and /team/:franchiseId with `commish=1`, asked by a commissioner of a real league. The
+   * team's lineup can be set on this day through POST /commish/teams/:teamId/lineup/move, its rows carry `can` and
+   * `overrides` for today, and a day ahead reads the lineup planned for it. `overrideEnds`: what Override Lasts Until
+   * lists, the first one chosen (opening_day, date, me); `minDate`: the first day a "date" end may be. Left out on every
+   * other read. Added Dec 29 2026, so optional in the contract.
+   */
+  commish: z.object({ overrideEnds: z.array(z.object({ ends: z.string(), label: z.string() })), minDate: day }).optional(),
 });
 export type AppTeamView = z.infer<typeof AppTeamViewSchema>;
 

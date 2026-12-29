@@ -108,8 +108,9 @@ export async function playerFlags(db: Db, ids: string[], ctx?: { league: any; ro
 }
 
 /** The day's answer, or `{ error }` for a range the query cannot ask for (the route answers 400). */
-/** `readOnly` (the app): a retried read writes nothing, and another team's planned lineup for a day ahead stays its own. */
-export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, opts: { readOnly?: boolean } = {}) {
+/** `readOnly` (the app): a retried read writes nothing, and another team's planned lineup for a day ahead stays its own;
+ *  `commish`: the app's Commissioner Mode, which reads what a commissioner's own page does. */
+export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, opts: { readOnly?: boolean; commish?: boolean } = {}) {
   const league = m.league;
   const dyn = isDynasty(league);
   const game = gameFor(league);
@@ -145,7 +146,7 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
   // held roster; the current roster stands in so the day's MLB lines still show.
   const asOf = heldThen && heldThen.size > 0 ? heldThen : null;
   // Hardening plan 4.3: a day ahead shows the seat planned for it, when one exists.
-  const planned = !past && !hidesLineup && date > etDate(clockNow()) && (!opts.readOnly || pendingMovesVisible(fid, settingsViewerOf(m).franchiseIds)) ? await plannedSeat(db as any, fid, date) : null;
+  const planned = !past && !hidesLineup && date > etDate(clockNow()) && (!opts.readOnly || opts.commish || pendingMovesVisible(fid, settingsViewerOf(m).franchiseIds)) ? await plannedSeat(db as any, fid, date) : null;
   // Team totals count what scoring counts: in a dynasty league that scores by day, the totals are each
   // day's starters from the league stat ledger (teamCountedLines below), never the bench, IL or minors.
   const ledgerLeague = dyn && scoresByDay(league as any);
@@ -345,7 +346,7 @@ export async function teamDayAnswer(db: Db, m: Membership, query: TeamDayQuery, 
   const lock = teamLockOf(league.settings, fid);
   // Commissioner Mode: the Minors and IL spots the rules refuse each player, for the commissioner's sheet.
   // Today only: the override lands now, never on a day ahead.
-  const overriding = !!m.isCommissioner && dyn && hasSlots(slots) && !opts.readOnly && date === etDate(clockNow());
+  const overriding = !!m.isCommissioner && dyn && hasSlots(slots) && (!opts.readOnly || !!opts.commish) && date === etDate(clockNow());
   if (overriding) for (const p of players as any[]) {
     const s = flags.get(p.playerId)?.status;
     if (s) p.overrides = overrideOffers({ playerId: p.playerId, pitcher: !!p.pitcher, facts: s }, held, league.settings, rules);
