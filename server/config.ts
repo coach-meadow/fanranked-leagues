@@ -141,6 +141,8 @@ const schema = z.object({
   META_CAPI_TOKEN: str,
   /** Events Manager > Test Events code. Only while testing: test events still count toward targeting. */
   META_TEST_EVENT_CODE: str,
+  /** Reads the ad account's daily numbers (server/ads/metaDaily.ts): a token with ads_read. Off until set. */
+  META_ADS_TOKEN: str,
   REDDIT_PIXEL_ID: str,
   /** Reddit Events Manager > Conversions API > Generate Access Token. */
   REDDIT_CAPI_TOKEN: str,
