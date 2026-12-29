@@ -12,7 +12,7 @@ import { players } from "../../shared/models/players";
 import { isMinorsSlot } from "@shared/hosted/rosterSlots";
 import { leagueDraftKind, leagueAuctionBudget, joinedOf, keeperSaveDraft, keeperLastDraft, type PreviewPlayer, type KeeperPreviewRoster } from "@shared/hosted/keeperPreview";
 import { tableExists } from "./schemaProbe";
-import { keeperFactsFor, keeperPricesFor, finishesFor, finishSeasonOf, draftRoundsFor } from "./keeperLedger";
+import { keeperFactsFor, keeperPricesFor, finishesFor, finishSeasonOf, comingDraftRounds } from "./keeperLedger";
 import { startupDraftOf } from "./draftSetup";
 import { startupDraftsOf, startupAuctionBudgetEdit } from "./auctionEngine";
 import type { HostedDb } from "./core/db";
@@ -51,7 +51,7 @@ export async function keeperPreviewRoster(db: HostedDb, league: any, franchiseId
     franchiseId, teams, baseSeason: finishSeasonOf(league),
     // The league's real startup draft; the guess from the settings only when it has none.
     draft: startup?.draft ?? leagueDraftKind(league.settings), budget: startup?.budget ?? leagueAuctionBudget(league.settings),
-    rounds: draftRoundsFor(league), players: out,
+    rounds: await comingDraftRounds(db, league), players: out,
     // What a keeper cost save is checked against (the settings write reads the same), and the last finished
     // draft's format when the next one is not decided yet (the preview's note).
     saveDraft: keeperSaveDraft(startups, league.settings), lastDraft: keeperLastDraft(startups), budgetEdit,

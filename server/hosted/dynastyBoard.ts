@@ -15,7 +15,7 @@ import { resolveCalendar } from "@shared/hosted/calendar";
 import { isMinorsSlot, isIlSlot } from "@shared/hosted/rosterSlots";
 import { keeperRules, keeperSplit, veteranLimit } from "@shared/hosted/keeperRules";
 import { type KeeperRaiseParts, type PlayerFinish, resolveKeeperSettings, costLabel, keeperRuleSentences, raisePartsLine, playerCostKind, keeperSeatRounds, heldPicksOf, heldRoundsFromPicks, keeperStatusOf, keepersSaved, PLAYER_COST_HEAD, type KeeperCost, type KeeperStatus } from "@shared/hosted/keeperCost";
-import { playerCostsFor, draftRoundsFor } from "./keeperLedger";
+import { playerCostsFor, comingDraftRounds } from "./keeperLedger";
 import { prospectFlags } from "./rollover";
 import { prospectMarksFor } from "./prospectMarks";
 import { managerNames } from "./managerNames";
@@ -122,7 +122,7 @@ export async function dynastyBoard(db: HostedDb, league: any, viewerFranchiseId:
   // The picks each team holds per round this season, so the desk seats keepers the way
   // the draft will. A league with no pick rows this season holds one pick a round (null).
   const seasonPicks = picks.filter((p: any) => Number(p.season) === Number(league.seasonYear) && !p.usedByDraftId);
-  const rounds = draftRoundsFor(league);
+  const rounds = await comingDraftRounds(db, league);
   const heldRoundsOf = (fid: string): Record<string, number> | null => heldRoundsFromPicks(seasonPicks, fid, rounds);
   const teams: BoardTeam[] = franchises.map((f: any) => {
     const mask = hidden && f.id !== viewerFranchiseId;

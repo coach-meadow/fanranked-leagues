@@ -54,7 +54,7 @@ import {
 } from "@shared/hosted/keeperOutlook";
 import { keeperMarket, tradeKeeperValue, draftKeeperSeats, auctionRoomKeepers, auctionTeamsBeforeStart, auctionTeamsFromBooks, picksKeeper, keeperMoveLabel, dynastyPower, keeperReminderValues, soldLot, type MarketTeamInput, type KeeperMarketPayload, type TradeKeeperImpact, type DraftKeepersPayload, type DraftSeatInput, type PicksKeeperPayload, type DynastyPowerPayload, type KeeperReminderValues } from "@shared/hosted/keeperBoards";
 import type { PickupRule } from "@shared/hosted/salaryCost";
-import { playerCostsFor, finishesFor, finishSeasonOf, draftRoundsFor, type PlayerCost } from "./keeperLedger";
+import { playerCostsFor, finishesFor, finishSeasonOf, draftRoundsFor, comingDraftRounds, type PlayerCost } from "./keeperLedger";
 import { capSheets } from "./contracts";
 import type { SevenYearSeasonRow } from "./frankValues";
 import { tableExists } from "./schemaProbe";
@@ -114,7 +114,7 @@ export async function outlooksFor(db: HostedDb, league: any, rows: any[], opts: 
   const rules = resolveKeeperSettings(league.settings);
   const baseSeason = finishSeasonOf(league);
   const seasons = outlookSeasons(baseSeason);
-  const rounds = draftRoundsFor(league);
+  const rounds = await comingDraftRounds(db, league);
   const teams = opts.teams ?? (Number(league.teamCount) || 12);
   const cap = hostedCapConfig(league.settings, league.seasonYear);
   const unit = cap?.config.capUnit ?? "$";
