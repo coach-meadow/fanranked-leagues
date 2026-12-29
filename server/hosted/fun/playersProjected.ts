@@ -131,8 +131,8 @@ const round = (cat: string, v: number) => (RATES_3.has(cat) ? r3(v) : RATES_2.ha
  * A league category off an enriched projected line, rounded for display; null where the model has no number. A key
  * the value line names reads as before; any other category (K%, R+RBI, a league's own formula) is worked out from the
  * projected components the way the board's season line is (valueLineCat, Dec 9 2026: every one read "-"), and stays
- * blank where Frank projects nothing it reads: no blown saves (NSVH), walks or hits allowed (BB/9, H/9) or at-bats
- * against (BAA).
+ * blank where the line states nothing it reads. A pitcher's walks, hits allowed, at-bats against and blown saves are on
+ * his value line (valueLines, Dec 29 2026), so BB/9, H/9, BAA and NSVH read; a line without them is still blank.
  */
 export function projectedCat(stats: Record<string, number | null>, cat: string, role: LineRole, ctx?: ScoringContext | null): number | null {
   // valueStat reads Number(null) as 0; a blank component must stay blank.
@@ -362,8 +362,7 @@ export interface ProjectedLines {
   /** The rates his line states (a share does not move a rate). */
   rates: Map<string, Record<string, number>>;
   /**
-   * The ledger keys Frank's line does not state (no blown saves, walks or hits allowed, at-bats against): catStats
-   * leaves a category that reads one blank. A pitcher's walks and hits stay unknown though his line splits WHIP into
+   * The ledger keys his line does not state: catStats leaves a category that reads one blank. A pitcher's walks and hits stay unknown though his line splits WHIP into
    * them for points (projectedLedgerLine), so BB/9 never reads off the league's walk share.
    */
   unknown: Map<string, string[]>;
