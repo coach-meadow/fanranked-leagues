@@ -11,7 +11,7 @@
  */
 import { resolveRules, minorsCapsText, longRoundLockLine, periodLineupLines, playerWindowLock, firstGameDayLock, dailyLineupChanges, windowLockUnit, pitchingMinimumsApply, CAP_WINDOW_WORD, capWindowOf, TAXI_FITS_LABELS, NA_FITS_LABELS, type LeagueRules } from "./rules";
 import { bidLimitOf, claimSystemOf, faabBudgetOf, openPickupsRuleText, resolveWaiverSettings, runScheduleLine, splitSystems, CAP_ROOM_BIDS_SHORT, OPEN_UNTIL_LABELS, WAIVER_MODE_LABELS } from "./waivers";
-import { resolveReviewPolicy, reviewModeName, reviewPolicySummary } from "./transactions";
+import { capSpaceLimitOf, resolveReviewPolicy, reviewModeName, reviewPolicySummary } from "./transactions";
 import { SCORING_LABEL, slotLine, categoryLabel } from "./setup";
 import { roundWeeksLine, periodOf, periodLabel } from "./scoringPeriods";
 import { seasonPlanSentences } from "./seasonPlan";
@@ -121,7 +121,7 @@ function keeperCapRows(settings: any, teamName: (id: string) => string): RuleRow
   if (perTeam.length) rows.push({ label: "Team Cap Change", value: `${perTeam.map(([id, v]) => `${teamName(id)} ${v > 0 ? "+" : ""}${fmtMoney(v)}`).join(", ")}, every season` });
   if (sc.carryover.enabled) rows.push({ label: "Unused Room Carries Over", value: sc.carryover.max == null ? "All of a team's unused room adds to next season's cap." : `Up to ${fmtMoney(sc.carryover.max)} of unused room adds to next season's cap.` });
   if (sc.ilReliefPct > 0) rows.push({ label: "IL Relief", value: `${sc.ilReliefPct >= 100 ? "A player on the IL does not count." : `A player on the IL counts ${sc.ilReliefPct}% less.`} His full salary counts again once he comes off the IL.` });
-  rows.push({ label: "Cap Space in Trades", value: sc.tradeSpace ? "Teams may trade cap space." : "Not allowed." });
+  rows.push({ label: "Cap Space in Trades", value: sc.tradeSpace ? `Teams may trade cap space.${capSpaceLimitOf(settings) ? ` Those trades can move a team's cap up or down by ${fmtMoney(capSpaceLimitOf(settings))} a season at most.` : ""}` : "Not allowed." });
   if (contracts) {
     rows.push({ label: "How Salaries Are Set", value: `An auction player's salary is his price, and a rookie draft pick signs a rookie deal. A waiver claim signs for his winning bid, and a free agent who cleared waivers signs for ${fmtMoney(CONTRACT_MIN_SALARY)}. The commissioner may set any salary.` });
     return rows;

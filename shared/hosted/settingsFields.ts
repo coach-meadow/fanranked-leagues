@@ -37,7 +37,7 @@ import {
   FREE_AGENT_SYSTEMS, FREE_AGENT_SYSTEM_LABELS, OPEN_UNTIL, OPEN_UNTIL_LABELS, openPickupsOn, usesFaab, WAIVER_WINNER_PAYS, WAIVER_WINNER_PAYS_LABELS, BID_TIE_BREAKS, BID_TIE_BREAK_LABELS, GROUP_ORDERS, GROUP_ORDER_LABELS,
 } from "./waivers";
 import {
-  resolveReviewPolicy, resolveTradeLimits, offerExpiryHours, votesToVetoMax, windowHoursOnPick, CAP_SPACE_SEASONS_MAX, OFFER_EXPIRY_HOURS, REVIEW_MODES,
+  resolveReviewPolicy, resolveTradeLimits, offerExpiryHours, votesToVetoMax, windowHoursOnPick, CAP_SPACE_SEASONS_MAX, CAP_SPACE_LIMIT_MAX, capSpaceLimitOf, OFFER_EXPIRY_HOURS, REVIEW_MODES,
   REVIEW_MODE_LABELS, REVIEW_WINDOW_HOURS_MAX, TRADE_LIMITS, type ReviewMode, type ReviewPolicy,
 } from "./transactions";
 import { futurePickSeasons, pickSeasonsOf, shopToManyOn, PICK_SEASONS_MAX, DEFAULT_ASSET_RULES } from "./trades";
@@ -293,6 +293,7 @@ export const SETTING_FIELDS: readonly SettingFieldSpec[] = [
   { key: "trades.perSeasonLimit", section: "trades", kind: "number", read: (f) => resolveTradeLimits(f.s).perSeasonLimit, shown: moves, min: 0, max: TRADE_LIMITS.perSeasonLimit, ...noLimit },
   { key: "trades.perPairLimit", section: "trades", kind: "number", read: (f) => resolveTradeLimits(f.s).perPairLimit, shown: moves, min: 0, max: TRADE_LIMITS.perPairLimit, ...noLimit },
   { key: "trades.capSpaceSeasons", section: "trades", kind: "number", read: (f) => Number(f.s.trades?.capSpaceSeasons ?? DEFAULT_ASSET_RULES.capSpaceSeasons), shown: (f) => moves(f) && f.capOn, min: 1, max: CAP_SPACE_SEASONS_MAX },
+  { key: "trades.capSpaceLimit", section: "trades", kind: "number", read: (f) => capSpaceLimitOf(f.s), shown: (f) => moves(f) && f.capOn, min: 0, max: CAP_SPACE_LIMIT_MAX, ...noLimit, money: true },
   { key: "trades.pickSeasons", section: "pickTrading", kind: "number", read: (f) => pickSeasonsOf(f.s), shown: (f) => moves(f) && f.futurePicks, min: 1, max: PICK_SEASONS_MAX },
   {
     key: "trades.conditions", section: "pickTrading", kind: "multi", read: (f) => resolveConditionKinds(f.s), shown: moves,

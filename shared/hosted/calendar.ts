@@ -516,7 +516,12 @@ export function lastScoredOn(date: string, windows: DayWindow[]): string | null 
   return out;
 }
 
-export interface KeyDate { key: EditorCalendarKey; label: string; help: string; date: string; daysAway: number; past: boolean }
+/** A scheduled draft beside the one the calendar's Draft date is for (draftHub.keyDraftsOf): its own day and name. */
+export interface KeyDraft { id: string; label: string; date: string }
+/** Every scheduled draft a league's Key Dates name: `label` for the calendar's own Draft date where another draft shares the list, and the others. */
+export interface KeyDrafts { label: string | null; more: KeyDraft[] }
+
+export interface KeyDate { key: EditorCalendarKey | `draft:${string}`; label: string; help: string; date: string; daysAway: number; past: boolean }
 
 /** How far off a key date is, as Key Dates prints it: "today", "in 1 day", "in 12 days", "3 days ago". */
 export const daysAwayText = (daysAway: number): string =>
@@ -528,7 +533,7 @@ export const daysLeftText = (daysAway: number): string => (daysAway === 0 ? "Tod
  * The parts of the season a league uses (X01). A part set false leaves its date out; unset means used. `contracts` is the
  * other way round: only a league that sets it true (a contract league) shows the contract offseason's dates.
  */
-export interface KeyDateUses { /** The season is open: a deadline before Opening Day asks nothing of a league that already drafted. */ inSeason?: boolean; draft?: boolean; keepers?: boolean; playoffs?: boolean; trades?: boolean; /** Cut-Down Day: false for a league whose rosters do not expand in the offseason, where the date changes no roster limit. */ cutDown?: boolean; /** Trades Reopen: false for a league that has not played a season, where trades were never closed. */ reopen?: boolean; contracts?: boolean; /** A contract league whose Free-Agent Auction is Blind Daily: its date defaults to Dec 1. */ blindAuction?: boolean; /** A contract league running arbitration (step 2b): its two dates show. */ arbitration?: boolean; /** A key date's sentence where this league's own replaces the stock one (leagueType.keyDateUses): the Free-Agent Auction's, by how the league runs it. */ help?: Partial<Record<EditorCalendarKey, string>> }
+export interface KeyDateUses { /** The season is open: a deadline before Opening Day asks nothing of a league that already drafted. */ inSeason?: boolean; draft?: boolean; keepers?: boolean; playoffs?: boolean; trades?: boolean; /** Cut-Down Day: false for a league whose rosters do not expand in the offseason, where the date changes no roster limit. */ cutDown?: boolean; /** Trades Reopen: false for a league that has not played a season, where trades were never closed. */ reopen?: boolean; contracts?: boolean; /** A contract league whose Free-Agent Auction is Blind Daily: its date defaults to Dec 1. */ blindAuction?: boolean; /** A contract league running arbitration (step 2b): its two dates show. */ arbitration?: boolean; /** A key date's sentence where this league's own replaces the stock one (leagueType.keyDateUses): the Free-Agent Auction's, by how the league runs it. */ help?: Partial<Record<EditorCalendarKey, string>>; /** The league's other scheduled drafts, each its own date. */ drafts?: KeyDrafts | null }
 const USED_BY: Partial<Record<CalendarKey, keyof KeyDateUses>> = { draftDate: "draft", keeperDeadline: "keepers", playoffsStart: "playoffs", tradeDeadline: "trades", offseasonOpen: "reopen", cutDown: "cutDown" };
 /** True when the league uses the part of the season this key date belongs to. */
 export const keyDateUsed = (k: CalendarKey, uses: KeyDateUses = {}): boolean => (isArbitrationKey(k) ? uses.arbitration === true : isContractKey(k) ? uses.contracts === true : !(USED_BY[k] && uses[USED_BY[k]!] === false));
@@ -574,8 +579,14 @@ export function keyDates(cal: Required<LeagueCalendar>, today: string, uses: Key
     && !(k === "keeperDeadline" && uses.inSeason && draftedBeforeKeepers({ state: "in_season" }, cal, today)));
   const out: KeyDate[] = keys.map((key) => {
     const daysAway = daysBetween(today, cal[key]);
-    return { key, label: keyDateLabel(key), help: keyDateHelp(key, uses), date: cal[key], daysAway, past: daysAway < 0 };
+    return { key, label: (key === "draftDate" && uses.drafts?.label) || keyDateLabel(key), help: keyDateHelp(key, uses), date: cal[key], daysAway, past: daysAway < 0 };
   });
+  for (const d of uses.drafts?.more ?? []) {
+    // A contract league's Rookie Draft and Free-Agent Auction have dates of their own: that day is already listed.
+    if (out.some((k) => (k.key === "rookieDraft" || k.key === "faAuction") && k.date === d.date)) continue;
+    const daysAway = daysBetween(today, d.date);
+    out.push({ key: `draft:${d.id}`, label: d.label, help: "The day this draft is scheduled to start.", date: d.date, daysAway, past: daysAway < 0 });
+  }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 

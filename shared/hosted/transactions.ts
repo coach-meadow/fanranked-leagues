@@ -275,6 +275,15 @@ export const REVIEW_WINDOW_HOURS_MAX = 240;
 export const VOTES_TO_VETO_MAX = 30;
 /** Most seasons of cap space a trade may move (settings.trades.capSpaceSeasons). */
 export const CAP_SPACE_SEASONS_MAX = 5;
+/**
+ * Cap Space Trade Limit: the most a team's cap may go up or down in one
+ * season from cap space trades, all of them added up. 0, the default, is no limit.
+ */
+export const CAP_SPACE_LIMIT_MAX = 10_000;
+export function capSpaceLimitOf(settings: unknown): number {
+  const n = Number(fieldAt(settings, "trades", "capSpaceLimit"));
+  return Number.isFinite(n) && n > 0 ? Math.min(CAP_SPACE_LIMIT_MAX, Math.floor(n)) : 0;
+}
 export function offerExpiryHours(settings: unknown): number {
   const h = Number(fieldAt(settings, "trades", "expiryHours"));
   return Number.isFinite(h) && h > 0 ? Math.max(OFFER_EXPIRY_HOURS.min, Math.min(OFFER_EXPIRY_HOURS.max, Math.round(h))) : DEFAULT_OFFER_EXPIRY_HOURS;
@@ -334,6 +343,7 @@ export function validateReviewPolicy(input: unknown): string | null {
   if (v.lens != null && !(["staff", "league"] as unknown[]).includes(v.lens)) return "Verdict Basis must be one of the listed choices.";
   for (const [k, label] of [["shopToMany", "Shop an Offer to Several Teams"], ["nextSeasonFaab", "Trade Next Season's FAAB"], ["tradeAdds", "Trade Adds"]]) if (v[k] != null && typeof v[k] !== "boolean") return `${label} must be on or off.`;
   const limits = wholeNumberProblem("Seasons of Cap Space Tradeable", v.capSpaceSeasons, 1, CAP_SPACE_SEASONS_MAX)
+    ?? wholeNumberProblem("Cap Space Trade Limit", v.capSpaceLimit, 0, CAP_SPACE_LIMIT_MAX)
     ?? wholeNumberProblem("Trades per Team per Season", v.perSeasonLimit, 0, TRADE_LIMITS.perSeasonLimit)
     ?? wholeNumberProblem("Trades per Pair per Season", v.perPairLimit, 0, TRADE_LIMITS.perPairLimit)
     ?? wholeNumberProblem("Reversal Window", v.reversalDays, 0, TRADE_LIMITS.reversalDays, "days");

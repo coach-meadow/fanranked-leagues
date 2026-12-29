@@ -12,7 +12,7 @@ import { isSeasonKind } from "./funRules";
 import { isPublicRoom } from "./publicRooms";
 import { effectiveSideOptions, toiletBowlFormatOf, TOILET_BOWL_RULE } from "./bracket";
 import { draftOrderBasisOf, DRAFT_ORDER_BASIS_LABELS } from "./draftOrderBasis";
-import { resolveCalendar, keyDates, phaseOn, tradesReopenOn, calendarOptsOf, PHASE_LABELS, type KeyDate } from "./calendar";
+import { resolveCalendar, keyDates, phaseOn, tradesReopenOn, calendarOptsOf, PHASE_LABELS, type KeyDate, type KeyDrafts } from "./calendar";
 import { orderAllCats, pointValueRows, pointValuesBySide } from "./categoryOrder";
 import { resolveContractAutomation } from "./contractAutomation";
 import { contractModeOn, contractRuleSentences, resolveContracts, keptSlotWords, keptFloatShareLabel, keptStaticRaiseLabel } from "./contractMode";
@@ -145,7 +145,7 @@ export interface RuleBookDraft {
 }
 
 export interface RuleBookInput {
-  league: { kind?: string | null; leagueType?: string | null; state?: string | null; hasPlayedASeason?: boolean | null; seasonYear: number; visibility?: string | null; calendar?: any; settings?: any };
+  league: { kind?: string | null; leagueType?: string | null; state?: string | null; hasPlayedASeason?: boolean | null; seasonYear: number; visibility?: string | null; calendar?: any; settings?: any; keyDrafts?: KeyDrafts | null };
   franchises?: readonly { id: string; name: string }[] | null;
   /** A commissioner-only roster column shows to the commissioner alone. */
   isCommissioner: boolean;

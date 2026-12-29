@@ -47,7 +47,7 @@ import { Field, Select, Toggle, ToggleChip, Num as SheetNum, inputCls, errMsg, t
 import { errCode } from "@/lib/errMsg";
 import { SETTINGS_HELP, type SettingsHelpKey } from "@shared/hosted/settingsHelp";
 import { LeagueKeepers } from "./KeepersEditor";
-import { salaryCapOn, keeperDraftChanged, waiverBidsFromCapRoom, waiverBidSourceOffered, waiverBidSourceLock, WAIVER_BID_SOURCES, WAIVER_BID_SOURCE_LABELS, type WaiverBidSource } from "@shared/hosted/keeperSalaryCap";
+import { resolveSalaryCap, salaryCapOn, keeperDraftChanged, waiverBidsFromCapRoom, waiverBidSourceOffered, waiverBidSourceLock, WAIVER_BID_SOURCES, WAIVER_BID_SOURCE_LABELS, type WaiverBidSource } from "@shared/hosted/keeperSalaryCap";
 import { keeperDraftSaveProblem } from "@shared/hosted/keeperRules";
 import type { KeeperPreviewRoster } from "@shared/hosted/keeperPreview";
 import { CalendarEditor } from "./CalendarEditor";
@@ -87,7 +87,7 @@ import { effectiveSideOptions, sideOptionChanges, playoffsLocked, PLAYOFFS_LOCKE
 import { DRAFT_ORDER_BASES, DRAFT_ORDER_BASIS_LABELS, draftOrderBasisOf } from "@shared/hosted/draftOrderBasis";
 import { MatchupTieBreakerFields, PlayoffSideOptions, TieBreakerFields } from "./SeasonOptions";
 import { pickSeasonsOf, pickSeasonList, futurePickSeasons, futurePickRounds, futurePickRoundsField, PICK_SEASONS_MAX, DEFAULT_ASSET_RULES, shopToManyOn } from "@shared/hosted/trades";
-import { TRADE_DEFAULTS, TRADE_LIMITS, REVIEW_WINDOW_HOURS_MAX, OFFER_EXPIRY_HOURS, CAP_SPACE_SEASONS_MAX, DEFAULT_REVIEW_POLICY, DEFAULT_OFFER_EXPIRY_HOURS, REVIEW_MODES, REVIEW_MODE_LABELS, STANDARD_REVIEW_HOURS, NEW_LEAGUE_REVIEW, resolveReviewPolicy, reviewPolicySummary, TRADE_FIELD_HINTS, votesToVetoMax, windowHoursOnPick, type ReviewMode } from "@shared/hosted/transactions";
+import { TRADE_DEFAULTS, TRADE_LIMITS, REVIEW_WINDOW_HOURS_MAX, OFFER_EXPIRY_HOURS, CAP_SPACE_SEASONS_MAX, CAP_SPACE_LIMIT_MAX, capSpaceLimitOf, DEFAULT_REVIEW_POLICY, DEFAULT_OFFER_EXPIRY_HOURS, REVIEW_MODES, REVIEW_MODE_LABELS, STANDARD_REVIEW_HOURS, NEW_LEAGUE_REVIEW, resolveReviewPolicy, reviewPolicySummary, TRADE_FIELD_HINTS, votesToVetoMax, windowHoursOnPick, type ReviewMode } from "@shared/hosted/transactions";
 import { DIVISION_WEEKS_MAX, slotCountMax } from "@shared/hosted/settingsValidation";
 import { DRAFT_ROUNDS_MAX } from "@shared/hosted/draftMath";
 import { CONDITION_LABELS, offeredConditionKinds, resolveConditionKinds, type ConditionKind } from "@shared/hosted/pickConditions";
@@ -100,6 +100,7 @@ const CONDITION_CHIPS: Record<ConditionKind, { label: string; hint: string }> = 
   usage: { label: titleCase(CONDITION_LABELS.usage), hint: "The pick upgrades when a traded player plays enough games." },
   swap: { label: titleCase(CONDITION_LABELS.swap), hint: "One team may swap its pick for the other's in the same round." },
 };
+import { capSpaceRange } from "@shared/hosted/capEnforcement";
 import { resolveCalendar, type LeagueCalendar } from "@shared/hosted/calendar";
 import { keeperCutKind } from "@shared/hosted/keeperCost";
 import { resolveRules, windowLockUnit, autoStartOffered, AUTO_START_HINT, type LeagueRules } from "@shared/hosted/rules";
@@ -284,6 +285,7 @@ function DynastySettingsForm({ ctx, compact = false, legality, commish, focusSet
   const [nextSeasonFaab, setNextSeasonFaab] = useState(s.trades?.nextSeasonFaab !== false);
   // Shop an Offer to Several Teams is on by default; the trade desk refuses a multi-team offer when it is off (hosted.routes.ts).
   const [shopToMany, setShopToMany] = useState(shopToManyOn(s));
+  const [capSpaceLimit, setCapSpaceLimit] = useState(String(capSpaceLimitOf(s)));
   const [capSpaceSeasons, setCapSpaceSeasons] = useState(String(s.trades?.capSpaceSeasons ?? 3));
   const [perSeasonLimit, setPerSeasonLimit] = useState(String(s.trades?.perSeasonLimit ?? TRADE_DEFAULTS.perSeasonLimit));
   const [perPairLimit, setPerPairLimit] = useState(String(s.trades?.perPairLimit ?? TRADE_DEFAULTS.perPairLimit));
@@ -423,7 +425,7 @@ function DynastySettingsForm({ ctx, compact = false, legality, commish, focusSet
         roster: { slots: slotPatch, customSlots: customSlots.map((c) => ({ ...c, label: c.label.trim() })), columns: rosterColumns.filter((c) => c.label.trim()).map((c) => ({ ...c, label: c.label.trim() })), ...(off(reserveRoster, DEFAULT_RESERVE_ROSTER) || s.roster?.reserveRoster != null ? { reserveRoster } : {}) }, faab: { budget: Number(faab) || 0, ...(bidSourceOffered ? { from: bidFrom } : {}), ...(byFinish.method !== "off" || s.faab?.byFinish != null ? { byFinish } : {}) },
         keepers: { ...keepersK, count: keeperCount, prospectSpots: Math.min(keeperCount, Math.max(0, Number(keepersK.prospectSpots) || 0)), min: Math.min(Number(keepersK.min) || 0, keeperCount) },
         dues: { ...(s.dues ?? {}), amount: duesAmount.trim() === "" ? null : Number(duesAmount), payouts: savedPayouts, collect: duesCollect, partnerUrl: partnerUrl.trim(), note: duesNote.trim().slice(0, DUES_NOTE_MAX) },
-        trades: { ...(s.trades ?? {}), review, votesToVeto: Math.max(1, Number(votesToVeto) || DEFAULT_REVIEW_POLICY.votesToVeto), windowHours: Math.max(1, Number(windowHours) || (STANDARD_REVIEW_HOURS[review] ?? DEFAULT_REVIEW_POLICY.windowHours)), reviewHours: Math.min(REVIEW_WINDOW_HOURS_MAX, Math.max(1, Number(reviewHours) || STANDARD_REVIEW_HOURS.commissioner)), expiryHours: Math.min(OFFER_EXPIRY_HOURS.max, Math.max(OFFER_EXPIRY_HOURS.min, Number(expiryHours) || DEFAULT_OFFER_EXPIRY_HOURS)), nextSeasonFaab, tradeAdds, shopToMany, capSpaceSeasons: Math.min(CAP_SPACE_SEASONS_MAX, Math.max(1, Number(capSpaceSeasons) || DEFAULT_ASSET_RULES.capSpaceSeasons)), perSeasonLimit: Math.max(0, Number(perSeasonLimit) || 0), perPairLimit: Math.max(0, Number(perPairLimit) || 0), reversalDays: Math.max(0, Number(reversalDays) || 0), pickSeasons: Math.min(PICK_SEASONS_MAX, Math.max(1, Number(pickHorizon) || 3)), conditions: conditionKinds },
+        trades: { ...(s.trades ?? {}), review, votesToVeto: Math.max(1, Number(votesToVeto) || DEFAULT_REVIEW_POLICY.votesToVeto), windowHours: Math.max(1, Number(windowHours) || (STANDARD_REVIEW_HOURS[review] ?? DEFAULT_REVIEW_POLICY.windowHours)), reviewHours: Math.min(REVIEW_WINDOW_HOURS_MAX, Math.max(1, Number(reviewHours) || STANDARD_REVIEW_HOURS.commissioner)), expiryHours: Math.min(OFFER_EXPIRY_HOURS.max, Math.max(OFFER_EXPIRY_HOURS.min, Number(expiryHours) || DEFAULT_OFFER_EXPIRY_HOURS)), nextSeasonFaab, tradeAdds, shopToMany, capSpaceSeasons: Math.min(CAP_SPACE_SEASONS_MAX, Math.max(1, Number(capSpaceSeasons) || DEFAULT_ASSET_RULES.capSpaceSeasons)), ...(Number(capSpaceLimit) > 0 || s.trades?.capSpaceLimit != null ? { capSpaceLimit: Math.max(0, Number(capSpaceLimit) || 0) } : {}), perSeasonLimit: Math.max(0, Number(perSeasonLimit) || 0), perPairLimit: Math.max(0, Number(perPairLimit) || 0), reversalDays: Math.max(0, Number(reversalDays) || 0), pickSeasons: Math.min(PICK_SEASONS_MAX, Math.max(1, Number(pickHorizon) || 3)), conditions: conditionKinds },
         rollover: { ...(s.rollover ?? {}), auto: autoRollover },
         ...(guillotine ? { guillotine: { ...(s.guillotine ?? {}), ipPerWeek: Math.min(GUILLOTINE_IP_PER_WEEK_MAX, Math.max(0, Number(ipPerWeek) || 0)) } } : {}),
         calendar, tiebreakers, schedule: { ...(s.schedule ?? {}), divisionWeeks: Math.max(0, Number(divisionWeeks) || 0), ...(plan ? { plan } : {}), ...(plan && weekly && !samePlanPeriod(period, s.schedule?.period) ? { period } : {}) },
@@ -676,6 +678,7 @@ function DynastySettingsForm({ ctx, compact = false, legality, commish, focusSet
         <Field label={SETTINGS_HELP.tradesPerSeason.label} help="tradesPerSeason" changed={Number(perSeasonLimit) !== TRADE_DEFAULTS.perSeasonLimit} hint={TRADE_FIELD_HINTS.tradeCount}><Num value={perSeasonLimit} onChange={setPerSeasonLimit} min={0} max={TRADE_LIMITS.perSeasonLimit} /></Field>
         <Field label={SETTINGS_HELP.tradesPerPair.label} help="tradesPerPair" changed={Number(perPairLimit) !== TRADE_DEFAULTS.perPairLimit} hint={TRADE_FIELD_HINTS.tradeCount}><Num value={perPairLimit} onChange={setPerPairLimit} min={0} max={TRADE_LIMITS.perPairLimit} /></Field>
         {capOn && <Field label={SETTINGS_HELP.capSpaceSeasons.label} help="capSpaceSeasons" changed={Number(capSpaceSeasons) !== 3} hint="How many seasons out, counting this one, cap space can be traded."><Num value={capSpaceSeasons} onChange={setCapSpaceSeasons} min={1} max={CAP_SPACE_SEASONS_MAX} fallback={DEFAULT_ASSET_RULES.capSpaceSeasons} /></Field>}
+        {capOn && <Field label={SETTINGS_HELP.capSpaceLimit.label} help="capSpaceLimit" changed={Number(capSpaceLimit) > 0} hint={`${capSpaceRange(Number(capSpaceLimit), resolveSalaryCap({ keepers: keepersK }).amount)}0 = no limit.`}><Num value={capSpaceLimit} onChange={setCapSpaceLimit} min={0} max={CAP_SPACE_LIMIT_MAX} /></Field>}
       </>)),
       sec("pickTrading", { title: "Pick Trading", hint: futurePicks ? "How far ahead picks can be traded and the conditions a traded pick may carry." : "The conditions a traded pick may carry. This league trades only its coming draft's picks, so swap rights are the one condition that applies." }, rows(<>
         {futurePicks && <Field label={SETTINGS_HELP.pickHorizon.label} help="pickHorizon" changed={Number(pickHorizon) !== pickSeasonsOf({})} hint="Rollover adds picks to match."><Select value={pickHorizon} onChange={setPickHorizon}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={String(n)}>{n} season{n === 1 ? "" : "s"}</option>)}</Select></Field>}

@@ -21,6 +21,7 @@ import { sweepLeague } from "./legality";
 import { resolveConstitution } from "@shared/hosted/constitution";
 import { resolveCalendar, keyDates, calendarOptsOf } from "@shared/hosted/calendar";
 import { keyDateUses } from "@shared/hosted/leagueType";
+import { keyDraftsRead } from "./draftSetup";
 import { hasPlayedASeason } from "./leagueLifecycle";
 import { planAssistantSettings, ASSISTANT_SECTIONS, type SettingChange } from "@shared/hosted/assistantApply";
 import { assistantMayWrite, unwritableReason } from "@shared/hosted/settingsDraft";
@@ -42,7 +43,7 @@ export async function assistantContext(db: HostedDb, league: any, today = etDate
     ...leagueSettingsSummary(s, league.kind ?? "dynasty"),
     `sections you may draft: scoring, roster, cap, waivers, trades, keepers, dues, rules, calendar, divisions, tiebreakers, playoffs, schedule (divisionWeeks only)`,
   ];
-  const uses = keyDateUses({ ...league, hasPlayedASeason: await hasPlayedASeason(db, league).catch(() => false) });
+  const uses = keyDateUses({ ...league, hasPlayedASeason: await hasPlayedASeason(db, league).catch(() => false), keyDrafts: await keyDraftsRead(db, league) });
   const cal = resolveCalendar(s.calendar, Number(league.seasonYear), league.mode === "postseason" ? "postseason" : "season", calendarOptsOf(uses));
   const dates = keyDates(cal, today, uses).map((k) => `${k.label} ${k.date}${k.past ? " (past)" : ""}`);
   let standings: string[] = [];

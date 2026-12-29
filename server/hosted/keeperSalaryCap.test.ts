@@ -87,6 +87,22 @@ test("cap space in trades follows the league's switch", async () => {
   assert.ok(t.id);
 });
 
+test("Cap Space Trade Limit: a trade that would move a team's cap past it is refused, counting the season's earlier ones", async () => {
+  const { db } = await createTestDb();
+  const d: any = db;
+  const { league, ids } = await seed(d, { keepers: KEEPERS(), trades: { capSpaceLimit: 20 } });
+  await addPlayer(d, league.id, ids[0], "a", { salary: 10, season: SEASON });
+  await addPlayer(d, league.id, ids[1], "b", { salary: 10, season: SEASON });
+  await d.insert(hostedCapLedger).values([
+    { leagueId: league.id, franchiseId: ids[0], season: SEASON, amount: "15", entryType: "cap_trade_out" },
+    { leagueId: league.id, franchiseId: ids[1], season: SEASON, amount: "15", entryType: "cap_trade_in" },
+  ]);
+  const deal = (amount: number) => proposeTrade(d, { leagueId: league.id, proposerFranchiseId: ids[0], assets: [
+    { from: ids[0], to: ids[1], kind: "player", playerId: "a" }, { from: ids[1], to: ids[0], kind: "player", playerId: "b" }, { from: ids[0], to: ids[1], kind: "cap_space", amount }] as any });
+  assert.match(String(await msg(deal(6))), /Team 1 would be \$21 down in cap space from trades for 2027\. The league's limit is \$20 either way/);
+  assert.ok((await deal(5)).id, "up to the limit");
+});
+
 test("one raise at the keeper cut: flags set before rollover, rollover, then the cut raises the stored salary once and moves it to the new season", async () => {
   const { db } = await createTestDb();
   const d: any = db;

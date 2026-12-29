@@ -8,7 +8,8 @@
  * zone, the app's server in the zone the phone names.
  */
 import { resolveAuctionSettings } from "./auction";
-import { etDate, daysBetween } from "./etTime";
+import type { KeyDrafts } from "./calendar";
+import { etDate, daysBetween, isoToZonedLocal } from "./etTime";
 import { clockText } from "./funDraftClock";
 import { isSeasonKind } from "./funRules";
 import { titleCase } from "./titleCase";
@@ -126,6 +127,24 @@ export const KEEPER_DRAFT_CHOICE_LABEL = "Keeper Draft (players not kept)";
 export const draftName = (d: Pick<DraftHubRow, "type" | "mlbOnly" | "yearly" | "keeperDraft">) =>
   d.type === "rookie" ? "Rookie Draft" : d.type === "supplemental" ? "Supplemental Draft" : d.type === "reserve" ? "MiLB Draft"
     : d.yearly === "free-agent" ? "Free-Agent Auction" : d.mlbOnly ? "MLB Draft" : d.yearly === "auction" ? "Auction Draft" : d.keeperDraft ? "Keeper Draft" : d.yearly === "offseason" ? "Offseason Draft" : "Startup Draft";
+
+/**
+ * The drafts Key Dates lists beside the calendar's Draft date, which holds one day. The calendar's date is the startup or rookie draft on that day, else the
+ * newest of them, so a day the commissioner typed never lists one draft twice. Each other unfinished draft with a start
+ * time shows on its own day, in its own time zone, under its own name.
+ */
+export function keyDraftsOf(
+  drafts: readonly Pick<DraftHubRow, "id" | "type" | "status" | "scheduledAt" | "timezone" | "mlbOnly" | "yearly" | "keeperDraft">[],
+  calendar: { draftDate?: string | null } | null | undefined,
+): KeyDrafts {
+  const open = drafts.filter((d) => draftIsOpen(d.status) && d.scheduledAt)
+    .map((d) => ({ d, date: isoToZonedLocal(d.scheduledAt, d.timezone ?? "America/New_York").slice(0, 10) })).filter((x) => x.date);
+  const dating = calendar?.draftDate ? open.filter((x) => x.d.type === "startup" || x.d.type === "rookie") : [];
+  const main = dating.find((x) => x.date === calendar?.draftDate) ?? dating[0] ?? null;
+  const more = open.filter((x) => x !== main)
+    .map((x) => ({ id: x.d.id, label: draftName(x.d), date: x.date }));
+  return { label: more.length && main ? draftName(main.d) : null, more };
+}
 
 /** "MLB Draft · Auction · Slow". Every word in the card capitalized. A name that already says it is an
  *  auction does not say so twice: "Free-Agent Auction · Live".

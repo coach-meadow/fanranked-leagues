@@ -161,7 +161,7 @@ export const PATH_HELP: Record<string, SettingsHelpKey> = {
   "trades.review": "tradeReview", "trades.votesToVeto": "vetoesToKill", "trades.windowHours": "reviewWindow", "trades.reviewHours": "reviewWindow",
   "trades.expiryHours": "offerExpiry", "trades.perSeasonLimit": "tradesPerSeason", "trades.perPairLimit": "tradesPerPair", "trades.reversalDays": "reversalWindow",
   "trades.pickSeasons": "pickHorizon", "trades.conditions": "pickConditions",
-  "trades.nextSeasonFaab": "nextSeasonFaab", "trades.tradeAdds": "tradeAdds", "trades.capSpaceSeasons": "capSpaceSeasons",
+  "trades.nextSeasonFaab": "nextSeasonFaab", "trades.tradeAdds": "tradeAdds", "trades.capSpaceSeasons": "capSpaceSeasons", "trades.capSpaceLimit": "capSpaceLimit",
   "keepers.count": "keepersPerTeam", "keepers.min": "keeperMinimum", "keepers.minorsFree": "minorsKeepFree", "keepers.minorsExempt": "minorsKeepExempt", "keepers.prospectSpots": "prospectSpots",
   "keepers.costType": "keeperCostChoice", "keepers.cost.model": "keeperCost", "keepers.cost.escalation": "keeperPickEscalation", "keepers.cost.firstKeep": "keeperFirstKeep", "keepers.cost.floor": "keeperPastFirstRound",
   "keepers.cost.collision": "keeperSameRound", "keepers.cost.rounds": "keeperRoundsForfeited", "keepers.cost.undrafted.round": "keeperPickupRound",

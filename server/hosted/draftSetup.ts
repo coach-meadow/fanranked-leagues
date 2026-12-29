@@ -46,7 +46,8 @@ import { recordDraftPriorState, recordDraftDate } from "./draftStart";
 import { postSystemMessage, enqueueDraftScheduled } from "./fun/onboarding";
 import { isFootballKind, isSeasonKind } from "../../shared/hosted/funRules";
 import { preCutBoardNote } from "./preDraft";
-import { yearlyAuctionOf } from "@shared/hosted/draftHub";
+import { keyDraftsOf, yearlyAuctionOf } from "@shared/hosted/draftHub";
+import type { KeyDrafts } from "@shared/hosted/calendar";
 import { secondDraftRoomWarning } from "./secondDraftRoom";
 import { holdStartBeforeKeeperDeadline } from "./draftStartGuard";
 import { draftById } from "./rows";
@@ -455,6 +456,12 @@ export async function leagueDraftList(db: HostedDb, leagueId: string) {
   return rows
     .sort(compareDraftsNewestFirst)
     .map((d) => ({ id: d.id, type: d.type, mode: d.mode, status: d.status, rounds: d.rounds, format: d.format, scheduledAt: d.scheduledAt ? new Date(d.scheduledAt).toISOString() : null, timezone: d.timezone ?? null, currentPickNo: d.currentPickNo, pickClockSeconds: d.pickClockSeconds ?? null, mlbOnly: !!d.mlbOnly, yearly: yearlyAuctionOf(d, rows, contracts), keeperDraft: keeperDraftOf(d, league) }));
+}
+
+/** The scheduled drafts Key Dates lists beside the calendar's one Draft date (draftHub.keyDraftsOf). None if they can't be read. */
+export async function keyDraftsRead(db: HostedDb, league: { id: string; settings: unknown }): Promise<KeyDrafts | null> {
+  const drafts = await leagueDraftList(db, league.id).catch(() => null);
+  return drafts ? keyDraftsOf(drafts, (league.settings as any)?.calendar) : null;
 }
 
 /** The league's next draft as the rule book reads it: what the Rules tab loads from the list and the draft's own read. */

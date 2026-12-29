@@ -12,7 +12,7 @@ import { contractModeOn, arbitrationOn, faAuctionModeOf } from "./keeperSalaryCa
 import { faAuctionCalendarHelp } from "./blindAuction";
 import { bracketPlayed } from "./playoffEligibility";
 import { isFunKind, KIND_NAME, isSeasonKind } from "./funRules";
-import type { KeyDateUses } from "./calendar";
+import type { KeyDateUses, KeyDrafts } from "./calendar";
 import { resolveRules, type SavedRules } from "./rules";
 
 /**
@@ -138,6 +138,8 @@ interface KeyDateLeague {
   leagueType?: string | null;
   /** draftScheduledFact, passed by the server: false while a league still before its draft has none with a start time. Unset says nothing. */
   draftScheduled?: boolean | null;
+  /** draftHub.keyDraftsOf, passed by the server: the scheduled drafts the calendar's one Draft date does not cover. */
+  keyDrafts?: KeyDrafts | null;
   settings?: { calendar?: { draftDate?: string | null; [key: string]: unknown } | null; scoring?: { format?: string | null; [key: string]: unknown } | null; playoffs?: { teams?: unknown; [key: string]: unknown } | null; [section: string]: unknown } | null;
 }
 
@@ -169,6 +171,7 @@ export function keyDateUses(league: KeyDateLeague): KeyDateUses {
     // Its Free-Agent Auction date reads as the league runs it: blind daily, or live with its days to pick years.
     ...(contractModeOn(league.settings) ? { contracts: true, ...(faAuctionModeOf(league.settings) === "blind" ? { blindAuction: true } : {}) } : {}),
     ...help,
+    ...(league.keyDrafts?.more.length ? { drafts: league.keyDrafts } : {}),
     // Arbitration (step 2b, off by default): its window's two dates.
     ...(arbitrationOn(league.settings) ? { arbitration: true } : {}),
   };

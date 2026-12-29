@@ -6,7 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { hostedTrades, type TradeAsset } from "../../shared/models/hostedTransactions";
 import { hostedRosters } from "../../shared/models/hostedRosters";
 import { hostedLeagues, hostedDraftPicks, hostedFranchises, type HostedLeague } from "../../shared/models/hostedLeagues";
-import { resolveReviewPolicy, vetoesNeeded } from "@shared/hosted/transactions";
+import { capSpaceLimitOf, resolveReviewPolicy, vetoesNeeded } from "@shared/hosted/transactions";
 import { waiverBidsFromCapRoom, NO_WAIVER_BUDGET, capLoansOn, retainedOn } from "@shared/hosted/keeperSalaryCap";
 import { tradeWindowOpen, tradeClosureKey, pickHorizonProblem, tradeMoneyShort, sharedDealAsset, type TradeBlocker, tradeAddsShort } from "@shared/hosted/trades";
 import { tradeClosedMessage, teamLockOf, teamLockMessage, teamMoveOff, teamMoveOffMessage } from "@shared/hosted/leagueGuards";
@@ -14,7 +14,7 @@ import { hostedCapConfig, buildCapSheet } from "@shared/hosted/contracts";
 import { tradesClosedMessage } from "@shared/hosted/seasonMode";
 import { resolveLegalityEnforcement } from "@shared/hosted/legalityEnforcement";
 import { rookieRuleOn, rookieCountProblem } from "@shared/hosted/rules";
-import { resolveEnforcement, retainProblem, retainedThroughSeason, capLoanProblem, sheetsAfterTrade, tradeCapIssues, type TradeCapIssue, type TradeAssetLike } from "@shared/hosted/capEnforcement";
+import { resolveEnforcement, retainProblem, retainedThroughSeason, capLoanProblem, capSpaceLimitProblem, sheetsAfterTrade, tradeCapIssues, type TradeCapIssue, type TradeAssetLike } from "@shared/hosted/capEnforcement";
 import { contractYearsLeft } from "@shared/hosted/contractMode";
 import { resolveCalendar, phaseOn } from "@shared/hosted/calendar";
 import { mlbTeamCountProblem } from "@shared/hosted/mlbTeamMax";
@@ -173,6 +173,13 @@ export async function validateAssets(tx: HostedDb, leagueId: string, assets: Tra
       if (!(a.amount! > 0) || a.amount! > 100_000) throw err("bad_asset", "cash amount must be positive");
       // Cash changes hands outside the app; the trade records who owes whom.
     }
+  }
+  // Cap Space Trade Limit: checked again when the deal goes through, so two held deals cannot pass it together.
+  const spaceLimit = capSpaceLimitOf(lg.settings);
+  if (spaceLimit && assets.some((a) => a.kind === "cap_space")) {
+    const names = new Map<string, string>((await teamNamesOf(tx, leagueId)).map((f: { id: string; name: string }) => [f.id, f.name]));
+    const over = capSpaceLimitProblem(spaceLimit, await loadLedger(tx, leagueId), assets, current, (id) => names.get(id) ?? "A team", hostedCapConfig(lg.settings, current)?.config.capUnit);
+    if (over) throw err("cap_space_limit", over);
   }
   if (!opts.dropsChecked) await assertDropsNeeded(tx, lg, assets, opts.dropsJudgedFor);
   await capCheckTrade(tx, leagueId, assets);
@@ -368,7 +375,7 @@ export async function tradeBlockers(db: HostedDb, league: { id: string; settings
     try { await validateAssets(q, league.id, sane, o.stage === "accept" ? { dropsChecked: true } : { byCommissioner: forOthers }); }
     catch (e) {
       if (e instanceof DraftEngineError && e.code !== "cap_over" && e.code !== "asset_not_owned" && e.code !== "pick_used") {
-        add({ kind: e.code === "insufficient_faab" ? "faab" : e.code === "insufficient_cap" ? "cap" : e.code === "full" || e.code === "roster_full" ? "roster" : "rule", message: e.message });
+        add({ kind: e.code === "insufficient_faab" ? "faab" : e.code === "insufficient_cap" || e.code === "cap_space_limit" ? "cap" : e.code === "full" || e.code === "roster_full" ? "roster" : "rule", message: e.message });
       }
     }
   }

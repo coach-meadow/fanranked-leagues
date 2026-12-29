@@ -12,6 +12,7 @@ import { joinableTeams, previousManagerOf } from "@shared/hosted/join";
 import { providerName } from "@shared/hosted/oldHost";
 import { hostedFranchises } from "@shared/schema";
 import { hostedIngestLog } from "../../shared/models/hostedIngest";
+import { keyDraftsOf, type DraftHubRow } from "@shared/hosted/draftHub";
 import { resolveCalendar, phaseOn } from "@shared/hosted/calendar";
 import { resolveMarketplace, orphanMap } from "@shared/hosted/marketplace";
 import { seasonModeFor } from "../hosted/seasonMode";
@@ -117,6 +118,7 @@ router.get("/api/hosted/leagues/:id/fun", isAuthenticated, async (req: any, res)
       return { ...card, ...draftTabFields(rows.get(league.id) ?? null), nowMs: isDemoLeague(league) ? clockNow() : Date.now(), startError: draftStartErrorFor(league.settings, card.draftId) };
     })();
     const playedASeason = await hasPlayedASeason(db as any, league).catch(() => false);
+    const drafts = isDynasty(league) ? await leagueDraftList(db as any, league.id) : undefined;
     // What a side game adds to the page (hosted/addOnGames.ts); null for a season league.
     const played = addOnGame(league.kind);
     const myPage = await played?.myPage?.(db as any, { league, mine: m.mine });
@@ -125,6 +127,8 @@ router.get("/api/hosted/leagues/:id/fun", isAuthenticated, async (req: any, res)
         id: league.id, number: leagueNumberOf(league), name: league.name, kind: league.kind, leagueType: league.leagueType, mode: league.mode, seasonYear: league.seasonYear, state: league.state, hasPlayedASeason: playedASeason,
         // DE9: a league still before its draft with no draft on the clock; Key Dates mark its Draft date as planned only.
         draftScheduled: draftScheduledFact(league.state, draft),
+        // The scheduled drafts the calendar's one Draft date does not cover, for Key Dates.
+        keyDrafts: drafts ? keyDraftsOf(drafts as DraftHubRow[], (league.settings as any)?.calendar) : null,
         inviteCode: league.inviteCode, visibility: league.visibility, game: (league.settings as any)?.game ?? null, logoUrl: (league.settings as any)?.logoUrl ?? null,
         sitePool,
         calendar: (league.settings as any)?.calendar ?? null,
@@ -193,7 +197,7 @@ router.get("/api/hosted/leagues/:id/fun", isAuthenticated, async (req: any, res)
       // A public room's Welcome sheet draft box; null for every other league.
       roomWelcome: roomWelcomeOf(league.settings, draft ? { scheduledAt: draft.draftAt, status: draft.draftStatus } : null,
         { filled: m.franchises.filter((f) => f.userId || houseIds.has(f.id)).length, total: m.franchises.length }, Number(league.seasonYear), clockNow()),
-      drafts: isDynasty(league) ? await leagueDraftList(db as any, league.id) : undefined,
+      drafts,
       // The League tab before the draft: no team holds a player yet, the draft order is not set yet.
       // shared/hosted/preDraft.ts says which cards wait on each. Null for the October and fun formats.
       preDraft: isDynasty(league) ? await leaguePreDraftRead(db as any, league) : null,

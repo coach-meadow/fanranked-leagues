@@ -218,6 +218,36 @@ export function capLoanProblem(p: { loans: boolean; assetSeason: number; season:
   return null;
 }
 
+/** Cap space a team has gained (or, below 0, sent) by trade in one season. */
+export const capSpaceNet = (ledger: readonly LedgerEntry[], franchiseId: string, season: number): number =>
+  Math.round(ledger.reduce((n, e) => (e.franchiseId !== franchiseId || Number(e.season) !== season ? n
+    : e.entryType === "cap_trade_in" ? n + Number(e.amount) : e.entryType === "cap_trade_out" ? n - Number(e.amount) : n), 0) * 100) / 100;
+
+/** What the limit means against the league's cap, for League Settings: "Cap space trades keep a team between $460 and $540. "; "" without either. */
+export const capSpaceRange = (limit: number, amount: number | null | undefined): string =>
+  limit > 0 && Number(amount) > 0 ? `Cap space trades keep a team between ${fmtMoney(Math.max(0, Number(amount) - limit))} and ${fmtMoney(Number(amount) + limit)}. ` : "";
+
+/**
+ * The Cap Space Trade Limit (transactions.capSpaceLimitOf): the first team a deal's cap space would move further from
+ * its own cap than the limit, in one season, or null. A team already past it (the limit came later) may still trade
+ * back toward its cap.
+ */
+export function capSpaceLimitProblem(limit: number, ledger: readonly LedgerEntry[], assets: readonly TradeAssetLike[], season: number, nameOf: (id: string) => string, unit = "$"): string | null {
+  if (!(limit > 0)) return null;
+  const moved = assets.filter((a) => a.kind === "cap_space" && Number(a.amount) > 0);
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  for (const s of Array.from(new Set(moved.map((a) => Number(a.season ?? season))))) {
+    const list = moved.filter((a) => Number(a.season ?? season) === s);
+    for (const id of Array.from(new Set(list.flatMap((a) => [a.from, a.to])))) {
+      const before = capSpaceNet(ledger, id, s);
+      const after = cents(before + list.reduce((n, a) => n + (a.to === id ? Number(a.amount) : 0) - (a.from === id ? Number(a.amount) : 0), 0));
+      if (Math.abs(after) <= limit || Math.abs(after) <= Math.abs(before)) continue;
+      return `${nameOf(id)} would be ${fmtMoney(Math.abs(after), unit)} ${after > 0 ? "up" : "down"} in cap space from trades for ${s}. The league's limit is ${fmtMoney(limit, unit)} either way.`;
+    }
+  }
+  return null;
+}
+
 /**
  * Every involved team's cap sheet after a trade: players change hands
  * (with retained shares), cap space moves, then the same sheet math. `throughOf` (contract mode): the last season a
