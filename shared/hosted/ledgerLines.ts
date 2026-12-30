@@ -9,7 +9,7 @@
  * `projectedLedgerLine`. The draft room's Last 3 Years combines several
  * seasons' lines per player with `combinedSeasonLedger`.
  */
-import { knownCategoryValue, sumStatLines, type ScoringContext, type StatLine } from "./scoringFormats";
+import { categoryInputs, derivedStat, knownCategoryValue, sumStatLines, type ScoringContext, type StatLine } from "./scoringFormats";
 import { STAT_CATALOG, STATCAST_KEYS, isKnownStat } from "./statCatalog";
 import { finite } from "./jsonRead";
 
@@ -31,12 +31,22 @@ const REQUIRED_PITCH: Record<string, string> = {
  * them, a projection usually does not). A key the line leaves out stays out, so a stat derived when absent (PA from
  * its parts) still derives.
  */
-const OPTIONAL_HIT: Record<string, string> = { PA: "pa", IBB: "ibb", GIDP: "gidp", SAC: "sac", LOB: "lob" };
+const OPTIONAL_HIT: Record<string, string> = {
+  PA: "pa", IBB: "ibb", GIDP: "gidp", SAC: "sac", LOB: "lob",
+  GO_B: "go", AO_B: "ao", MHG: "mhg", GSH: "gsh", WOH: "woh", E: "e", A: "a", PO: "po", CH: "ch", PB: "pb", SB_C: "sbc", CS_C: "csc",
+};
 const OPTIONAL_PITCH: Record<string, string> = {
   HR_P: "hra", BS: "bs", CG: "cg", SHO: "sho", G_P: "gp", GS: "gs", GF: "gf", SVO: "svo", R_P: "r", IBB_P: "ibb",
   WP: "wp", BK: "bk", TBF: "tbf", PC: "pc",
   // At-bats against (the statsapi split's atBats, as the box score ingest records AB_P): BAA (OAVG) is H_P over it.
   AB_P: "aba",
+  IR: "ir", IRS: "irs", SB_P: "sba", CS_P: "csa", PKO_P: "pko", GO_P: "go", AO_P: "ao", STR: "str", RW: "rw", QA: "qa", QA3: "qa3",
+  "2B_P": "d2a", "3B_P": "d3a", GIDP_P: "gidp",
+};
+/** One side's plain counts, ledger key to value line field; innings are not one (OUTS reads them in thirds). */
+export const lineCounts = (role: LineRole): Record<string, string> => {
+  const { OUTS: _innings, ...rest } = role === "H" ? { ...REQUIRED_HIT, ...OPTIONAL_HIT } : { ...REQUIRED_PITCH, ...OPTIONAL_PITCH };
+  return rest;
 };
 const filled = (s: Vals, keys: Record<string, string>): StatLine => Object.fromEntries(Object.entries(keys).map(([key, field]) => [key, n(s[field])]));
 const withStated = (line: StatLine, s: Vals, keys: Record<string, string>): StatLine => {
@@ -62,7 +72,7 @@ export function valueLedgerLine(stats: Record<string, any>, role: LineRole): Sta
 }
 
 /**
- * The box score stats a side's value line has no field for at all: fielding, the 2027 box score, Statcast, and every
+ * The box score stats a side's value line has no field for at all: the rare feats, Statcast, and every
  * stat of the other side (a batting line states no wins, a pitching line no runs batted in).
  */
 const BOX_STATS: readonly string[] = [...STAT_CATALOG.filter((s) => s.source === "feed").map((s) => s.key), ...STATCAST_KEYS];
@@ -156,6 +166,19 @@ export function valueLineCategory(stats: Record<string, any>, cat: string, role:
   return catStats([cat], valueLedgerLine(stats, role), statedRates(stats), ctx ?? null, unstatedKeys(stats, role))[cat];
 }
 
+const FIELD_OF: Record<LineRole, Record<string, string>> = { H: { ...REQUIRED_HIT, ...OPTIONAL_HIT }, P: { ...REQUIRED_PITCH, ...OPTIONAL_PITCH } };
+/** The value line fields a category is worked out from (BB/9: bb and ip), whether or not a line has them. */
+export const categoryLineInputs = (cat: string, role: LineRole): string[] => categoryInputs(cat).map((k) => FIELD_OF[role][k]).filter(Boolean);
+/**
+ * Several categories off one value line, each the value valueLineCategory gives. It asks only about the stats those
+ * categories read, not every stat a line can leave out: the season simulator reads a line for every team in each of
+ * 10,000 seasons.
+ */
+export function valueLineCategories(stats: Record<string, any>, cats: readonly string[], role: LineRole): Record<string, number | null> {
+  const line = valueLedgerLine(stats, role), rates = statedRates(stats), fields = FIELD_OF[role];
+  return Object.fromEntries(cats.map((c) => [c, rates[c] ?? (categoryInputs(c).every((k) => finite(stats[fields[k]])) ? derivedStat(c, line) : null)]));
+}
+
 /**
  * One side's lines from several seasons as one line. Every counting stat is summed (sumStatLines) and every rate
  * derives afterwards from the summed parts (derivedStat: AVG = H/AB, OBP and SLG from the summed hits, walks and
@@ -207,7 +230,7 @@ const num = (v: unknown): number | null => { const x = Number(v); return v == nu
 
 /**
  * One projected line with its rates recomputed from projected components:
- * AVG = H/AB, OBP = (H+BB+HBP)/(AB+BB+HBP), SLG = TB/AB, OPS; a pitcher's ER
+ * AVG = H/AB, OBP = (H+BB+HBP)/(AB+BB+HBP+SF), SLG = TB/AB, OPS; a pitcher's ER
  * from the projected ERA at the projected innings, ERA = ER*9/IP, K/9. A
  * hitter without a season mix (under 60 PA) keeps the engine's stated AVG and
  * leaves OBP and SLG blank rather than invent them.
@@ -225,7 +248,7 @@ export function enrichProjected(stats: Record<string, any>, role: LineRole): Rec
       s.avg = h / ab;
       s.slg = tb / ab;
       if (s.bb != null) {
-        const den = ab + bb + hbp;
+        const den = ab + bb + hbp + (s.sf ?? 0);
         s.obp = den > 0 ? (h + bb + hbp) / den : null;
         s.ops = s.obp != null ? s.obp + s.slg : null;
       }

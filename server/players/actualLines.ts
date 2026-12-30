@@ -57,6 +57,7 @@ export const RAW_STAT_KEYS = [
   "hitBatsmen", "hitByPitch", "blownSaves", "completeGames", "shutouts", "gamesPitched",
   "gamesStarted", "gamesFinished", "saveOpportunities", "runs", "wildPitches", "balks",
   "numberOfPitches", "pitchesThrown", "atBats", "qualityStarts",
+  "groundOuts", "airOuts", "doubles", "triples", "stolenBases", "caughtStealing", "pickoffs", "strikes", "inheritedRunners", "inheritedRunnersScored",
 ] as const;
 const rawStatColumns = () =>
   sql.raw(`jsonb_build_object(${RAW_STAT_KEYS.map((k) => `'${k}', s.raw->'${k}'`).join(", ")})`);
@@ -103,7 +104,7 @@ async function loadSeasonLines(season: number, basis: string): Promise<{ hitters
           games: nn(row.games), pa, ab,
           hits, doubles: dbl, triples: tpl, hr, runs: nn(row.runs), rbi: nn(row.rbi),
           sb: nn(row.sb), cs: nn(row.cs), nsb: Number(row.sb || 0) - Number(row.cs || 0), bb, so: nn(row.so), hbp, tb,
-          sf: raw("sacFlies"), ibb: raw("intentionalWalks"), gidp: raw("groundIntoDoublePlay"), sac: raw("sacBunts"), lob: raw("leftOnBase"),
+          sf: raw("sacFlies"), ibb: raw("intentionalWalks"), gidp: raw("groundIntoDoublePlay"), sac: raw("sacBunts"), lob: raw("leftOnBase"), go: raw("groundOuts"), ao: raw("airOuts"),
           avg: ab ? hits / ab : null,
           obp: pa ? (hits + bb + hbp) / pa : null,
           slg: ab ? tb / ab : null,
@@ -134,6 +135,8 @@ async function loadSeasonLines(season: number, basis: string): Promise<{ hitters
           wp: raw("wildPitches"), bk: raw("balks"), pc: raw("numberOfPitches") ?? raw("pitchesThrown"),
           // At-bats against, so BAA (OAVG = H_P / AB_P) reads off the season line as the ledger scores it.
           aba: raw("atBats"),
+          ir: raw("inheritedRunners"), irs: raw("inheritedRunnersScored"), sba: raw("stolenBases"), csa: raw("caughtStealing"), pko: raw("pickoffs"), str: raw("strikes"),
+          go: raw("groundOuts"), ao: raw("airOuts"), d2a: raw("doubles"), d3a: raw("triples"), gidp: raw("groundIntoDoublePlay"),
           era: ip ? (er / ip) * 9 : null,
           whip: ip ? (bbA + hA) / ip : null,
           // K/9 rides with ERA and WHIP so a K/9 league's column fills.

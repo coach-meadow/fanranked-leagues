@@ -9,7 +9,8 @@ export interface CategoryDef {
   key: string;
   label: string;
   kind: "counting" | "rate";
-  ptKey?: "pa" | "ab" | "ip";
+  ptKey?: string;
+  scoring?: string;
   negative?: boolean;
   weights?: Record<string, number>;
 }

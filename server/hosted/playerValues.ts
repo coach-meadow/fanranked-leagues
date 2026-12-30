@@ -9,6 +9,7 @@
 import { valuate, poolSizes, DEFAULT_VALUATION_CONFIG, HITTER_CATEGORIES, PITCHER_CATEGORIES, type CategoryDef, type ValuationConfig, type StatLine, paceToFullSeason, scaleCounts, seasonShare, PACE_SHOW_IP, missedTimeFloor, replacementFilled } from "./frankPricing";
 import { seasonWithValueLines, getValueLines, getRangeValueLines, givenLeagueValues, type GivenLeagueValues } from "./frankValues";
 import { DEFAULT_ROTO_CATS, DEFAULT_POINTS_WEIGHTS, isPointsFormat } from "@shared/hosted/scoringFormats";
+import { lineCounts, type LineRole } from "@shared/hosted/ledgerLines";
 import { formulaRecipe } from "@shared/hosted/statRecipe";
 import { resolveAuctionBudget } from "@shared/hosted/tradeHistoryPricing";
 import { createBoundedCache } from "../cache";
@@ -21,15 +22,22 @@ import type { LeaguePointsRead } from "./leaguePoints";
  * missing here prices at nothing, so configFor reports it (unvaluedCategories). Dec 9 2026: a Fantrax keeper league
  * scoring NSVH, BB/9 and BAA priced its pitchers on IP, K, ERA and WHIP alone, and only four relievers rose above the
  * minimum salary; those three and the other derived pitching keys the hosted scoring has (NSV, NW, W+QS, K-BB, H/9,
- * HR/9, K/BB), XBH and K% now price. A league's own sum category (R + RBI) prices through leagueSumCategories.
+ * HR/9, K/BB), XBH and K% now price. Dec 29 2026: so does every other stat a line carries. A league's own sum category (R + RBI) prices through leagueSumCategories.
  */
 const VAL_KEY: Record<string, string> = {
   "1B": "singles", R: "runs", H: "hits", BB: "bb", HR: "hr", RBI: "rbi", SB: "sb", AVG: "avg", OBP: "obp", SLG: "slg", OPS: "ops", "2B": "doubles", "3B": "triples", HBP: "hbp", TB: "tb", K_B: "so",
   W: "wins", K_P: "so", K: "so", ERA: "era", WHIP: "whip", K9: "k9", HLD: "holds", SV: "saves", SVHD: "svhld", QS: "qs", IP: "ip", L: "losses", ER: "er",
-  NSB: "nsb", CS_B: "cs", XBH: "xbh", KPCT: "kpct",
+  NSB: "nsb", CS_B: "cs", XBH: "xbh", KPCT: "kpct", WOBA: "woba",
   NSV: "nsv", NSVH: "nsvh", NW: "nw", WQS: "wqs", K_MINUS_BB: "kmbb", BB9: "bb9", H9: "h9", HR9: "hr9", KBB: "kbb", OAVG: "oavg",
 };
-const HIT_ONLY = new Set(["1B", "R", "H", "BB", "HR", "RBI", "SB", "NSB", "CS_B", "AVG", "OBP", "SLG", "OPS", "2B", "3B", "HBP", "TB", "K_B", "XBH", "KPCT"]);
+/** The other stats the lines carry (shared/baseball/scoredStats.ts), by the hosted key each category names. */
+for (const d of [...HITTER_CATEGORIES, ...PITCHER_CATEGORIES]) if (d.scoring) VAL_KEY[d.scoring] = d.key;
+const HIT_ONLY = new Set(["1B", "R", "H", "BB", "HR", "RBI", "SB", "NSB", "CS_B", "AVG", "OBP", "SLG", "OPS", "2B", "3B", "HBP", "TB", "K_B", "XBH", "KPCT", "WOBA", ...HITTER_CATEGORIES.flatMap((d) => (d.scoring ? [d.scoring] : []))]);
+
+/** Every plain count a side's value line carries: the ledger key and its one field (shared/hosted/ledgerLines.ts). */
+function countFields(role: LineRole): Record<string, [string, number][]> {
+  return Object.fromEntries(Object.entries(lineCounts(role)).map(([key, field]) => [key, [[field, 1]]]));
+}
 
 /**
  * A league's points weights as the valuation engine's per-side weights on
@@ -40,13 +48,14 @@ const HIT_ONLY = new Set(["1B", "R", "H", "BB", "HR", "RBI", "SB", "NSB", "CS_B"
  * the price follows the same points the season engine and the card score. BB_P, H_P and XBH used to add nothing here.
  */
 const PTS_HIT: Record<string, [string, number][]> = {
-  "1B": [["singles", 1]], R: [["runs", 1]], H: [["hits", 1]], "2B": [["doubles", 1]], "3B": [["triples", 1]], HR: [["hr", 1]], RBI: [["rbi", 1]],
-  BB: [["bb", 1]], HBP: [["hbp", 1]], SB: [["sb", 1]], CS_B: [["cs", 1]], NSB: [["sb", 1], ["cs", -1]], K_B: [["so", 1]], TB: [["tb", 1]],
-  XBH: [["doubles", 1], ["triples", 1], ["hr", 1]], AB: [["ab", 1]], PA: [["pa", 1]],
+  ...countFields("H"),
+  "1B": [["singles", 1]], NSB: [["sb", 1], ["cs", -1]], TB: [["tb", 1]], XBH: [["doubles", 1], ["triples", 1], ["hr", 1]],
+  RPROD: [["runs", 1], ["rbi", 1], ["hr", -1]], TOB: [["hits", 1], ["bb", 1], ["hbp", 1]],
 };
 const PTS_PITCH: Record<string, [string, number][]> = {
-  IP: [["ip", 1]], K_P: [["so", 1]], W: [["wins", 1]], L: [["losses", 1]], SV: [["saves", 1]], HLD: [["holds", 1]], SVHD: [["saves", 1], ["holds", 1]],
-  QS: [["qs", 1]], ER: [["er", 1]], BB_P: [["bb", 1]], H_P: [["h", 1]], HBP_P: [["hbp", 1]], HR_P: [["hra", 1]], NW: [["wins", 1], ["losses", -1]], WQS: [["wins", 1], ["qs", 1]],
+  ...countFields("P"),
+  IP: [["ip", 1]], SVHD: [["saves", 1], ["holds", 1]], NW: [["wins", 1], ["losses", -1]], WQS: [["wins", 1], ["qs", 1]], NSV: [["saves", 1], ["bs", -1]],
+  NSVH: [["saves", 1], ["holds", 1], ["bs", -1]], K_MINUS_BB: [["so", 1], ["bb", -1]], TB_P: [["h", 1], ["d2a", 1], ["d3a", 2], ["hra", 3]],
 };
 export function valuationPointsWeights(weights: Record<string, number>): { hitters: Record<string, number>; pitchers: Record<string, number> } {
   const side = (map: Record<string, [string, number][]>) => {
@@ -166,9 +175,9 @@ function leagueScoring(league: any): { points: boolean; cats: string[]; weights:
   };
 }
 
-/** The scoring keys a league's own sum category may add up, as value-line fields: the points maps, plus blown saves. */
+/** The scoring keys a league's own sum category may add up, as value-line fields: the points maps. */
 const SUM_HIT = PTS_HIT;
-const SUM_PITCH: Record<string, [string, number][]> = { ...PTS_PITCH, BS: [["bs", 1]] };
+const SUM_PITCH = PTS_PITCH;
 /** The engine key of a league's own category, apart from every built-in one. */
 const customKey = (cat: string) => `custom:${cat}`;
 
@@ -199,7 +208,7 @@ export function leagueSumCategories(league: any): { hitters: CategoryDef[]; pitc
 
 /**
  * The league's scoring the valuation cannot price, so its dollars leave them out: a category league's categories with
- * no engine category (VAL_KEY; a stat the value lines do not carry such as QA3; a league's own formula category that is
+ * no engine category (VAL_KEY; a stat the value lines do not carry such as a no-hitter; a league's own formula category that is
  * not a plain sum of counting stats, leagueSumCategories), or a
  * points league's weighted stats with no value-line field (PTS_HIT / PTS_PITCH). Empty when every one prices. Each is
  * the league's own key, in its own order.
@@ -364,7 +373,8 @@ export function rateCategoryWeights(categories: readonly string[]): { cat: strin
     const c = String(raw).toUpperCase();
     const key = VAL_KEY[c];
     const def = key ? defs.get(`${HIT_ONLY.has(c) ? "H" : "P"}:${key}`) : undefined;
-    if (def?.kind === "rate" && def.ptKey) out.push({ cat: c, by: def.ptKey });
+    const by = def?.ptKey;
+    if (def?.kind === "rate" && (by === "ab" || by === "pa" || by === "ip")) out.push({ cat: c, by });
   }
   return out;
 }
