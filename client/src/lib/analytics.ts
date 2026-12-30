@@ -72,6 +72,7 @@ export const MINILYTICS_GOALS: ReadonlySet<string> = new Set([
   "sync_page_cta",
   "connect_start",
   "host_page_cta",
+  "trade_page_cta",
   "league_setup_start",
   "go_pro_click",
   "begin_checkout",
