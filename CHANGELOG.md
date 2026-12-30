@@ -2,6 +2,172 @@
 
 The newest version is at the top. Your site says which one it runs under **Site Health**.
 
+## 1.1.0
+
+- The League tab has a new look: team pictures in the standings, clearer charts, and new views for schedules, picks, history and trades.
+- The League tab's Waivers card shows how many teams bid on each player, and who, once the run is done.
+- A member can choose to show their email to their own league, under Members on the League tab.
+- The app's Matchups tab says when the schedule comes and the dates before it, as the website does.
+- Category Standings can show every category's ranks at once, totals, points bars or one team.
+- Key Dates on the League tab is now a line of the season with today marked.
+- Playoff Odds shows each team's chance of every playoff seed, and Contend or Rebuild ranks your roster and maps the whole league.
+- The League tab's Schedule, Playoffs and My Season cards have a new layout.
+- Category Targets on the League tab is now a small bar chart for each category.
+- Render now asks for one value, SITE_KEY, in place of three, and a site started from a whole key sets itself up. Sites already running keep their settings as they are.
+- The README says that a site started from FanRanked's Host Your Own page sends its web address there until it has an owner.
+- The League tab on phones has a new layout, with standings, keeper value, live games and recent moves easier to scan.
+- The Draft Picks grid shows each pick's number instead of a trade value.
+- My Team's value views are easier to read, Keeper Value sorts by any column, and Lineup Check fixes a problem in one click.
+- Notifications have a tab for each kind, and the My Team side column is set from one list of switches.
+- My Team has a new look for the offseason, before the draft, and when you view another team, and you can pick your keepers right on the page.
+- My Team has a cleaner Stats table, Statcast colored by percentile, and a Team Log you can read as a table, day by day or by who did it.
+- My Team has a new desktop look: every view shares one roster table, with your keepers deadline and alerts in one row above it.
+- The Players tab has a cleaner board, and you can add or claim a player, with backup drops, without leaving it.
+- The player card on desktop has a new look, and its Moves tab shows which teams have had him and when.
+- On a computer, the trade screens have a new look: stats sit in columns on the trade block, in offers and when you build a trade, and Propose a Trade shows your roster while you pick a team.
+- The desktop Players tab, player card and trade pages have a new look, with every league category in its own column.
+- League History on a computer has a new look, with champions by year, every team's finishes in one grid, and a page for each past season's final, standings, matchups, draft, moves and rosters.
+- The Matchups tab on a computer has a new look, with a week by week schedule, every score of the week, and the playoff bracket, odds and dates on their own page.
+- League History has a new look on the computer: draft boards, record graphs, every team's finishes as dots, and a fuller page for each team.
+- The League tab's Live Games, Waivers, News, Who Is Hot, Lineup Grades and Members screens have a new look on a computer, and roto and points standings have new views.
+- On a computer, the Rules, Chat, side games, My Team Settings, notifications, invite, join and welcome pages have a new look.
+- On a computer, Matchups, History, Rules, Chat and Settings now share one look with the rest of the league.
+- The playoff bracket shows today's seeds before the playoffs start.
+- The Front Office Team View has a cleaner statement, and auction targets open from a link beside the what-if.
+- In a contract league, My Team shows the offseason calendar, contract decisions, what each deal earned beside next season's dollars, arbitration and raises on cards of their own.
+- Contract leagues' Front Office has new views: every contract by cost and value, payroll blocks by team, auction results by day, team or price, and a map of each team's cap.
+- The keeper league Front Office has a new desktop look, with every team's keepers by name and a shaded draft board.
+- A dynasty league's Front Office has new desktop views, with season bars, team columns, a shaded picks board and more ways to see every chart.
+- In salary cap keeper leagues, the League Keepers page shows every team, its auction money and the cap sheet together.
+- In contract leagues, the Dynasty tab has a new cap sheet, your contracts by season, one roster at a time and a draft pick board shaded by pick value.
+- The Front Office has a new desktop look, with more ways to view rosters, keepers, contracts and draft picks.
+- The player card on phones shows a player's salary in contract leagues.
+- Watching a player from a new device keeps the rest of your watch list.
+- The weekly recap names the players in each trade.
+- On desktop, Transactions shows each move on two lines, a trade report opens on a scale that shows how far the trade leans, and the Front Office figures sit in one strip.
+- Every team's FAAB left loads faster.
+- Roto and season points standings open faster.
+- Standings load much faster in leagues with an innings, starts or games cap.
+- Sorting and searching the Players tab is faster.
+- The draft room and its board respond faster in large leagues and on older phones.
+- Wide tables on the League, Players and Front Office pages fit the screen, and Team 10, 11 and 12 no longer share Team 1's initials.
+- League screens now follow your site's color throughout, and values are labeled "Proj $".
+- Dynasty, Draft Picks, Trophies, Dues and Win Lines open faster in Points and Rotisserie leagues.
+- The Standings tab opens faster after a roster move in head-to-head leagues.
+- The Players tab and Best Available open faster after a roster move.
+- Categories and category targets open faster after a roster move.
+- On a slow connection, league tabs open sooner after the page appears.
+- Standings and Lineup Grades open faster in leagues with days from before their lineups were saved.
+- A wrong database password or connection string now shows a page that says what to fix.
+- Restoring a backup on Railway no longer leaves the site stopped.
+- The matchup Day view shows every day of a long first month or custom period.
+- The matchup Day view gives K/BB to a staff with strikeouts and no walks, as the weekly score does.
+- A team under the Games Minimum loses its custom hitting stats built on a rate (such as OBP times 2), as it loses AVG and OBP.
+- Saving scoring with a stat the league cannot score now says so, instead of quietly counting it as 0.
+- The playoff bracket says how a tied playoff matchup is decided in this league.
+- A finished head-to-head season shows each team's record in League History right after the season closes.
+- League History says the champion won the playoffs as soon as the season closes.
+- Undoing a pick while the draft is paused no longer tells the team it is on the clock until the draft resumes.
+- A Discord pick card left from an earlier turn no longer makes your next pick.
+- In a proxy or sealed auction, a tie now goes to the team that bid that amount first.
+- An auction no longer lets a team nominate or bid on a player who is already on a roster.
+- The auction room says when your money left cannot cover your open spots, instead of saying your roster is full.
+- After an undo in a finished auction, Max Bid under a hard salary cap no longer counts each player twice.
+- A league vote no longer counts a co-manager of a team in the trade as a voter.
+- A trade under a Review Window now says Review Window, and a commissioner's veto in a league-vote league says the commissioner vetoed it.
+- Accepting a trade from Discord says when it takes effect instead of naming a review the league does not use.
+- In the app, a trade waiting for next week's lineups says Goes Through Next Week instead of Under Review.
+- A trade comment posted just as an expiry or review reminder goes out is no longer lost.
+- After a commissioner edits a trade, its teams get the expiry and review reminders again.
+- An add made at once signs at the league's pickup salary, never at a bid typed with it.
+- The Waivers claim sheet says Add for a free agent your league adds at once, instead of asking for a bid.
+- A second claim on a player you already claimed now says you have one pending, instead of an error.
+- When pickups are about to open, the add refusal says the run finishes within 15 minutes of its time.
+- Discord's /claim card no longer asks for a bid before an add your league makes at once.
+- Claim notices in priority leagues no longer mention FAAB.
+- Start Active Players and auto-start no longer put a player on the injured list into your lineup.
+- Start Active Players no longer benches a starter who has a game to start a player who has none.
+- A team locked until its roster is legal can still use Start Active Players and Optimize Lineup.
+- A lineup set for a later day that swaps a player off the IL for one going on it now goes through on that day.
+- The roster legality banner reads as full sentences when a team has more than one problem.
+- After a rollover, the setup checklist offers Open the Season to a league that skips its rookie draft.
+- Copying a league into another season moves its key dates to that season.
+- After a rollover, a league's Season Start and Season End follow MLB's schedule for the new season.
+- Co-commissioners can post a draft time poll.
+- Lineup moves no longer hit the too-many-changes limit at half the intended rate.
+- A commissioner whose own team is locked or cut can still fix other teams' rosters.
+- A manager with two teams now gets a lineup lock alert for each team that needs one.
+- New-season call-ups are added to the player list even when the site has been running since the winter.
+- Saving the My Team rail, the League page layout, league settings or One and Done auto-pick now shows the change at once.
+- The Trade Block's deadline now shows the year.
+- Dues, Draft Picks and board threads say when they could not load, with Try Again.
+- The Rollover to Next Season panel says when it could not load, with Try Again.
+- Draft Setup no longer suggests a start time that has already passed.
+- After Generate Draft Picks the Draft Picks card shows the new picks at once.
+- With a fixed lineup lock time, a player whose game starts earlier now locks at his first pitch.
+- In rolling and reverse-standings waivers, a claim that cannot go through no longer costs the team its turn; its next claim is tried.
+- In a league with rolling waivers and FAAB free agents tied by priority, a free agent win now moves the team down the waiver list.
+- Reverse-standings waiver priority now follows last season's final standings until this season has standings.
+- A waiver claim that does not go through now says why in a plain sentence.
+- Process Claims pressed before the run time now says the claims are waiting and when they run.
+- Commissioners no longer get a "waiver run failed" notice when they process claims as the scheduled run starts.
+- Start Active Players now lists only the players it actually moved into the lineup.
+- Accepted trades now go through at 12:05 AM ET as promised, not 12:15.
+- The Discord trade vote card closes when the trade is decided and says who decided it.
+- In leagues with copies of each player, dropping your copy no longer closes other teams' trade offers for theirs.
+- A commissioner's offer between other teams sent while trading is closed now stays open until trades reopen.
+- Comments on a trade stay private to its teams and the commissioner after the trade is accepted.
+- A slow draft's pick clock that is too long for its overnight pause and days off is refused with a plain reason, instead of running out early.
+- In a proxy auction, raising your own max takes at least one bid increment, the same as the bid box shows.
+- The auction room shows the whole name of the player up for bid.
+- The Draft TV's Nominates Next no longer names a team whose roster the lot on the block will fill.
+- When the commissioner decides last season's champion, the next draft's order follows that decision.
+- Reordering your queue during a live draft no longer gets a pick or bid refused as too many changes.
+- MiLB stat weight no longer shrinks a minor leaguer's games played or starts.
+- The category leader with no walks allowed in K/BB no longer drops off the Category Targets chart.
+- In the league median game, a staff that walked nobody now beats the median in K/BB instead of tying it.
+- With a games, starts or innings cap on, a player traded or dropped mid-week counts only for the days each team held him.
+- A head-to-head league with no schedule and no playoffs now closes at Season Ends instead of staying in season.
+- Playoff odds count the league median game and break points-for ties on points.
+- League History shows Best Record and Most Points as soon as a season closes, not only after the rollover.
+- A week whose last game ends very late now scores once that game's final box score is in.
+- Visitors to a public league no longer see Customize Page.
+- The activity feed no longer shows lines from the commissioners' private channel to members.
+- A commissioner acting for a locked team now sees that team's name in the refusal.
+- A draft phone page for a draft you cannot open now says why instead of loading forever.
+- A league invite that is refused after you sign in now says why right away.
+- Setting up the owner again after a failed try now finishes instead of saying the email is taken.
+- Your own database changes run even when their file name says football.
+- A site made from a site key keeps its name even when its first try at building the database fails.
+- Site Health warns when members' links would point at localhost or a bare IP address.
+- A league copy that fails partway no longer leaves a half-made league behind.
+- 2027 Season Start is Mar 24, when MLB's season opens.
+- Setup has a Data Sources page that lists everything your site connects to and whether it is working.
+- A host can upload their own projections, and the draft room and player cards show them.
+- A player won on waivers or added who is eligible for the Minors now goes to an open Minors spot first, then the bench.
+- The next day's roster shows a waiting prospect in the open Minors spot he will land in.
+- Switching waivers to first come, first served settles the claims already waiting, and League Settings says how many before you save.
+- In a first come, first served league, the earliest claim on a player always wins.
+- My Team shows how many starting, bench, IL and MiLB spots are filled and open, with a quick way to fill an open one.
+- Lineup Check no longer calls a filled spot open when the starter earned that position in your league.
+- The Render steps now name its Blueprint Name box and Deploy Blueprint button.
+- Setup links to the page where you make a free FanRanked key.
+- The Players tab ranks players by their season stats in your league's scoring.
+- Fixed 15 bugs, among them leagues that read as live months before Opening Day, keeper leagues that asked for keepers right after their draft, visitors sharing one request limit, and no phone sign of a waiting trade offer.
+- On Render, each visitor now has their own request limit instead of everyone sharing one.
+- Sites now have the college and high school players MLB clubs follow, about 3,800 more. Yours loads them by itself the day you update.
+- On the Players tab, minor leaguers now show under Level: Minors instead of MLB.
+- Commissioner Mode: turn it on to edit other teams, and a red bar shows while it is on.
+- Commissioners can set who owns each draft pick on the Draft Picks page.
+- Commissioners can put a player in a Minors or IL spot the league's rules would refuse.
+- Auction Inflation no longer goes blank in a league that also runs a shorter reserve draft.
+- Key Dates lists every scheduled draft, not only the main one.
+- Commissioners can limit how far cap space trades move a team's cap in a season.
+- Pitcher projections now include walks, hits allowed and blown saves, so BB/9, BAA and NSVH fill in.
+- Projections and dollar values now cover nearly every stat a league can score, including errors, quality appearances and blown saves.
+- Projections now cover nearly every stat a league can score, such as holds, quality starts, errors, doubles and pitches, from each player's own history.
+- Stats and scores update about every 20 seconds while games are on, instead of every minute.
+
 ## 1.0.0
 
 The first public version.
