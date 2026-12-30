@@ -43,7 +43,7 @@ import { hostedLeagues } from "../../../shared/models/hostedLeagues";
 import type { HostedDb } from "../core/db";
 import { appendStatEvents, correctStatEvents, type StatEvent } from "./ledger";
 import { foldedDay, ledgerRows } from "./foldedLedger";
-import { asDayFetch, createStatsapiAdapter, mlbamResolver, type DayFetch, type MlbamResolver, type StatFeedAdapter, type StatsapiOptions } from "./ingest";
+import { asDayFetch, createStatsapiAdapter, mlbamResolver, type DayFetch, type FetchDayOptions, type MlbamResolver, type StatFeedAdapter, type StatsapiOptions } from "./ingest";
 import { STATCAST_STATS } from "./statcastAdapter";
 import { players } from "../../../shared/models/players";
 import { anyGameBetween, anyGameLive } from "../fun/daySchedule";
@@ -330,8 +330,9 @@ export async function syncDay(
   adapter: StatFeedAdapter,
   date: string,
   nowMs: number = clockNow(),
+  opts: FetchDayOptions = {},
 ): Promise<DaySyncResult> {
-  const fetch = asDayFetch(await adapter.fetchDayEvents(date));
+  const fetch = asDayFetch(await adapter.fetchDayEvents(date, opts));
   const { events, failedGames } = fetch;
   const { plan, homes } = await planSyncDay(db, adapter, date, fetch);
   // ING-1: a relocated game's keys live under its home date.
@@ -349,6 +350,7 @@ export async function syncDay(
   // 3) Stats that vanished from the boxscore (e.g. an overturned SB) -> zero,
   //    but only when the same game+player still appears in this fetch, or the game was voided (ING-4).
   const applied = await correctStatEvents(db, [...plan.corrections, ...plan.zeroes.map((key) => ({ key, value: 0 }))]);
+  fetch.onApplied?.();
   for (const key of Array.from(applied)) note(dateOfKey(key), playerOfKey(key));
   const corrected = plan.corrections.filter((c) => applied.has(c.key)).length;
   const zeroed = plan.zeroes.filter((key) => applied.has(key)).length;
@@ -416,9 +418,10 @@ export const DEFAULT_SYNC_CONFIG: SyncPlanConfig = {
   catchUpDays: 200,
   catchUpPerTick: 3,
   resync: { dates: unmappedResyncDates, done: markResynced },
-  // As close to real time as the feed allows. The in-game tick (IN_GAME_TICK_MS) re-syncs a
-  // live day every minute; 50s leaves room for tick jitter so every minute's tick finds the day due.
-  inGameMaxAgeMs: 50_000,
+  // Every 20 seconds (every minute before that). MLB caches a box score for 10 seconds, so faster
+  // buys little. The in-game tick (IN_GAME_TICK_MS) re-syncs a live day; 15s leaves room for tick jitter so every
+  // tick finds the day due.
+  inGameMaxAgeMs: 15_000,
 };
 
 export interface StatSyncRunResult {
@@ -445,7 +448,7 @@ export function changedDates(synced: DaySyncResult[], today: string): string[] {
  * no later week covers that date, so those innings would count nowhere. An ordinary stat correction still never
  * re-scores a final week.
  *
- * The resumed game is synced every minute while it is played, so the re-score waits until no game on the
+ * The resumed game is synced every 20 seconds while it is played, so the re-score waits until no game on the
  * resumption date is live, then runs once for the original dates. `note` takes each run's synced days (a day's
  * `otherDates` are exactly the original dates a resumed game wrote to); `flush` re-scores the dates whose
  * resumption day is quiet. Kept in memory: a restart before the flush drops the pending dates (the commissioner's
@@ -571,6 +574,7 @@ export async function runStatSync(
   const inGame = (i: number) => (i === 0 && live) || (i === 1 && liveYesterday);
   const candidates = Array.from({ length: cfg.sweepDays + 1 }, (_, i) => ({
     date: etDate(nowMs, -i),
+    inGame: inGame(i),
     maxAgeMs: inGame(i) ? Math.min(cfg.inGameMaxAgeMs as number, cfg.liveMaxAgeMs) : i <= 1 ? cfg.liveMaxAgeMs : cfg.sweepMaxAgeMs,
   }));
   const logs = await db
@@ -582,7 +586,7 @@ export async function runStatSync(
     ));
   const lastByDate = new Map(logs.map((l: any) => [l.gameDate, new Date(l.lastSyncedAt).getTime()]));
 
-  const due = candidates.filter((c) => {
+  const due: { date: string; maxAgeMs: number; inGame?: boolean }[] = candidates.filter((c) => {
     const last = lastByDate.get(c.date);
     return last == null || nowMs - (last as number) >= c.maxAgeMs;
   });
@@ -595,7 +599,8 @@ export async function runStatSync(
 
   const synced: DaySyncResult[] = [];
   for (const c of due) {
-    synced.push(await syncDay(db, adapter, c.date, nowMs));
+    // A date with a newly mapped player reads every game again, finished ones too.
+    synced.push(await syncDay(db, adapter, c.date, nowMs, { inGame: c.inGame === true && !resync.includes(c.date) }));
     if (resync.includes(c.date)) cfg.resync!.done(c.date);
   }
   return { synced, changed: changedDates(synced, today) };
@@ -604,8 +609,31 @@ export async function runStatSync(
 // ── Worker registration ──────────────────────────────────────────────────────
 
 const TICK_MS = 5 * 60_000;
-/** While a game is under way (today, or yesterday's late game), a second tick re-syncs the live day each minute. */
-export const IN_GAME_TICK_MS = 60_000;
+/** While a game is under way (today, or yesterday's late game), a second tick re-syncs the live day. */
+export const IN_GAME_TICK_MS = 20_000;
+/** The in-game tick's heartbeat: a minute, so one slow run is not reported as a stale worker. */
+const IN_GAME_HEARTBEAT_MS = 60_000;
+/** Side games that keep their own scores hear about ledger changes at most this often (a minute, less tick jitter). */
+export const SIDE_GAME_RESCORE_MS = 50_000;
+
+/**
+ * Collects the dates whose ledger changed and hands them over at most once per `everyMs`, the first at once. `take`
+ * runs on every tick, so dates held back go out on a later one even when that run changed nothing.
+ */
+export function changedDatesGate(everyMs: number) {
+  const pending = new Set<string>();
+  let last = -Infinity;
+  return {
+    take(changed: readonly string[], nowMs: number): string[] {
+      for (const d of changed) pending.add(d);
+      if (pending.size === 0 || nowMs - last < everyMs) return [];
+      const dates = Array.from(pending).sort();
+      pending.clear();
+      last = nowMs;
+      return dates;
+    },
+  };
+}
 
 /** Wire the sync to the real db + feed. While migration 0035 (or 0030) is unapplied the tick backs off
  *  15 minutes and tries again (WP5; it used to switch itself off for good). Returns the tick and a stop. */
@@ -629,6 +657,7 @@ export function registerHostedStatSync(
       console.log(`[${label}] suspended game finished: re-scored final weeks over ${dates.join(", ")}`);
     },
   }) : null;
+  const sideGameDates = changedDatesGate(SIDE_GAME_RESCORE_MS);
   const run = workerTick(name, TICK_MS, async () => {
     if (running) return;
     running = true;
@@ -644,10 +673,11 @@ export function registerHostedStatSync(
         resumed.note(r.synced);
         try { await resumed.flush(); } catch (e) { console.warn(`[${label}] re-score after a suspended game:`, e); }
       }
-      if (r.changed.length > 0) {
+      const rescore = sideGameDates.take(r.changed, clockNow());
+      if (rescore.length > 0) {
         // A side game that keeps its own scores takes the correction too (One and Done's scored picks).
         for (const game of addOnGames()) {
-          const line = await game.statsCorrected?.(db, r.changed);
+          const line = await game.statsCorrected?.(db, rescore);
           if (line) console.log(`[hosted-stats:${adapter.name}] ${line}`);
         }
       }
@@ -657,16 +687,16 @@ export function registerHostedStatSync(
   }, { label });
   const timers = [everyMs(TICK_MS, run, "statSync")];
   if (cfg.inGameMaxAgeMs != null) {
-    // One cheap schedule read a minute; the sync itself runs only while a game is being played.
+    // One cheap schedule read a tick; the sync itself runs only while a game is being played.
     const liveCheck = cfg.liveCheck ?? anyGameLive;
-    timers.push(everyMs(IN_GAME_TICK_MS, workerTick(`${name}:inGame`, IN_GAME_TICK_MS, async () => {
+    timers.push(everyMs(IN_GAME_TICK_MS, workerTick(`${name}:inGame`, IN_GAME_HEARTBEAT_MS, async () => {
       if (running) return;
       const now = clockNow();
       if ((await liveCheck(db, etDate(now))) || (await liveCheck(db, etDate(now, -1)))) await run();
     }, { label }), "statSync:inGame"));
   }
   const booted = run(); // first pass at boot so a restart never waits 5 minutes
-  console.log(`[${label}] registered (5m tick${cfg.inGameMaxAgeMs != null ? ", 1m while a game is on" : ""}; live ${Math.round(cfg.liveMaxAgeMs / 60000)}m${cfg.inGameMaxAgeMs ? `, in-game ${Math.round(cfg.inGameMaxAgeMs / 60000)}m` : ""}, sweep ${Math.round(cfg.sweepMaxAgeMs / 3600000)}h/${cfg.sweepDays}d)`);
+  console.log(`[${label}] registered (5m tick${cfg.inGameMaxAgeMs != null ? `, ${IN_GAME_TICK_MS / 1000}s while a game is on` : ""}; live ${Math.round(cfg.liveMaxAgeMs / 60000)}m${cfg.inGameMaxAgeMs ? `, in-game ${Math.round(cfg.inGameMaxAgeMs / 1000)}s` : ""}, sweep ${Math.round(cfg.sweepMaxAgeMs / 3600000)}h/${cfg.sweepDays}d)`);
   return { tick: run, booted, stop: () => { for (const t of timers) t.stop(); } };
 }
 

@@ -54,7 +54,7 @@ const categoriesOf = (league: any): string[] => (Array.isArray(league?.settings?
 export function liveLineText(meta: any): { text: string; live: boolean; at: string | null } | null {
   const live = meta?.live;
   if (meta?.league?.state !== "in_season") return null;
-  if (meta?.liveNow) return { text: `LIVE${live ? ` · ${live.inProgress} of ${live.total} MLB game${live.total === 1 ? "" : "s"} in progress` : " · scores refresh every minute"}`, live: true, at: live?.updatedAt ?? null };
+  if (meta?.liveNow) return { text: `LIVE${live ? ` · ${live.inProgress} of ${live.total} MLB game${live.total === 1 ? "" : "s"} in progress` : " · scores refresh every 20 seconds"}`, live: true, at: live?.updatedAt ?? null };
   if (live && live.total > 0 && live.final === live.total && live.updatedAt) return { text: live.total === 1 ? "The 1 MLB game is final" : `All ${live.total} MLB games final`, live: false, at: live.updatedAt };
   return null;
 }

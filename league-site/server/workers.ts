@@ -39,7 +39,7 @@ function boxScores(): { feed: StatFeedAdapter; ids: MlbamIdMap } {
     feed: {
       name: box.name,
       excludeStats: STATCAST_STATS,
-      fetchDayEvents: async (date) => { await ids.refreshIfStale(); return box.fetchDayEvents(date); },
+      fetchDayEvents: async (date, opts) => { await ids.refreshIfStale(); return box.fetchDayEvents(date, opts); },
     },
   };
 }

@@ -27,7 +27,7 @@ export type LiveGamesLine = { kind: "live"; detail: string; at: string | null | 
 export function liveGamesLine(meta: { liveNow?: boolean; live?: LiveMeta }, leagueState: string | null | undefined): LiveGamesLine | null {
   if (leagueState !== "in_season") return null;
   const live = meta.live;
-  if (meta.liveNow) return { kind: "live", detail: live ? `${live.inProgress} of ${live.total} MLB game${live.total === 1 ? "" : "s"} in progress` : "scores refresh every minute", at: live?.updatedAt };
+  if (meta.liveNow) return { kind: "live", detail: live ? `${live.inProgress} of ${live.total} MLB game${live.total === 1 ? "" : "s"} in progress` : "scores refresh every 20 seconds", at: live?.updatedAt };
   if (live && live.total > 0 && live.final === live.total && live.updatedAt) return { kind: "final", text: live.total === 1 ? "The 1 MLB game is final" : `All ${live.total} MLB games final`, at: live.updatedAt };
   return null;
 }

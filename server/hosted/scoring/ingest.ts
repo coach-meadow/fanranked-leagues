@@ -6,7 +6,11 @@
  */
 import type { StatEvent } from "./ledger";
 
-import { wantsBoxScore, qualityStart, wantsPlayByPlay, gameSeason, voidsGame, skipsGameType } from "./ingestRules";
+import {
+  wantsBoxScore, qualityStart, wantsPlayByPlay, gameSeason, voidsGame, skipsGameType,
+  boxScoreSettled, inGameBoxScores, PER_PITCH_STATS, PER_PITCH_WRITE_MS, type SettledFetch,
+} from "./ingestRules";
+import { mapLimit } from "../../lib/mapLimit";
 import { recordsExtendedBox, STAT_CATALOG } from "../../../shared/hosted/statCatalog";
 import { lineFeats, playFeats, type PbpPlay } from "../../../shared/hosted/gameFeats";
 import { isPitcherStat, type StatLine } from "../../../shared/hosted/scoringFormats";
@@ -30,6 +34,13 @@ export interface DayFetch {
    * EXTENDED_BOX_FROM_SEASON). The sync never zeroes them: a backfill may have written them.
    */
   unreadStats?: string[];
+  /** The sync calls this once the fetch is in the ledger, so a run that fails after its fetch reads the same games again. */
+  onApplied?: () => void;
+}
+
+export interface FetchDayOptions {
+  /** A run on the in-game cadence: a feed may leave out what cannot have moved since the last run. */
+  inGame?: boolean;
 }
 
 /** A plain event list is a fetch with nothing failed. */
@@ -38,7 +49,7 @@ export const asDayFetch = (r: StatEvent[] | DayFetch): DayFetch => Array.isArray
 export interface StatFeedAdapter {
   name: string;
   /** All stat events for games on a date (YYYY-MM-DD). Idempotent keys. A DayFetch also names the games that failed. */
-  fetchDayEvents(date: string): Promise<StatEvent[] | DayFetch>;
+  fetchDayEvents(date: string, opts?: FetchDayOptions): Promise<StatEvent[] | DayFetch>;
   /** Stats this feed owns. When set, sync only corrects/zeroes these keys. */
   stats?: Set<string>;
   /** Stats another feed owns. The sync never corrects or zeroes these (statsapi must not touch Statcast's HR_DIST). */
@@ -242,7 +253,14 @@ export interface StatsapiOptions {
    * EXTENDED_BOX_FROM_SEASON: the 2026 backfill of those stats, backfillLedgerStat.ts --extended.
    */
   extendedFrom?: number;
+  /** Test seam for the clock the in-game reads go by. */
+  now?: () => number;
 }
+
+/** Box scores read at once. */
+const BOX_SCORE_CONCURRENCY = 4;
+/** Dates whose finished games are remembered: only today and yesterday are ever read on the in-game cadence. */
+const SETTLED_DATES_KEPT = 3;
 
 /** statsapi.mlb.com adapter — dev/P1 feed per D8. Resolves mlbamId ->
  *  FanRanked player id via the mapping the caller provides so the ledger
@@ -256,7 +274,7 @@ export interface StatsapiOptions {
  *  WP6 6.4: a player the mapping cannot place is noted for the admin's Unmapped Players card instead of
  *  being skipped in silence. */
 export function createStatsapiAdapter(resolvePlayerId: MlbamResolver, opts: StatsapiOptions = {}): StatFeedAdapter {
-  // Games whose failure was already logged, so a game that fails every minute while live logs once until it loads.
+  // Games whose failure was already logged, so a game that fails on every run while live logs once until it loads.
   const loggedFailures = new Set<string>();
   // Play-by-play feats of finished 2027+ games, by gamePk (a final game's grand slams and walk-off do not change).
   const pbpFeats = new Map<number, Map<number, StatLine>>();
@@ -273,9 +291,16 @@ export function createStatsapiAdapter(resolvePlayerId: MlbamResolver, opts: Stat
     pbpFeats.set(gamePk, feats);
     return feats;
   }
+  const now = opts.now ?? Date.now;
+  // What the in-game runs go by, per date: each finished game's last read, and when live pitch counts were last read.
+  const inGameReads = new Map<string, { settled: Map<number, SettledFetch>; pitchCountsAt: number }>();
   return {
     name: "statsapi",
-    async fetchDayEvents(date: string): Promise<DayFetch> {
+    async fetchDayEvents(date: string, { inGame = false }: FetchDayOptions = {}): Promise<DayFetch> {
+      const fetchedAt = now();
+      const reads = inGameReads.get(date) ?? { settled: new Map<number, SettledFetch>(), pitchCountsAt: -Infinity };
+      inGameReads.set(date, reads);
+      for (const d of Array.from(inGameReads.keys()).sort().slice(0, -SETTLED_DATES_KEPT)) if (d !== date) inGameReads.delete(d);
       const sched = await fetch(
         `https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=${date}`,
         { signal: AbortSignal.timeout(15_000) },
@@ -290,33 +315,47 @@ export function createStatsapiAdapter(resolvePlayerId: MlbamResolver, opts: Stat
       const events: StatEvent[] = [];
       const failedGames: number[] = [];
       const presentPlayers: string[] = [];
+      const toRead = inGame ? inGameBoxScores(games, reads.settled, fetchedAt) : games;
+      const holdPitchCounts = inGame && fetchedAt - reads.pitchCountsAt < PER_PITCH_WRITE_MS;
+      const settledNow = new Map<number, SettledFetch>();
       let unread = false;
-      for (const game of games) {
+      // Read a few at a time, then taken in schedule order.
+      const loaded = await mapLimit(toRead, BOX_SCORE_CONCURRENCY, async (game) => {
         const gamePk: number = game.gamePk;
         // The 2027 gate: only games of EXTENDED_BOX_FROM_SEASON or later record the extended fields and feats.
         const season = gameSeason(game, date);
         const extended = recordsExtendedBox(season) || (opts.extendedFrom != null && season >= opts.extendedFrom);
-        if (!extended) unread = true;
-        let box: any;
-        let feats: Map<number, StatLine> | null = null;
         try {
-          box = await fetch(
+          const box: any = await fetch(
             `https://statsapi.mlb.com/api/v1/game/${gamePk}/boxscore`,
             { signal: AbortSignal.timeout(15_000) },
           ).then((r) => r.json());
           // A failed play-by-play fails the whole game for this run, like a failed box score: emitting the box
           // without the feats would let the sync zero a grand slam or walk-off it recorded on an earlier run.
-          if (extended && wantsPlayByPlay(game?.status)) feats = await finalGameFeats(gamePk);
-        } catch (e: any) {
+          const feats = extended && wantsPlayByPlay(game?.status) ? await finalGameFeats(gamePk) : null;
+          return { game, gamePk, extended, box, feats, error: null };
+        } catch (error: any) {
+          return { game, gamePk, extended, box: null, feats: null, error: error ?? new Error("unknown") };
+        }
+      });
+      for (const { game, gamePk, extended, box, feats, error } of loaded) {
+        if (!extended) unread = true;
+        if (error) {
           failedGames.push(gamePk);
           const key = `${date}:${gamePk}`;
           if (!loggedFailures.has(key)) {
             loggedFailures.add(key);
-            console.warn(`[hosted-stats:statsapi] box score ${gamePk} on ${date} did not load: ${e?.message ?? e}`);
+            console.warn(`[hosted-stats:statsapi] box score ${gamePk} on ${date} did not load: ${error?.message ?? error}`);
           }
           continue;
         }
         loggedFailures.delete(`${date}:${gamePk}`);
+        const live = !boxScoreSettled(game?.status);
+        if (!live) {
+          const state = String(game?.status?.detailedState ?? "");
+          const last = reads.settled.get(gamePk);
+          settledNow.set(gamePk, { state, since: last?.state === state ? last.since : fetchedAt, at: fetchedAt });
+        }
         for (const side of ["home", "away"]) {
           const players = box?.teams?.[side]?.players ?? {};
           const teamAbbrev: string | null = box?.teams?.[side]?.team?.abbreviation ?? null;
@@ -333,17 +372,24 @@ export function createStatsapiAdapter(resolvePlayerId: MlbamResolver, opts: Stat
             // A two-way player is in the game on both records, so a stat keyed to the wrong one is zeroed there.
             presentPlayers.push(`${gamePk}:${hitter}`);
             if (pitcher !== hitter) presentPlayers.push(`${gamePk}:${pitcher}`);
-            events.push(...boxscoreToEvents(
+            const line = boxscoreToEvents(
               gamePk, date, pitcher === hitter ? hitter : { hitter, pitcher },
               p?.stats?.batting && Object.keys(p.stats.batting).length ? p.stats.batting : undefined,
               p?.stats?.pitching && Object.keys(p.stats.pitching).length ? p.stats.pitching : undefined,
               p?.stats?.fielding && Object.keys(p.stats.fielding).length ? p.stats.fielding : undefined,
               extended ? { extended, playFeats: feats?.get(Number(mlbamId)) ?? null } : undefined,
-            ));
+            );
+            events.push(...(live && holdPitchCounts ? line.filter((e) => !PER_PITCH_STATS.includes(e.stat)) : line));
           }
         }
       }
-      return { events, failedGames, presentPlayers, voidedGames, ...(unread ? { unreadStats: EXTENDED_STATS } : {}) };
+      // Held pitch counts were not read this run, so the sync leaves the ones it has alone.
+      const unreadStats = [...(unread ? EXTENDED_STATS : []), ...(holdPitchCounts ? PER_PITCH_STATS : [])];
+      const onApplied = () => {
+        for (const [pk, read] of Array.from(settledNow.entries())) reads.settled.set(pk, read);
+        if (!holdPitchCounts) reads.pitchCountsAt = fetchedAt;
+      };
+      return { events, failedGames, presentPlayers, voidedGames, ...(unreadStats.length ? { unreadStats } : {}), onApplied };
     },
   };
 }
