@@ -12,7 +12,7 @@ import { BRACKET_INFO } from "./bracketView";
 import { ResultDots, ResultDotsKey, weekResults } from "./CatBoxes";
 import { CommishNotes } from "./CommishDecisions";
 import { Card, CardHead, DeskTable, ViewTabs, type Col } from "./DesktopShell";
-import { CUT_ROW, KeyMark, MY_ROW, useFramePad } from "./leagueFrame";
+import { CUT_ROW, KeyMark, MY_ROW, placeNumber, useFramePad } from "./leagueFrame";
 import { gbText } from "./leagueHooks";
 import { BracketPanel, CategoryStandings, MyCategoriesCard, PointsStandings, RotoStandings, SeasonSchedule, WeekPointsCard } from "./lazyParts";
 import { pctText } from "./rosterRow";
@@ -55,9 +55,6 @@ export function StandingsTeam({ id, name, logo, mine, size = 40, onTeam }: { id?
   );
   return id && onTeam ? <button type="button" onClick={() => onTeam(id)} className="text-left">{inner}</button> : inner;
 }
-
-/** A place in the display face: green, or muted for a team outside the field (division standings) and before a game counts. */
-export const placeNumber = (n: ReactNode, lit = true) => <span className={`font-display text-[20px] leading-none ${lit ? "text-primary" : "text-muted-foreground"}`}>{n}</span>;
 
 /** What the marks in the table mean, for the "i". */
 export function StandingsInfo({ s, cutSpots = 0, divs, bench, ta, views = false }: { /** The desktop card's own views for roto and season points. */ views?: boolean; s: any; /** the table's green rule; none drawn, none explained */ cutSpots?: number; divs: LeagueStandingsProps["divs"]; bench: boolean; ta: LeagueStandingsProps["ta"] }) {

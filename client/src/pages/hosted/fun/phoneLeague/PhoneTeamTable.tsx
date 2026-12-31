@@ -4,8 +4,7 @@
  */
 import { Fragment, type ReactNode } from "react";
 import { Avatar, FOCUS } from "../AppShell";
-import { FRAME_TH, MY_ROW } from "../leagueFrame";
-import { placeNumber } from "../LeagueStandingsCard";
+import { FRAME_TH, MY_ROW, placeNumber } from "../leagueFrame";
 import { teamInitials } from "../teamInitials";
 
 export interface PhoneTeamRow {

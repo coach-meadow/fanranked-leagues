@@ -143,3 +143,6 @@ export function HoverPop({ trigger, label, children }: { trigger: ReactNode; /**
     </Popover>
   );
 }
+
+/** A place in the display face: green, or muted for a team outside the field (division standings) and before a game counts. */
+export const placeNumber = (n: ReactNode, lit = true) => <span className={`font-display text-[20px] leading-none ${lit ? "text-primary" : "text-muted-foreground"}`}>{n}</span>;
