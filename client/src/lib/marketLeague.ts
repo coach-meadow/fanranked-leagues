@@ -6,6 +6,7 @@ import { siteName } from "../../../league-site/identity";
  */
 import { ROOM_TEMPLATES, ROOM_WHEN_FULL, type RoomTemplate } from "@shared/hosted/roomTemplates";
 import type { RoomFacts } from "@shared/hosted/publicRooms";
+import type { LeagueFacts } from "@shared/hosted/marketplace";
 import { SITE_NAME } from "@/lib/siteName";
 import { entriesClosed, type PoolEntries } from "@/pages/hosted/fun/poolEntries";
 
@@ -18,6 +19,10 @@ export interface MarketRow {
   /** A Best Ball 40 room's template, where it stands and when it drafts (E1); null for every other league. */
   room?: RoomFacts | null;
   teamCount: number; members: number; openSeats: number; orphans: number; blurb: string; summary: string[];
+  /** The league's setup fact by fact, and its managed teams' names, for the open leagues table (marketTable.ts). */
+  facts?: LeagueFacts | null; managers?: string[];
+  /** `format` by name, for the format buttons: Dynasty for a dynasty league on contracts, whose formatName is Contract. */
+  formatGroup?: string;
   /** Draft rounds (the next draft's, else the game's), when the league drafts. */
   rounds?: number | null;
   listed?: boolean; visibility?: string;
@@ -63,9 +68,9 @@ export function draftText(r: MarketRow): string {
   return "Not set";
 }
 
-/** The scoring line from the league summary ("Points.", "Roto 5x5 with 10 categories."), or Points. */
+/** The scoring line from the league summary ("Points.", "Rotisserie with 10 categories."), or Points. */
 export function scoringText(r: MarketRow): string {
-  const known = ["roto 5x5", "roto", "head-to-head", "points", "season points"];
+  const known = ["rotisserie", "roto", "head-to-head", "points", "season points"];
   const line = (r.summary ?? []).find((s) => known.some((k) => s.toLowerCase().startsWith(k)));
   return line ? line.replace(/\.$/, "") : "Points";
 }

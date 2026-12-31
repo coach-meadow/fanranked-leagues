@@ -23,7 +23,7 @@ import { syncMachineHref } from "@/lib/syncMachineHref";
 
 interface SyncedId { id: string; providerLeagueId: string; provider?: string | null; sport?: string | null }
 
-export function JoinCodeForm({ testId = "join-code" }: { testId?: string }) {
+export function JoinCodeForm({ testId = "join-code", tall = false }: { testId?: string; /** 44 px controls, to line up with a page's other fields. */ tall?: boolean }) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { data: synced = [] } = useLeagues<SyncedId[]>({ enabled: HAS_LEAGUE_SYNC && !!user, staleTime: 60_000 });
@@ -61,10 +61,10 @@ export function JoinCodeForm({ testId = "join-code" }: { testId?: string }) {
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="h-10 min-w-0 flex-1 bg-background"
+          className={`${tall ? "h-11" : "h-10"} min-w-0 flex-1 bg-background`}
           data-testid={`input-${testId}`}
         />
-        <Button type="submit" variant="secondary" className="h-10 shrink-0 px-4 font-bold" data-testid={`button-${testId}`}>Join</Button>
+        <Button type="submit" variant="secondary" className={`${tall ? "h-11" : "h-10"} shrink-0 px-4 font-bold`} data-testid={`button-${testId}`}>Join</Button>
       </div>
       {error && <p className="mt-1.5 text-[12px] font-semibold text-destructive" role="alert" data-testid={`error-${testId}`}>{error}</p>}
       {HAS_LEAGUE_SYNC && <p className="mt-1.5 text-[12px] text-muted-foreground">

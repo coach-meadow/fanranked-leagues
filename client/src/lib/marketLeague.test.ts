@@ -16,6 +16,7 @@ test("draft cell words", () => {
 
 test("scoring and rounds come from the summary", () => {
   assert.equal(scoringText(row({ summary: ["Roto 5x5 with 10 categories.", "12 teams."] })), "Roto 5x5 with 10 categories");
+  assert.equal(scoringText(row({ summary: ["Rotisserie with 10 categories.", "12 teams."] })), "Rotisserie with 10 categories");
   assert.equal(scoringText(row({ summary: ["10 teams."] })), "Points");
   assert.equal(roundsOf(row({ summary: ["Points.", "10 teams.", "10 roster spots."] })), 10);
 });

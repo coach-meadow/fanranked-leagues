@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveMarketplace, validateMarketplace, orphanMap, leagueSummary, rosterPitch, openTeamRow } from "./marketplace";
+import { resolveMarketplace, validateMarketplace, orphanMap, leagueFacts, leagueSummary, rosterPitch, openTeamRow } from "./marketplace";
 
 test("marketplace settings, orphan map, summary and pitch", () => {
   assert.deepEqual(resolveMarketplace({}), { listed: false, blurb: "", contact: "" });
@@ -37,4 +37,18 @@ test("the Open Teams panel: a team with no manager yet opens only where a public
   assert.deepEqual(openTeamRow({ userId: "u1" }, priv), { says: "has a manager", action: "open" });
   assert.deepEqual(openTeamRow({ userId: "c" }, pub), { says: "the commissioner's team", action: null });
   assert.deepEqual(openTeamRow({ userId: null }, { ...priv, listed: true, openedOn: "Dec 5" }), { says: "open since Dec 5", action: "close" });
+});
+
+test("league facts: one field per fact for the open leagues table, and roto reads Roto under either key", () => {
+  assert.deepEqual(
+    leagueFacts({ scoring: { format: "roto_5x5", categories: ["HR", "SB"] }, roster: { slots: { C: 1, OF: 3, MiLB: 5 } }, keepers: { count: 8 }, waivers: { mode: "faab" }, dues: { amount: 50 } }, "dynasty"),
+    { scoringFormat: "roto_5x5", scoring: "Roto", categories: 2, rosterSpots: 9, minorsSpots: 5, keepers: 8, salaryCap: null, waivers: "FAAB", tradeReview: leagueFacts({}, "dynasty").tradeReview, dues: 50, duesText: "$50" },
+  );
+  assert.equal(leagueFacts({ scoring: { format: "roto" } }, "dynasty").scoring, "Roto");
+  assert.equal(leagueFacts({ scoring: { format: "h2h_points" } }, "dynasty").scoring, "H2H Points");
+  assert.equal(leagueFacts({ cap: { enabled: true, capAmount: 300 } }, "dynasty").salaryCap, "$300");
+  const pool = leagueFacts({}, "october_box");
+  assert.deepEqual([pool.scoring, pool.waivers, pool.tradeReview, pool.dues, pool.rosterSpots], [null, null, null, null, null]);
+  const bb = leagueFacts({ bestBallLeague: { enabled: true, period: "week" } }, "dynasty");
+  assert.deepEqual([bb.waivers, bb.tradeReview], [null, null], "a best ball league has neither (E1)");
 });

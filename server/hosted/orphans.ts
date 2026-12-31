@@ -29,12 +29,12 @@ import { openSeatsOf, removedFromLeague, takeSeat, vacateSeat } from "./openSeat
 import { managedTeamsWhere } from "./teamManagers";
 import { patchLeagueSettings } from "./leagueSettings";
 import { OPEN_ENTRY_CAP, OPEN_STATES, listableLeagues } from "./openLeagues";
-import { resolveMarketplace, orphanMap, leagueSummary, rosterPitch, type OrphanEntry } from "@shared/hosted/marketplace";
+import { resolveMarketplace, orphanMap, leagueFacts, leagueSummary, rosterPitch, type OrphanEntry } from "@shared/hosted/marketplace";
 import { sandboxOf } from "./sandbox";
 import { isTestLeague } from "../../shared/hosted/testDraft";
 import { multiTeamOn } from "./actingFranchise";
 import { hostedCapConfig } from "@shared/hosted/contracts";
-import { hostedFormatOf, hostedFormatLabelOf } from "@shared/hosted/leagueType";
+import { hostedFormatOf, hostedFormatLabel, hostedFormatLabelOf } from "@shared/hosted/leagueType";
 import { roomFactsFor } from "./publicRooms";
 import { joinableTeams, REMOVED_BY_COMMISSIONER_MESSAGE, seatAnswer } from "@shared/hosted/join";
 import { commissionerUserIds } from "@shared/hosted/commissioners";
@@ -258,7 +258,7 @@ export async function marketplaceList(db: HostedDb, nowMs: number = Date.now(), 
   // The same exclusions as /api/hosted/public and /api/hosted/open-leagues (WP10 10.18).
   const real = listableLeagues(rows as any[]);
   if (!real.length) return [] as any[];
-  const fr = await db.select({ id: hostedFranchises.id, leagueId: hostedFranchises.leagueId, userId: hostedFranchises.userId }).from(hostedFranchises).where(inArray(hostedFranchises.leagueId, real.map((r) => r.id)));
+  const fr = await db.select({ id: hostedFranchises.id, leagueId: hostedFranchises.leagueId, userId: hostedFranchises.userId, name: hostedFranchises.name }).from(hostedFranchises).where(inArray(hostedFranchises.leagueId, real.map((r) => r.id))).orderBy(hostedFranchises.draftPosition);
   // Find a League directory: each league's next draft, how it runs, and who hosts it.
   const drafts = await db.select({ leagueId: hostedDrafts.leagueId, scheduledAt: hostedDrafts.scheduledAt, status: hostedDrafts.status, mode: hostedDrafts.mode, pickClockSeconds: hostedDrafts.pickClockSeconds, rounds: hostedDrafts.rounds })
     .from(hostedDrafts).where(inArray(hostedDrafts.leagueId, real.map((r) => r.id))).catch(() => []);
@@ -292,6 +292,11 @@ export async function marketplaceList(db: HostedDb, nowMs: number = Date.now(), 
     const note = m.blurb || (hostedBy && l.kind === "playoff_draft" ? "Every drafted player scores." : null);
     return {
       id: l.id, number: leagueNumberOf(l), name: l.name, kind: l.kind, format: hostedFormatOf(l), formatName: hostedFormatLabelOf(l), seasonYear: l.seasonYear, state: l.state, teamCount: cap, members: mine.filter((f) => f.userId).length, openSeats, entryOpen, orphans, blurb: m.blurb, listed: m.listed, visibility: l.visibility, summary: leagueSummary(l.settings, l.kind ?? "dynasty", cap).slice(0, 3),
+      // The open leagues table: the setup fact by fact, and the teams with a manager, both already on the
+      // league's public page. An open-entry pool can hold hundreds of teams, so it sends no names.
+      // formatGroup names the format the league is saved under (formatName reads Contract for a dynasty league on contracts).
+      formatGroup: hostedFormatLabel(hostedFormatOf(l)), facts: leagueFacts(l.settings, l.kind ?? "dynasty"),
+      managers: entryOpen ? [] : mine.filter((f) => f.userId).map((f) => f.name),
       draftAt: d?.scheduledAt ? new Date(d.scheduledAt).toISOString() : null, draftMode: d?.mode ?? null, pickClockSeconds: d?.pickClockSeconds ?? null,
       rounds: Number(d?.rounds ?? l.settings?.game?.rounds) || null,
       // A claim-link-only league lists no invite code.
