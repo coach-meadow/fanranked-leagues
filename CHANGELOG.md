@@ -2,6 +2,15 @@
 
 The newest version is at the top. Your site says which one it runs under **Site Health**.
 
+## 1.2.0
+
+- The page of leagues to join is now one table you can sort and filter by format, scoring, draft and start.
+- Security fixes in the packages the site runs on.
+- After a draft, each team's earliest picks start, even on a site with no projections.
+- League History shows the right third place after the playoffs.
+- In Commissioner Mode, a draft pick that was already used can no longer be chosen.
+- The setup link works when the setup page is already open.
+
 ## 1.1.0
 
 - The League tab has a new look: team pictures in the standings, clearer charts, and new views for schedules, picks, history and trades.
