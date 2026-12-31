@@ -71,6 +71,8 @@ export const MINILYTICS_GOALS: ReadonlySet<string> = new Set([
   "seat_claimed",
   "sync_page_cta",
   "connect_start",
+  "connect_site",
+  "connect_error",
   "host_page_cta",
   "trade_page_cta",
   "league_setup_start",
