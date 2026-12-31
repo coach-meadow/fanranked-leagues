@@ -44,7 +44,7 @@ import { POSTSEASON_2026, datesThatMatter } from "@shared/hosted/leaguesSeo";
 import { JoinCodePopover } from "./JoinCodeForm";
 import { type MarketRow, tzAbbr } from "@/lib/marketLeague";
 import { OpenNow } from "@/components/leagues/MarketCards";
-import { useLeagues } from "@/hooks/queries/leagues";
+import { baseballLeagues, useLeagues } from "@/hooks/queries/leagues";
 import { HAS_LEAGUE_SYNC, SyncMachinePointer } from "@/lib/siteFrame";
 import { MoreToolsCard, TradeCalcCard } from "@/lib/siteRail";
 import { preloadGames, useSiteLeagues } from "@/lib/gamePages";
@@ -78,7 +78,7 @@ export function LeaguesHome() {
   const [showFinished, setShowFinished] = useState(false);
   const [picked, setPicked] = useState<string>(readStoredFormat);
   const { data, isLoading } = useQuery<HomeResponse>({ queryKey: ["/api/hosted/leagues/home"], refetchInterval: 5 * 60_000 });
-  const syncedQ = useLeagues<{ provider: string; sport?: string | null }[]>({ staleTime: 60_000, enabled: HAS_LEAGUE_SYNC });
+  const syncedQ = useLeagues<{ provider: string; sport?: string | null }[]>({ select: baseballLeagues, staleTime: 60_000, enabled: HAS_LEAGUE_SYNC });
   const market = useQuery<MarketRow[]>({ queryKey: ["/api/hosted/market"], refetchInterval: 120_000 });
   const hide = useMutation({
     mutationFn: async ({ id, hidden }: { id: string; hidden: boolean }) => { await apiRequest("POST", `/api/hosted/leagues/${id}/hide`, { hidden }); },

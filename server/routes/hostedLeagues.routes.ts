@@ -26,7 +26,7 @@ import { newsFeed, PLAYER_NEWS_CACHE_PREFIX } from "../news/playerNewsFeed";
 import { cacheGetOrCompute } from "../cache";
 import { isCoCommissioner } from "../hosted/fun/gaps";
 import { managedTeamsWhere } from "../hosted/teamManagers";
-import { notSeededDraft } from "../hosted/leagueScope";
+import { notSeededDraft, ofSport } from "../hosted/leagueScope";
 import { leagueById } from "../hosted/rows";
 import { wizardConstitutionPreview } from "../hosted/constitutionWizard";
 import { isTestLeague } from "../hosted/testLeague";
@@ -77,6 +77,7 @@ router.post("/api/hosted/leagues", isAuthenticated, writeLimiter, async (req: an
   }
 });
 
+/** The member's baseball leagues. The draft room both sports share asks for ?sport=all. */
 router.get("/api/hosted/leagues", isAuthenticated, async (req: any, res) => {
   try {
     const owned = await db
@@ -90,9 +91,12 @@ router.get("/api/hosted/leagues", isAuthenticated, async (req: any, res) => {
     const readLeagues = () => db
       .select()
       .from(hostedLeagues)
-      .where(ids.length > 0
-        ? or(eq(hostedLeagues.commissionerUserId, req.user.id), inArray(hostedLeagues.id, ids))
-        : eq(hostedLeagues.commissionerUserId, req.user.id));
+      .where(and(
+        ids.length > 0
+          ? or(eq(hostedLeagues.commissionerUserId, req.user.id), inArray(hostedLeagues.id, ids))
+          : eq(hostedLeagues.commissionerUserId, req.user.id),
+        req.query.sport === "all" ? undefined : ofSport("baseball"),
+      ));
     let leagues = await readLeagues();
     if (leagues.some((l) => leagueNumberOf(l) == null) && (await ensureLeagueNumbers(db as any).catch(() => 0)) > 0) leagues = await readLeagues();
     // Admin test leagues (testDraft.ts) stay out of the member's own list; Admin > Test Draft links to them.
@@ -112,7 +116,7 @@ router.get("/api/hosted/leagues", isAuthenticated, async (req: any, res) => {
  *  deadline, standing, this week, one action and chat state (server/hosted/leagueHome.ts). */
 router.get("/api/hosted/leagues/home", isAuthenticated, async (req: any, res) => {
   try {
-    const cards = await leagueHomeCards(db as any, req.user.id, { funStandings: (league, franchises) => standingsRows(db as any, league, franchises, lookupPlayerFacts) });
+    const cards = await leagueHomeCards(db as any, req.user.id, { sport: "baseball", funStandings: (league, franchises) => standingsRows(db as any, league, franchises, lookupPlayerFacts) });
     // Admins also get the leagues FanRanked hosts, which no longer sit among their own.
     const admin = getAdminEmails().includes(String(req.user?.email ?? "").toLowerCase());
     const siteHosted = admin ? await siteHostedRows(db as any).catch(() => []) : undefined;

@@ -101,7 +101,7 @@ export default function DraftRoom() {
   const closed = fresh ?? (!probe.data && !probe.error ? held.current : null);
   // A 404 (a cancelled or replaced draft) asks too, so its page can offer the way back to the league (DRAFT-14).
   const gone = errStatus(probe.error) === 404;
-  const mine = useQuery<{ leagues: MyLeague[] }>({ queryKey: ["/api/hosted/leagues"], enabled: !!closed || gone });
+  const mine = useQuery<{ leagues: MyLeague[] }>({ queryKey: ["/api/hosted/leagues?sport=all"], enabled: !!closed || gone });
   // The countdown runs on the server clock: the 423's nowMs when it has one, else the league meta's draft.nowMs
   // (keyed by the league id, apart from the league page's own cache, so that page never reads this copy).
   const league = closed ? leagueForDraft(id!, mine.data?.leagues) : null;

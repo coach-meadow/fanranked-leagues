@@ -12,6 +12,8 @@
 import { withPodiumDecision } from "@shared/hosted/commishOverrides";
 import { isCoCommissioner } from "@shared/hosted/commissioners";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import type { KindSport } from "../../shared/hosted/funRules";
+import { ofSport } from "./leagueScope";
 import { notPrivateLines } from "./chatChannels";
 import { clockNow, frozenMsFor, runWithClock } from "../lib/clock";
 import { createBoundedCache } from "../cache";
@@ -121,6 +123,8 @@ export interface LeagueHomeCard {
 }
 
 export interface LeagueHomeDeps {
+  /** One sport's leagues only; every sport's when left out (the apps' league list). */
+  sport?: KindSport;
   nowMs?: number;
   /** Earliest first pitch on an ET date (ms), or null when nothing is scheduled. */
   earliestLock?: (db: HostedDb, date: string) => Promise<number | null>;
@@ -232,7 +236,7 @@ export async function setLeagueHidden(db: HostedDb, league: { id: string; state?
   return hidden;
 }
 
-/** Cards for every league the member owns a franchise in or commissions. */
+/** Cards for every league the member owns a franchise in or commissions; `deps.sport` keeps one sport's. */
 export async function leagueHomeCards(db: HostedDb, userId: string, deps: LeagueHomeDeps = {}): Promise<LeagueHomeCard[]> {
   const nowMs = deps.nowMs ?? clockNow();
   const earliestLock = deps.earliestLock ?? earliestLockMs;
@@ -254,7 +258,7 @@ export async function leagueHomeCards(db: HostedDb, userId: string, deps: League
   const readLeagues = (): Promise<any[]> => db
     .select()
     .from(hostedLeagues)
-    .where(ownedIds.length > 0 ? or(runs, inArray(hostedLeagues.id, ownedIds)) : runs);
+    .where(and(ownedIds.length > 0 ? or(runs, inArray(hostedLeagues.id, ownedIds)) : runs, deps.sport ? ofSport(deps.sport) : undefined));
   let found = await readLeagues();
   if (found.some((l) => leagueNumberOf(l) == null) && (await ensureLeagueNumbers(db).catch(() => 0)) > 0) found = await readLeagues();
   // FanRanked-hosted leagues and the sample leagues belong to the site: only a member with a
@@ -546,7 +550,7 @@ export async function leagueHomeCards(db: HostedDb, userId: string, deps: League
 
 /**
  * The players on a member's hosted teams, with the leagues each one is in, for the home's Player News
- *. Leagues the member hid from their list are left out.
+ *. Leagues the member hid from their list are left out, and so are football leagues.
  */
 export async function rosteredPlayersFor(db: HostedDb, userId: string): Promise<Map<string, string[]>> {
   const rows: any[] = await db
@@ -554,7 +558,7 @@ export async function rosteredPlayersFor(db: HostedDb, userId: string): Promise<
     .from(hostedRosters)
     .innerJoin(hostedFranchises, eq(hostedFranchises.id, hostedRosters.franchiseId))
     .innerJoin(hostedLeagues, eq(hostedLeagues.id, hostedRosters.leagueId))
-    .where(await managedTeamsWhere(db, userId));
+    .where(and(await managedTeamsWhere(db, userId), ofSport("baseball")));
   const out = new Map<string, string[]>();
   for (const r of rows) {
     if (isHiddenFor(r.settings, userId)) continue;
@@ -569,10 +573,10 @@ export async function rosteredPlayersFor(db: HostedDb, userId: string): Promise<
 
 export interface SiteHostedRow { id: string; number: number | null; name: string; kind: string; href: string; state: string; draftAt: string | null; claimed: number; teamCount: number; inviteCode: string }
 
-/** Every FanRanked-hosted league that is not finished, soonest draft first: the admin's list on /leagues. */
+/** Every FanRanked-hosted baseball league that is not finished, soonest draft first: the admin's list on /leagues. */
 export async function siteHostedRows(db: HostedDb): Promise<SiteHostedRow[]> {
   const rows = await db.select().from(hostedLeagues)
-    .where(and(sql`${hostedLeagues.settings} -> 'siteHosted' is not null`, ne(hostedLeagues.state, "complete")));
+    .where(and(sql`${hostedLeagues.settings} -> 'siteHosted' is not null`, ne(hostedLeagues.state, "complete"), ofSport("baseball")));
   if (!rows.length) return [];
   const ids = rows.map((l) => l.id);
   const [status, franchises] = await Promise.all([

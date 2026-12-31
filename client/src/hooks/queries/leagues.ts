@@ -12,6 +12,7 @@
  */
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { LeagueConnection } from "@shared/schema";
+import { connectionSport } from "@shared/constants/sports";
 import { leagueKeys, leagueKeyPredicates, type LeagueIdArg } from "./leagues.keys";
 import { invalidateWhere, withQueryFn, type QueryHookOptions } from "./shared";
 
@@ -22,6 +23,10 @@ export type { LeagueFreeAgentsParams, LeagueIdArg, LeagueProjectionsParams } fro
 export function useLeagues<T = LeagueConnection[]>(options?: QueryHookOptions<T>) {
   return useQuery(withQueryFn<T>(leagueKeys.list(), options));
 }
+
+/** `select` for a baseball page's league list: football leagues list on the football pages only. */
+export const baseballLeagues = <L extends { sport?: string | null; provider?: string | null }>(leagues: L[]): L[] =>
+  leagues.filter((l) => connectionSport(l) === "baseball");
 
 // ─── Invalidation helpers ────────────────────────────────────────────────────
 
