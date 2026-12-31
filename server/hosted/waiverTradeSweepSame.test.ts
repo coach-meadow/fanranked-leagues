@@ -6,9 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
-import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { createTestDb } from "./testDb";
+import { createTestDb, TestPg } from "./testDb";
 import { hostedLeagues, hostedFranchises } from "../../shared/models/hostedLeagues";
 import { hostedRosters } from "../../shared/models/hostedRosters";
 import { hostedTrades, hostedWaiverClaims } from "../../shared/models/hostedTransactions";
@@ -83,7 +82,7 @@ async function same(seed: (c: Ctx) => Promise<void>, opts: { at?: number[]; hook
   const first = await createTestDb();
   await runWithClock(NOW, () => seed({ d: first.db, client: first.client }));
   const image = await first.client.dumpDataDir("none");
-  const copy = async () => { const client = new PGlite({ loadDataDir: image }); return { client, d: drizzle(client) as any }; };
+  const copy = async () => { const client = new TestPg({ loadDataDir: image }); return { client, d: drizzle(client) as any }; };
   const [was, is] = [await copy(), await copy()];
   const ids = new Set((JSON.stringify(await dumpRaw(first.client)).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? []));
   const before = await dump(is.client, ids);

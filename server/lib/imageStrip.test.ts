@@ -62,13 +62,13 @@ function gpsTagsOf(exif: Buffer | undefined): number[] {
 }
 
 /** 60 x 40: the left half red, the right half blue, so a turn shows which way it went. */
-function halves(width = 60, height = 40): sharp.Sharp {
+function halves(width = 60, height = 40): ReturnType<typeof sharp> {
   const raw = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) raw.set(x < width / 2 ? [220, 20, 20] : [20, 20, 220], (y * width + x) * 3);
   return sharp(raw, { raw: { width, height, channels: 3 } });
 }
 /** Noise: a picture that does not compress, so its size moves with the quality it is saved at. */
-function noise(width: number, height: number, channels: 3 | 4 = 3): sharp.Sharp {
+function noise(width: number, height: number, channels: 3 | 4 = 3): ReturnType<typeof sharp> {
   const raw = Buffer.alloc(width * height * channels);
   for (let i = 0; i < raw.length; i++) raw[i] = (Math.imul(i + 1, 2654435761) >>> 24) & 0xff;
   return sharp(raw, { raw: { width, height, channels } });
