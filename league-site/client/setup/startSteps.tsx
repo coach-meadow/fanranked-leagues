@@ -29,11 +29,17 @@ export function Yours({ next, onCode }: StepProps & { onCode: (code: string) => 
   const { busy, error, run } = useWork();
   const check = async (typed: string) => { await sendCode(typed); onCode(typed.trim()); await next("yours"); };
   // The link in the server's log brings the code with it. It is behind a #, so it is never sent as part of an address.
+  // Opened in a tab that is on this page already, it changes only the #, so that is listened for too.
   useEffect(() => {
-    const brought = /^#code=([\w-]+)$/.exec(window.location.hash)?.[1];
-    if (!brought) return;
-    window.history.replaceState(null, "", "/setup");
-    void run(() => check(brought));
+    const take = () => {
+      const brought = /^#code=([\w-]+)$/.exec(window.location.hash)?.[1];
+      if (!brought) return;
+      window.history.replaceState(null, "", "/setup");
+      void run(() => check(brought));
+    };
+    take();
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
   }, []);
   if (busy) return <Waiting>Checking your code.</Waiting>;
   return (

@@ -276,6 +276,8 @@ export interface ArchiveAwardsFull extends ArchiveAwards {
   /** The regular season's leaders (seasonAwardsFrom, historyImport leaderAwards). */
   bestRecord?: string | null; bestRecordName?: string | null; mostPoints?: string | null; mostPointsName?: string | null;
   places?: { place: number | string; franchiseId?: string | null; name?: string | null }[] | null;
+  /** Every playoff team's finish, 1 the champion, by franchise id (seasonAwards.ts). */
+  playoffFinish?: Record<string, number> | null;
   imported?: boolean; source?: string | null;
   /** The top three are the commissioner's decision (shared/hosted/commishOverrides.ts). */
   podiumDecision?: { reason: string; at: string } | null;
@@ -429,8 +431,9 @@ export interface ArchivedPodium { championName: string | null; championFranchise
 /**
  * The finish an archive row holds. The archive names the champion:
  * a season rolled over before a game was final has none, so the standings line only supplies the named champion's
- * manager and line, and an unnamed champion reads as none. Runner-up and third follow the standings order only beside a
- * named champion; an archived placement result wins over that order for third (#2232).
+ * manager and line, and an unnamed champion reads as none. Runner-up and third are filled in only beside a named
+ * champion, by the best playoff finish left, then the standings order, never a team already on the podium. An archived
+ * placement result wins for third (#2232).
  */
 export function archivedPodium(s: ArchivedSeasonRow): ArchivedPodium {
   const lines: ArchiveLine[] = Array.isArray(s.standings) ? s.standings : [];
@@ -438,13 +441,17 @@ export function archivedPodium(s: ArchivedSeasonRow): ArchivedPodium {
   const named = !!(awards?.champion || awards?.championName);
   const c = named ? awardLine(lines, awards?.champion, awards?.championName) : null;
   const place3 = Array.isArray(awards?.places) ? awards.places.find((p) => Number(p.place) === 3) : null;
+  const finish = awards?.playoffFinish ?? {};
+  const played = lines.filter((l) => l.franchiseId && finish[l.franchiseId] != null).sort((a, b) => finish[a.franchiseId!] - finish[b.franchiseId!]);
+  const next = (...taken: (ArchiveLine | null)[]) => (named ? [...played, ...lines].find((l) => !taken.includes(l)) ?? null : null);
+  const second = awards?.runnerUp || awards?.runnerUpName ? awardLine(lines, awards.runnerUp, awards.runnerUpName) : next(c);
   return {
     championName: awards?.championName ?? c?.name ?? null,
     championFranchiseId: c?.franchiseId ?? null,
     manager: c?.manager ?? null,
     line: c?.line ?? null,
-    runnerUpName: awards?.runnerUpName ?? (named ? lines[1]?.name : undefined) ?? null,
-    thirdName: place3?.name ?? (named ? lines[2]?.name : undefined) ?? null,
+    runnerUpName: awards?.runnerUpName ?? second?.name ?? null,
+    thirdName: place3?.name ?? next(c, second)?.name ?? null,
     toiletBowlName: awards?.toiletBowlLoserName ?? null,
     ...(awards?.podiumDecision ? { decided: true } : {}),
   };

@@ -57,7 +57,7 @@ export function seasonOrder(picks: any[], season: number, projected: { ranked: s
   return { order, source: projected.source };
 }
 
-/** Lay one season's picks out round by round in slot order. */
+/** Lay one season's picks out round by round in slot order. A pick is a table row (`usedByDraftId`) or a listed one (`used`, picks.ts listPicks). */
 export function buildSeasonBoard(picks: any[], season: number, order: string[], source: SeasonBoard["orderSource"]): SeasonBoard {
   const mine = picks.filter((p) => p.season === season);
   const rounds = mine.reduce((m, p) => Math.max(m, Number(p.round)), 0);
@@ -69,7 +69,7 @@ export function buildSeasonBoard(picks: any[], season: number, order: string[], 
       const p = mine.find((x) => x.round === round && x.originalFranchiseId === originalId);
       if (!p) return;
       const slot = p.slotNo ?? i + 1;
-      cells.push({ round, slot, label: `${round}.${String(slot).padStart(2, "0")}`, ownerId: p.currentFranchiseId, originalId, traded: p.currentFranchiseId !== originalId, used: !!p.usedByDraftId });
+      cells.push({ round, slot, label: `${round}.${String(slot).padStart(2, "0")}`, ownerId: p.currentFranchiseId, originalId, traded: p.currentFranchiseId !== originalId, used: !!(p.used ?? p.usedByDraftId) });
       if (counts[p.currentFranchiseId]) counts[p.currentFranchiseId][round - 1]++;
       else counts[p.currentFranchiseId] = Object.assign(Array.from({ length: rounds }, () => 0), { [round - 1]: 1 });
     });

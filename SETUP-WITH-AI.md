@@ -3,9 +3,11 @@
 This guide is for the AI agent. The person asked you for a fantasy baseball league site of their own: drafts, lineups,
 waivers, trades, live scoring and standings. Do everything you can yourself and tell them in a line what you are doing.
 
-**How sure this is.** The site's own part (from "Finish the Setup" on) is tested from an empty database. The parts at other
-companies were written on December 22, 2026 from what those companies publish and were not run. Read a company's current
-docs before you call its API, and go by them where they differ from this page.
+**How sure this is.** The site's own part (from "Finish the Setup" on) and the Docker way are
+tested from an empty database. A free site on Render with a free Supabase database was set up for real on December 28,
+2026, in a browser. The API steps, Stripe Projects and Railway were written on December 22, 2026 from what those companies
+publish and were not run. Read a company's current docs before you call its API, and go by them where they differ from
+this page.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hostOrderOf, orderNote, pickCardOrder, pickValueOf, pickIsKept, pickNumber, picksHeld, withOrderFrom, type SeasonBoard } from "./pickBoard";
+import { buildSeasonBoard, hostOrderOf, orderNote, pickCardOrder, pickValueOf, pickIsKept, pickNumber, picksHeld, withOrderFrom, type SeasonBoard } from "./pickBoard";
 
 test("pickCardOrder: the viewer's team first, then draft position, then name", () => {
   const frs = [{ id: "a", name: "Zed", draftPosition: 2 }, { id: "b", name: "Bee", draftPosition: 1 }, { id: "c", name: "Cee", draftPosition: null }, { id: "d", name: "Dee", draftPosition: 3 }];
@@ -62,4 +62,11 @@ test("picksHeld: a row per team in pick order, each round's picks earliest first
   const rows = picksHeld(board, ["a", "b", "c"], 2);
   assert.deepEqual(rows.map((r) => r.franchiseId), ["b", "a", "c"]);
   assert.deepEqual(rows.map((r) => r.rounds.map((x) => x.map((c) => c.label))), [[["1.01", "1.02"], ["2.01"]], [[], ["2.02"]], [[], []]]);
+});
+
+// Dec 31 2026: picks a draft had used opened in Commissioner Mode, and Save refused them.
+test("buildSeasonBoard: a used pick reads as used from a table row and from the picks list", () => {
+  const pick = (over: object) => ({ season: 2027, round: 1, originalFranchiseId: "a", currentFranchiseId: "a", slotNo: 1, ...over });
+  const used = (over: object) => buildSeasonBoard([pick(over)], 2027, ["a"], "set").cells[0].used;
+  assert.deepEqual([used({ used: true }), used({ used: false }), used({ usedByDraftId: "d1" }), used({ usedByDraftId: null })], [true, false, true, false]);
 });

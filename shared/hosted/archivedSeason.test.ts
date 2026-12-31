@@ -203,7 +203,7 @@ test("archivedPodium: a champion named by id reads its line; runner-up and third
 
 test("archivedPodium: a champion named by name only", () => {
   const p = archivedPodium({ standings: lines3, awards: { championName: "Cards", runnerUpName: "Aces" } });
-  assert.deepEqual([p.championName, p.championFranchiseId, p.manager, p.line, p.runnerUpName, p.thirdName], ["Cards", "C", null, "6-6", "Aces", "Cards"]);
+  assert.deepEqual([p.championName, p.championFranchiseId, p.manager, p.line, p.runnerUpName, p.thirdName], ["Cards", "C", null, "6-6", "Aces", "Bats"], "the champion is not third as well");
 });
 
 test("archivedPodium: an unnamed champion reads none; runner-up and third only from the awards", () => {
@@ -220,6 +220,13 @@ test("archivedPodium: places[3] wins over the third line; the toilet bowl; an em
   const empty = archivedPodium({ standings: lines3, awards: { champion: "A", championName: "" } });
   assert.equal(empty.championName, "", "?? keeps an empty string");
   assert.equal(empty.championFranchiseId, "A");
+});
+
+// Dec 31 2026: a team put out in round 1 read as third because it had the third best regular season.
+test("archivedPodium: third is the best playoff finish left, not the third best regular season", () => {
+  const four = [...lines3, { rank: 4, franchiseId: "D", name: "Dogs", line: "5-7" }];
+  const p = archivedPodium({ standings: four, awards: { champion: "D", championName: "Dogs", runnerUp: "A", runnerUpName: "Aces", places: [], playoffFinish: { D: 1, A: 2, C: 3, B: 5 } } });
+  assert.deepEqual([p.championName, p.runnerUpName, p.thirdName], ["Dogs", "Aces", "Cards"]);
 });
 
 test("archivedPodium: a renewed archive (no franchise ids) and a fun league's closed season", () => {
@@ -248,7 +255,7 @@ test("archivedPodium gives the Season History table the cells it drew before", (
   };
   const fixtures: [string, ArchivedSeasonRow & { inProgress?: boolean }, ReturnType<typeof after>][] = [
     ["named by id", { standings: lines3, awards: { champion: "A", championName: "Aces", toiletBowlLoserName: "Cards" } }, { champion: "Aces", mine: true, manager: "Ann", record: "10-2", runnerUp: "Bats", third: "Cards", toilet: "Cards" }],
-    ["named by name", { standings: lines3, awards: { championName: "Bats" } }, { champion: "Bats", mine: false, manager: "-", record: "8-4", runnerUp: "Bats", third: "Cards", toilet: "-" }],
+    ["named by name", { standings: lines3, awards: { championName: "Bats" } }, { champion: "Bats", mine: false, manager: "-", record: "8-4", runnerUp: "Aces", third: "Cards", toilet: "-" }],
     ["unnamed", { standings: lines3, awards: {} }, { champion: "No champion", mine: false, manager: "-", record: "-", runnerUp: "-", third: "-", toilet: "-" }],
     ["placement third", { standings: lines3, awards: { champion: "A", runnerUpName: "Cards", places: [{ place: 3, name: "Bats" }] } }, { champion: "Aces", mine: true, manager: "Ann", record: "10-2", runnerUp: "Cards", third: "Bats", toilet: "-" }],
     ["renewed", { standings: lines3.map((l) => ({ ...l, franchiseId: null })), awards: { champion: null, championName: "Aces" } }, { champion: "Aces", mine: false, manager: "Ann", record: "10-2", runnerUp: "Bats", third: "Cards", toilet: "-" }],

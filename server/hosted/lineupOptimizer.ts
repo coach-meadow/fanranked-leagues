@@ -13,7 +13,7 @@
  * first, so every lock, eligibility, reserve and minors rule is the move's own. A suggestion read against a lineup that
  * has since changed is refused (409 lineup_changed) rather than applied over it.
  */
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { clockNow } from "../lib/clock";
 import { etDate, shiftIsoDay } from "../../shared/hosted/etTime";
 import { assignSlots, hasSlots, isPitcherOnlyPos, isReserveSlot, isScoringSlot, isSeatKey, scoringStartersChanged, type CustomSlot, type SeatBudget } from "../../shared/hosted/rosterSlots";
@@ -23,6 +23,9 @@ import { categoryValue, DEFAULT_POINTS_WEIGHTS, DEFAULT_ROTO_CATS, isH2HLeague, 
 import { resolveCalendar } from "../../shared/hosted/calendar";
 import { categoryScorer, optimizeLineup, optimizeMethodLine, optimizeNoMovesLine, optimizeShortfallLines, OPTIMIZE_REASON_LINES, type LineupMove, type OptimizerPlayer } from "../../shared/hosted/lineupOptimizer";
 import { hostedMatchups } from "../../shared/models/hostedMatchups";
+import { hostedDrafts, hostedDraftSelections } from "../../shared/models/hostedLeagues";
+import { hostedDraftSelectionsV2 } from "../../shared/models/hostedDraftsV2";
+import { auctionOn } from "./auctionEngine";
 import type { HostedDb } from "./core/db";
 import { membershipOf, type Membership } from "./membership";
 import { bestBallOn, daysBetween } from "./dayLineups";
@@ -212,6 +215,41 @@ function optimizerPlayers(
   });
 }
 
+/** The same roster with each player's draft worth as his value, for a site with no projections. */
+function playersByWorth(stored: StoredSeat[], seatNow: Record<string, string>, worth: Map<string, number>, read: { locked: (id: string) => boolean; partners: Map<string, string> }): OptimizerPlayer[] {
+  return stored.map((p) => {
+    const value = worth.get(p.id) ?? 0;
+    return {
+      id: p.id, positions: p.positions, onIl: p.onIl, onIl60: (p as any).onIl60, prospect: p.prospect, inMinors: (p as any).inMinors, notActive: (p as any).notActive, taxiOk: (p as any).taxiOk,
+      seat: seatNow[p.id] ?? "BN", locked: read.locked(p.id), plays: !p.onIl, value, ...(read.partners.has(p.id) ? { pitchValue: value } : {}),
+    };
+  });
+}
+
+/**
+ * What the league paid for each player at its completed startup drafts, as a value to seat by: the newest draft he was
+ * taken in, the highest bid first and then the earliest pick. A rookie, MiLB or supplemental pick says nothing about
+ * who should start, so those drafts are left out and their players rank behind everyone here.
+ */
+async function draftWorth(db: HostedDb, leagueId: string): Promise<Map<string, number>> {
+  const d = db as any;
+  const drafts: { id: string; completedAt: Date | null }[] = await d.select({ id: hostedDrafts.id, completedAt: hostedDrafts.completedAt }).from(hostedDrafts)
+    .where(and(eq(hostedDrafts.leagueId, leagueId), eq(hostedDrafts.type, "startup"), eq(hostedDrafts.status, "complete")));
+  const out = new Map<string, number>();
+  if (!drafts.length) return out;
+  const newest = [...drafts].sort((a, b) => Number(b.completedAt ?? 0) - Number(a.completedAt ?? 0)).map((x) => x.id);
+  const auctions = await auctionOn(d);
+  const table = auctions ? hostedDraftSelectionsV2 : hostedDraftSelections;
+  const picks: { draftId: string; playerId: string; pickNo: number; bid?: string | null }[] = await d
+    .select({ draftId: table.draftId, playerId: table.playerId, pickNo: table.pickNo, ...(auctions ? { bid: hostedDraftSelectionsV2.bid } : {}) })
+    .from(table).where(inArray(table.draftId, newest));
+  for (const id of newest) {
+    const board = picks.filter((p) => p.draftId === id).sort((a, b) => Number(b.bid ?? 0) - Number(a.bid ?? 0) || a.pickNo - b.pickNo);
+    board.forEach((p, i) => { if (!out.has(p.playerId)) out.set(p.playerId, board.length - i); });
+  }
+  return out;
+}
+
 /** The scoring kind Optimize Lineup ranks by in this league, and its categories (none in a points league). */
 function scoringKindOf(league: any): { kind: "points" | "categories"; cats: string[] } {
   const kind: "points" | "categories" = isPointsFormat(String(league.settings?.scoring?.format ?? "roto_5x5")) ? "points" : "categories";
@@ -356,8 +394,8 @@ export interface DraftLineups { teams: number; moved: number; reason: string | n
  *
  * Only automatic seats move. A player a manager placed (a stored seat, the bench included), a locked player and a
  * reserve spot all stay where they are, and it runs once, when the draft fills rosters, so a manager's own change made
- * after it is never touched. Without Frank's lines nothing moves and the automatic seating stands. A team whose moves
- * are refused (a whole week locked) is left as it was and named in `refused`.
+ * after it is never touched. Without Frank's lines (a league site has none) the players rank by where they were
+ * drafted (draftWorth), so an early pick starts over a late one. A team whose moves are refused (a whole week locked) is left as it was and named in `refused`.
  */
 export async function seatLineupsAfterDraft(db: HostedDb, leagueId: string, opts: { nowMs?: number } = {}): Promise<DraftLineups> {
   const nowMs = opts.nowMs ?? clockNow();
@@ -383,7 +421,8 @@ export async function seatLineupsAfterDraft(db: HostedDb, leagueId: string, opts
   if (!teams.length) return out;
   const players = teams.flatMap((t) => t.tw.everyone.map((id) => ({ id, team: t.tw.who(id)?.team ?? null, mlbamId: t.tw.who(id)?.mlbamId ?? null })));
   const proj = await seasonLongProjections(db, { today, season: Number(league.seasonYear), players });
-  if (!proj.available) return { ...out, reason: "no_projections" };
+  const worth = proj.available ? null : await draftWorth(db, leagueId);
+  if (worth && !worth.size) return { ...out, reason: "no_projections" };
   // The commissioner's hand, for every team: the lineup move's checks for a lineup set on another team's behalf.
   const m: Membership = { ...membershipOf({ league, franchises }, null), isCommissioner: true, isMember: true };
   for (const t of teams) {
@@ -394,7 +433,8 @@ export async function seatLineupsAfterDraft(db: HostedDb, leagueId: string, opts
     const flags = new Map(t.stored.map((p) => [p.id, p]));
     const placed = (id: string) => isSeatKey(flags.get(id)?.parked, custom);
     const playsOf = (id: string) => !flags.get(id)?.onIl && !!lineOf(id);
-    const list = optimizerPlayers(league, kind, cats, t.stored, seatNow, { lineOf, playsOf, locked: (id) => locked.has(id) || placed(id), partners: t.tw.partners });
+    const read = { lineOf, playsOf, locked: (id: string) => locked.has(id) || placed(id), partners: t.tw.partners };
+    const list = worth ? playersByWorth(t.stored, seatNow, worth, read) : optimizerPlayers(league, kind, cats, t.stored, seatNow, read);
     const best = optimizeLineup({ players: list, slots, custom, minActive, budget });
     out.teams++;
     if (!best.moves.length) continue;
