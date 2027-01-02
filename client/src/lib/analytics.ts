@@ -103,11 +103,24 @@ export function minilytics(): NonNullable<Window["minilytics"]> {
   return window.minilytics;
 }
 
+let eventSink: ((name: string) => void) | null = null;
+let eventsWaiting: string[] = [];
+
+/** Hand every event's name to `sink` (lib/visitTracker.ts), the ones sent before it loaded first. Returns the uninstall. */
+export function setEventSink(sink: (name: string) => void): () => void {
+  eventSink = sink;
+  eventsWaiting.forEach(sink);
+  eventsWaiting = [];
+  return () => { if (eventSink === sink) eventSink = null; };
+}
+
 export function trackEvent(eventName: string, params?: Record<string, string | number | boolean>, opts?: { sport?: Sport }) {
   // The iPhone app's in-app browser sends no analytics (lib/appView.ts).
   if (typeof window === "undefined" || inAppView()) return;
   if (MINILYTICS_GOALS.has(eventName)) minilytics()("goal", eventName, params);
   trackAdStep(eventName);
+  if (eventSink) eventSink(eventName);
+  else if (eventsWaiting.length < 20) eventsWaiting.push(eventName);
   if (!window.gtag) return;
   // Default routing reaches the main property (and any other default-group
   // tag). The football property gets the SAME event, explicitly, whenever it
