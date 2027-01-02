@@ -14,9 +14,21 @@ declare global {
   interface Window {
     /** Set by the first script in client/index.html. */
     __frAppView?: boolean;
+    /** Set by the second: the visitor is in the UK, the EU or Quebec (shared/ads/trackingPlaces.ts). */
+    __frNoTrack?: boolean;
   }
 }
 
 export function inAppView(): boolean {
   return typeof window !== "undefined" && window.__frAppView === true;
+}
+
+/** The visitor is somewhere we track nobody: no analytics, no visit log, no ad pixels. */
+export function inNoTrackPlace(): boolean {
+  return typeof window !== "undefined" && window.__frNoTrack === true;
+}
+
+/** Nothing is counted on this page: the app's in-app browser, or somewhere we track nobody. */
+export function trackingOff(): boolean {
+  return inAppView() || inNoTrackPlace();
 }

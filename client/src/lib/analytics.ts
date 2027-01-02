@@ -1,6 +1,6 @@
 import type { Sport } from "@shared/constants/sports";
 import { generatePlayerSlug } from "./player-utils";
-import { inAppView } from "./appView";
+import { trackingOff } from "./appView";
 import { rememberGoProPlacement } from "./goProHandoff";
 import { trackAdConversion, trackAdStep, trackFirstLeague } from "./sitePixels";
 
@@ -115,8 +115,8 @@ export function setEventSink(sink: (name: string) => void): () => void {
 }
 
 export function trackEvent(eventName: string, params?: Record<string, string | number | boolean>, opts?: { sport?: Sport }) {
-  // The iPhone app's in-app browser sends no analytics (lib/appView.ts).
-  if (typeof window === "undefined" || inAppView()) return;
+  // The iPhone app's in-app browser and the places we track nobody send no analytics (lib/appView.ts).
+  if (typeof window === "undefined" || trackingOff()) return;
   if (MINILYTICS_GOALS.has(eventName)) minilytics()("goal", eventName, params);
   trackAdStep(eventName);
   if (eventSink) eventSink(eventName);
